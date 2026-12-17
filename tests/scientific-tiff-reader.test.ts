@@ -1891,3 +1891,90 @@ describe('ordinary TIFF scientific reader', () => {
     expect(source.ends).toBe(source.starts)
   })
 })
+
+describe('microscopy stacks', () => {
+  const page = (value: number, description = '', samples = 1) =>
+    tiffFixture({
+      width: 1,
+      height: 1,
+      bitsPerSample: Array<number>(samples).fill(8),
+      sampleFormats: Array<number>(samples).fill(1),
+      photometric: samples === 3 ? 2 : 1,
+      segments: [Uint8Array.from({ length: samples }, (_, i) => value + i)],
+      extraEntries: description ? [asciiEntry(270, description)] : [],
+    })
+  const ome = (mappings: string, samples = 1, uuid = 'a') =>
+    `<OME UUID="${uuid}"><Image ID="Image:0"><Pixels DimensionOrder="XYCZT" Type="uint8" SizeX="1" SizeY="1" SizeZ="2" SizeC="${samples}" SizeT="1"><Channel SamplesPerPixel="${samples}"/>${mappings}</Pixels></Image></OME>`
+  const registry = new ScientificReaderRegistry([tiffReader, omeTiffReader])
+  const primary = (input: Uint8Array) => ({
+    id: 'a',
+    name: 'dir/a.tif',
+    source: new MemorySource(input),
+  })
+  const fixed = [
+    { axisId: 'channel', index: 0 },
+    { axisId: 'z', index: 1 },
+    { axisId: 'time', index: 0 },
+  ]
+  it.each([1, 3])('maps implicit TiffData across Z with %i samples', async (samples) => {
+    const bytes = linkTiffPages([
+      page(1, ome('<TiffData/>', samples), samples),
+      page(101, '', samples),
+    ])
+    const doc = await registry.open({ primary: primary(bytes) })
+    const dataset = await doc.openDataset('image-0')
+    expect(dataset.descriptor.components).toHaveLength(samples)
+    expect((await collect(dataset, fixed))[0]?.data).toEqual(
+      Uint8Array.of(101, 102, 103).slice(0, samples),
+    )
+  })
+  it('defaults PlaneCount to one for an explicit IFD', async () => {
+    const bytes = linkTiffPages([page(1, ome('<TiffData IFD="0"/>')), page(101)])
+    await expect(registry.open({ primary: primary(bytes) })).rejects.toThrow(/cover every plane/)
+  })
+  it('resolves and verifies file UUIDs before mapping identical IFD numbers', async () => {
+    const mappings =
+      '<TiffData IFD="0"><UUID FileName="a.tif">a</UUID></TiffData><TiffData IFD="0" FirstZ="1"><UUID FileName="b.tif">b</UUID></TiffData>'
+    const context = { primary: primary(page(1, ome(mappings))) }
+    const conflict = mappings.replace('>b</UUID>', '>a</UUID>')
+    await expect(registry.open({ primary: primary(page(1, ome(conflict))) })).rejects.toThrow(
+      /Conflicting filenames/,
+    )
+    await expect(registry.open(context)).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+    const companions = (uuid: string) => ({
+      async resolve(request: { readonly kind: string; readonly name?: string }) {
+        expect(request.name).toBe('dir/b.tif')
+        return { id: 'b', source: new MemorySource(page(101, ome(mappings, 1, uuid))) }
+      },
+    })
+    await expect(registry.open({ ...context, companions: companions('x') })).rejects.toThrow(
+      /UUID mismatch/,
+    )
+    const doc = await registry.open({ ...context, companions: companions('b') })
+    expect(doc.datasets[0]?.identity?.resources.map((r) => r.id)).toEqual(['a', 'b'])
+    expect((await collect(await doc.openDataset('image-0'), fixed))[0]?.data[0]).toBe(101)
+  })
+  it('indexes ImageJ hyperstacks in C, Z, T order with calibrated spacing and time', async () => {
+    const description =
+      'ImageJ=1.54\nimages=12\nchannels=2\nslices=3\nframes=2\nhyperstack=true\nunit=micron\nspacing=1.25\nfinterval=3\n'
+    const input = linkTiffPages(
+      Array.from({ length: 12 }, (_, i) => page(i, i === 0 ? description : '')),
+    )
+    const dataset = await (await open(input)).openDataset('series-0')
+    expect(dataset.descriptor.axes.slice(2)).toMatchObject([
+      { id: 'channel', length: 2 },
+      { id: 'z', length: 3, coordinates: { step: 1.25 } },
+      { id: 'time', length: 2, coordinates: { step: 3 } },
+    ])
+    for (let i = 0; i < 12; i++)
+      expect(
+        (
+          await collect(dataset, [
+            { axisId: 'channel', index: i % 2 },
+            { axisId: 'z', index: Math.floor(i / 2) % 3 },
+            { axisId: 'time', index: Math.floor(i / 6) },
+          ])
+        )[0]?.data[0],
+      ).toBe(i)
+  })
+})

@@ -628,6 +628,11 @@ export const scientificReaderFamilies: Readonly<Record<string, readonly string[]
     'purejsimage/jp2',
     'purejsimage/tiff',
     'purejsimage/ome-tiff',
+    'purejsimage/ims',
+    'purejsimage/lif',
+    'purejsimage/nd2',
+    'purejsimage/czi',
+    'purejsimage/ndpi',
     'purejsimage/ome-zarr',
     'purejsimage/aperio-svs',
   ],
@@ -662,7 +667,13 @@ export const scientificReaderFamilies: Readonly<Record<string, readonly string[]
     'purejsimage/emsa',
     'purejsimage/ebsd-text',
   ],
-  'Raw numeric interchange': ['purejsimage/npy'],
+  'Raw numeric interchange': [
+    'purejsimage/npy',
+    'purejsimage/npz',
+    'purejsimage/hdf5',
+    'purejsimage/netcdf4',
+    'purejsimage/nexus',
+  ],
 }
 
 const readerFamily = (reader: ScientificReaderCapability): string => {

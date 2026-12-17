@@ -519,10 +519,10 @@ const parseOmero = (value: unknown, version: string): ParsedOmero | undefined =>
         channel.label === undefined
           ? undefined
           : requiredString(channel.label, `OME-Zarr omero.channels[${index}].label`)
-      if (version === '0.5' && channel.color === undefined) {
+      if (version !== '0.4' && channel.color === undefined) {
         throw invalidInput(`OME-Zarr omero.channels[${index}].color must be present`)
       }
-      if (version === '0.5' && typeof channel.color !== 'string') {
+      if (version !== '0.4' && typeof channel.color !== 'string') {
         throw invalidInput(
           `OME-Zarr omero.channels[${index}].color must be exactly six hexadecimal digits`,
         )
@@ -547,7 +547,7 @@ const parseOmero = (value: unknown, version: string): ParsedOmero | undefined =>
       const window = parseOmeroWindow(
         channel.window,
         `OME-Zarr omero.channels[${index}].window`,
-        version === '0.5',
+        version !== '0.4',
       )
       return Object.freeze({
         ...(active === undefined ? {} : { active }),
@@ -701,6 +701,64 @@ const groupMetadataPath = (store: ZarrStore, basePath: string): string => {
   return store.prefix.length === 0 ? relative : `${store.prefix}/${relative}`
 }
 
+// NGFF 0.6 names the physical coordinate system and connects each level
+// to it explicitly. Only compose transformations along that edge.
+const intrinsicSystem = (entry: Readonly<Record<string, unknown>>) => {
+  const systems = entry.coordinateSystems
+  if (!Array.isArray(systems) || !systems.length)
+    throw invalidInput('OME-Zarr 0.6 requires coordinateSystems')
+  if (systems.length !== 1 || entry.coordinateTransformations !== undefined) {
+    throw unsupportedOperation('OME-Zarr 0.6 additional coordinate systems are unsupported')
+  }
+  const system: unknown = systems[0]
+  if (!isRecord(system)) throw invalidInput('Invalid OME-Zarr coordinate system')
+  return {
+    name: requiredString(system.name, 'OME-Zarr coordinate system name'),
+    axes: parseAxes(system.axes),
+  }
+}
+
+const intrinsicTransform = (
+  dataset: Readonly<Record<string, unknown>>,
+  system: string,
+  rank: number,
+): readonly unknown[] => {
+  const transforms = dataset.coordinateTransformations
+  if (!Array.isArray(transforms) || transforms.length !== 1)
+    throw invalidInput('OME-Zarr 0.6 requires one transform per level')
+  const transform: unknown = transforms[0]
+  if (
+    !isRecord(transform) ||
+    !isRecord(transform.input) ||
+    transform.input.path !== dataset.path ||
+    transform.input.name !== undefined ||
+    !isRecord(transform.output) ||
+    transform.output.name !== system ||
+    transform.output.path !== undefined
+  ) {
+    throw invalidInput(
+      'OME-Zarr transform does not connect the dataset to its intrinsic coordinate system',
+    )
+  }
+  if (transform.type === 'identity') return [{ type: 'scale', scale: Array<number>(rank).fill(1) }]
+  if (transform.type === 'scale') return [transform]
+  if (transform.type === 'sequence') {
+    const steps = transform.transformations
+    if (
+      !Array.isArray(steps) ||
+      steps.length !== 2 ||
+      !isRecord(steps[0]) ||
+      steps[0].type !== 'scale' ||
+      !isRecord(steps[1]) ||
+      steps[1].type !== 'translation'
+    ) {
+      throw unsupportedOperation('OME-Zarr 0.6 requires a scale followed by translation')
+    }
+    return steps
+  }
+  throw unsupportedOperation('Unsupported OME-Zarr 0.6 intrinsic transformation')
+}
+
 const parseMultiscale = async (
   value: unknown,
   store: ZarrStore,
@@ -711,7 +769,8 @@ const parseMultiscale = async (
   multiscaleIndex: number,
 ): Promise<ParsedMultiscale> => {
   if (!isRecord(value)) throw invalidInput('OME-Zarr multiscale entry is invalid')
-  const axes = parseAxes(value.axes)
+  const system = version === '0.6' ? intrinsicSystem(value) : undefined
+  const axes = system?.axes ?? parseAxes(value.axes)
   if (axes.length > limits.maxDimensions) {
     throw limitExceeded(`OME-Zarr axis count exceeds ${limits.maxDimensions}`)
   }
@@ -743,7 +802,9 @@ const parseMultiscale = async (
       }
     }
     const transform = await composeTransforms(
-      dataset.coordinateTransformations,
+      system
+        ? intrinsicTransform(dataset, system.name, axes.length)
+        : dataset.coordinateTransformations,
       axes.length,
       value.coordinateTransformations,
       store,
@@ -886,11 +947,21 @@ const parseOmeAttributes = (
       throw invalidInput('OME-Zarr version is missing')
     }
     const version = requiredString(nested.version, 'OME-Zarr version')
-    if (version !== '0.5') {
+    if (
+      version === '0.6' &&
+      (nested.scene !== undefined ||
+        nested.plate !== undefined ||
+        nested.well !== undefined ||
+        nested.labels !== undefined ||
+        nested['image-label'] !== undefined)
+    ) {
+      throw unsupportedOperation('OME-Zarr 0.6 supports image multiscales only')
+    }
+    if (version !== '0.5' && version !== '0.6') {
       throw unsupportedOperation(`OME-NGFF ${version} under attributes.ome is unsupported`)
     }
     if (expectedFormat !== 3) {
-      throw invalidInput('OME-NGFF 0.5 requires a Zarr v3 store')
+      throw invalidInput(`OME-NGFF ${version} requires a Zarr v3 store`)
     }
     validateBioformatsLayout(
       nested,
@@ -1791,8 +1862,8 @@ const probeJson = (json: unknown): { readonly confidence: number; readonly reaso
     }
     return { confidence: 0, reason: 'Zarr v3 group without OME attributes' }
   }
-  if (ome.version === '0.5' && hasNgffSurface(ome)) {
-    return { confidence: 0.95, reason: 'OME-NGFF 0.5 Zarr v3 group' }
+  if ((ome.version === '0.5' || ome.version === '0.6') && hasNgffSurface(ome)) {
+    return { confidence: 0.95, reason: `OME-NGFF ${ome.version} Zarr v3 group` }
   }
   if (layout.kind === 'valid') {
     return { confidence: 0.9, reason: 'bioformats2raw OME-NGFF 0.5 layout root' }

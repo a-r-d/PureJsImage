@@ -57,6 +57,7 @@ const representedSurfaces = [
 ].map((surface) => surfaceLabels[surface])
 const implementedSupport = [
   'OME-NGFF 0.4 and 0.5',
+  '0.6 images with one intrinsic coordinate system',
   'Zarr v2 and v3',
   'Regular and sharded reads',
   'OMERO display metadata',
@@ -67,7 +68,7 @@ const implementedSupport = [
 ] as const
 const outsideSupport = [
   'Writer',
-  'OME-Zarr 0.6rc0',
+  '0.6 scenes, labels, plates and additional coordinate systems',
   'Storage transformers',
   'Unsupported codecs and data types listed by the capability manifest',
   'Large remote stores that cannot serve HTTP ranges',

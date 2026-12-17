@@ -1,18 +1,21 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput } from '../../errors.ts'
-import { limitExceeded } from '../../errors.ts'
+import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { openTiffDocument } from '../../codecs/tiff.ts'
 import type { ImageSource } from '../../source.ts'
 import { toScientificDataset } from '../dataset-adapters.ts'
-import { omeTiffImageCount, openOmeTiff } from '../ome-tiff.ts'
+import { openOmeTiffImage, readOmeTiffMetadata } from '../ome-tiff.ts'
 import type {
   ScientificDocument,
   ScientificOpenContext,
   ScientificReader,
   ScientificReaderDescriptor,
 } from '../reader.ts'
-import { createScientificDatasetIdentity, identifyScientificDataset } from '../reader.ts'
+import {
+  createScientificDatasetIdentity,
+  identifyScientificDataset,
+  normalizeScientificRelativeName,
+} from '../reader.ts'
 import { resourceHasHint } from './shared.ts'
 
 const imageDescriptionTag = 270
@@ -25,7 +28,7 @@ export const omeTiffReaderDescriptor: ScientificReaderDescriptor = Object.freeze
   format: 'OME-TIFF',
   extensions: Object.freeze(['tif', 'tiff']),
   mediaTypes: Object.freeze(['image/tiff', 'image/x-tiff']),
-  capabilities: Object.freeze({ resources: 'single', datasets: 'multiple', axes: 'xyzct' }),
+  capabilities: Object.freeze({ resources: 'companion-set', datasets: 'multiple', axes: 'xyzct' }),
 })
 
 const isTiffPrefix = (bytes: Uint8Array): boolean =>
@@ -189,10 +192,42 @@ export const omeTiffReader: ScientificReader = Object.freeze({
     const tiff = await openTiffDocument(context.primary.source, {
       ...(context.signal === undefined ? {} : { signal: context.signal }),
     })
-    const imageCount = await omeTiffImageCount(tiff)
+    const metadata = await readOmeTiffMetadata(tiff)
+    const imageCount = metadata.images.length
+    if (imageCount === 0) throw invalidInput('OME-TIFF contains no images')
+    const openCompanion = async (name: string) => {
+      const base = context.primary.name ?? ''
+      const relative =
+        base.slice(0, base.lastIndexOf('/') + 1) + normalizeScientificRelativeName(name)
+      const resource = await context.companions?.resolve(
+        { kind: 'relative-name', name: relative },
+        context.signal === undefined ? {} : { signal: context.signal },
+      )
+      if (!resource || resource.id === context.primary.id) {
+        throw unsupportedOperation(`Unresolved external OME-TIFF file ${name}`)
+      }
+      const file = await openTiffDocument(
+        resource.source,
+        context.signal === undefined ? {} : { signal: context.signal },
+      )
+      return { resource, file, uuid: (await readOmeTiffMetadata(file)).uuid }
+    }
+    const files = new Map<string, ReturnType<typeof openCompanion>>()
     const entries = await Promise.all(
       Array.from({ length: imageCount }, async (_, index) => {
-        const legacy = await openOmeTiff(tiff, index)
+        const resources = new Map([[context.primary.id, context.primary]])
+        const legacy = await openOmeTiffImage(tiff, metadata, index, async (name, uuid) => {
+          let pending = files.get(name)
+          if (!pending) {
+            if (files.size >= 256) throw limitExceeded('Too many OME-TIFF companion files')
+            pending = openCompanion(name)
+            files.set(name, pending)
+          }
+          const companion = await pending
+          if (companion.uuid !== uuid) throw invalidInput('OME-TIFF companion UUID mismatch')
+          resources.set(companion.resource.id, companion.resource)
+          return companion.file
+        })
         const levels = legacy.resolutionLevels.map(({ level, width, height }) =>
           Object.freeze({
             level,
@@ -209,7 +244,7 @@ export const omeTiffReader: ScientificReader = Object.freeze({
         const identity = await createScientificDatasetIdentity({
           reader: omeTiffReaderDescriptor,
           datasetId: id,
-          resources: [context.primary],
+          resources: [...resources.values()],
         })
         const dataset = identifyScientificDataset(
           toScientificDataset(legacy, {

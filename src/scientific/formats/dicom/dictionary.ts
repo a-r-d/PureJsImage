@@ -82,7 +82,7 @@ const exactEntry = (tag: number): DicomDictionaryEntry | undefined => {
     tagText === undefined ||
     vrText === undefined ||
     keyword === undefined ||
-    retiredText === undefined
+    (retiredText !== undefined && retiredText !== '1')
   ) {
     throw invalidInput('Generated DICOM dictionary exact table is malformed')
   }
@@ -110,7 +110,7 @@ const loadPacked = (): void => {
       tagText === undefined ||
       vrText === undefined ||
       keyword === undefined ||
-      retiredText === undefined
+      (retiredText !== undefined && retiredText !== '1')
     ) {
       throw invalidInput('Generated DICOM dictionary pattern table is malformed')
     }

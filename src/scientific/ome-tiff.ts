@@ -302,7 +302,9 @@ class OmeTiffRasterDataset implements OmeTiffDataset {
     this.dimensionOrder = options.dimensionOrder
     this.channels = Object.freeze([...options.channels])
     const directories = [...new Set(options.planes.values())]
-    const maximumLevels = Math.min(...directories.map((directory) => directory.subIfds.length + 1))
+    let maximumLevels = Infinity
+    for (const directory of directories)
+      maximumLevels = Math.min(maximumLevels, directory.subIfds.length + 1)
     const resolutionLevels: OmeTiffResolutionLevel[] = []
     for (let level = 0; level < maximumLevels; level += 1) {
       const selected = directories.map((directory) =>
@@ -379,7 +381,10 @@ class OmeTiffRasterDataset implements OmeTiffDataset {
         ...(options.signal === undefined ? {} : { signal: options.signal }),
       })
       const sourceChannels = decoder.format.channels
-      const selections = sourceChannels === 1 ? [0] : channels
+      if (sourceChannels !== directory.samplesPerPixel) {
+        throw unsupportedOperation('OME TIFF decoder changed the number of channel samples')
+      }
+      const selections = channels.map((channel) => channel % sourceChannels)
       for await (const block of decoder.decode(decodeRequest)) {
         yield selectedBlock(block, selections, this.sampleType)
       }
@@ -411,13 +416,18 @@ const omeDescription = async (document: TiffDocument): Promise<string | undefine
   return value?.kind === 'ascii' ? value.value : undefined
 }
 
-/** Return the number of OME Image elements without constructing any raster decoders. */
-export const omeTiffImageCount = async (document: TiffDocument): Promise<number> => {
+interface OmeMetadata {
+  readonly uuid: string | undefined
+  readonly images: readonly XmlElement[]
+}
+
+/** Parse the description once, even when the document contains many images. */
+export const readOmeTiffMetadata = async (document: TiffDocument): Promise<OmeMetadata> => {
   const description = await omeDescription(document)
   if (!description) throw invalidInput('TIFF ImageDescription does not contain OME XML')
   const root = parseXmlDocument(description, { maxCharacters: 4_194_304, maxElements: 100_000 })
   if (xmlLocalName(root.name) !== 'OME') throw invalidInput('OME XML root element is missing')
-  return xmlChildren(root, 'Image').length
+  return { uuid: root.attributes.UUID, images: xmlChildren(root, 'Image') }
 }
 
 export const isOmeTiff = async (document: TiffDocument): Promise<boolean> => {
@@ -428,13 +438,16 @@ export const isOmeTiff = async (document: TiffDocument): Promise<boolean> => {
 export const openOmeTiff = async (
   document: TiffDocument,
   imageIndex = 0,
+): Promise<OmeTiffDataset> =>
+  openOmeTiffImage(document, await readOmeTiffMetadata(document), imageIndex)
+
+export const openOmeTiffImage = async (
+  document: TiffDocument,
+  metadata: OmeMetadata,
+  imageIndex: number,
+  resolveFile?: (name: string, uuid: string) => Promise<TiffDocument>,
 ): Promise<OmeTiffDataset> => {
-  const description = await omeDescription(document)
-  if (!description) throw invalidInput('TIFF ImageDescription does not contain OME XML')
-  const root = parseXmlDocument(description, { maxCharacters: 4_194_304, maxElements: 100_000 })
-  if (xmlLocalName(root.name) !== 'OME') throw invalidInput('OME XML root element is missing')
-  const images = xmlChildren(root, 'Image')
-  const image = images[imageIndex]
+  const image = metadata.images[imageIndex]
   if (!image) throw invalidInput(`OME Image index ${imageIndex} is unavailable`)
   const pixels = xmlChild(image, 'Pixels')
   if (!pixels) throw invalidInput('OME Image is missing Pixels')
@@ -448,6 +461,10 @@ export const openOmeTiff = async (
     throw unsupportedOperation(`OME DimensionOrder ${dimensionOrder} is unsupported`)
   }
   const sampleType = omeSampleType(requiredAttribute(pixels, 'Type'))
+  const totalPlanes = sizeZ * sizeC * sizeT
+  if (!Number.isSafeInteger(totalPlanes) || totalPlanes > 1_048_576) {
+    throw limitExceeded('OME plane count is too large')
+  }
   const channelElements = xmlChildren(pixels, 'Channel')
   const channels: RasterChannelInfo[] = channelElements.map((channel) => {
     const samplesPerPixel = nonNegativeIntegerAttribute(channel, 'SamplesPerPixel', 1)
@@ -476,61 +493,68 @@ export const openOmeTiff = async (
     throw invalidInput('OME Channel SamplesPerPixel totals do not match SizeC')
   }
 
-  const sizes = { Z: sizeZ, C: sizeC, T: sizeT } as const
-  const totalPlanes = sizeZ * sizeC * sizeT
-  if (!Number.isSafeInteger(totalPlanes)) throw limitExceeded('OME plane count is too large')
+  const samples = channels[0]?.samplesPerPixel ?? 1
+  if (channels.some((channel) => channel.samplesPerPixel !== samples)) {
+    throw unsupportedOperation('OME mixed channel sample counts are unsupported')
+  }
+  // A TIFF directory advances one logical channel, including all its RGB samples.
+  const sizes = { Z: sizeZ, C: channels.length, T: sizeT }
   const planes = new Map<string, TiffDirectory>()
+  const fileNames = new Map<string, string>()
   const tiffData = xmlChildren(pixels, 'TiffData')
-  if (tiffData.length === 0) {
-    if (
-      document.topLevelDirectories.length === 1 &&
-      document.topLevelDirectories[0]?.samplesPerPixel === sizeC
-    ) {
-      const directory = document.topLevelDirectories[0]
-      if (!directory) throw invalidInput('OME TIFF directory is missing')
-      for (let channel = 0; channel < sizeC; channel += 1) {
-        planes.set(coordinateKey(0, channel, 0), directory)
-      }
-    } else {
-      for (let plane = 0; plane < totalPlanes; plane += 1) {
-        const directory = document.topLevelDirectories[plane]
-        if (!directory) throw invalidInput('OME implicit IFD mapping exceeds TIFF directories')
-        const coordinate = coordinateFromIndex(plane, dimensionOrder, sizes)
-        planes.set(coordinateKey(coordinate.z, coordinate.c, coordinate.t), directory)
+  const mappings = tiffData.length === 0 ? [undefined] : tiffData
+  for (const mapping of mappings) {
+    let file = document
+    if (mapping !== undefined) {
+      const references = xmlChildren(mapping, 'UUID')
+      if (references.length > 1) throw invalidInput('OME TiffData has multiple UUIDs')
+      const reference = references[0]
+      if (reference !== undefined) {
+        const uuid = reference.text.trim()
+        if (!uuid) throw invalidInput('OME TiffData UUID is empty')
+        const name = reference.attributes.FileName
+        if (name) {
+          const previous = fileNames.get(uuid)
+          if (previous && previous !== name)
+            throw invalidInput('Conflicting filenames for one OME UUID')
+          fileNames.set(uuid, name)
+        }
+        if (uuid !== metadata.uuid) {
+          if (!resolveFile || !name) throw unsupportedOperation('Unresolved external OME-TIFF UUID')
+          file = await resolveFile(name, uuid)
+        }
       }
     }
-  } else {
-    for (const mapping of tiffData) {
-      const ifdIndex = nonNegativeIntegerAttribute(mapping, 'IFD', 0)
-      const firstZ = nonNegativeIntegerAttribute(mapping, 'FirstZ', 0)
-      const firstC = nonNegativeIntegerAttribute(mapping, 'FirstC', 0)
-      const firstT = nonNegativeIntegerAttribute(mapping, 'FirstT', 0)
-      const planeCount = nonNegativeIntegerAttribute(mapping, 'PlaneCount', 1)
-      if (planeCount < 1) throw invalidInput('OME TiffData PlaneCount must be positive')
-      if (firstZ >= sizeZ || firstC >= sizeC || firstT >= sizeT) {
-        throw invalidInput('OME TiffData first coordinate is outside Pixels dimensions')
+    const field = (name: string, fallback = 0) =>
+      mapping ? nonNegativeIntegerAttribute(mapping, name, fallback) : fallback
+    const ifdIndex = field('IFD')
+    const firstZ = field('FirstZ')
+    const firstC = field('FirstC')
+    const firstT = field('FirstT')
+    if (firstZ >= sizeZ || firstC >= sizes.C || firstT >= sizeT) {
+      throw invalidInput('OME TiffData first coordinate is outside Pixels dimensions')
+    }
+    const start = indexFromCoordinate(firstZ, firstC, firstT, dimensionOrder, sizes)
+    const directories = file.topLevelDirectories
+    // With no explicit IFD, PlaneCount defaults to all IFDs. Ignore extraneous
+    // trailing IFDs outside the image as required for implicit mappings.
+    const count = field(
+      'PlaneCount',
+      mapping?.attributes.IFD === undefined
+        ? Math.min(directories.length, totalPlanes / samples - start)
+        : 1,
+    )
+    if (count < 1 || count > directories.length - ifdIndex) {
+      throw invalidInput('OME TiffData IFD mapping exceeds TIFF directories')
+    }
+    for (let plane = 0; plane < count; plane += 1) {
+      const coordinate = coordinateFromIndex(start + plane, dimensionOrder, sizes)
+      const directory = directories[ifdIndex + plane]
+      if (!directory || directory.samplesPerPixel !== samples) {
+        throw invalidInput('OME Channel sample count disagrees with TIFF SamplesPerPixel')
       }
-      const start = indexFromCoordinate(firstZ, firstC, firstT, dimensionOrder, sizes)
-      const firstDirectory = document.topLevelDirectories[ifdIndex]
-      if (
-        planeCount === 1 &&
-        sizeZ === 1 &&
-        sizeT === 1 &&
-        firstC === 0 &&
-        firstDirectory?.samplesPerPixel === sizeC
-      ) {
-        for (let channel = 0; channel < sizeC; channel += 1) {
-          const key = coordinateKey(0, channel, 0)
-          if (planes.has(key)) throw invalidInput('OME TiffData maps a plane more than once')
-          planes.set(key, firstDirectory)
-        }
-        continue
-      }
-      for (let plane = 0; plane < planeCount; plane += 1) {
-        const coordinate = coordinateFromIndex(start + plane, dimensionOrder, sizes)
-        const directory = document.topLevelDirectories[ifdIndex + plane]
-        if (!directory) throw invalidInput('OME TiffData IFD mapping exceeds TIFF directories')
-        const key = coordinateKey(coordinate.z, coordinate.c, coordinate.t)
+      for (let component = 0; component < samples; component += 1) {
+        const key = coordinateKey(coordinate.z, coordinate.c * samples + component, coordinate.t)
         if (planes.has(key)) throw invalidInput('OME TiffData maps a plane more than once')
         planes.set(key, directory)
       }

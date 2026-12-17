@@ -7,7 +7,7 @@ import {
   formatDicomTag,
   parseDicomTagText,
 } from '../src/scientific/formats/dicom/constants.ts'
-import { dicomDictionaryExactPacked } from '../src/scientific/formats/dicom/dictionary.generated.ts'
+import registry from '../scripts/dicom/ps3.6-2026c-registry.json' with { type: 'json' }
 import {
   getDicomDictionarySource,
   lookupDicomDictionary,
@@ -16,13 +16,19 @@ import {
 
 describe('DICOM PS3.6 dictionary', () => {
   it('returns every exact entry unchanged on first and repeated lookup', () => {
-    for (const line of dicomDictionaryExactPacked.split('\n')) {
-      const tag = parseDicomTagText(line.slice(0, 9))
+    for (const expected of registry.entries) {
+      if (expected.tag.includes('X')) continue
+      const tag = parseDicomTagText(expected.tag)
       const entry = lookupDicomDictionary(tag).entry
       if (!entry || entry.pattern) throw new Error(`Missing exact entry for ${formatDicomTag(tag)}`)
       const vr = typeof entry.vr === 'string' ? entry.vr : entry.vr.join('/')
       const tagText = formatDicomTag(entry.tag).slice(1, -1)
-      expect([tagText, vr, entry.keyword, Number(entry.retired)].join('\t')).toBe(line)
+      expect({
+        tag: tagText,
+        vr: vr.split('/'),
+        keyword: entry.keyword,
+        retired: entry.retired,
+      }).toEqual(expected)
       expect(lookupDicomDictionary(tag).entry).toBe(entry)
     }
   })

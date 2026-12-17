@@ -142,7 +142,7 @@ pinned external evidence, focused strict/compatible tests, and documentation.
 
 | Surface | Implemented boundary |
 | --- | --- |
-| Specification | OME-NGFF 0.5 image `multiscales` on Zarr v3, and OME-NGFF 0.4 on Zarr v2. |
+| Specification | OME-NGFF 0.4 on Zarr v2 and 0.5 on Zarr v3. Version 0.6 on Zarr v3 covers image multiscales with one intrinsic coordinate system. Each level must map its array path to that system by identity, scale or scale followed by translation. Scenes, additional coordinate systems, labels and plates in 0.6 are unsupported. |
 | Resource model | Directory-like group plus arrays and chunk objects, or a ZIP archive with root-level or one nested Zarr prefix. |
 | Chunks | Regular grids and `sharding_indexed` with index-at-end or index-at-start. A missing chunk is fill only when a defined fill exists; Zarr v2 `fill_value: null` leaves missing contents undefined. |
 | Codecs | `bytes`, `gzip`, `zlib`, `zstd`, `crc32c`, one `transpose`, `shuffle`, and Blosc 1 with byte shuffle or 8-element-aligned bitshuffle plus LZ4, LZ4HC, zlib, zstd, or memcpy. Index codecs are `bytes` and `crc32c` and must declare endian. |

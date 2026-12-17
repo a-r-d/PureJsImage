@@ -1,6 +1,7 @@
 import { browserRuntime } from '../../../src/browser-runtime.ts'
 import { pngCodec } from '../../../src/codecs/png.ts'
 import type { PixelBlock } from '../../../src/pixel.ts'
+import { rasterToPixels } from '../../../src/raster.ts'
 import {
   createScientificLibrary,
   measureScientificPlane,
@@ -310,9 +311,12 @@ const openDocument = async (
               | { readonly kind: 'relative-name'; readonly name: string }
               | { readonly kind: 'role'; readonly role: string; readonly relativeName?: string },
           ) {
-            if (request.kind === 'role')
-              return companions.find((resource) => resource.id === request.role)
-            return companions.find((resource) => resource.name === request.name)
+            if (request.kind === 'relative-name')
+              return companions.find((resource) => resource.name === request.name)
+            return (
+              companions.find((resource) => resource.id === request.role) ??
+              companions.find((resource) => resource.name === request.relativeName)
+            )
           },
         })
   const readers = await loadCandidateScientificBrowserReaders({
@@ -579,7 +583,40 @@ const render = async (sequence: number, settings: ScientificDemoRenderSettings):
   let selectionLabel: string | undefined
   let nativeRangeLabel: string | undefined
   const envi = formatMetadata(active, 'purejsimage:envi')
+  const { components, sampleType } = displayed.descriptor
   if (
+    genericDocument &&
+    components[0]?.kind === 'red' &&
+    components[1]?.kind === 'green' &&
+    components[2]?.kind === 'blue' &&
+    (sampleType === 'uint8' || sampleType === 'uint16')
+  ) {
+    // Pick a bounded preview before decoding a whole-slide JPEG.
+    const preview = displayed.descriptor.levels.find(({ axisLengths }) => {
+      const width = axisLengths.find(({ axisId }) => axisId === displayX.id)?.length
+      const height = axisLengths.find(({ axisId }) => axisId === displayY.id)?.length
+      return width !== undefined && height !== undefined && width * height <= 16_777_216
+    })
+    if (!preview) throw new Error('No RGB preview level fits within 16 megapixels')
+    displayWidth = preview.axisLengths.find(({ axisId }) => axisId === displayX.id)?.length ?? 0
+    displayHeight = preview.axisLengths.find(({ axisId }) => axisId === displayY.id)?.length ?? 0
+    const blocks = displayed.readPlane({
+      displayAxes,
+      fixedIndices: fixedIndices(displayed, displayAxes, genericIndices),
+      resolutionLevel: preview.level,
+    })
+    const range = { black: 0, white: sampleType === 'uint16' ? 65535 : 255 }
+    pixels = await rgbaPixels(
+      displayWidth,
+      displayHeight,
+      rasterToPixels(blocks, {
+        channels: [0, 1, 2],
+        ranges: [range, range, range],
+      }),
+    )
+    rangeLabel = `RGB 0–${range.white}`
+    selectionLabel = `RGB · level ${preview.level}`
+  } else if (
     openedDocument.reader.id === 'purejsimage/envi' &&
     metadataString(envi, 'fileType') === 'ENVI Classification'
   ) {

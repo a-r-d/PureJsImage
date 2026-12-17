@@ -863,6 +863,15 @@ describe('package contract', () => {
       'purejsimage/scientific/readers/dicom',
       'purejsimage/scientific/readers/nifti',
       'purejsimage/scientific/readers/npy',
+      'purejsimage/scientific/readers/hdf5',
+      'purejsimage/scientific/readers/npz',
+      'purejsimage/scientific/readers/ims',
+      'purejsimage/scientific/readers/lif',
+      'purejsimage/scientific/readers/nd2',
+      'purejsimage/scientific/readers/czi',
+      'purejsimage/scientific/readers/netcdf4',
+      'purejsimage/scientific/readers/nexus',
+      'purejsimage/scientific/readers/ndpi',
       'purejsimage/scientific/readers/blockfile',
       'purejsimage/scientific/readers/mib',
       'purejsimage/scientific/readers/ebsd-text',
@@ -919,6 +928,15 @@ describe('package contract', () => {
     expect(allScientificReaders).toHaveProperty('metaImageReader')
     expect(allScientificReaders).toHaveProperty('niftiReader')
     expect(allScientificReaders).toHaveProperty('npyReader')
+    expect(allScientificReaders).toHaveProperty('hdf5Reader')
+    expect(allScientificReaders).toHaveProperty('npzReader')
+    expect(allScientificReaders).toHaveProperty('imsReader')
+    expect(allScientificReaders).toHaveProperty('lifReader')
+    expect(allScientificReaders).toHaveProperty('nd2Reader')
+    expect(allScientificReaders).toHaveProperty('cziReader')
+    expect(allScientificReaders).toHaveProperty('netcdf4Reader')
+    expect(allScientificReaders).toHaveProperty('nexusReader')
+    expect(allScientificReaders).toHaveProperty('ndpiReader')
     expect(allScientificReaders).toHaveProperty('omeZarrReader')
     expect(allScientificReaders).toHaveProperty('createOmeZarrReader')
     expect(allScientificReaders).toHaveProperty('blockfileReader')
@@ -1130,6 +1148,15 @@ describe('package contract', () => {
       './scientific/readers/meta-image',
       './scientific/readers/nifti',
       './scientific/readers/npy',
+      './scientific/readers/hdf5',
+      './scientific/readers/npz',
+      './scientific/readers/ims',
+      './scientific/readers/lif',
+      './scientific/readers/nd2',
+      './scientific/readers/czi',
+      './scientific/readers/netcdf4',
+      './scientific/readers/nexus',
+      './scientific/readers/ndpi',
       './scientific/readers/blockfile',
       './scientific/readers/mib',
       './scientific/readers/ebsd-text',

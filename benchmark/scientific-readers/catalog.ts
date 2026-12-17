@@ -61,7 +61,44 @@ const skyResources: ResourceDefinition[] = [
   relativePath: `tests/fixtures/astro-zarr/sky.zarr/${name}`,
 }))
 
+const containerFixture = (
+  reader: string,
+  file: string,
+  supportBoundary: string,
+  firstPixels: string,
+  name = file,
+): FixtureDefinition => ({
+  id: `container-${reader}`,
+  realResources: [
+    { id: 'primary', name, relativePath: `tests/fixtures/scientific-containers/${file}` },
+  ],
+  realRepresentative: false,
+  provenance: 'Synthetic file described in tests/fixtures/scientific-containers/README.md.',
+  supportBoundary,
+  expectedOracle: `The first two pixels of the first plane are ${firstPixels}.`,
+})
+
 const definitions: readonly FixtureDefinition[] = [
+  containerFixture(
+    'hdf5',
+    'signal.nxs',
+    'Chunked uint16 counts in a generic HDF5 file.',
+    '0 and 1',
+    'arrays.h5',
+  ),
+  containerFixture('npz', 'numeric.npz', 'Stored numeric NPY members.', '0 and 1'),
+  containerFixture('ims', 'pyramid.ims', 'Imaris pyramid with padded rows.', '0 and 1'),
+  containerFixture('lif', 'stack.lif', 'LIF v2 byte-aligned channel stack.', '1 and 2'),
+  containerFixture('nd2', 'frames.nd2', 'Uncompressed ND2 v3 frames.', '1 and 2'),
+  containerFixture(
+    'czi',
+    'stack.czi',
+    'Uncompressed CZI with reversed directory order.',
+    '1 and 2',
+  ),
+  containerFixture('netcdf4', 'climate.nc', 'Raw NetCDF-4 temperature variable.', '0 and 1'),
+  containerFixture('nexus', 'signal.nxs', 'Named NXdata counts signal.', '0 and 1'),
+  containerFixture('ndpi', 'slide.ndpi', 'Single-strip JPEG slide.', 'both RGB (128, 128, 128)'),
   {
     id: 'gsf-surface',
     realResources: [

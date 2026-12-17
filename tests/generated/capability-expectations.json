@@ -751,7 +751,7 @@
       "resourceModel": "companion-pair",
       "datasetKinds": ["image", "volume", "spectrum-image"],
       "directRangeReads": true,
-      "evidence": ["tests/envi.test.ts"],
+      "evidence": ["tests/envi.test.ts", "tests/scientific-interchange-formats.test.ts"],
       "fixtures": ["tests/envi.test.ts"]
     },
     {
@@ -893,7 +893,7 @@
       "resourceModel": "single",
       "datasetKinds": ["image"],
       "directRangeReads": false,
-      "evidence": ["tests/scientific-image-codec-reader.test.ts"],
+      "evidence": ["tests/scientific-image-codec-reader.test.ts", "browser-tests/scientific.pw.ts"],
       "fixtures": ["tests/scientific-image-codec-reader.test.ts"]
     },
     {
@@ -987,7 +987,7 @@
       "packageExport": "purejsimage/scientific/readers/ome-tiff",
       "extensions": ["tif", "tiff"],
       "mediaTypes": ["image/tiff", "image/x-tiff"],
-      "resourceModel": "single",
+      "resourceModel": "companion-set",
       "datasetKinds": ["image", "volume"],
       "directRangeReads": true,
       "evidence": [
@@ -1221,6 +1221,126 @@
         "tests/jpeg-lossless.test.ts"
       ],
       "fixtures": ["tests/fixtures/dicom/corpus.json", "tests/scientific-dicom-reader.test.ts"]
+    },
+    {
+      "id": "purejsimage/hdf5",
+      "version": "1.0.0",
+      "format": "HDF5",
+      "packageExport": "purejsimage/scientific/readers/hdf5",
+      "extensions": ["h5", "hdf5", "hdf", "he5"],
+      "mediaTypes": ["application/x-hdf5", "application/x-hdf"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume", "spectrum"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/signal.nxs"]
+    },
+    {
+      "id": "purejsimage/npz",
+      "version": "1.0.0",
+      "format": "NumPy NPZ",
+      "packageExport": "purejsimage/scientific/readers/npz",
+      "extensions": ["npz"],
+      "mediaTypes": ["application/x-npz"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume", "spectrum"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/numeric.npz",
+        "tests/fixtures/scientific-containers/compressed.npz"
+      ]
+    },
+    {
+      "id": "purejsimage/ims",
+      "version": "1.0.0",
+      "format": "Imaris IMS",
+      "packageExport": "purejsimage/scientific/readers/ims",
+      "extensions": ["ims"],
+      "mediaTypes": ["application/x-imaris"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume", "pyramid"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/pyramid.ims"]
+    },
+    {
+      "id": "purejsimage/lif",
+      "version": "1.0.0",
+      "format": "Leica LIF",
+      "packageExport": "purejsimage/scientific/readers/lif",
+      "extensions": ["lif"],
+      "mediaTypes": ["application/x-leica-lif"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/stack.lif"]
+    },
+    {
+      "id": "purejsimage/nd2",
+      "version": "1.0.0",
+      "format": "Nikon ND2",
+      "packageExport": "purejsimage/scientific/readers/nd2",
+      "extensions": ["nd2"],
+      "mediaTypes": ["application/x-nd2"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/frames.nd2"]
+    },
+    {
+      "id": "purejsimage/czi",
+      "version": "1.0.0",
+      "format": "Zeiss CZI",
+      "packageExport": "purejsimage/scientific/readers/czi",
+      "extensions": ["czi"],
+      "mediaTypes": ["application/x-czi"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/stack.czi"]
+    },
+    {
+      "id": "purejsimage/netcdf4",
+      "version": "1.0.0",
+      "format": "NetCDF-4",
+      "packageExport": "purejsimage/scientific/readers/netcdf4",
+      "extensions": ["nc", "nc4", "netcdf"],
+      "mediaTypes": ["application/x-netcdf"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume", "spectrum"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/climate.nc"]
+    },
+    {
+      "id": "purejsimage/nexus",
+      "version": "1.0.0",
+      "format": "NeXus NXdata",
+      "packageExport": "purejsimage/scientific/readers/nexus",
+      "extensions": ["nxs", "nx5", "nexus"],
+      "mediaTypes": ["application/x-nexus"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "volume", "spectrum"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/signal.nxs"]
+    },
+    {
+      "id": "purejsimage/ndpi",
+      "version": "1.0.0",
+      "format": "Hamamatsu NDPI",
+      "packageExport": "purejsimage/scientific/readers/ndpi",
+      "extensions": ["ndpi"],
+      "mediaTypes": ["image/x-ndpi"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "pyramid"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/slide.ndpi"]
     },
     {
       "id": "purejsimage/npy",

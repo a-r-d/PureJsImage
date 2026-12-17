@@ -890,6 +890,11 @@ const readerFamilyIds: Readonly<Record<string, readonly string[]>> = {
     'purejsimage/ome-tiff',
     'purejsimage/ome-zarr',
     'purejsimage/aperio-svs',
+    'purejsimage/ims',
+    'purejsimage/lif',
+    'purejsimage/nd2',
+    'purejsimage/czi',
+    'purejsimage/ndpi',
   ],
   'electron-microscopy': [
     'purejsimage/digital-micrograph',
@@ -922,7 +927,13 @@ const readerFamilyIds: Readonly<Record<string, readonly string[]>> = {
     'purejsimage/emsa',
     'purejsimage/ebsd-text',
   ],
-  'raw-numeric-interchange': ['purejsimage/npy'],
+  'raw-numeric-interchange': [
+    'purejsimage/npy',
+    'purejsimage/hdf5',
+    'purejsimage/npz',
+    'purejsimage/netcdf4',
+    'purejsimage/nexus',
+  ],
 }
 const readerFamilyLabels: Readonly<Record<string, string>> = {
   'common-raster-whole-slide': 'Common raster and whole-slide',

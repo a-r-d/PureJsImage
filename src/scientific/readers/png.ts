@@ -12,7 +12,7 @@ export const pngReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
     resources: 'single',
     datasets: 'single',
     axes: 'xy',
-    sampleType: 'uint8',
+    sampleType: 'uint8-or-uint16',
     fallback: 'image-codec',
   }),
 })

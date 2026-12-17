@@ -236,3 +236,88 @@ test('opens a local file through the generated generic reader catalog', async ({
   await expect(page.locator('#scientific-generic-fixed-axes')).toContainText('Scan Y index')
   expect(mutatingRequests).toEqual([])
 })
+
+for (const [name, file, reader] of [
+  ['depth.png', 'depth.png', 'png'],
+  ['imagej.tif', 'imagej.tif', 'tiff'],
+  ['image06.ozx', 'image06.ozx', 'ome-zarr'],
+  ['array.h5', 'signal.nxs', 'hdf5'],
+  ['signal.nxs', 'signal.nxs', 'nexus'],
+  ['climate.nc', 'climate.nc', 'netcdf4'],
+  ['pyramid.ims', 'pyramid.ims', 'ims'],
+  ['compressed.npz', 'compressed.npz', 'npz'],
+  ['stack.lif', 'stack.lif', 'lif'],
+  ['frames.nd2', 'frames.nd2', 'nd2'],
+  ['stack.czi', 'stack.czi', 'czi'],
+  ['slide.ndpi', 'slide.ndpi', 'ndpi'],
+] as const) {
+  test(`opens local scientific container ${name}`, async ({ page }) => {
+    await page.goto('/scientific/')
+    await page.getByRole('tab', { name: 'All package readers' }).click()
+    await page.locator('#scientific-generic-files').setInputFiles({
+      name,
+      mimeType: 'application/octet-stream',
+      buffer: await readFile(`tests/fixtures/scientific-containers/${file}`),
+    })
+    await expect(page.locator('#scientific-generic-primary')).toBeEnabled()
+    await page.locator('#scientific-open-generic').click()
+    await expect(page.locator('#scientific-status')).toHaveText(
+      'Rendered locally from native numeric samples.',
+    )
+    await expect(page.locator('#scientific-metric-physical')).toContainText(`purejsimage/${reader}`)
+  })
+}
+
+test('opens local scientific container planes in the referenced OME-TIFF file', async ({
+  page,
+}) => {
+  await page.goto('/scientific/')
+  await page.getByRole('tab', { name: 'All package readers' }).click()
+  const files = page.locator('#scientific-generic-files')
+  const open = page.locator('#scientific-open-generic')
+  const folder = 'tests/fixtures/scientific-containers'
+  await files.setInputFiles(`${folder}/a.ome.tif`)
+  await open.click()
+  await expect(page.locator('#scientific-status')).toHaveAttribute('data-error', 'true')
+  await files.setInputFiles([`${folder}/a.ome.tif`, `${folder}/b.ome.tif`])
+  await open.click()
+  await expect(page.locator('#scientific-metric-physical')).toContainText('purejsimage/ome-tiff')
+  await page.locator('#scientific-range-mode').selectOption('dataset')
+  const range = page.locator('#scientific-metric-range')
+  await expect(range).toHaveText('1.00000–4.00000')
+  await page.locator('#scientific-generic-fixed-axes input[max="1"]').fill('1')
+  await expect(range).toHaveText('101.000–104.000')
+})
+
+test('detects local scientific containers by ENVI companion name and NPY signature', async ({
+  page,
+}) => {
+  await page.goto('/scientific/')
+  await page.getByRole('tab', { name: 'All package readers' }).click()
+  const files = page.locator('#scientific-generic-files')
+  const open = page.locator('#scientific-open-generic')
+  const mimeType = 'application/octet-stream'
+  const header =
+    'ENVI\nsamples = 2\nlines = 1\nbands = 1\nfile type = ENVI Standard\ndata type = 1\ninterleave = bsq\nbyte order = 0\n'
+  await files.setInputFiles([
+    { name: 'pair.hdr', mimeType, buffer: Buffer.from(header) },
+    { name: 'pair.raw', mimeType, buffer: Buffer.from([1, 101]) },
+  ])
+  await open.click()
+  const reader = page.locator('#scientific-metric-physical')
+  await expect(reader).toContainText('purejsimage/envi')
+  await expect(page.locator('#scientific-status')).toHaveText(
+    'Rendered locally from native numeric samples.',
+  )
+  const array = Buffer.alloc(128 + 256 * 256 * 2)
+  array.set([0x93, 0x4e, 0x55, 0x4d, 0x50, 0x59, 1, 0, 118, 0])
+  const dictionary = "{'descr': '<u2', 'fortran_order': False, 'shape': (256, 256), }"
+  array.write(`${dictionary.padEnd(117)}\n`, 10)
+  array.writeUInt16LE(42, 128)
+  await files.setInputFiles({ name: 'matrix.bin', mimeType, buffer: array })
+  await open.click()
+  await expect(reader).toContainText('purejsimage/npy')
+  await expect(page.locator('#scientific-status')).toHaveText(
+    'Rendered locally from native numeric samples.',
+  )
+})

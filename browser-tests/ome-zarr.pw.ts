@@ -260,7 +260,9 @@ test('opens the same-origin Feature Tour and exposes multidimensional authored m
   )
   await expect(page.locator('#ome-zarr-support-title')).toBeVisible()
   await expect(page.locator('.ome-zarr-support-grid')).toContainText('OME-NGFF 0.4 and 0.5')
-  await expect(page.locator('.ome-zarr-support-grid')).toContainText('OME-Zarr 0.6rc0')
+  await expect(page.locator('.ome-zarr-support-grid')).toContainText(
+    '0.6 images with one intrinsic coordinate system',
+  )
   await expect(page.locator('.ome-zarr-trust-line')).toHaveText(
     'Read-only technical demonstration. Not validated for diagnostic use.',
   )

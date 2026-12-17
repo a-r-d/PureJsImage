@@ -4620,3 +4620,80 @@ describe('OME-Zarr 0.5 community conformance', () => {
     expect(await planeValues(await document.openDataset('bar'))).toEqual([5, 6, 7, 8])
   })
 })
+
+describe('OME-Zarr 0.6 intrinsic coordinates', () => {
+  const store = (
+    name = 'physical',
+    type = 'sequence',
+    input: Readonly<Record<string, string>> = { path: '1' },
+  ) =>
+    trackingContext({
+      ...regularStore(),
+      'zarr.json': text({
+        zarr_format: 3,
+        node_type: 'group',
+        attributes: {
+          ome: {
+            version: '0.6',
+            multiscales: [
+              {
+                coordinateSystems: [
+                  {
+                    name: 'physical',
+                    axes: [
+                      { name: 'y', type: 'space', unit: 'micrometer' },
+                      { name: 'x', type: 'space', unit: 'micrometer' },
+                    ],
+                  },
+                ],
+                datasets: [
+                  {
+                    path: '0',
+                    coordinateTransformations: [
+                      { type: 'identity', input: { path: '0' }, output: { name } },
+                    ],
+                  },
+                  {
+                    path: '1',
+                    coordinateTransformations: [
+                      {
+                        type,
+                        input,
+                        output: { name },
+                        transformations: [
+                          { type: 'scale', scale: [2, 2] },
+                          { type: 'translation', translation: [0.5, 0.5] },
+                        ],
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      }),
+    }).context
+  it('maps identity and scale-translation sequences to the same physical space', async () => {
+    expect((await omeZarrReader.probe(store())).confidence).toBeGreaterThan(0.9)
+    const doc = await omeZarrReader.open(store())
+    expect(doc.metadata.omeNgffVersion).toBe('0.6')
+    const image = await doc.openDataset('image')
+    expect(
+      await planeValues(image, { resolutionLevel: 1, x: 1, y: 1, width: 2, height: 1 }),
+    ).toEqual([11, 12])
+    expect(image.descriptor.levels[1]?.axisLengths[0]).toMatchObject({ length: 4 })
+    expect(
+      image.descriptor.levels[1]?.axisCoordinates?.find((axis) => axis.axisId === 'x'),
+    ).toMatchObject({ coordinates: { type: 'linear', origin: 0.5, step: 2 } })
+  })
+  it('rejects unresolved spaces and unsupported mappings', async () => {
+    await expect(omeZarrReader.open(store('wrong'))).rejects.toThrow(/intrinsic/)
+    await expect(
+      omeZarrReader.open(store('physical', 'sequence', { path: '1', name: 'wrong' })),
+    ).rejects.toThrow(/intrinsic/)
+    await expect(omeZarrReader.open(store('physical', 'affine'))).rejects.toMatchObject({
+      code: 'UNSUPPORTED_OPERATION',
+    })
+  })
+})

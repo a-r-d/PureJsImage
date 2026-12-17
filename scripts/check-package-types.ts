@@ -236,6 +236,15 @@ try {
     'dist/scientific/readers/dicom.js',
     'dist/scientific/readers/nifti.js',
     'dist/scientific/readers/npy.js',
+    'dist/scientific/readers/hdf5.js',
+    'dist/scientific/readers/npz.js',
+    'dist/scientific/readers/ims.js',
+    'dist/scientific/readers/lif.js',
+    'dist/scientific/readers/nd2.js',
+    'dist/scientific/readers/czi.js',
+    'dist/scientific/readers/netcdf4.js',
+    'dist/scientific/readers/nexus.js',
+    'dist/scientific/readers/ndpi.js',
     'dist/scientific/readers/nrrd.js',
     'dist/scientific/readers/ome-tiff.js',
     'dist/scientific/readers/ome-zarr.js',
@@ -450,6 +459,15 @@ export { createDicomReader, dicomReader } from 'purejsimage/scientific/readers/d
 export type { DicomFileMetaConformance, DicomReaderOptions } from 'purejsimage/scientific/readers/dicom'
 export { createNiftiReader, niftiReader } from 'purejsimage/scientific/readers/nifti'
 export { createNpyReader, npyReader } from 'purejsimage/scientific/readers/npy'
+export { openHdf5File, hdf5Reader } from 'purejsimage/scientific/readers/hdf5'
+export { npzReader } from 'purejsimage/scientific/readers/npz'
+export { imsReader } from 'purejsimage/scientific/readers/ims'
+export { lifReader } from 'purejsimage/scientific/readers/lif'
+export { nd2Reader } from 'purejsimage/scientific/readers/nd2'
+export { cziReader } from 'purejsimage/scientific/readers/czi'
+export { netcdf4Reader } from 'purejsimage/scientific/readers/netcdf4'
+export { nexusReader } from 'purejsimage/scientific/readers/nexus'
+export { ndpiReader } from 'purejsimage/scientific/readers/ndpi'
 export { blockfileReader, createBlockfileReader } from 'purejsimage/scientific/readers/blockfile'
 export { createMibReader, mibReader } from 'purejsimage/scientific/readers/mib'
 export { createEbsdTextReader, ebsdTextReader } from 'purejsimage/scientific/readers/ebsd-text'

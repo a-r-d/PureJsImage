@@ -43,6 +43,15 @@ import { nanonisSxmReaderDescriptor } from '../src/scientific/readers/nanonis-sx
 import { ncemEmdReaderDescriptor } from '../src/scientific/readers/ncem-emd.ts'
 import { niftiReaderDescriptor } from '../src/scientific/readers/nifti.ts'
 import { npyReaderDescriptor } from '../src/scientific/readers/npy.ts'
+import { hdf5ReaderDescriptor } from '../src/scientific/readers/hdf5.ts'
+import { npzReaderDescriptor } from '../src/scientific/readers/npz.ts'
+import { imsReaderDescriptor } from '../src/scientific/readers/ims.ts'
+import { lifReaderDescriptor } from '../src/scientific/readers/lif.ts'
+import { nd2ReaderDescriptor } from '../src/scientific/readers/nd2.ts'
+import { cziReaderDescriptor } from '../src/scientific/readers/czi.ts'
+import { netcdf4ReaderDescriptor } from '../src/scientific/readers/netcdf4.ts'
+import { nexusReaderDescriptor } from '../src/scientific/readers/nexus.ts'
+import { ndpiReaderDescriptor } from '../src/scientific/readers/ndpi.ts'
 import { nrrdReaderDescriptor } from '../src/scientific/readers/nrrd.ts'
 import { omeTiffReaderDescriptor } from '../src/scientific/readers/ome-tiff.ts'
 import { omeZarrReaderDescriptor } from '../src/scientific/readers/ome-zarr.ts'
@@ -111,6 +120,15 @@ const runtimeScientificReaders: readonly ScientificReaderDescriptor[] = [
   metaImageReaderDescriptor,
   niftiReaderDescriptor,
   npyReaderDescriptor,
+  hdf5ReaderDescriptor,
+  npzReaderDescriptor,
+  imsReaderDescriptor,
+  lifReaderDescriptor,
+  nd2ReaderDescriptor,
+  cziReaderDescriptor,
+  netcdf4ReaderDescriptor,
+  nexusReaderDescriptor,
+  ndpiReaderDescriptor,
   blockfileReaderDescriptor,
   mibReaderDescriptor,
   ebsdTextReaderDescriptor,

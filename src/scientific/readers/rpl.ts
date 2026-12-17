@@ -270,7 +270,7 @@ export const createRplReader = (options: Readonly<RplReaderOptions> = {}): Scien
     async probe(context: Readonly<ScientificOpenContext>) {
       const prefix = await context.primary.source.read(
         0,
-        Math.min(context.primary.source.size, limits.maxHeaderBytes),
+        Math.min(context.primary.source.size, limits.maxHeaderBytes, 4096),
         context.signal === undefined ? {} : { signal: context.signal },
       )
       if (!isRplHeader(prefix)) {
@@ -285,7 +285,7 @@ export const createRplReader = (options: Readonly<RplReaderOptions> = {}): Scien
           return Object.freeze({ confidence: 0, reason: 'RPL companion is absent' })
         const bytes = await header.source.read(
           0,
-          Math.min(header.source.size, limits.maxHeaderBytes),
+          Math.min(header.source.size, limits.maxHeaderBytes, 4096),
           context.signal === undefined ? {} : { signal: context.signal },
         )
         if (!isRplHeader(bytes))

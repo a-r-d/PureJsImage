@@ -344,6 +344,51 @@
       "import": "./dist/scientific/readers/npy.js",
       "default": "./dist/scientific/readers/npy.js"
     },
+    "./scientific/readers/hdf5": {
+      "types": "./dist/scientific/readers/hdf5.d.ts",
+      "import": "./dist/scientific/readers/hdf5.js",
+      "default": "./dist/scientific/readers/hdf5.js"
+    },
+    "./scientific/readers/npz": {
+      "types": "./dist/scientific/readers/npz.d.ts",
+      "import": "./dist/scientific/readers/npz.js",
+      "default": "./dist/scientific/readers/npz.js"
+    },
+    "./scientific/readers/ims": {
+      "types": "./dist/scientific/readers/ims.d.ts",
+      "import": "./dist/scientific/readers/ims.js",
+      "default": "./dist/scientific/readers/ims.js"
+    },
+    "./scientific/readers/lif": {
+      "types": "./dist/scientific/readers/lif.d.ts",
+      "import": "./dist/scientific/readers/lif.js",
+      "default": "./dist/scientific/readers/lif.js"
+    },
+    "./scientific/readers/nd2": {
+      "types": "./dist/scientific/readers/nd2.d.ts",
+      "import": "./dist/scientific/readers/nd2.js",
+      "default": "./dist/scientific/readers/nd2.js"
+    },
+    "./scientific/readers/czi": {
+      "types": "./dist/scientific/readers/czi.d.ts",
+      "import": "./dist/scientific/readers/czi.js",
+      "default": "./dist/scientific/readers/czi.js"
+    },
+    "./scientific/readers/netcdf4": {
+      "types": "./dist/scientific/readers/netcdf4.d.ts",
+      "import": "./dist/scientific/readers/netcdf4.js",
+      "default": "./dist/scientific/readers/netcdf4.js"
+    },
+    "./scientific/readers/nexus": {
+      "types": "./dist/scientific/readers/nexus.d.ts",
+      "import": "./dist/scientific/readers/nexus.js",
+      "default": "./dist/scientific/readers/nexus.js"
+    },
+    "./scientific/readers/ndpi": {
+      "types": "./dist/scientific/readers/ndpi.d.ts",
+      "import": "./dist/scientific/readers/ndpi.js",
+      "default": "./dist/scientific/readers/ndpi.js"
+    },
     "./scientific/readers/blockfile": {
       "types": "./dist/scientific/readers/blockfile.d.ts",
       "import": "./dist/scientific/readers/blockfile.js",

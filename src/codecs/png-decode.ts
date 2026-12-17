@@ -1263,5 +1263,7 @@ export const createPngDecoder = async (
   }
   // Without a selection, retain the default image even when it is a separate poster.
   const read = rasterReader(source, limits, options, decoding, inflate)
+  // Scientific measurements must retain the original 16-bit sample values.
+  if (decoding.native16 && description.bitDepth === 16) return read(description)
   return read(description, pngColorRenderer(description, options))
 }

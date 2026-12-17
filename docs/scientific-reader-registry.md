@@ -47,10 +47,53 @@ const science = createScientificLibrary({
 The base scientific entry also exports `createImageCodecScientificReader({ descriptor, codec,
 limits })` for applications that deliberately adapt another registered codec. The adapter exposes
 `gray8`, `rgb8`, and `rgba8` pixels as canonical uint8 raster blocks without copying their backing
-data. Selectable frames become separate `frame-N` datasets; selectable resolution levels remain
+data. The PNG reader also preserves 16-bit grayscale, RGB and RGBA data. It skips display
+color conversion for these samples and returns big-endian uint16 values.
+Selectable frames become separate `frame-N` datasets. Selectable resolution levels remain
 levels within each frame dataset. A codec's metadata-only frame count and decode-time scaling
 shortcuts do not create selectable scientific coordinates.
 Experimental HEIC is intentionally not exposed through this fallback set.
+
+## Numeric containers
+
+The read-only HDF5 import exposes two ways to read numeric arrays. Register `hdf5Reader`
+to open each array as a scientific dataset. Its ID is the absolute path. The axes follow
+storage order, so a Z/Y/X array uses `axis2` for X and `axis1` for Y.
+
+Use `openHdf5File` to inspect a group or read a rectangular selection in file byte order.
+This example reads two counts from a chunked array in the checkout.
+
+```ts
+import { createScientificPathContext } from 'purejsimage/scientific/node'
+import { openHdf5File } from 'purejsimage/scientific/readers/hdf5'
+
+const context = await createScientificPathContext('tests/fixtures/scientific-containers/signal.nxs')
+const file = await openHdf5File(context.primary.source)
+try {
+  console.log(await file.list('/entry/data'))
+  console.log(await file.attributes('/entry/data', ['signal']))
+  const path = '/entry/data/counts'
+  const counts = await file.get(path)
+  if (counts?.kind !== 'dataset') throw new Error('Missing counts')
+  console.log(counts.metadata.dataspace.dimensions) // [2, 3, 4]
+  for await (const block of file.readDataset(path, { start: [1, 2, 1], shape: [1, 1, 2] })) {
+    console.log(block.start, block.data) // 21 and 22 as little-endian uint16
+  }
+} finally {
+  file.close()
+}
+```
+
+In a browser, pass the source from `createScientificFileContext(file)` instead.
+Use the `ims`, `netcdf4` or `nexus` reader for Imaris pyramids, raw NetCDF-4 variables
+or named NXdata signals. The NetCDF-4 reader leaves scale factors, offsets and masks to
+the caller. The NeXus reader uses array indices for coordinates.
+
+The `npz` reader uses each member name without its `.npy` suffix as the dataset ID.
+Stored members support range reads. Deflated members require `DecompressionStream` and
+inflate in memory when the document opens. The default limits are 128 MiB per member
+and 256 MiB total. Set smaller limits with `createNpzReader({ zip: { maxMemberBytes,
+maxTotalDecodedBytes } })`.
 
 ## AFM and surface formats
 
@@ -90,7 +133,7 @@ experimental HEIC is not included in the all-readers entry.
 
 ## Ordinary TIFF native rasters
 
-Ordinary TIFF is available through a dedicated reader rather than the uint8 codec adapter:
+Use the TIFF reader for ordinary TIFF files.
 
 ```ts
 import { createScientificLibrary } from 'purejsimage/scientific'
@@ -104,10 +147,16 @@ The generic TIFF probe has lower confidence than OME-TIFF and Aperio SVS. The re
 native signed, floating-point, planar, and interleaved N-channel blocks from
 `TiffDirectory.createRasterDecoder()`. It groups only contiguous top-level pages with identical
 native format and pyramid geometry, labels those coordinates as `page`, and keeps incompatible
-series as separate datasets. It does not infer Z or time from page order. Direct SubIFDs are
+series as separate datasets. If ImageJ channel, slice and frame counts match the page series,
+the reader exposes channel, Z and time axes. Channel changes fastest. Direct SubIFDs are
 resolution levels. Standard optional tags and selected DigitalMicrograph, FEI, and Zeiss private
 tags are normalized under aggregate and per-tag byte limits; oversized or malformed optional tags
 do not prevent pixel opening.
+
+For multi-file OME-TIFF, supply the named siblings with the primary file. In a browser,
+use `createScientificFileContext(primary, { companions: files })`. The OME-TIFF reader checks
+each referenced file's UUID before mapping its directories. Missing or mismatched companions
+fail at open. Each RGB plane counts as one logical channel with three components.
 
 GeoTIFF georeferencing is part of the ordinary reader's scientific descriptor rather than a
 microscopy calibration profile. The base raster uses `descriptor.spatialReference`; each SubIFD
@@ -132,7 +181,7 @@ dataset.readPlane({ displayAxes: ['x', 'y'], fixedIndices: [], x: 100, y: 200, w
 
 ## OME-Zarr / NGFF
 
-OME-Zarr 0.5 is a separate cloud-native reader, not an HDF5 side effect:
+Import the OME-Zarr reader directly.
 
 ```ts
 import { createScientificLibrary } from 'purejsimage/scientific'
@@ -145,7 +194,10 @@ The primary resource is the store-root `zarr.json` for v3 or `.zgroup` / `.zattr
 metadata and chunks resolve by normalized relative name through the existing companion resolver.
 A ZIP archive with that root metadata, or a single nested `*.zarr/` prefix, is accepted as a
 single-file store (`.ozx`, `.zip`, and `.zarr` names are probe hints; `__MACOSX/` sidecars are
-ignored). Image `multiscales` from NGFF 0.4 and 0.5 become scientific resolution levels.
+ignored). Image `multiscales` from NGFF 0.4, 0.5 and 0.6 become scientific resolution levels.
+Version 0.6 supports a single intrinsic coordinate system with identity, scale or a sequence
+of scale followed by translation. Scenes, plates and labels in 0.6 are unsupported.
+For versions 0.4 and 0.5, the following mappings also apply.
 Sibling `labels/` groups, plate/well fields, and `bioformats2raw.layout` series become additional
 datasets. The reader fetches only intersecting chunks, including Blosc 1 LZ4/zlib/zstd payloads
 with byte shuffle or 8-element-aligned bitshuffle, and rejects BloscLZ, Snappy, malformed bitshuffle,

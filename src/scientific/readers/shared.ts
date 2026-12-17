@@ -102,3 +102,43 @@ export const singleDatasetDocument = async (
     },
   })
 }
+
+/** Attach each array to its container resource, even when its bytes come from a subrange. */
+export const arrayDocument = async (
+  context: Readonly<ScientificOpenContext>,
+  reader: ScientificReaderDescriptor,
+  datasets: readonly {
+    readonly id: string
+    readonly name: string
+    readonly dataset: ScientificDataset
+  }[],
+  metadata: ScientificMetadataObject = {},
+  close?: () => void,
+): Promise<ScientificDocument> => {
+  const byId = new Map<string, ScientificDataset>()
+  const summaries = []
+  for (const { id, name, dataset } of datasets) {
+    throwIfAborted(context.signal)
+    if (byId.has(id)) throw invalidInput(`Duplicate dataset ${id}`)
+    const identity = await createScientificDatasetIdentity({
+      reader,
+      datasetId: id,
+      resources: [context.primary],
+    })
+    byId.set(id, identifyScientificDataset(dataset, identity))
+    summaries.push(Object.freeze({ id, name, descriptor: dataset.descriptor, identity }))
+  }
+  return Object.freeze({
+    reader: Object.freeze({ id: reader.id, version: reader.version }),
+    format: reader.format,
+    metadata: normalizeScientificMetadataObject(metadata),
+    datasets: Object.freeze(summaries),
+    async openDataset(id: string, options?: Readonly<AbortOptions>) {
+      throwIfAborted(options?.signal ?? context.signal)
+      const dataset = byId.get(id)
+      if (!dataset) throw invalidInput(`Unknown ${reader.format} dataset ${id}`)
+      return dataset
+    },
+    ...(close ? { close } : {}),
+  })
+}
