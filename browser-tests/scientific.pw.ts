@@ -255,6 +255,7 @@ const containers = [
   ['imagej.tif', 'imagej.tif', 'tiff'],
   ['image06.ozx', 'image06.ozx', 'ome-zarr'],
   ['array.h5', 'signal.nxs', 'hdf5'],
+  ['odemis.h5', 'odemis.h5', 'delmic'],
   ['signal.nxs', 'signal.nxs', 'nexus'],
   ['climate.nc', 'climate.nc', 'netcdf4'],
   ['pyramid.ims', 'pyramid.ims', 'ims'],

@@ -1113,8 +1113,13 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "volume", "spectrum-image", "spectrum"],
       "directRangeReads": true,
-      "evidence": ["tests/ncem-emd-reader.test.ts", "tests/ncem-emd.test.ts"],
+      "evidence": [
+        "tests/ncem-emd-reader.test.ts",
+        "tests/ncem-emd.test.ts",
+        "tests/scientific-delmic.test.ts"
+      ],
       "fixtures": [
+        "tests/fixtures/scientific-containers/scalar-axis.emd",
         "benchmark/ncem-emd/corpus.json",
         "benchmark/ncem-emd/generated-fixture.ts",
         "tests/ncem-emd-reader.test.ts"
@@ -1442,6 +1447,19 @@
       "fixtures": ["tests/fixtures/scientific-containers/matrix.mat"]
     },
     {
+      "id": "purejsimage/delmic",
+      "version": "1.0.0",
+      "format": "Delmic Odemis HDF5",
+      "packageExport": "purejsimage/scientific/readers/delmic",
+      "extensions": ["h5", "hdf5"],
+      "mediaTypes": ["application/x-hdf5"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "spectrum", "spectrum-image"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-delmic.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/odemis.h5"]
+    },
+    {
       "id": "purejsimage/hspy",
       "version": "1.0.0",
       "format": "HyperSpy HSpy",
@@ -1451,8 +1469,15 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "volume", "spectrum"],
       "directRangeReads": true,
-      "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
-      "fixtures": ["tests/fixtures/scientific-containers/spectra.hspy"]
+      "evidence": [
+        "tests/scientific-containers.test.ts",
+        "tests/scientific-delmic.test.ts",
+        "browser-tests/scientific.pw.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/spectra.hspy",
+        "tests/fixtures/scientific-containers/legacy.hspy"
+      ]
     },
     {
       "id": "purejsimage/zspy",

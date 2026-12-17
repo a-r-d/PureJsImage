@@ -13,7 +13,7 @@ import type {
 import { ScientificReaderRegistry } from '../src/scientific/reader.ts'
 import { blockfileReader, createBlockfileReader } from '../src/scientific/readers/blockfile.ts'
 import { createEbsdTextReader, ebsdTextReader } from '../src/scientific/readers/ebsd-text.ts'
-import { emsaReader } from '../src/scientific/readers/emsa.ts'
+import { createEmsaReader, emsaReader } from '../src/scientific/readers/emsa.ts'
 import { metaImageReader } from '../src/scientific/readers/meta-image.ts'
 import { mibReader } from '../src/scientific/readers/mib.ts'
 import { niftiReader } from '../src/scientific/readers/nifti.ts'
@@ -353,6 +353,47 @@ describe('Milestone H interchange and detector readers', () => {
       { offset: dataOffset + 20, length: 6 },
       { offset: dataOffset + 36, length: 6 },
     ])
+  })
+
+  it('reads native-order HyperSpy RPL vectors while rejecting ambiguous multi-byte data', async () => {
+    const hdr =
+      'key\tvalue\nwidth\t1\nheight\t1\ndepth\t3\ndata-type\tfloat\ndata-length\t4\nbyte-order\tdont-care\nrecord-by\tvector\ndepth-name\tEnergy\n'
+    const raw = resource('raw', 'test.raw', new Uint8Array(new Float32Array([5, -2, 4]).buffer))
+    const source = (prefix: string) => context('test.rpl', text(prefix + hdr), { 'test.raw': raw })
+    const d = await openDataset(rplReader, source(';File created by HyperSpy version 1.1.2\n'))
+    expect(d.descriptor.axes.map((a) => a.id)).toEqual(['Energy'])
+    expect(await seriesValues(d)).toEqual([5, -2, 4])
+    await expect(rplReader.open(source(''))).rejects.toThrow('explicit byte order')
+  })
+
+  it('preserves one extra complete EMSA 1.0 point with a diagnostic and strict count option', async () => {
+    const spectrum = (values: string, mode = 'XY') =>
+      context(
+        'signal.msa',
+        text(`#FORMAT: EMSA/MAS Spectral Data File
+#VERSION: 1.0
+#NPOINTS: 1
+#NCOLUMNS: 1
+#DATATYPE: ${mode}
+#OFFSET: 0
+#XPERCHAN: 1
+#XLABEL:
+#TITLE:
+#SPECTRUM:
+${values}
+#ENDOFDATA:`),
+      )
+    for (const s of [spectrum('0,5\n1,6'), spectrum('5,6', 'Y')]) {
+      const d = await openDataset(emsaReader, s)
+      expect(await seriesValues(d)).toEqual([5, 6])
+      expect(d.descriptor.metadata?.pointCountMismatch).toEqual({ declared: 1, actual: 2 })
+      await expect(createEmsaReader({ strictPointCount: true }).open(s)).rejects.toThrow('NPOINTS')
+      await expect(createEmsaReader({ limits: { maxPoints: 1 } }).open(s)).rejects.toMatchObject({
+        code: 'LIMIT_EXCEEDED',
+      })
+    }
+    for (const s of ['1', '0,1,2', '0,1,2,3,4,5'])
+      await expect(emsaReader.open(spectrum(s))).rejects.toThrow('NPOINTS')
   })
 
   it('reads paired RPL/RAW vector records with sidecar calibration', async () => {

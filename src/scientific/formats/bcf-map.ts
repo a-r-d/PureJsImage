@@ -184,7 +184,15 @@ export const bcfMapDataset = (
     capabilities: {
       regionReads: true,
       resolutionLevels: false,
-      planeReads: { kind: 'ordered-axis-pairs', pairs: [['x', 'y']] },
+      // Decode a whole spectrum per pixel when iterating the cube. Repeated
+      // XY planes would traverse the same encoded event lists for every bin.
+      planeReads: {
+        kind: 'ordered-axis-pairs',
+        pairs: [
+          ['energy', 'x'],
+          ['x', 'y'],
+        ],
+      },
       seriesReads: { kind: 'axes', axes: ['energy'] },
     },
   })
@@ -193,6 +201,28 @@ export const bcfMapDataset = (
     descriptor,
     async *readPlane(request: Readonly<ScientificPlaneReadRequest>) {
       const selection = normalizeScientificPlaneReadRequest(descriptor, request)
+      if (selection.displayAxes[0] === 'energy') {
+        const y = selection.fixedIndices.find((a) => a.axisId === 'y')?.index ?? 0
+        const bins = new Uint32Array(selection.width)
+        for (let x = selection.y; x < selection.y + selection.height; x++) {
+          throwIfAborted(selection.signal)
+          bins.fill(0)
+          unpack(view, offsets[y * width + x] ?? 0, selection.x, bins)
+          const data = new Uint8Array(bins.byteLength)
+          const values = new DataView(data.buffer)
+          for (let i = 0; i < bins.length; i++) values.setUint32(i * 4, bins[i] ?? 0)
+          yield {
+            x: selection.x,
+            y: x,
+            width: selection.width,
+            height: 1,
+            stride: data.byteLength,
+            format,
+            data,
+          }
+        }
+        return
+      }
       const channel = selection.fixedIndices.find((a) => a.axisId === 'energy')?.index ?? 0
       const { x, y, width: columns, height: rows } = selection
       const bin = new Uint32Array(1)

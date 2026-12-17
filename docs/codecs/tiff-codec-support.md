@@ -86,7 +86,7 @@ This document is the capability contract for PureJsImage's first-party TIFF code
 - [x] WebP-in-TIFF (`Compression=50001`) through explicit `createTiffCodec({ embeddedCodecs: [webpCodec] })` composition
 - [x] SGILog (`Compression=34676`) and SGILog24 (`Compression=34677`) with bounded row RLE and exact segment sizing
 - [x] Zstandard (`Compression=50000`) through the reusable first-party bounded decompressor
-- [x] LERC and LERC plus Deflate (`Compression=34887`) with bounded first-party LERC2 decoding
+- [x] LERC and LERC plus Deflate (`Compression=34887`) with bounded first-party LERC2 decoding including single-component v4 typed ranges
 - [x] Generated compression audit distinguishing fully COG-tested, weakly COG-tested, recognized unsupported, and not-implemented assignments, with display-versus-native-raster boundaries
 - [x] Deterministic tiled Classic TIFF, BigTIFF, SubIFD, Deflate, LZW, PackBits, JPEG-in-TIFF three-band and four-band, RGB/RGBA, nodata, and rotated-affine COG fixtures
 - [ ] ThunderScan and other extension compressions

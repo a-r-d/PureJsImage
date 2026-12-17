@@ -294,6 +294,21 @@ describe('FITS scientific image arrays', () => {
     expect(await readValues(await document.openImage(1))).toEqual([1, 2, 3, 4])
   })
 
+  it('preserves bytes when BLANK is outside the stored domain', async () => {
+    const fits = await openFits(
+      documentBytes({
+        primary: true,
+        bitpix: 8,
+        dimensions: [3],
+        values: [0, 255, 123],
+        extraCards: [card('BLANK', -9999)],
+      }),
+    )
+    const image = await fits.openImage(0)
+    expect(image.sampleType).toBe('uint8')
+    expect(await readValues(image)).toEqual([0, 255, 123])
+  })
+
   it('applies BSCALE/BZERO, preserves unsigned conventions, and maps integer BLANK to NaN', async () => {
     const scaled = await openFits(
       documentBytes({

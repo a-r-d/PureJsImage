@@ -29,6 +29,19 @@ describe('first-party LERC2 decoder', () => {
     await Lerc.load()
   })
 
+  it('reads the min and max fields for a single-component LERC2 v4 one-sweep image', () => {
+    // libLerc lerc_encodeForVersion, v4, uint8, depth 1, 3 by 2, no mask or loss.
+    const data = Uint8Array.from(
+      Buffer.from(
+        '4c657263322004000000d27d4fa202000000030000000100000006000000080000004f00000001000000000000000000e03f0000000000000040000000000000224000000000020901020504090306',
+        'hex',
+      ),
+    )
+    const actual = decodeLerc2(data)
+    expect([...actual.data]).toEqual([2, 5, 4, 9, 3, 6])
+    expect([...actual.data]).toEqual(Array.from(Lerc.decode(data).pixels[0] ?? []))
+  })
+
   for (const name of ['bluemarble_256_256_3_byte.lerc2', 'california_400_400_1_float.lerc2']) {
     it(`matches the independent Esri decoder for ${name}`, async () => {
       const input = await fixture(name)

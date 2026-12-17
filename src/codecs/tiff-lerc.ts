@@ -515,7 +515,8 @@ const readRanges = (
   readonly minimums: readonly number[]
   readonly maximums: readonly number[]
 } => {
-  if (header.version < 4 || header.depth === 1) {
+  // Version 4 introduced typed ranges even for a single component.
+  if (header.version < 4) {
     return Object.freeze({ minimums: [header.minimum], maximums: [header.maximum] })
   }
   const minimums: number[] = []

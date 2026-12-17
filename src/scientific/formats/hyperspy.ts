@@ -61,7 +61,7 @@ export const hyperSpyDescriptor = (
     components: [{ id: 'value', kind: 'scalar' }],
     metadata: { hyperSpy: { path, navigationAxes, signalAxes } },
     capabilities: {
-      regionReads: axes.length >= 2,
+      regionReads: true,
       resolutionLevels: false,
       planeReads: axes.length >= 2 ? { kind: 'any-axis-pair' } : { kind: 'none' },
       seriesReads: { kind: 'any-axis' },

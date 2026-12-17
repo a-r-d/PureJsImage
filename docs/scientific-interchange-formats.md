@@ -34,6 +34,18 @@ RPL/RAW, detached NRRD, detached MHD, and optional MIB HDR files use the portabl
 the constrained path adapter. A filename or media type is only a hint. Structural probes determine
 the winning reader.
 
+For HyperSpy RPL files, a single vector is a series. When a HyperSpy header
+declares `byte-order` as `dont-care`, the reader uses the host byte order and
+records that choice in `metadata.byteOrderConvention`. If the writer used a
+different byte order, supply an explicit order in the header before reading.
+Other producers must specify the byte order for multi-byte samples.
+
+The [EMSA/MAS 1.0 example in Table 1](https://microscopy.org/files/galleries/MSA-MAS_FileFormatSpecification_1991.pdf#page=9)
+declares 20 points and supplies 21 pairs. For version 1.0 with `NCOLUMNS = 1`,
+the reader retains one extra complete Y value or XY pair and records both counts
+in `metadata.pointCountMismatch`. Use `createEmsaReader({ strictPointCount: true })`
+to reject a mismatch. Both modes enforce the point limit on the actual data.
+
 ## Large-data and numeric behavior
 
 Uncompressed RPL, NRRD, MetaImage, NIfTI, NPY, BLO, and MIB datasets keep payloads lazy and fetch
@@ -48,5 +60,6 @@ generic index axes because the format does not carry calibration. Rotated NRRD d
 complete NIfTI qform/sform matrices remain in metadata when they cannot be represented as separable
 one-dimensional coordinates.
 
-EDAX SPC/SPD/IPR and Bruker BCF remain later roadmap items: both require additional companion,
-container, calibration, and spectrum-image contracts and are not claimed by these readers.
+For Bruker BCF, use the separate `readers/bcf` entry. On a complete single-detector
+`SpectrumData0` grid, select `['x', 'y']` for a channel map or `['energy', 'x']`
+at a fixed Y for a row of spectra. The latter reads all selected bins together.

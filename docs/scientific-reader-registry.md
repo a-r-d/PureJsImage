@@ -144,6 +144,26 @@ It expands only the requested chunks.
 | LIF | Channels with the same sample type follow XML order, even when stored out of order. For mixed types, select `<memory-id>/channel/<index>`. | Byte-aligned uint8, uint16, uint32, float32 and float64. Planar and interleaved storage may include padding. No bit packing or tile stitching. |
 | NDPI | Select a focus plane and level, then request an XY region. The reader follows 64-bit offsets and reads the intersecting strips or indexed JPEG restart intervals. | Images must use top-left orientation and decrease in size within each focus plane. Separate JPEG strips need valid 16-bit JPEG dimensions. Oversized images need a baseline 4:4:4 restart index aligned to MCU rows. Indexed headers are limited to 1 MiB and spans to 16 MiB. JPEG limits apply per strip or span. |
 
+### Delmic Odemis HDF5
+
+Register `delmicReader` from `purejsimage/scientific/readers/delmic` alongside the
+generic HDF5 reader. Detection checks the company record in the first numbered
+acquisition. The reader skips secondary electron surveys, concurrent secondary
+electron images and drift anchors. Use the acquisition path as the dataset ID.
+
+The reader accepts five storage dimensions with a single Z plane. It drops
+singleton axes and exposes wavelength, time or angle, then X and Y when present.
+Read a spot spectrum with `readSeries`. For the temporal spectrum in
+`odemis.h5`, display `['wavelength', 'time']` and fix X and Y. At X = 1, Y = 0,
+the three wavelengths starting at index 1 give 17, 29 and 41 at time index 1.
+
+Wavelengths use metres and times use seconds. An angle scale with missing
+values uses detector indices for the whole axis. Ordinary image pixels also use
+indices. For angle-resolved scans the reader groups detector images by
+polarization, then orders the stage positions in metres by increasing X and
+decreasing Y. Each polarization must form a complete rectangular grid with
+one image per position. Read the detector plane with `['angle-a', 'angle-b']`.
+
 ### HyperSpy and detector spectra
 
 Use `hspyReader` from `purejsimage/scientific/readers/hspy` for HDF5 experiments.
@@ -152,6 +172,10 @@ archives. Both use experiment names as dataset IDs. For a directory, pass the ro
 `.zgroup` with a companion resolver. Since the resolver cannot list a directory,
 select a named experiment with `createZspyReader({ experiment: 'Scan' })`. The
 default directory experiment is `__unnamed__`.
+
+For a single-axis spectrum in HyperSpy 1.0 through 1.2, a missing navigation
+flag means the axis carries the signal. Unversioned HDF5 experiments must also
+have both `mapped_parameters` and `original_parameters` groups.
 
 The axes follow storage order. Check `descriptor.metadata.hyperSpy` for
 `navigationAxes` and `signalAxes`. For example, the Scan fixture has two navigation

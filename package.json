@@ -629,6 +629,11 @@
       "import": "./dist/scientific/readers/zspy.js",
       "default": "./dist/scientific/readers/zspy.js"
     },
+    "./scientific/readers/delmic": {
+      "types": "./dist/scientific/readers/delmic.d.ts",
+      "import": "./dist/scientific/readers/delmic.js",
+      "default": "./dist/scientific/readers/delmic.js"
+    },
     "./scientific/readers/hspy": {
       "types": "./dist/scientific/readers/hspy.d.ts",
       "import": "./dist/scientific/readers/hspy.js",

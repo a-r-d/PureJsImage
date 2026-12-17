@@ -1,13 +1,15 @@
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
 import type { ImageLimitOptions, ImageLimits } from '../../limits.ts'
 import { resolveLimits, validateImageDimensions } from '../../limits.ts'
-import { rasterSampleBytes, type RasterBlock, type RasterSampleType } from '../../raster.ts'
-import { createImageSource, readExactly, type ImageInput, type ImageSource } from '../../source.ts'
+import { type RasterBlock, type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
+import { createImageSource, type ImageInput, type ImageSource, readExactly } from '../../source.ts'
 import type {
   MultidimensionalRasterDataset,
   RasterChannelInfo,
   RasterPlaneRequest,
 } from '../legacy-dataset.ts'
+
+import { openPagedGzip } from './paged-gzip.ts'
 
 export type EnviInterleave = 'bsq' | 'bil' | 'bip'
 export type EnviByteOrder = 0 | 1
@@ -26,6 +28,7 @@ export interface EnviClassInfo {
 
 /** Paired ENVI header and binary sources plus bounded-read limits. */
 export interface EnviOpenOptions extends ImageLimitOptions {
+  readonly signal?: AbortSignal
   readonly header: ImageInput
   readonly data: ImageInput
   readonly maxHeaderBytes?: number
@@ -33,9 +36,9 @@ export interface EnviOpenOptions extends ImageLimitOptions {
 }
 
 /**
- * Lazy ENVI Standard or Classification dataset. Native numeric samples,
+ * ENVI Standard or Classification dataset. Native numeric samples,
  * metadata, interleave, and byte order are preserved. Plane and ROI reads use
- * calculated ranges and do not materialize the complete binary source.
+ * calculated ranges for raw inputs. Gzip input expands to bounded in-memory pages.
  */
 export interface EnviDataset extends MultidimensionalRasterDataset {
   readonly format: 'envi'
@@ -660,11 +663,25 @@ export const openEnvi = async (options: Readonly<EnviOpenOptions>): Promise<Envi
   if (header.bands > limits.maxFrames) {
     throw limitExceeded(`ENVI band count ${header.bands} exceeds maxFrames ${limits.maxFrames}`)
   }
-  const dataSource = await createImageSource(options.data, limits)
+  const source = await createImageSource(options.data, limits)
   const bytesPerSample = BigInt(rasterSampleBytes(sampleType(header.dataType)))
   const payloadBytes =
     BigInt(header.samples) * BigInt(header.lines) * BigInt(header.bands) * bytesPerSample
   const expectedBytes = BigInt(header.headerOffset) + payloadBytes
+  const compression = header.metadata['file compression'] ?? '0'
+  if (compression !== '0' && compression !== '1')
+    throw unsupportedOperation('Unsupported ENVI file compression')
+  if (compression === '1' && expectedBytes > BigInt(limits.maxDecodedBytes))
+    throw limitExceeded('ENVI gzip exceeds maxDecodedBytes')
+  const dataSource =
+    compression === '1'
+      ? await openPagedGzip(
+          source,
+          { ...limits, maxDecodedBytes: Number(expectedBytes) },
+          options.signal,
+          'ENVI',
+        )
+      : source
   if (expectedBytes > BigInt(dataSource.size))
     throw truncatedInput('ENVI binary raster is truncated')
   if (expectedBytes < BigInt(dataSource.size))

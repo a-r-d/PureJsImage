@@ -6,7 +6,7 @@
   },
   "support": {
     "experimentalCodecs": ["HEIF / HEIC (experimental)"],
-    "scientificReaderCount": 105,
+    "scientificReaderCount": 106,
     "scientificReaderFamilies": [
       {
         "id": "common-raster-whole-slide",
@@ -53,6 +53,7 @@
           "purejsimage/empad",
           "purejsimage/bcf",
           "purejsimage/zspy",
+          "purejsimage/delmic",
           "purejsimage/hspy",
           "purejsimage/velox-emd",
           "purejsimage/blockfile",
@@ -176,19 +177,19 @@
   },
   "sizes": {
     "allGeoReaders": {
-      "brotliBytes": 163946,
-      "gzipBytes": 200824,
-      "minifiedBytes": 652756
+      "brotliBytes": 164462,
+      "gzipBytes": 201441,
+      "minifiedBytes": 654409
     },
     "allReaders": {
-      "brotliBytes": 446014,
-      "gzipBytes": 564861,
-      "minifiedBytes": 1807149
+      "brotliBytes": 448099,
+      "gzipBytes": 567716,
+      "minifiedBytes": 1815215
     },
     "allStableCodecs": {
-      "brotliBytes": 521055,
-      "gzipBytes": 648515,
-      "minifiedBytes": 1802399
+      "brotliBytes": 520553,
+      "gzipBytes": 648510,
+      "minifiedBytes": 1802386
     },
     "commonWebCodecs": {
       "brotliBytes": 300925,
@@ -206,7 +207,7 @@
       "minifiedBytes": 142299
     },
     "installedPackage": {
-      "bytes": 13699148,
+      "bytes": 13721458,
       "productionPackageCount": 1
     },
     "packageVersion": "0.25.0",
@@ -674,7 +675,7 @@
       "oracle": "Header and binary resolve as one dataset with a readable band plane.",
       "packageExport": "purejsimage/scientific/readers/envi",
       "resourceModel": "companion-pair",
-      "supportBoundary": "ENVI headers also resolve an unambiguous .raw, .img, .dat or .bin sibling. Header-plus-binary scalar cubes with BSQ, BIL, or BIP layout and exact selected-region reads."
+      "supportBoundary": "ENVI headers also resolve an unambiguous .raw, .img, .dat or .bin sibling. Read BSQ, BIL or BIP scalar cubes by range. Gzip input expands into bounded memory before selection."
     },
     {
       "benchmarkCoverage": {
@@ -693,7 +694,7 @@
       "oracle": "Primary image dataset exposes x/y axes and a readable plane.",
       "packageExport": "purejsimage/scientific/readers/fits",
       "resourceModel": "single",
-      "supportBoundary": "Read images, cubes and ASCII or binary tables. Write mixed HDUs, checksums and cutouts. For 64-bit integer images, use unscaled signed or standard unsigned values without BLANK. Read Rice and gzip tiles directly. Supply fitsTileDecoders from scientific/astronomy for lossless HCOMPRESS and PLIO masks. Float quantization requires opt-in. Whole-file gzip inflates in bounded memory. Celestial projection and processing use the separate astronomy module."
+      "supportBoundary": "Read images, cubes and ASCII or binary tables. Write mixed HDUs, checksums and cutouts. Ignore BLANK values outside the stored integer range. For 64-bit integer images, use unscaled signed or standard unsigned values without BLANK. Read Rice and gzip tiles directly. Supply fitsTileDecoders from scientific/astronomy for lossless HCOMPRESS and PLIO masks. Float quantization requires opt-in. Whole-file gzip inflates in bounded memory. Celestial projection and processing use the separate astronomy module."
     },
     {
       "benchmarkCoverage": {
@@ -1035,7 +1036,7 @@
       "oracle": "First image dataset exposes a readable plane or series according to rank.",
       "packageExport": "purejsimage/scientific/readers/ncem-emd",
       "resourceModel": "single",
-      "supportBoundary": "Berkeley/openNCEM EMD 0.2 numeric groups below /data or /signals with scalar integer or decimal-string version attributes, exact labeled coordinates, bounded scalar or array acquisition attributes, and selected HDF5 hyperslab reads; Direct Electron .de5 and later EMD revisions remain unsupported."
+      "supportBoundary": "NCEM EMD 0.2 numeric groups below /data or /signals or an application root when both are absent. Read signed int64 samples, calibrated coordinate vectors and scalar dimension sizes. Direct Electron .de5 and later revisions remain unsupported."
     },
     {
       "benchmarkCoverage": {
@@ -1073,7 +1074,7 @@
       "oracle": "Depth-fixed x/y plane is readable and the companion is resolved.",
       "packageExport": "purejsimage/scientific/readers/rpl",
       "resourceModel": "companion-pair",
-      "supportBoundary": "One numeric header-plus-RAW array in image, vector, or depth-one order with exact declared endian, offset, dimensions, axis calibration, and selected plane or series reads."
+      "supportBoundary": "One numeric header-plus-RAW array in image, vector or depth-one order. A lone HyperSpy vector exposes a series. HyperSpy multi-byte dont-care uses host byte order. Other multi-byte files require explicit endianness."
     },
     {
       "benchmarkCoverage": {
@@ -1092,7 +1093,7 @@
       "oracle": "Spectral axis calibration is present and a bounded series is readable.",
       "packageExport": "purejsimage/scientific/readers/emsa",
       "resourceModel": "single",
-      "supportBoundary": "Bounded EMSA/MAS text spectra using Y or XY data, with exact point counts, native float64 series values, calibrated or lookup spectral coordinates, units, and preserved header fields."
+      "supportBoundary": "Bounded Y and XY float64 spectra with calibrated or lookup coordinates. Single-column EMSA 1.0 permits one extra complete point with a metadata warning. Set strictPointCount for exact counts."
     },
     {
       "benchmarkCoverage": {
@@ -1386,6 +1387,25 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
+      "datasetKinds": ["image", "spectrum", "spectrum-image"],
+      "directRangeReads": true,
+      "extensions": ["h5", "hdf5"],
+      "family": "electron-microscopy",
+      "format": "Delmic Odemis HDF5",
+      "id": "purejsimage/delmic",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/delmic",
+      "resourceModel": "single",
+      "supportBoundary": "Read five-dimensional Delmic acquisitions with singleton Z, including intensity, wavelength, time and angle signals. Group rectangular angular scans by stage position and polarization. Exclude surveys and drift anchors. Use index coordinates where angular calibration has gaps."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
       "datasetKinds": ["image", "volume", "spectrum"],
       "directRangeReads": true,
       "extensions": ["hspy"],
@@ -1396,7 +1416,7 @@
       "oracle": "",
       "packageExport": "purejsimage/scientific/readers/hspy",
       "resourceModel": "single",
-      "supportBoundary": "Read dense numeric HyperSpy HDF5 experiments with uniform axes. Preserve scale, offset, units and navigation and signal axis IDs. Ragged data, functional axes and nonuniform coordinates are unsupported."
+      "supportBoundary": "Read dense numeric HyperSpy HDF5 experiments with uniform axes, including 1.0 to 1.2 single-axis spectra without navigation flags. Preserve scale, offset, units and navigation and signal axis IDs. Ragged data, functional axes and nonuniform coordinates are unsupported."
     },
     {
       "benchmarkCoverage": {
@@ -2490,7 +2510,7 @@
       "oracle": "",
       "packageExport": "purejsimage/scientific/readers/bcf",
       "resourceModel": "single",
-      "supportBoundary": "Read Bruker SFS 2.6 and 2.8 embedded uint16 images and summed uint32 EDS spectra. Complete single-detector SpectrumData0 grids also support spatial maps and point spectra. Load each member into memory up to 16 MiB before and after decompression. AACS zlib blocks require DecompressionStream. No EBSD."
+      "supportBoundary": "Read Bruker SFS 2.6 and 2.8 embedded uint16 images and summed uint32 EDS spectra. Complete single-detector SpectrumData0 grids also support spatial maps, energy by X planes and point spectra. Load each member into memory up to 16 MiB before and after decompression. AACS zlib blocks require DecompressionStream. No EBSD."
     },
     {
       "benchmarkCoverage": {

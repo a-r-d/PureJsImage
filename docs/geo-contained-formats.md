@@ -54,6 +54,11 @@ The geo ENVI reader delegates binary reads to the existing ENVI implementation. 
 therefore share the same decoder, byte-order handling, header offsets, source lifecycle, and bounded
 plane reads as `purejsimage/scientific/readers/envi`.
 
+Raw rasters use byte ranges. When the header sets `file compression = 1`, the
+reader decompresses the entire gzip stream into memory at open. The compressed
+input must fit `maxInputBytes`. The header offset and decoded samples together
+must fit `maxDecodedBytes` and match the decompressed size exactly.
+
 The geo adapter requires `map info`. It normalizes samples, lines, bands, sample type, interleave,
 byte order, nodata, band names, wavelengths, wavelength units, reflectance scale, and bounded
 acquisition fields. It retains the coordinate-system string as original WKT evidence. UTM-style and

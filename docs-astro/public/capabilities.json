@@ -2227,7 +2227,7 @@
         },
         {
           "status": "supported",
-          "text": "LERC and LERC plus Deflate (`Compression=34887`) with bounded first-party LERC2 decoding"
+          "text": "LERC and LERC plus Deflate (`Compression=34887`) with bounded first-party LERC2 decoding including single-component v4 typed ranges"
         },
         {
           "status": "supported",
@@ -8099,7 +8099,7 @@
       "resourceModel": "companion-pair",
       "datasetKinds": ["image", "volume", "spectrum-image"],
       "directRangeReads": true,
-      "boundary": "ENVI headers also resolve an unambiguous .raw, .img, .dat or .bin sibling. Header-plus-binary scalar cubes with BSQ, BIL, or BIP layout and exact selected-region reads.",
+      "boundary": "ENVI headers also resolve an unambiguous .raw, .img, .dat or .bin sibling. Read BSQ, BIL or BIP scalar cubes by range. Gzip input expands into bounded memory before selection.",
       "evidence": ["tests/envi.test.ts", "tests/scientific-interchange-formats.test.ts"],
       "fixtures": ["tests/envi.test.ts"]
     },
@@ -8113,7 +8113,7 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "volume"],
       "directRangeReads": true,
-      "boundary": "Read images, cubes and ASCII or binary tables. Write mixed HDUs, checksums and cutouts. For 64-bit integer images, use unscaled signed or standard unsigned values without BLANK. Read Rice and gzip tiles directly. Supply fitsTileDecoders from scientific/astronomy for lossless HCOMPRESS and PLIO masks. Float quantization requires opt-in. Whole-file gzip inflates in bounded memory. Celestial projection and processing use the separate astronomy module.",
+      "boundary": "Read images, cubes and ASCII or binary tables. Write mixed HDUs, checksums and cutouts. Ignore BLANK values outside the stored integer range. For 64-bit integer images, use unscaled signed or standard unsigned values without BLANK. Read Rice and gzip tiles directly. Supply fitsTileDecoders from scientific/astronomy for lossless HCOMPRESS and PLIO masks. Float quantization requires opt-in. Whole-file gzip inflates in bounded memory. Celestial projection and processing use the separate astronomy module.",
       "evidence": [
         "tests/fits.test.ts",
         "tests/fits-compression.test.ts",
@@ -8480,9 +8480,14 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "volume", "spectrum-image", "spectrum"],
       "directRangeReads": true,
-      "boundary": "Berkeley/openNCEM EMD 0.2 numeric groups below /data or /signals with scalar integer or decimal-string version attributes, exact labeled coordinates, bounded scalar or array acquisition attributes, and selected HDF5 hyperslab reads; Direct Electron .de5 and later EMD revisions remain unsupported.",
-      "evidence": ["tests/ncem-emd-reader.test.ts", "tests/ncem-emd.test.ts"],
+      "boundary": "NCEM EMD 0.2 numeric groups below /data or /signals or an application root when both are absent. Read signed int64 samples, calibrated coordinate vectors and scalar dimension sizes. Direct Electron .de5 and later revisions remain unsupported.",
+      "evidence": [
+        "tests/ncem-emd-reader.test.ts",
+        "tests/ncem-emd.test.ts",
+        "tests/scientific-delmic.test.ts"
+      ],
       "fixtures": [
+        "tests/fixtures/scientific-containers/scalar-axis.emd",
         "benchmark/ncem-emd/corpus.json",
         "benchmark/ncem-emd/generated-fixture.ts",
         "tests/ncem-emd-reader.test.ts"
@@ -8524,7 +8529,7 @@
       "resourceModel": "companion-pair",
       "datasetKinds": ["image", "spectrum-image"],
       "directRangeReads": true,
-      "boundary": "One numeric header-plus-RAW array in image, vector, or depth-one order with exact declared endian, offset, dimensions, axis calibration, and selected plane or series reads.",
+      "boundary": "One numeric header-plus-RAW array in image, vector or depth-one order. A lone HyperSpy vector exposes a series. HyperSpy multi-byte dont-care uses host byte order. Other multi-byte files require explicit endianness.",
       "evidence": ["tests/scientific-interchange-formats.test.ts"],
       "fixtures": [
         "benchmark/scientific-interchange/corpus.json",
@@ -8541,7 +8546,7 @@
       "resourceModel": "single",
       "datasetKinds": ["spectrum"],
       "directRangeReads": false,
-      "boundary": "Bounded EMSA/MAS text spectra using Y or XY data, with exact point counts, native float64 series values, calibrated or lookup spectral coordinates, units, and preserved header fields.",
+      "boundary": "Bounded Y and XY float64 spectra with calibrated or lookup coordinates. Single-column EMSA 1.0 permits one extra complete point with a metadata warning. Set strictPointCount for exact counts.",
       "evidence": ["tests/scientific-interchange-formats.test.ts"],
       "fixtures": [
         "benchmark/scientific-interchange/corpus.json",
@@ -8828,6 +8833,20 @@
       "fixtures": ["tests/fixtures/scientific-containers/matrix.mat"]
     },
     {
+      "id": "purejsimage/delmic",
+      "version": "1.0.0",
+      "format": "Delmic Odemis HDF5",
+      "packageExport": "purejsimage/scientific/readers/delmic",
+      "extensions": ["h5", "hdf5"],
+      "mediaTypes": ["application/x-hdf5"],
+      "resourceModel": "single",
+      "datasetKinds": ["image", "spectrum", "spectrum-image"],
+      "directRangeReads": true,
+      "boundary": "Read five-dimensional Delmic acquisitions with singleton Z, including intensity, wavelength, time and angle signals. Group rectangular angular scans by stage position and polarization. Exclude surveys and drift anchors. Use index coordinates where angular calibration has gaps.",
+      "evidence": ["tests/scientific-delmic.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/odemis.h5"]
+    },
+    {
       "id": "purejsimage/hspy",
       "version": "1.0.0",
       "format": "HyperSpy HSpy",
@@ -8837,9 +8856,16 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "volume", "spectrum"],
       "directRangeReads": true,
-      "boundary": "Read dense numeric HyperSpy HDF5 experiments with uniform axes. Preserve scale, offset, units and navigation and signal axis IDs. Ragged data, functional axes and nonuniform coordinates are unsupported.",
-      "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
-      "fixtures": ["tests/fixtures/scientific-containers/spectra.hspy"]
+      "boundary": "Read dense numeric HyperSpy HDF5 experiments with uniform axes, including 1.0 to 1.2 single-axis spectra without navigation flags. Preserve scale, offset, units and navigation and signal axis IDs. Ragged data, functional axes and nonuniform coordinates are unsupported.",
+      "evidence": [
+        "tests/scientific-containers.test.ts",
+        "tests/scientific-delmic.test.ts",
+        "browser-tests/scientific.pw.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/spectra.hspy",
+        "tests/fixtures/scientific-containers/legacy.hspy"
+      ]
     },
     {
       "id": "purejsimage/zspy",
@@ -9755,7 +9781,7 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "spectrum", "spectrum-image"],
       "directRangeReads": false,
-      "boundary": "Read Bruker SFS 2.6 and 2.8 embedded uint16 images and summed uint32 EDS spectra. Complete single-detector SpectrumData0 grids also support spatial maps and point spectra. Load each member into memory up to 16 MiB before and after decompression. AACS zlib blocks require DecompressionStream. No EBSD.",
+      "boundary": "Read Bruker SFS 2.6 and 2.8 embedded uint16 images and summed uint32 EDS spectra. Complete single-detector SpectrumData0 grids also support spatial maps, energy by X planes and point spectra. Load each member into memory up to 16 MiB before and after decompression. AACS zlib blocks require DecompressionStream. No EBSD.",
       "evidence": [
         "tests/scientific-bcf.test.ts",
         "tests/scientific-bcf-map.test.ts",

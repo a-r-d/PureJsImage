@@ -474,7 +474,7 @@
         },
         "range-access": {
           "state": "implemented-tested",
-          "detail": "BSQ, BIL, and BIP reads use the shared bounded ENVI source path.",
+          "detail": "BSQ, BIL and BIP reads use the shared ENVI reader. Gzip inputs require bounded whole-file decompression.",
           "evidence": ["test-contained"]
         },
         "region-read": {

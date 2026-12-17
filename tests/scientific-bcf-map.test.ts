@@ -67,6 +67,23 @@ const spectrum = async (
 }
 
 describe('Bruker BCF spatial EDS', () => {
+  it('reads an offset energy by X plane without decoding a frame per channel', async () => {
+    const map = await (await open()).openDataset('map/0')
+    const values: number[] = []
+    for await (const b of map.readPlane({
+      displayAxes: ['energy', 'x'],
+      fixedIndices: [{ axisId: 'y', index: 1 }],
+      x: 1,
+      y: 1,
+      width: 2,
+      height: 2,
+    })) {
+      const v = new DataView(b.data.buffer, b.data.byteOffset)
+      values.push(v.getUint32(0), v.getUint32(4))
+    }
+    expect(values).toEqual([5, 50, 6, 60])
+  })
+
   it('uses the native X indices, calibrated energy and actual photon counts', async () => {
     const doc = await open()
     expect(doc.datasets.map((d) => d.id)).toEqual(['image/0', 'SpectrumData0', 'map/0'])

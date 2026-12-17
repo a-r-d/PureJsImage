@@ -688,11 +688,11 @@ Implement first because its hierarchy is cleaner and gives the HDF5 substrate a 
 
 E1 is complete for the initial Berkeley/openNCEM 0.2 subset. The public
 `purejsimage/scientific/readers/ncem-emd` entry recognizes integer or decimal-string version
-attributes and numeric groups below `/data` or `/signals`; exposes every valid numeric group as a
-separate labeled-axis dataset; preserves exact linear or lookup coordinates, units, calibration
-evidence, and bounded scalar or array acquisition metadata; and keeps selected plane, region, and
-series reads on the HDF5 hyperslab path. Generated hostile fixtures, two independently generated
-h5py files, and three revision- and SHA-256-pinned RosettaSciIO application files verify metadata,
+attributes and numeric groups below `/data` or `/signals`. When both roots are absent it looks for
+marked numeric groups under the application root. Each group has a separate dataset. The reader
+keeps signed 64-bit samples exact, preserves coordinate vectors and uses index coordinates for
+scalar sizes that match their data extent. Plane, region and series reads use HDF5 hyperslabs.
+Generated malformed fixtures, h5py files and three pinned RosettaSciIO files verify metadata,
 sample values, chunk-bounded reads, package generation, and real Chromium execution. Direct Electron
 `.de5` remains outside the claim because no fixture has yet proved the same contract.
 
@@ -789,7 +789,8 @@ surface exists.
 | --- | --- | --- |
 | DATX | High after EMD | Height/surface arrays, masks, X/Y/Z units, acquisition metadata. |
 | H5OINA | Medium | Raw recorded and processed maps exposed separately, Euler/phase components and calibration. No IPF or texture math in the reader. |
-| HSpy | Medium-low | Numeric datasets and axes sufficient for interchange. HyperSpy users already have conversion options. |
+| HSpy | Implemented subset | Dense numeric experiments with uniform axes, including early single-axis spectra. |
+| Delmic Odemis | Implemented subset | Intensity, wavelength, time and angular signals with a single Z plane. See the [reader guide](scientific-reader-registry.md#delmic-odemis-hdf5). |
 | H5EBSD | Medium-low | Normalized orientation maps and phases. Rendering belongs in a materials extension. |
 | NeXus | Low until a target instrument exists | Only a named application definition with fixtures, never a generic promise to understand all NeXus files. |
 | Arina / Quantum / detector HDF5 variants | Request-driven | One named producer/version per reader. |
@@ -962,7 +963,7 @@ license, attribution, redistribution, hash, and oracle record.
 | Complete for processed data | MIB | Medium for 4D-STEM | U08/U16/U32 detector frames and optional HDR metadata; packed raw R64 words reject explicitly. |
 | Complete for rectangular grids | ANG / CTF | Medium-low | Raw Euler/phase/confidence components; IPF colors and grain math remain outside the reader. |
 | Deferred as planned | EDAX SPC/SPD/IPR | Later | Valuable EDS compatibility, but needs rank-1 plots, companion calibration, and spectrum-image workflows. |
-| Partial | Bruker BCF | Embedded images and summed spectra | SFS 2.6 and 2.8 HeaderData with raw or AACS compression. Per-pixel EDS maps and EBSD remain deferred. |
+| Partial | Bruker BCF | Embedded images, summed spectra and single-detector EDS maps | SFS 2.6 and 2.8 with raw or AACS compression. Complete SpectrumData0 grids support XY maps, energy by X planes and point spectra. EBSD remains deferred. |
 
 ## Codec and byte-encoding backlog
 

@@ -115,7 +115,10 @@ export const readHdf5GlobalHeapCollection = async (
   let position = headerBytes
   while (position < byteLength) {
     if (position > byteLength - objectHeaderBytes) {
-      throw invalidInput('HDF5 global heap object header is truncated')
+      // HDF5 file format III.C. An aligned tail too short for object zero
+      // represents free space without an explicit header.
+      position = byteLength
+      break
     }
     const index = littleEndianUint16(bytes, position)
     const referenceCount = littleEndianUint16(bytes, position + 2)

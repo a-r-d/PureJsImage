@@ -1,19 +1,20 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { gzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
+import { type RasterSampleType, rasterSampleBytes } from '../src/raster.ts'
+import { renderEnviClassification } from '../src/scientific/classification.ts'
 import {
-  openEnvi,
   type EnviInterleave,
+  openEnvi,
   type SupportedEnviDataType,
 } from '../src/scientific/formats/envi.ts'
-import { renderEnviClassification } from '../src/scientific/classification.ts'
 import { createScientificLibrary, ScientificReaderRegistry } from '../src/scientific/index.ts'
+import { createScientificPathContext } from '../src/scientific/node.ts'
 import { enviReader } from '../src/scientific/readers/envi.ts'
 import { encodeGsf, gsfReader } from '../src/scientific/readers/gsf.ts'
-import { rasterSampleBytes, type RasterSampleType } from '../src/raster.ts'
 import { readRasterSample } from '../src/scientific/samples.ts'
-import { createScientificPathContext } from '../src/scientific/node.ts'
 import { BlobSource, MemorySource } from '../src/source.ts'
 
 interface EnviFixtureOptions {
@@ -154,6 +155,30 @@ const readValues = async (
 }
 
 describe('ENVI Standard scientific rasters', () => {
+  it('checks compressed size and reads an offset, big-endian crop from gzip pages', async () => {
+    const { header, data } = fixture({
+      samples: 3,
+      lines: 2,
+      bands: 1,
+      byteOrder: 1,
+      interleave: 'bsq',
+      dataType: 12,
+      headerOffset: 4,
+      extraHeader: 'file compression = 1',
+    })
+    const input = { header, data: gzipSync(data) }
+    expect(await readValues(await openEnvi(input), [0])).toEqual([1, 2, 11, 12])
+    await expect(openEnvi({ ...input, maxDecodedBytes: 15 })).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+    })
+    await expect(openEnvi({ header, data: gzipSync(data.slice(1)) })).rejects.toMatchObject({
+      code: 'TRUNCATED_INPUT',
+    })
+    await expect(
+      openEnvi({ header, data: gzipSync(Uint8Array.from([...data, 1])) }),
+    ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+  })
+
   it('keeps a large Blob-backed binary lazy and reads only bounded slices', async () => {
     const requestedSlices: { readonly start: number; readonly end: number }[] = []
     class VirtualRasterBlob extends Blob {

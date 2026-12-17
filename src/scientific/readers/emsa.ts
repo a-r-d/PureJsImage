@@ -19,6 +19,8 @@ export interface EmsaReaderLimits extends ContiguousArrayLimits {
 }
 
 export interface EmsaReaderOptions {
+  /** Reject the one-extra-point convention in the EMSA 1.0 example. */
+  readonly strictPointCount?: boolean
   readonly limits?: Partial<EmsaReaderLimits>
 }
 
@@ -67,7 +69,7 @@ interface ParsedEmsa {
 const first = (
   fields: Readonly<Record<string, readonly string[]>>,
   key: string,
-): string | undefined => fields[key]?.[0]
+): string | undefined => fields[key]?.[0] || undefined
 
 const required = (fields: Readonly<Record<string, readonly string[]>>, key: string): string => {
   const value = first(fields, key)
@@ -81,7 +83,11 @@ const finite = (value: string, label: string): number => {
   return parsed
 }
 
-const parseEmsa = (text: string, limits: Readonly<EmsaReaderLimits>): ParsedEmsa => {
+const parseEmsa = (
+  text: string,
+  limits: Readonly<EmsaReaderLimits>,
+  strictPointCount: boolean,
+): ParsedEmsa => {
   const fields: Record<string, string[]> = {}
   const dataLines: string[] = []
   let inData = false
@@ -144,7 +150,16 @@ const parseEmsa = (text: string, limits: Readonly<EmsaReaderLimits>): ParsedEmsa
   if (!Number.isSafeInteger(declared) || declared < 1 || declared > limits.maxPoints) {
     throw limitExceeded(`EMSA NPOINTS exceeds ${limits.maxPoints}`)
   }
-  if (numbers.length !== declared * (dataType === 'XY' ? 2 : 1)) {
+  const count = numbers.length / (dataType === 'XY' ? 2 : 1)
+  if (count > limits.maxPoints) throw limitExceeded('EMSA payload exceeds maxPoints')
+  // EMSA/MAS v1.0 table 1 declares 20 points and supplies 21 XY pairs.
+  // Preserve every complete sample and make this discrepancy observable.
+  const extraEndpoint =
+    !strictPointCount &&
+    count === declared + 1 &&
+    Number(first(fields, 'VERSION')) === 1 &&
+    Number(first(fields, 'NCOLUMNS')) === 1
+  if (count !== declared && !extraEndpoint) {
     throw invalidInput('EMSA spectrum value count does not match NPOINTS and DATATYPE')
   }
   const x: number[] = []
@@ -158,8 +173,10 @@ const parseEmsa = (text: string, limits: Readonly<EmsaReaderLimits>): ParsedEmsa
     const origin = finite(required(fields, 'OFFSET'), 'EMSA OFFSET')
     const step = finite(required(fields, 'XPERCHAN'), 'EMSA XPERCHAN')
     if (step === 0) throw invalidInput('EMSA XPERCHAN must not be zero')
-    for (let index = 0; index < declared; index += 1) x.push(origin + index * step)
-    y.push(...numbers)
+    for (let index = 0; index < count; index += 1) {
+      x.push(origin + index * step)
+      y.push(numbers[index] ?? 0)
+    }
   }
   return Object.freeze({
     fields: Object.freeze(
@@ -241,7 +258,8 @@ export const createEmsaReader = (options: Readonly<EmsaReaderOptions> = {}): Sci
       } catch {
         throw invalidInput('EMSA file is not valid Latin-1 text')
       }
-      const parsed = parseEmsa(text, limits)
+      const parsed = parseEmsa(text, limits, options.strictPointCount ?? false)
+      const declaredPoints = Number(first(parsed.fields, 'NPOINTS'))
       const payload = new Uint8Array(parsed.y.length * 8)
       const view = new DataView(payload.buffer)
       for (let index = 0; index < parsed.y.length; index += 1) {
@@ -253,6 +271,9 @@ export const createEmsaReader = (options: Readonly<EmsaReaderOptions> = {}): Sci
         version: first(parsed.fields, 'VERSION') ?? '',
         dataType: parsed.dataType,
         fields: parsed.fields,
+        ...(declaredPoints === parsed.y.length
+          ? {}
+          : { pointCountMismatch: { declared: declaredPoints, actual: parsed.y.length } }),
       })
       const dataset = createContiguousArrayDataset({
         source: new MemorySource(payload),
