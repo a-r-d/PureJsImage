@@ -234,7 +234,40 @@ const structuredDataOfType = (type: string): Readonly<Record<string, unknown>> =
   return matches[0]
 }
 
-structuredDataOfType('WebSite')
+const visibleHomePage = homePage.replace(jsonLdScriptPattern, '')
+const organization = structuredDataOfType('Organization')
+const website = structuredDataOfType('WebSite')
+const profile = 'https://github.com/PureJsImage'
+if (
+  organization['@id'] !== 'https://purejsimage.com/#organization' ||
+  organization.name !== 'PureJsImage' ||
+  organization.url !== 'https://purejsimage.com/' ||
+  !isRecord(website.publisher) ||
+  website.publisher['@id'] !== organization['@id']
+) {
+  throw new Error('The site must identify the PureJsImage organization as its publisher')
+}
+if (
+  !Array.isArray(organization.sameAs) ||
+  !organization.sameAs.some((url: unknown) => url === profile)
+) {
+  throw new Error('Organization metadata must link to the GitHub profile')
+}
+const agentGuide = await readFile(join(outputDirectory, 'docs/agents.md'), 'utf8')
+for (const path of ['', '/PureJsImage', '/PureJsImage-LabViewer', '/PureJsImage-corpus']) {
+  const url = profile + path
+  if (!visibleHomePage.includes(`href="${url}"`)) throw new Error(`Home page omits ${url}`)
+  if (!llms.includes(`](${url})`)) throw new Error(`Generated llms.txt omits ${url}`)
+  if (!agentGuide.includes(`](${url})`)) throw new Error(`Generated docs/agents.md omits ${url}`)
+}
+const logoPath = 'assets/brand/purejsimage-brand-mark-512.png'
+if (
+  organization.logo !== new URL(logoPath, organization.url).href ||
+  !(await stat(join(outputDirectory, logoPath))).isFile()
+) {
+  throw new Error('The organization logo must point to the published brand mark')
+}
+
 const softwareSourceCode = structuredDataOfType('SoftwareSourceCode')
 if ('downloadUrl' in softwareSourceCode) {
   throw new Error(
@@ -258,7 +291,6 @@ const questions = faqPage.mainEntity
 if (!Array.isArray(questions) || questions.length === 0) {
   throw new Error('Generated FAQPage metadata must contain at least one mainEntity')
 }
-const visibleHomePage = homePage.replace(jsonLdScriptPattern, '')
 const visibleFaqCount = visibleHomePage.match(/class="home-faq-item"/g)?.length ?? 0
 if (visibleFaqCount !== questions.length) {
   throw new Error(
