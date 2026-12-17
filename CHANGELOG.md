@@ -4,6 +4,23 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Read Delmic Odemis HDF5 spectra, intensity images, time traces and
+  angle-resolved scans with [`delmicReader`](docs/scientific-reader-registry.md#delmic-odemis-hdf5).
+  Select a measurement by acquisition path and a detector image by scan position.
+- Read DigitalMicrograph series, Boolean masks and complex samples, early
+  HyperSpy spectra, signed 64-bit NCEM EMD arrays and Bruker BCF energy by X
+  planes. Gzip ENVI rasters expand into bounded memory at open.
+
+### Fixed
+
+- Correct ENVI map origins and BLO detector order. Read single-component
+  LERC2 v4 tiles, ASCII grids with one sample per line and indexed EDF fields.
+  Ignore FITS blank values outside the stored integer range.
+- Keep single-vector HyperSpy RPL spectra and report the extra endpoint found
+  in some EMSA 1.0 spectra. Set `strictPointCount` to reject count mismatches.
+
 ## [0.25.0] - 2026-12-16
 
 ### Added
