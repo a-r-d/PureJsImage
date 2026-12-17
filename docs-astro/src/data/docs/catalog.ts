@@ -96,6 +96,26 @@ const agents: Chapter = {
       ],
     },
     {
+      id: 'projects',
+      title: 'Choose a PureJsImage repository',
+      text: 'Use the library for application code, LabViewer for browser workflows and the corpus to check image readers. The corpus also includes formats that the library cannot read yet.',
+      links: [
+        { href: 'https://github.com/PureJsImage', label: 'PureJsImage organization' },
+        {
+          href: 'https://github.com/PureJsImage/PureJsImage',
+          label: 'TypeScript library and examples',
+        },
+        {
+          href: 'https://github.com/PureJsImage/PureJsImage-LabViewer',
+          label: 'LabViewer microscopy and geospatial apps',
+        },
+        {
+          href: 'https://github.com/PureJsImage/PureJsImage-corpus',
+          label: 'Image test corpus and independent measurements',
+        },
+      ],
+    },
+    {
       id: 'run',
       title: 'Run one example',
       text: 'Use Node.js paths or buffers on the server. In the browser, import the browser entry and pass files, blobs or bytes. Check the output dimensions and file size against the expected result. Set input limits before accepting uploads.',

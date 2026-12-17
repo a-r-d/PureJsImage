@@ -6,6 +6,14 @@ Keep Sharp if you need a specific libvips operation or your own benchmarks show 
 
 The opening examples use [npm 0.25.0](https://www.npmjs.com/package/purejsimage). Run `npm ls purejsimage` in an existing project and check the reference for that version.
 
+## Find the right PureJsImage project
+
+The [PureJsImage organization](https://github.com/PureJsImage) maintains three projects. Use the [agent guide](https://purejsimage.com/docs/agents.md) to match an installed package to its documentation.
+
+- [PureJsImage](https://github.com/PureJsImage/PureJsImage) contains the TypeScript library for Node.js and browsers. Check the [versioned API](https://purejsimage.com/docs/agents/#versions) before using code from main.
+- [LabViewer](https://github.com/PureJsImage/PureJsImage-LabViewer) contains the browser applications. Try [Materials Workbench](https://lab.purejsimage.com/) for microscopy or [Atlas](https://geo.purejsimage.com/) for geospatial rasters.
+- [Image test corpus](https://github.com/PureJsImage/PureJsImage-corpus) contains test cases and [independent measurements](https://github.com/PureJsImage/PureJsImage-corpus/blob/main/docs/ORACLES.md). A file in the corpus can cover a format the library cannot read. Check [format support](https://purejsimage.com/capabilities.json) separately.
+
 ## Diagnose a problem
 
 Use the [browser tools](https://purejsimage.com/tools/) to [estimate pixel buffer memory](https://purejsimage.com/tools/image-memory-calculator/), [inspect JPEG scans](https://purejsimage.com/tools/jpeg-inspector/), [check browser format support](https://purejsimage.com/tools/browser-image-test/), [compare output formats](https://purejsimage.com/tools/compare-image-formats/), [inspect alpha](https://purejsimage.com/tools/alpha-debugger/) or [compare HDR gain maps](https://purejsimage.com/tools/hdr-gain-map-inspector/).
