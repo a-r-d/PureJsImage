@@ -383,21 +383,24 @@ export const startScientificExplorer = (): void => {
     select: HTMLSelectElement,
     ids: readonly string[],
     metadata: ScientificOpenedMetadata,
+    selectedId = select.value,
   ): void => {
-    const previous = select.value
     select.replaceChildren(
       ...ids.map((id) => {
         const axis = metadata.axes.find((entry) => entry.id === id)
         const option = document.createElement('option')
         option.value = id
         option.textContent = `${axis?.name ?? id} · ${axis?.kind ?? 'other'} · ${axis?.length ?? 0}`
-        option.selected = id === previous
+        option.selected = id === selectedId
         return option
       }),
     )
   }
 
   const rebuildGenericFixedAxes = (metadata: ScientificOpenedMetadata): void => {
+    const x = metadata.axes.find(({ id }) => id === genericAxisX.value)
+    const y = metadata.axes.find(({ id }) => id === genericAxisY.value)
+    if (x && y) metricDimensions.textContent = `${x.length} × ${y.length}`
     genericFixedInputs.clear()
     const controls = metadata.axes
       .filter(({ id }) => id !== genericAxisX.value && id !== genericAxisY.value)
@@ -418,18 +421,19 @@ export const startScientificExplorer = (): void => {
     genericFixedAxes.replaceChildren(...controls)
   }
 
-  const rebuildGenericAxisY = (metadata: ScientificOpenedMetadata): void => {
+  const rebuildGenericAxisY = (metadata: ScientificOpenedMetadata, selectedId?: string): void => {
     const vertical = metadata.displayAxisPairs
       .filter(([horizontal]) => horizontal === genericAxisX.value)
       .map(([, axisId]) => axisId)
-    replaceAxisOptions(genericAxisY, vertical, metadata)
+    replaceAxisOptions(genericAxisY, vertical, metadata, selectedId)
     rebuildGenericFixedAxes(metadata)
   }
 
   const setGenericAxes = (metadata: ScientificOpenedMetadata): void => {
     const horizontal = [...new Set(metadata.displayAxisPairs.map(([axisId]) => axisId))]
-    replaceAxisOptions(genericAxisX, horizontal, metadata)
-    rebuildGenericAxisY(metadata)
+    const preferred = metadata.displayAxisPairs[0]
+    replaceAxisOptions(genericAxisX, horizontal, metadata, preferred?.[0])
+    rebuildGenericAxisY(metadata, preferred?.[1])
   }
 
   const showOpened = (metadata: ScientificOpenedMetadata): void => {
@@ -443,14 +447,17 @@ export const startScientificExplorer = (): void => {
       ...metadata.datasets.map((entry) => {
         const option = document.createElement('option')
         option.value = entry.id
-        option.textContent = entry.name
+        option.disabled = !entry.canOpenRaster
+        option.textContent = entry.canOpenRaster ? entry.name : `${entry.name} (series only)`
         option.selected = entry.id === metadata.datasetId
         return option
       }),
     )
     updateControlVisibility()
     metricName.textContent = metadata.title ? `${metadata.title} · ${metadata.name}` : metadata.name
-    metricDimensions.textContent = `${metadata.width} × ${metadata.height}${(metadata.mode === 'fits' || metadata.mode === 'mrc') && (metadata.sizeZ ?? 1) > 1 ? ` × ${metadata.sizeZ}` : metadata.bands > 1 ? ` × ${metadata.bands}` : ''}`
+    if (metadata.mode !== 'generic') {
+      metricDimensions.textContent = `${metadata.width} × ${metadata.height}${(metadata.mode === 'fits' || metadata.mode === 'mrc') && (metadata.sizeZ ?? 1) > 1 ? ` × ${metadata.sizeZ}` : metadata.bands > 1 ? ` × ${metadata.bands}` : ''}`
+    }
     metricSamples.textContent = `${metadata.sampleType}${metadata.valueUnit ? ` · ${metadata.valueUnit}` : ''}`
     metricNativeRange.textContent =
       metadata.dataMin === undefined || metadata.dataMax === undefined

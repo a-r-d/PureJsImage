@@ -17,6 +17,7 @@ them offline. The scientific reader smoke workloads use the same input bytes.
 | `signal.nxs` | The HDF5 C library wrote a 2×3×4 uint16 array in 1×3×2 Deflate chunks. The NXdata group names `counts` as its signal. Its sibling `energy` is a separate array. |
 | `pyramid.ims` | The HDF5 C library wrote two Imaris resolution groups. The base stores four columns but declares three visible columns. The second level contains 91 and 92. |
 | `climate.nc` | The NetCDF C library wrote a 3×4 uint16 variable named `temp` with units K and values 0 through 11. |
+| `coordinates.h5`, `coordinates.nc`, `coordinates.npz`, `coordinates.npy` | The HDF5 and NetCDF C libraries and NumPy wrote a three-value coordinate vector before a 3×16×24 uint16 image containing 0 through 1151. The first plane contains 0 through 383. HDF5 and NPZ also contain a 5×7 mask, in Fortran order for NPZ. The NPY file contains only the vector. |
 | `stack.lif` | A synthetic v2 XML header and one 16-byte memory block. The channel stride is four bytes and the depth stride is eight. |
 | `frames.nd2` | Two uncompressed 2×2 uint16 sequences, each with an eight-byte timestamp. The second starts at 101. |
 | `stack.czi` | Two uncompressed gray planes. The directory lists Z=1 before Z=0. |

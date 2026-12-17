@@ -88,7 +88,11 @@ export interface ScientificOpenedMetadata {
   readonly readerId: string
   readonly readerFormat: string
   readonly datasetId: string
-  readonly datasets: readonly { readonly id: string; readonly name: string }[]
+  readonly datasets: readonly {
+    readonly id: string
+    readonly name: string
+    readonly canOpenRaster: boolean
+  }[]
   readonly axes: readonly {
     readonly id: string
     readonly name: string
@@ -96,6 +100,7 @@ export interface ScientificOpenedMetadata {
     readonly length: number
     readonly unit?: string
   }[]
+  /** The first pair is the preferred image plane for this dataset. */
   readonly displayAxisPairs: readonly (readonly [string, string])[]
   readonly sizeZ?: number
   readonly sliceAxes: readonly ('xy' | 'xz' | 'yz')[]

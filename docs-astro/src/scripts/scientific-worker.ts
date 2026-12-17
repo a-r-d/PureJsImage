@@ -12,6 +12,7 @@ import {
   type ScientificPlaneMeasurement,
   type ScientificAxisDescriptor,
   type ScientificDataset,
+  type ScientificDatasetSummary,
   type ScientificDocument,
   type ScientificMetadataObject,
   type ScientificMetadataValue,
@@ -97,30 +98,50 @@ const metadataString = (
 const axis = (active: ScientificDataset, id: string): ScientificAxisDescriptor | undefined =>
   active.descriptor.axes.find((candidate) => candidate.id === id)
 
-const horizontalAxis = (active: ScientificDataset): ScientificAxisDescriptor =>
-  axis(active, 'x') ??
-  active.descriptor.axes[0] ??
-  (() => {
-    throw new Error('Dataset has no horizontal axis')
-  })()
+const canOpenRaster = (summary: ScientificDatasetSummary): boolean =>
+  summary.descriptor.capabilities.planeReads.kind !== 'none'
 
-const verticalAxis = (active: ScientificDataset): ScientificAxisDescriptor =>
-  axis(active, 'y') ??
-  active.descriptor.axes[1] ??
-  (() => {
-    throw new Error('Dataset has no vertical axis')
-  })()
+const defaultPlaneAxes = (
+  active: ScientificDataset,
+): readonly [ScientificAxisDescriptor, ScientificAxisDescriptor] => {
+  const { axes, capabilities } = active.descriptor
+  const { planeReads } = capabilities
+  const x = axis(active, 'x') ?? axis(active, 'column') ?? axes.find((a) => a.name === 'x')
+  const y = axis(active, 'y') ?? axis(active, 'row') ?? axes.find((a) => a.name === 'y')
+  if (x && y && supportsScientificPlaneRead(active.descriptor, [x.id, y.id])) return [x, y]
+  if (planeReads.kind === 'ordered-axis-pairs') {
+    const pair = planeReads.pairs[0]
+    if (pair) {
+      const horizontal = axis(active, pair[0])
+      const vertical = axis(active, pair[1])
+      if (horizontal && vertical) return [horizontal, vertical]
+    }
+  } else if (planeReads.kind === 'any-axis-pair') {
+    // Unlabelled arrays use [..., rows, columns]. Keep leading indices fixed.
+    if (axes.every((entry, index) => entry.id === `axis${index}`)) {
+      const column = axes.at(-1)
+      const row = axes.at(-2)
+      if (column && row) return [column, row]
+    }
+    if (axes[0] && axes[1]) return [axes[0], axes[1]]
+  }
+  throw new Error('This dataset has no readable image plane.')
+}
 
 const channelAxis = (active: ScientificDataset): ScientificAxisDescriptor | undefined =>
   active.descriptor.axes.find(
     (candidate) => candidate.kind === 'spectral' || candidate.kind === 'channel',
   )
 
-const volumeAxis = (active: ScientificDataset): ScientificAxisDescriptor | undefined =>
+const volumeAxis = (
+  active: ScientificDataset,
+  x: ScientificAxisDescriptor,
+  y: ScientificAxisDescriptor,
+): ScientificAxisDescriptor | undefined =>
   active.descriptor.axes.find(
     (candidate) =>
-      candidate.id !== horizontalAxis(active).id &&
-      candidate.id !== verticalAxis(active).id &&
+      candidate !== x &&
+      candidate !== y &&
       candidate !== channelAxis(active) &&
       candidate.length > 1,
   )
@@ -170,10 +191,9 @@ const openedMetadata = (
   bytes: number,
   generic: boolean,
 ): ScientificOpenedMetadata => {
-  const x = horizontalAxis(active)
-  const y = verticalAxis(active)
+  const [x, y] = defaultPlaneAxes(active)
   const channels = channelAxis(active)
-  const volume = volumeAxis(active)
+  const volume = volumeAxis(active, x, y)
   const mode = generic ? 'generic' : modeForReader(openedDocument.reader.id)
   const spectralCenters = channels?.entries?.map((entry) => entry.spectral?.center ?? null)
   const actualCenters = spectralCenters?.filter((value): value is number => value !== null) ?? []
@@ -207,11 +227,12 @@ const openedMetadata = (
             : undefined,
         ].filter((value): value is 'xy' | 'xz' | 'yz' => value !== undefined),
   )
-  const displayAxisPairs: (readonly [string, string])[] = []
+  const displayAxisPairs: (readonly [string, string])[] = [[x.id, y.id]]
   for (const horizontal of active.descriptor.axes) {
     for (const vertical of active.descriptor.axes) {
       if (
         horizontal.id !== vertical.id &&
+        (horizontal !== x || vertical !== y) &&
         supportsScientificPlaneRead(active.descriptor, [horizontal.id, vertical.id])
       ) {
         displayAxisPairs.push(Object.freeze([horizontal.id, vertical.id]))
@@ -231,7 +252,11 @@ const openedMetadata = (
     datasetId,
     datasets: Object.freeze(
       openedDocument.datasets.map((summary) =>
-        Object.freeze({ id: summary.id, name: summary.name ?? summary.id }),
+        Object.freeze({
+          id: summary.id,
+          name: summary.name ?? summary.id,
+          canOpenRaster: canOpenRaster(summary),
+        }),
       ),
     ),
     axes: Object.freeze(
@@ -281,7 +306,7 @@ const openedMetadata = (
           fitsHdus: Object.freeze(
             openedDocument.datasets.map((summary) => ({
               index: Number.parseInt(summary.id.replace('hdu-', ''), 10),
-              canOpenRaster: true,
+              canOpenRaster: canOpenRaster(summary),
               label: summary.name ?? summary.id,
             })),
           ),
@@ -330,18 +355,25 @@ const openDocument = async (
     ...(readerId === undefined ? {} : { readerId }),
     ...(companionResolver === undefined ? {} : { companions: companionResolver }),
   })
-  const first = openedDocument.datasets[0]
-  if (first === undefined) throw new Error('This document contains no supported scientific raster')
-  const opened = await openedDocument.openDataset(first.id)
-  await document?.close?.()
+  let opened: ScientificDataset
+  let metadata: ScientificOpenedMetadata
+  try {
+    const first = openedDocument.datasets.find(canOpenRaster)
+    if (!first) {
+      throw new Error('No readable image plane. The explorer needs at least two display axes.')
+    }
+    opened = await openedDocument.openDataset(first.id)
+    metadata = openedMetadata(opened, openedDocument, first.id, name, bytes, generic)
+    await document?.close?.()
+  } catch (cause) {
+    await openedDocument.close?.()
+    throw cause
+  }
   document = openedDocument
   documentName = name
   genericDocument = generic
   beginDataset(opened, bytes)
-  post({
-    type: 'opened',
-    metadata: openedMetadata(opened, openedDocument, first.id, name, bytes, generic),
-  })
+  post({ type: 'opened', metadata })
 }
 
 const openGenericFiles = async (
@@ -398,18 +430,16 @@ const selectDataset = async (id: string): Promise<void> => {
   const openedDocument = document
   if (openedDocument === undefined) throw new Error('Open a scientific document first')
   const opened = await openedDocument.openDataset(id)
+  const metadata = openedMetadata(
+    opened,
+    openedDocument,
+    id,
+    documentName,
+    sourceBytes,
+    genericDocument,
+  )
   beginDataset(opened, sourceBytes)
-  post({
-    type: 'opened',
-    metadata: openedMetadata(
-      opened,
-      openedDocument,
-      id,
-      documentName,
-      sourceBytes,
-      genericDocument,
-    ),
-  })
+  post({ type: 'opened', metadata })
 }
 
 const selectFitsHdu = (index: number): Promise<void> => selectDataset(`hdu-${index}`)
@@ -522,10 +552,9 @@ const render = async (sequence: number, settings: ScientificDemoRenderSettings):
   if (!active || !openedDocument) throw new Error('Open a scientific raster before rendering')
   latestSequence = Math.max(latestSequence, sequence)
   const started = performance.now()
-  const x = horizontalAxis(active)
-  const y = verticalAxis(active)
+  const [x, y] = defaultPlaneAxes(active)
   const channels = channelAxis(active)
-  const depth = volumeAxis(active)
+  const depth = volumeAxis(active, x, y)
   let displayed = active
   let displayAxes: readonly [string, string] = [x.id, y.id]
   let viewKey = ''
@@ -682,7 +711,12 @@ const render = async (sequence: number, settings: ScientificDemoRenderSettings):
     pixels = rendered.pixels
     rangeLabel = `${rendered.measurement.range.min.toPrecision(6)}–${rendered.measurement.range.max.toPrecision(6)}`
     if (settings.rangeMode === 'dataset') nativeRangeLabel = rangeLabel
-    if (openedDocument.reader.id === 'purejsimage/envi') {
+    if (genericDocument) {
+      selectionLabel =
+        settings.genericFixedIndices
+          .map(({ axisId, index }) => `${axis(active, axisId)?.name ?? axisId} index ${index}`)
+          .join(' · ') || undefined
+    } else if (openedDocument.reader.id === 'purejsimage/envi') {
       const spectral = channels?.entries?.[channel]?.spectral
       selectionLabel =
         `Band ${channel + 1} of ${channels?.length ?? 1}${spectral === undefined ? '' : `, ${spectral.center} ${spectral.unit ?? ''}`}`.trim()

@@ -277,6 +277,14 @@ for (const [name, file, reader] of [
       'Rendered locally from native numeric samples.',
     )
     await expect(page.locator('#scientific-metric-physical')).toContainText(`purejsimage/${reader}`)
+    if (file === 'matrix.mat') {
+      await expect(page.locator('#scientific-metric-dimensions')).toHaveText('3 × 2')
+    }
+    if (file === 'pyramid.ims') {
+      await expect(page.locator('#scientific-generic-axis-x')).toHaveValue('x')
+      await expect(page.locator('#scientific-generic-axis-y')).toHaveValue('y')
+      await expect(page.locator('#scientific-metric-dimensions')).toHaveText('3 × 3')
+    }
   })
 }
 
@@ -332,4 +340,75 @@ test('detects local scientific containers by ENVI companion name and NPY signatu
   await expect(page.locator('#scientific-status')).toHaveText(
     'Rendered locally from native numeric samples.',
   )
+})
+
+for (const [file, prefix] of [
+  ['coordinates.h5', '/'],
+  ['coordinates.nc', '/'],
+  ['coordinates.npz', ''],
+] as const) {
+  test(`skips the coordinate vector and displays the image plane in ${file}`, async ({ page }) => {
+    await page.goto('/scientific/')
+    await page.getByRole('tab', { name: 'All package readers' }).click()
+    await page
+      .locator('#scientific-generic-files')
+      .setInputFiles(`tests/fixtures/scientific-containers/${file}`)
+    await page.locator('#scientific-open-generic').click()
+    const dataset = page.locator('#scientific-dataset')
+    await expect(dataset).toHaveValue(`${prefix}image`)
+    const coordinate = dataset.locator('option').first()
+    await expect(coordinate).toHaveAttribute('value', `${prefix}coord`)
+    await expect(coordinate).toHaveJSProperty('disabled', true)
+    await expect(page.locator('#scientific-status')).toHaveText(
+      'Rendered locally from native numeric samples.',
+    )
+    const horizontal = page.locator('#scientific-generic-axis-x')
+    const vertical = page.locator('#scientific-generic-axis-y')
+    const dimensions = page.locator('#scientific-metric-dimensions')
+    const canvas = page.locator('#scientific-canvas')
+    await expect(horizontal).toHaveValue('axis2')
+    await expect(vertical).toHaveValue('axis1')
+    await expect(dimensions).toHaveText('24 × 16')
+    await expect(canvas).toHaveAttribute('width', '24')
+    await expect(canvas).toHaveAttribute('height', '16')
+    await page.locator('#scientific-range-mode').selectOption('dataset')
+    const range = page.locator('#scientific-metric-range')
+    await expect(range).toHaveText('0.00000–383.000')
+    await page.locator('#scientific-generic-fixed-axes input').fill('2')
+    await expect(range).toHaveText('768.000–1151.00')
+    await expect(page.locator('#scientific-selection')).toContainText('index 2')
+
+    if (file !== 'coordinates.npz') {
+      await horizontal.selectOption('axis0')
+      await expect(canvas).toHaveAttribute('width', '3')
+      await expect(dimensions).toHaveText('3 × 16')
+    }
+    if (file !== 'coordinates.nc') {
+      await dataset.selectOption(`${prefix}mask`)
+      // The Fortran-order NPZ mask supports only axis0 horizontally.
+      await expect(dimensions).toHaveText(file === 'coordinates.npz' ? '5 × 7' : '7 × 5')
+      await expect(canvas).toHaveAttribute('width', file === 'coordinates.npz' ? '5' : '7')
+      await dataset.selectOption(`${prefix}image`)
+      await expect(horizontal).toHaveValue('axis2')
+      await expect(vertical).toHaveValue('axis1')
+      await expect(canvas).toHaveAttribute('width', '24')
+      await expect(page.locator('#scientific-generic-fixed-axes input')).toHaveValue('0')
+    }
+  })
+}
+
+test('explains a series-only file and can still open a subsequent image', async ({ page }) => {
+  await page.goto('/scientific/')
+  await page.getByRole('tab', { name: 'All package readers' }).click()
+  const files = page.locator('#scientific-generic-files')
+  const open = page.locator('#scientific-open-generic')
+  const status = page.locator('#scientific-status')
+  await files.setInputFiles('tests/fixtures/scientific-containers/coordinates.npy')
+  await open.click()
+  await expect(status).toHaveAttribute('data-error', 'true')
+  await expect(status).toContainText('No readable image plane')
+  await files.setInputFiles('tests/fixtures/scientific-containers/coordinates.h5')
+  await open.click()
+  await expect(status).toHaveText('Rendered locally from native numeric samples.')
+  await expect(status).toHaveAttribute('data-error', 'false')
 })
