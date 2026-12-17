@@ -1,6 +1,6 @@
 # TIFF competitor conformance
 
-Generated: 2026-12-16T20:30:12.163Z
+Generated: 2026-12-17T16:39:40.696Z
 
 Corpus: codec-corpus TIFF conformance; https://github.com/imazen/codec-corpus/tree/main/tiff-conformance
 
@@ -8,11 +8,11 @@ Oracle: sharp with ImageMagick fallback raw RGBA8. Exact means every independent
 
 Signed, floating-point, wider-than-16-bit, and arbitrary-channel rasters are classified as native scientific data and are not forced through RGBA.
 
-PureJsImage: package metadata 0.25.0; main snapshot cbf92a363162867050a0dab5c02067cb34f1c922; working tree dirty.
+PureJsImage: package metadata 0.26.0; main snapshot 7f22b00802c04266196dcd37cc6c3dd73ffb78c0; working tree dirty.
 
 | Engine | Version | Files attempted | RGBA-compared | Decoded | Exact | Pixel mismatch | Unsupported | Error | Oracle failure | Timeout | Crash | Native raster, not compared | Malformed rejected | Malformed accepted | Malformed timeout | Malformed crash |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| purejsimage | main snapshot (unreleased · cbf92a3 · dirty) | 154 | 106 | 104 | 58 | 46 | 0 | 0 | 2 | 0 | 0 | 44 | 4 | 0 | 0 | 0 |
+| purejsimage | main snapshot (unreleased · 7f22b00 · dirty) | 154 | 106 | 104 | 58 | 46 | 0 | 0 | 2 | 0 | 0 | 44 | 4 | 0 | 0 | 0 |
 | geotiff | 3.0.5 | 154 | 106 | 84 | 32 | 52 | 11 | 7 | 2 | 0 | 2 | 44 | 1 | 3 | 0 | 0 |
 | utif2 | 4.1.0 | 154 | 106 | 74 | 49 | 25 | 0 | 28 | 2 | 2 | 3 | 44 | 0 | 1 | 0 | 3 |
 | tiff | 7.1.3 | 154 | 106 | 41 | 27 | 14 | 51 | 12 | 2 | 0 | 0 | 44 | 1 | 3 | 0 | 0 |
@@ -31,15 +31,15 @@ PureJsImage: package metadata 0.25.0; main snapshot cbf92a363162867050a0dab5c020
 | utif2 | robustness/sample-get-lzw-stuck.tiff | robustness | malformed-accepted | - | - | - |  |
 | jimp | robustness/sample-get-lzw-stuck.tiff | robustness | malformed-accepted | - | - | - |  |
 | geotiff | robustness/test_ifd_loop_subifd.tif | robustness | malformed-accepted | - | - | - |  |
-| utif2 | robustness/test_ifd_loop_subifd.tif | robustness | process-crash | - | - | - | <--- Last few GCs ---> [2988966:0x5705238c1000]     2767 ms: Scavenge (during sweeping) 508.7 (513.8) -> 508.4 (514.8) MB, pooled: 0.0 MB, 3.31 / 0.00 ms (average mu = 0.289, current mu = 0.205) allocation failure;  [2988966:0x5705238c1000]     3165 ms: Incremental Mark-Compact (reduce) 510.7 (516.1) -> 510.2 (514.3) MB, pooled: 0.0 MB, 364.14 / 0.00 ms (+ 1.3 ms in 32 steps since start of marking, biggest step 1.1 ms, walltime since start of marking 373 ms) (average FATAL ERROR: Reached heap l |
+| utif2 | robustness/test_ifd_loop_subifd.tif | robustness | process-crash | - | - | - | <--- Last few GCs ---> [563621:0x57f6e5b93000]     1949 ms: Scavenge (during sweeping) 505.3 (512.6) -> 505.0 (515.1) MB, pooled: 0.0 MB, 4.82 / 0.00 ms (average mu = 0.193, current mu = 0.113) allocation failure;  [563621:0x57f6e5b93000]     2070 ms: Incremental Mark-Compact (reduce) 509.9 (517.3) -> 508.9 (513.3) MB, pooled: 0.0 MB, 108.62 / 0.00 ms (+ 0.5 ms in 78 steps since start of marking, biggest step 0.4 ms, walltime since start of marking 115 ms) (average  FATAL ERROR: Reached heap li |
 | tiff | robustness/test_ifd_loop_subifd.tif | robustness | malformed-accepted | - | - | - |  |
 | image-js | robustness/test_ifd_loop_subifd.tif | robustness | malformed-accepted | - | - | - |  |
 | geotiff | robustness/test_ifd_loop_to_first.tif | robustness | malformed-accepted | - | - | - |  |
-| utif2 | robustness/test_ifd_loop_to_first.tif | robustness | process-crash | - | - | - | <--- Last few GCs ---> [2989132:0x5a5c9b0a5000]     2926 ms: Scavenge (during sweeping) 508.1 (512.8) -> 507.9 (513.8) MB, pooled: 0.0 MB, 3.69 / 0.00 ms (average mu = 0.176, current mu = 0.114) allocation failure;  [2989132:0x5a5c9b0a5000]     3071 ms: Incremental Mark-Compact (reduce) 509.1 (514.8) -> 508.8 (513.8) MB, pooled: 0.0 MB, 112.35 / 0.00 ms (+ 0.7 ms in 16 steps since start of marking, biggest step 0.7 ms, walltime since start of marking 117 ms) (average FATAL ERROR: Ineffective ma |
+| utif2 | robustness/test_ifd_loop_to_first.tif | robustness | process-crash | - | - | - | <--- Last few GCs ---> [563706:0x6002bc574000]     2385 ms: Mark-Compact 507.9 (512.8) -> 507.9 (512.8) MB, pooled: 0.0 MB, 95.73 / 0.00 ms (average mu = 0.079, current mu = 0.000) allocation failure; scavenge might not succeed FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory ----- Native stack trace -----  1: 0x60029b276385  [node]  2: 0x60029b276610 node::OOMErrorHandler(char const*, v8::OOMDet |
 | tiff | robustness/test_ifd_loop_to_first.tif | robustness | malformed-accepted | - | - | - |  |
 | image-js | robustness/test_ifd_loop_to_first.tif | robustness | malformed-accepted | - | - | - |  |
 | geotiff | robustness/test_ifd_loop_to_self.tif | robustness | malformed-accepted | - | - | - |  |
-| utif2 | robustness/test_ifd_loop_to_self.tif | robustness | process-crash | - | - | - | <--- Last few GCs ---> [2989407:0x5740c4450000]     3184 ms: Scavenge (during sweeping) 503.8 (512.8) -> 503.6 (515.6) MB, pooled: 0.0 MB, 7.50 / 0.00 ms (average mu = 0.336, current mu = 0.230) allocation failure;  [2989407:0x5740c4450000]     3325 ms: Incremental Mark-Compact (reduce) 509.3 (518.6) -> 508.4 (514.8) MB, pooled: 0.0 MB, 124.93 / 0.00 ms (+ 1.0 ms in 90 steps since start of marking, biggest step 0.8 ms, walltime since start of marking 133 ms) (average FATAL ERROR: Reached heap l |
+| utif2 | robustness/test_ifd_loop_to_self.tif | robustness | process-crash | - | - | - | <--- Last few GCs ---> [563856:0x571230f90000]     2112 ms: Incremental Mark-Compact (reduce) 509.1 (515.6) -> 508.5 (514.1) MB, pooled: 0.0 MB, 66.31 / 0.00 ms (+ 0.2 ms in 49 steps since start of marking, biggest step 0.1 ms, walltime since start of marking 71 ms) (average mu[563856:0x571230f90000]     2206 ms: Mark-Compact 508.5 (514.1) -> 508.4 (514.1) MB, pooled: 0.0 MB, 93.63 / 0.00 ms (average mu = 0.149, current mu = 0.000) allocation failure; scavenge might not succeed FATAL ERROR: In |
 | tiff | robustness/test_ifd_loop_to_self.tif | robustness | malformed-accepted | - | - | - |  |
 | image-js | robustness/test_ifd_loop_to_self.tif | robustness | malformed-accepted | - | - | - |  |
 | purejsimage | valid/12bit.cropped.rgb.tiff | exact-rgba | success | 368 | 1 | 0.2596 |  |
@@ -340,12 +340,12 @@ PureJsImage: package metadata 0.25.0; main snapshot cbf92a363162867050a0dab5c020
 | tiff | valid/quad-jpeg.tif | converted-rgba | unsupported | - | - | - | Unsupported image type: 6 |
 | image-js | valid/quad-jpeg.tif | converted-rgba | unsupported | - | - | - | Unsupported image type: 6 |
 | jimp | valid/quad-jpeg.tif | converted-rgba | success | 96292 | 85 | 3.1575 |  |
-| geotiff | valid/quad-lzw-compat.tiff | - | process-crash | - | - | - | <--- Last few GCs ---> [3010610:0x607c8c740000]     3511 ms: Mark-Compact (reduce) 597.2 (599.8) -> 597.2 (598.8) MB, pooled: 0.0 MB, 55.55 / 0.00 ms (average mu = 0.168, current mu = 0.001) last resort; GC in old space requested [3010610:0x607c8c740000]     3562 ms: Mark-Compact (reduce) 597.2 (598.8) -> 597.2 (598.8) MB, pooled: 0.0 MB, 50.27 / 0.00 ms (average mu = 0.098, current mu = 0.001) last resort; GC in old space requested FATAL ERROR: Ineffective mark-compacts near heap limit Alloca |
+| geotiff | valid/quad-lzw-compat.tiff | - | process-crash | - | - | - | <--- Last few GCs ---> [574614:0x567d9388e000]     1888 ms: Mark-Compact (reduce) 597.4 (600.1) -> 597.4 (599.1) MB, pooled: 0.0 MB, 27.00 / 0.00 ms (average mu = 0.174, current mu = 0.001) last resort; GC in old space requested [574614:0x567d9388e000]     1918 ms: Mark-Compact (reduce) 597.4 (599.1) -> 597.4 (599.1) MB, pooled: 0.0 MB, 30.20 / 0.00 ms (average mu = 0.097, current mu = 0.001) last resort; GC in old space requested FATAL ERROR: Ineffective mark-compacts near heap limit Allocati |
 | utif2 | valid/quad-lzw-compat.tiff | - | timeout | - | - | - | worker timed out |
 | tiff | valid/quad-lzw-compat.tiff | exact-rgba | error | - | - | - | Offset is outside the bounds of the DataView |
 | image-js | valid/quad-lzw-compat.tiff | exact-rgba | error | - | - | - | Offset is outside the bounds of the DataView |
 | jimp | valid/quad-lzw-compat.tiff | - | timeout | - | - | - | worker timed out |
-| geotiff | valid/quad-lzw.tif | - | process-crash | - | - | - | <--- Last few GCs ---> [3012906:0x593e36be6000]     3216 ms: Mark-Compact (reduce) 597.2 (600.6) -> 597.2 (599.6) MB, pooled: 0.0 MB, 46.90 / 0.00 ms (average mu = 0.168, current mu = 0.001) last resort; GC in old space requested [3012906:0x593e36be6000]     3272 ms: Mark-Compact (reduce) 597.2 (599.6) -> 597.2 (599.6) MB, pooled: 0.0 MB, 56.86 / 0.00 ms (average mu = 0.091, current mu = 0.000) last resort; GC in old space requested FATAL ERROR: Ineffective mark-compacts near heap limit Alloca |
+| geotiff | valid/quad-lzw.tif | - | process-crash | - | - | - | <--- Last few GCs ---> [575033:0x5cf8f9ab4000]     1842 ms: Mark-Compact (reduce) 597.4 (600.3) -> 597.4 (599.3) MB, pooled: 0.0 MB, 26.47 / 0.00 ms (average mu = 0.167, current mu = 0.000) last resort; GC in old space requested [575033:0x5cf8f9ab4000]     1873 ms: Mark-Compact (reduce) 597.4 (599.3) -> 597.4 (599.3) MB, pooled: 0.0 MB, 31.40 / 0.00 ms (average mu = 0.091, current mu = 0.000) last resort; GC in old space requested FATAL ERROR: Ineffective mark-compacts near heap limit Allocati |
 | utif2 | valid/quad-lzw.tif | - | timeout | - | - | - | worker timed out |
 | tiff | valid/quad-lzw.tif | exact-rgba | error | - | - | - | Offset is outside the bounds of the DataView |
 | image-js | valid/quad-lzw.tif | exact-rgba | error | - | - | - | Offset is outside the bounds of the DataView |

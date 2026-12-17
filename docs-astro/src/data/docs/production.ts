@@ -21,7 +21,7 @@ export const production: readonly Chapter[] = [
       {
         id: 'budget',
         title: 'Check and enforce an 8 MiB budget',
-        text: 'Run `npm install purejsimage@0.25.0` and save the sample as `photo.jpg`. Save this as `budget.mjs` and run `node budget.mjs`. The alpha `explainImage()` API shows the plan. Use `encodeWithBudget()` to enforce the limit during encoding.',
+        text: 'Run `npm install purejsimage@0.26.0` and save the sample as `photo.jpg`. Save this as `budget.mjs` and run `node budget.mjs`. The alpha `explainImage()` API shows the plan. Use `encodeWithBudget()` to enforce the limit during encoding.',
         links: [sample],
         code: `import { createImageLibrary } from 'purejsimage'
 import { jpegCodec } from 'purejsimage/codecs/jpeg'
@@ -42,7 +42,7 @@ if (workingMemory.fits) {
   console.log(bytes.byteLength)
 }`,
         expected:
-          'With 0.25.0, the sample prints `4709976 true` for the buffers, then `20537` for the encoded JPEG. Change 8 to 4 and it prints `4709976 false` and skips the encode.',
+          'With 0.26.0, the sample prints `4709976 true` for the buffers, then `20537` for the encoded JPEG. Change 8 to 4 and it prints `4709976 false` and skips the encode.',
       },
       {
         id: 'capacity',
@@ -74,7 +74,7 @@ if (workingMemory.fits) {
       {
         id: 'policy',
         title: 'Accept JPEGs up to 12 megapixels',
-        text: 'These are example settings for a photo service. Run `npm install purejsimage@0.25.0`, save the sample as `photo.jpg` and run this file with `node inspect.mjs`. Read `metadata()` to check the header. A damaged file can still fail later when the decoder reads the pixels.',
+        text: 'These are example settings for a photo service. Run `npm install purejsimage@0.26.0`, save the sample as `photo.jpg` and run this file with `node inspect.mjs`. Read `metadata()` to check the header. A damaged file can still fail later when the decoder reads the pixels.',
         links: [sample],
         code: `import { createImageLibrary } from 'purejsimage'
 import { jpegCodec } from 'purejsimage/codecs/jpeg'
@@ -118,7 +118,7 @@ console.log(format, width, height)`,
       {
         id: 'catch',
         title: 'Reject a photo over the pixel limit',
-        text: 'Run `npm install purejsimage@0.25.0` and save the sample as `photo.jpg`. Run this example with `node check.mjs`. It deliberately sets the limit below the sample size. Import `ImageError` and `createImageLibrary` from the same entry point.',
+        text: 'Run `npm install purejsimage@0.26.0` and save the sample as `photo.jpg`. Run this example with `node check.mjs`. It deliberately sets the limit below the sample size. Import `ImageError` and `createImageLibrary` from the same entry point.',
         links: [sample],
         code: `import { createImageLibrary, ImageError } from 'purejsimage'
 import { jpegCodec } from 'purejsimage/codecs/jpeg'
@@ -166,7 +166,7 @@ try {
       {
         id: 'setup',
         title: 'Load one module in two places',
-        text: 'Run `npm install purejsimage@0.25.0` and `npm install -D esbuild`. Save the example as `demo.js` and run `npx esbuild demo.js --bundle --format=esm --outfile=worker-demo.js`. Serve the bundle and the sample JPEG as `/worker-demo.js` and `/photo.jpg` on the same development server.',
+        text: 'Run `npm install purejsimage@0.26.0` and `npm install -D esbuild`. Save the example as `demo.js` and run `npx esbuild demo.js --bundle --format=esm --outfile=worker-demo.js`. Serve the bundle and the sample JPEG as `/worker-demo.js` and `/photo.jpg` on the same development server.',
         links: [sample],
       },
       {
@@ -204,7 +204,7 @@ if (typeof document === 'undefined') {
   }
 }`,
         expected:
-          'The browser console prints the JPEG size in bytes, `20537` with 0.25.0. The returned Uint8Array contains a 350 × 216 JPEG. The original ArrayBuffer detaches as soon as the client accepts the job.',
+          'The browser console prints the JPEG size in bytes, `20537` with 0.26.0. The returned Uint8Array contains a 350 × 216 JPEG. The original ArrayBuffer detaches as soon as the client accepts the job.',
       },
       {
         id: 'phone',

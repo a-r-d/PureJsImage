@@ -1,0 +1,2451 @@
+{
+  "version": "0.25.0",
+  "scope": "published",
+  "optionNotes": {
+    "open": "For GIF, APNG, WebP, AVIF and supported HEIC sequences, use `{ animated: true, frameRange: { start: 2, count: 4 }, delayMs: 100 }` to edit frames 2 through 5. Indices start at zero. Omit `count` to continue to the end. Omit `delayMs` to preserve timing, or pass an integer from 0 to 655350 or an array with one integer per selected frame. GIF rounds to 10 ms. An explicit range or delay counts a still PNG or HEIC as one frame. Source limits include skipped frames. For HEIC, register `experimentalHeicCodec` from `purejsimage/codecs/experimental/heic`. Use `frame: 0` for the first visible frame, which may differ from the cover photo. Use `resolutionLevel: 1` for a linked thumbnail of a photo or a linked thumbnail track with `frame` or `animated: true`. Hidden references and expanded playback count toward `maxFrames` and `maxAnimationPixels`. A dependent frame can also hit the pixel limit during a seek. Compatible 8-bit filters, text and overlays run per frame. Use a still for warps, LUTs, pixel format conversion and metadata preservation.",
+    "resize": "Additional kernels are `cubic` (also `bicubic`), `mitchell` and `lanczos2`. Lanczos3 remains the default. For cover or fill, `withoutEnlargement: true` keeps the requested output box. Use `withoutEnlargement: \"clamp\"` to cap each dimension at the source size. Contain can still pad the image. Use `withoutReduction: true` to avoid shrinking content. Cover can crop it. The browser worker accepts these settings.",
+    "smart-crop": "Use `position: \"entropy\"` to choose a region with varied brightness. The search runs on an upright preview up to 128 pixels per side. Ties favor the center.",
+    "composite": "Pass an array of 1 to 64 overlays in paint order, for example `image.composite([{ input: logo, left: 0, top: 0 }])`. Use `blend: blendMode(\"multiply\")` from purejsimage/rgba for a color blend. For raw images and drawing layers, `layers` can combine several operations in one pass. Animation renders can cache up to 8 MiB of small clipped encoded overlays, capped by maxDecodedBytes.",
+    "text": "Use `loadBitmapFont` from purejsimage/text for a text BMFont descriptor and decoded pages. Use `fontStack([primary, fallback])` to try up to 16 loaded fonts per code point. The first font sets the baseline and line spacing. Set letterSpacing in pixels. For gradient text, omit color and pass a gradient from purejsimage/drawing. Stroke uses width and color. Shadow uses dx, dy and color.",
+    "rasterize-svg": "Pass one of `width`, `height` or `scale` to choose the output size. Supply `fontStack([primary, fallback])` from purejsimage/text as `font` for labels. Use local styles and references, symbols, gradients, dashed strokes, clips, masks and group opacity. Filters support blur, offset and drop shadow. Scripts and external resources remain unsupported. Group effects, masks and filters can use up to 64 MiB of extra RGBA layers combined. They also count toward `maxDecodedBytes`.",
+    "avif": "Use `image.avif({ lossless: 'rgb' })` to preserve RGB and alpha at the chosen bit depth, including colors under transparent pixels. This mode stores 4:4:4 color. Omit `quality`, `effort`, `alpha` and `background`. Color and alpha use 64-row bands with four preceding rows. The encoder checks the padded image size and keeps the compressed data until it writes the file.",
+    "to-buffer": "Use `const { data, info } = await image.toBuffer({ resolveWithObject: true })` for encoded bytes, width, height, channels, format, MIME type and size in bytes. This reads the encoded header. Calling toBuffer without options still returns only the bytes.",
+    "to-file": "Use `toFile(\"thumb.png\", { inferFormat: true })` to select a registered encoder by extension. An explicit encoder wins. Without inferFormat the extension has no effect. Use a fresh destination. Node file inputs cannot overwrite the same file through toFile. Pass `resolveWithObject: true` for the same output details as toSink.",
+    "to-sink": "Use `resolveWithObject: true` to get planned width, height, format, mimeType and the number of bytes sent to the sink. A sink that edits metadata can change the final size. The default return value is still undefined. Pass a signal to cancel blocked nodeSink or webSink writes."
+  },
+  "methods": [
+    {
+      "name": "formats",
+      "signature": "formats(): readonly string[]",
+      "summary": "Check which image formats you registered before opening a file or choosing an encoder.",
+      "version": "0.25.0",
+      "parameters": [],
+      "returns": "A new array of format names in registration order.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/codec.ts",
+      "href": "/docs/api/formats/",
+      "markdown": "/docs/api/formats.md"
+    },
+    {
+      "name": "open",
+      "signature": "open(input: ImageInput, options?: ImageOpenOptions): Promise<Image>",
+      "summary": "Open an encoded image from a file, byte array or custom source. The library detects the format from the contents.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "input",
+          "type": "ImageInput",
+          "description": "A File, Blob, Uint8Array, ArrayBuffer or ImageSource. Node.js also accepts a Buffer or local path."
+        },
+        {
+          "name": "options.limits",
+          "type": "ImageLimitOptions",
+          "description": "Limit compressed bytes, dimensions, pixels, frames and decoded bytes. Override only the limits you need."
+        },
+        {
+          "name": "options.frame",
+          "type": "number",
+          "description": "Choose one frame or TIFF page, starting at zero. For an animation, this gives the displayed frame with earlier changes applied."
+        },
+        {
+          "name": "options.animated",
+          "type": "boolean",
+          "default": "false",
+          "description": "Process a supported GIF, WebP, APNG or AVIF animation, or a supported HEIC sequence with the experimental codec. Omit `frame` when this is true."
+        },
+        {
+          "name": "options.resolutionLevel",
+          "type": "number",
+          "description": "Select a stored resolution. Use 0 for the main image. Higher levels select smaller TIFF images or linked HEIC previews."
+        },
+        {
+          "name": "options.tolerantDecoding",
+          "type": "boolean",
+          "default": "true",
+          "description": "Set to false to require the exact restart marker sequence in a baseline JPEG."
+        },
+        {
+          "name": "options.alphaChannel",
+          "type": "number",
+          "description": "If a JPEG XL file has multiple alpha channels, select one by its zero-based index."
+        },
+        {
+          "name": "options.alphaOutput",
+          "type": "'preserve' | 'straight'",
+          "description": "Choose `straight` to unpremultiply JPEG XL colors. Fully transparent pixels then have zero color."
+        },
+        {
+          "name": "options.hdrOutput",
+          "type": "'encoded' | 'linear-float' | 'tone-map-srgb'",
+          "description": "For supported JPEG XL images with PQ or HLG, choose linear floating-point samples or tone-map to sRGB for a standard display."
+        },
+        {
+          "name": "options.colorOutput",
+          "type": "'preserve' | 'srgb'",
+          "description": "Use `preserve` for 16-bit RGBA from 10-bit or 12-bit SDR AVIF stills and grids. For JPEG XL, preserve source colors or convert supported colors to sRGB. Omit `keepIcc()` when converting to sRGB."
+        },
+        {
+          "name": "options.threads",
+          "type": "number",
+          "default": "1",
+          "description": "Maximum parallel jobs. Large AVIF grids in Node can use four jobs. Large JPEG XL stills can use up to three extra workers, with up to 128 MiB per extra lossless encoder worker plus its heap. Browsers need a same-origin module worker. The library falls back to one job when workers are unavailable."
+        },
+        {
+          "name": "options.signal",
+          "type": "AbortSignal",
+          "description": "Cancel opening the source. Pass the signal to later calls too if they should stop."
+        }
+      ],
+      "returns": "A promise for an Image. Call `metadata()` to inspect it or add transforms and choose an output.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/image-core.ts",
+      "href": "/docs/api/open/",
+      "markdown": "/docs/api/open.md"
+    },
+    {
+      "name": "metadata",
+      "signature": "metadata(options?: Readonly<AbortOptions>): Promise<ImageMetadata>",
+      "summary": "Read dimensions and format, or check what a crop or resize would produce before encoding.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "options.signal",
+          "type": "AbortSignal",
+          "description": "Cancel the metadata read."
+        }
+      ],
+      "returns": "An ImageMetadata object with width, height, format, MIME type and alpha information. Orientation, bit depth and frame count depend on the source.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/image-core.ts",
+      "href": "/docs/api/metadata/",
+      "markdown": "/docs/api/metadata.md"
+    },
+    {
+      "name": "autoOrient",
+      "signature": "autoOrient(): Image",
+      "summary": "Turn a photo upright, including mirrored orientations. JPEG, PNG, WebP and still AVIF can use XMP when EXIF has no orientation. Native AVIF transforms take priority.",
+      "version": "0.25.0",
+      "parameters": [],
+      "returns": "A new Image with the orientation step added. Photos without an orientation tag keep their current orientation.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/image-core.ts",
+      "href": "/docs/api/auto-orient/",
+      "markdown": "/docs/api/auto-orient.md"
+    },
+    {
+      "name": "keepExif",
+      "signature": "keepExif(): Image",
+      "summary": "Copy existing EXIF tags into a compatible output. The default is to remove them.",
+      "version": "0.25.0",
+      "parameters": [],
+      "returns": "A new Image that requests EXIF preservation when you encode it.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/image-core.ts",
+      "href": "/docs/api/keep-exif/",
+      "markdown": "/docs/api/keep-exif.md"
+    },
+    {
+      "name": "keepIcc",
+      "signature": "keepIcc(): Image",
+      "summary": "Keep an embedded ICC color profile when exporting to a format that can carry it.",
+      "version": "0.25.0",
+      "parameters": [],
+      "returns": "A new Image that keeps tagged colors in their original color space and requests the matching profile on output.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/image-core.ts",
+      "href": "/docs/api/keep-icc/",
+      "markdown": "/docs/api/keep-icc.md"
+    },
+    {
+      "name": "keepXmp",
+      "signature": "keepXmp(): Image",
+      "summary": "Copy one UTF-8 XMP packet unchanged from a still AVIF, JPEG XL or explicitly enabled HEIF image to AVIF or JPEG XL.",
+      "version": "0.25.0",
+      "parameters": [],
+      "returns": "A new Image that requests XMP preservation. A missing packet stays absent.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/image-core.ts",
+      "href": "/docs/api/keep-xmp/",
+      "markdown": "/docs/api/keep-xmp.md"
+    },
+    {
+      "name": "resize",
+      "signature": "resize(options: ResizeOptions): Image",
+      "summary": "Make a thumbnail, fit a photo within maximum dimensions or crop it to fill a box. Supply one dimension to keep the proportions. With two dimensions, choose how to handle a different aspect ratio.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "options.width",
+          "type": "number",
+          "default": "From height",
+          "description": "Target width in pixels. Supply at least one dimension. Each must be a positive safe integer."
+        },
+        {
+          "name": "options.height",
+          "type": "number",
+          "default": "From width",
+          "description": "Target height in pixels. With one dimension, the other rounds to the nearest pixel, with a minimum of one."
+        },
+        {
+          "name": "options.fit",
+          "type": "ResizeFit",
+          "default": "'cover' with both dimensions",
+          "description": "Requires both dimensions. Use `cover` to crop, `contain` to pad or `fill` to stretch. To keep the whole image without padding, choose `inside` for a maximum size or `outside` for a minimum size."
+        },
+        {
+          "name": "options.position",
+          "type": "ResizePosition",
+          "default": "'center'",
+          "description": "For `cover` or `contain`, choose `center` or a compass direction such as `north`, `east` or `southwest`. For `cover` you can also center the crop on a point like `{ x: 0.8, y: 0.5 }`. Both coordinates run from 0 to 1 from the top left. The crop stops at the image edges."
+        },
+        {
+          "name": "options.background",
+          "type": "Background",
+          "default": "'transparent'",
+          "description": "Padding color for `contain` only. Use `transparent`, `#RRGGBB` or `#RRGGBBAA`. Save as PNG to keep transparent padding."
+        },
+        {
+          "name": "options.withoutEnlargement",
+          "type": "boolean | 'clamp'",
+          "default": "false",
+          "description": "Cap the scale at 1 for a single dimension, `inside` or `outside`. With `contain`, small images keep their size and padding fills the box."
+        },
+        {
+          "name": "options.kernel",
+          "type": "ResizeKernel",
+          "default": "'lanczos3'",
+          "description": "Use `lanczos3` for detail in a smaller photo, `bilinear` for a simpler interpolation or `nearest` for hard edges in pixel art."
+        },
+        {
+          "name": "options.colorSpace",
+          "type": "'encoded' | 'linear-light'",
+          "default": "'encoded'",
+          "description": "Average encoded samples by default. Choose `linear-light` to average light intensities. For 8-bit and 16-bit RGB this requires known sRGB or linear transfer and straight alpha if present."
+        }
+      ],
+      "returns": "A new Image. Call `metadata()` on it to check the planned dimensions before encoding. Exceeding `maxWidth`, `maxHeight`, `maxPixels` or `maxDecodedBytes` raises `LIMIT_EXCEEDED`.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/resize.ts",
+      "href": "/docs/api/resize/",
+      "markdown": "/docs/api/resize.md"
+    },
+    {
+      "name": "crop",
+      "signature": "crop(options: CropOptions): Image",
+      "summary": "Extract a known rectangle without scaling it. Use the coordinates of the image at this step, so a crop measured on an upright photo belongs after `autoOrient()`.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "options.x",
+          "type": "number",
+          "description": "Whole pixels from the left edge to the first column to keep. Starts at 0."
+        },
+        {
+          "name": "options.y",
+          "type": "number",
+          "description": "Whole pixels from the top edge to the first row to keep. Starts at 0."
+        },
+        {
+          "name": "options.width",
+          "type": "number",
+          "description": "Number of columns to keep. Use a positive integer with `x + width` at most the current image width."
+        },
+        {
+          "name": "options.height",
+          "type": "number",
+          "description": "Number of rows to keep. Use a positive integer with `y + height` at most the current image height."
+        }
+      ],
+      "returns": "A new Image with the requested width and height. The top left of the crop becomes (0, 0).",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/crop.ts",
+      "href": "/docs/api/crop/",
+      "markdown": "/docs/api/crop.md"
+    },
+    {
+      "name": "rotate",
+      "signature": "rotate(degrees: number, options?: RotateOptions): Image",
+      "summary": "Turn a photo by a quarter turn or straighten a tilted horizon. Multiples of 90° move pixels exactly. Other angles use bilinear interpolation and expand the canvas to fit.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "degrees",
+          "type": "number",
+          "description": "Any finite angle in degrees. Positive turns clockwise, negative turns counterclockwise. A full turn leaves the pixels in place."
+        },
+        {
+          "name": "options.background",
+          "type": "Background",
+          "default": "'transparent'",
+          "description": "Fill the exposed corners with `transparent`, `#RRGGBB` or `#RRGGBBAA`. Quarter turns expose no corners."
+        }
+      ],
+      "returns": "A new Image. A 90° or 270° turn swaps the dimensions. Check the expanded width and height with `metadata()` for other angles.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/rotate.ts",
+      "href": "/docs/api/rotate/",
+      "markdown": "/docs/api/rotate.md"
+    },
+    {
+      "name": "flip",
+      "signature": "flip(): Image",
+      "summary": "Mirror an image from top to bottom. Use this when the first row of a pixel buffer belongs at the bottom of the display.",
+      "version": "0.25.0",
+      "parameters": [],
+      "returns": "A new Image with the same dimensions. Each row keeps its left-to-right order.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/orient.ts",
+      "href": "/docs/api/flip/",
+      "markdown": "/docs/api/flip.md"
+    },
+    {
+      "name": "flop",
+      "signature": "flop(): Image",
+      "summary": "Mirror an image from left to right. Use this to make text readable in a mirrored selfie or to reverse a horizontal scan.",
+      "version": "0.25.0",
+      "parameters": [],
+      "returns": "A new Image with the same dimensions. The top row stays at the top.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/orient.ts",
+      "href": "/docs/api/flop/",
+      "markdown": "/docs/api/flop.md"
+    },
+    {
+      "name": "smartCrop",
+      "signature": "smartCrop(image: Image, options: SmartCropOptions): Promise<{ region: CropOptions; image: Image }>",
+      "summary": "Make an avatar or banner when you know the output size but need help choosing the crop. Import this helper from `purejsimage/smart-crop`. It accounts for EXIF orientation before choosing what to keep.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "image",
+          "type": "Image",
+          "description": "A still image or selected frame. Pass it before calling `autoOrient()`, resizing or encoding. You can call `keepExif()` or `keepIcc()` first."
+        },
+        {
+          "name": "options.width",
+          "type": "number",
+          "description": "Required output width in pixels. Use a positive safe integer within the image limits."
+        },
+        {
+          "name": "options.height",
+          "type": "number",
+          "description": "Required output height in pixels. Use a positive safe integer. The two dimensions set the crop aspect ratio."
+        },
+        {
+          "name": "options.position",
+          "type": "ResizePosition | 'attention'",
+          "default": "'attention'",
+          "description": "Attention favors local contrast and color in an upright preview. Skip that search with `center`, a compass direction such as `northwest`, or a focal point such as `{ x: 0.8, y: 0.5 }`. Both coordinates run from 0 to 1 from the top left of the upright image."
+        },
+        {
+          "name": "options.signal",
+          "type": "AbortSignal",
+          "default": "None",
+          "description": "Cancel the search. Pass a signal to the output method separately to cancel the later encode."
+        }
+      ],
+      "returns": "A promise for the crop rectangle in the original stored pixels and a new upright Image resized to the exact output dimensions. Save `region` if you need to reuse that selection on the original.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/smart-crop.ts",
+      "href": "/docs/api/smart-crop/",
+      "markdown": "/docs/api/smart-crop.md"
+    },
+    {
+      "name": "trimTransparent",
+      "signature": "trimTransparent(image: Image, options?: TrimOptions): Promise<{ region: CropOptions; empty: boolean; image: Image }>",
+      "summary": "Remove transparent margins around a logo or sprite. Import this helper from `purejsimage/smart-crop`. It finds the smallest rectangle containing all visible pixels.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "image",
+          "type": "Image",
+          "description": "A still image or selected frame. Pass it before calling `autoOrient()`, resizing or encoding. You can call `keepExif()` or `keepIcc()` first."
+        },
+        {
+          "name": "options.threshold",
+          "type": "number",
+          "default": "0",
+          "description": "An integer from 0 to 255. A pixel counts only when its 8-bit alpha is strictly greater than the threshold. Increase it to ignore faint edge pixels. At 255 the result is always empty."
+        },
+        {
+          "name": "options.signal",
+          "type": "AbortSignal",
+          "default": "None",
+          "description": "Cancel the search. Pass a signal to the output method separately to cancel the later encode."
+        }
+      ],
+      "returns": "A promise for an upright cropped Image, the source rectangle in stored pixels and an `empty` flag. When no pixel qualifies, `empty` is true and the rectangle is the top-left 1 × 1 pixel.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/smart-crop.ts",
+      "href": "/docs/api/trim-transparent/",
+      "markdown": "/docs/api/trim-transparent.md"
+    },
+    {
+      "name": "window",
+      "signature": "window(options: WindowOptions): Image",
+      "summary": "Show detail in a narrow range of grayscale samples. Map a chosen interval to black through white, even when the original samples use more than 8 bits.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "options.center",
+          "type": "number",
+          "description": "Finite midpoint in the source sample units. It maps to mid-gray."
+        },
+        {
+          "name": "options.width",
+          "type": "number",
+          "description": "Finite positive span in the same units. Values at or below `center - width / 2` become black. Values at or above `center + width / 2` become white."
+        }
+      ],
+      "returns": "A new Image with one `gray8` channel and unchanged dimensions. Keep the original Image for measurements or another display range.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/executor.ts",
+      "href": "/docs/api/window/",
+      "markdown": "/docs/api/window.md"
+    },
+    {
+      "name": "convertPixelFormat",
+      "signature": "convertPixelFormat(options: ConvertPixelFormatOptions): Image",
+      "summary": "Change channel count or sample depth before reading pixels or encoding. For example, flatten transparent RGBA pixels onto white or scale 16-bit samples down to 8 bits.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "options.format",
+          "type": "ConvertiblePixelFormat",
+          "description": "Choose `gray8`, `gray16`, `rgb8`, `rgb16`, `rgba8` or `rgba16` for output. This method can read those formats plus `grayf32`, `rgbf32` and `rgbaf32`. Float output is unsupported in 0.25.0."
+        },
+        {
+          "name": "options.range",
+          "type": "PixelConversionRange",
+          "description": "Required for float input only. Pass finite increasing endpoints like `{ minimum: 0, maximum: 1 }`. Values outside this interval clip to the output range. Omit it for integers, which use the source bit depth."
+        },
+        {
+          "name": "options.alpha",
+          "type": "number",
+          "description": "Required when adding alpha. Use a number from 0 (transparent) to 1 (opaque). Omit it when keeping an existing alpha channel."
+        },
+        {
+          "name": "options.alphaRemoval",
+          "type": "AlphaRemoval",
+          "description": "Required when removing alpha. Use `{ mode: \"background\", background: \"#ffffff\" }` to blend with a six-digit hex color or `{ mode: \"discard\" }` to keep the stored RGB values."
+        }
+      ],
+      "returns": "A new Image with the requested pixel format and unchanged dimensions. Use `toRaw()` without a format to read the converted samples.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/convert.ts",
+      "href": "/docs/api/convert-pixel-format/",
+      "markdown": "/docs/api/convert-pixel-format.md"
+    },
+    {
+      "name": "fromRaw",
+      "signature": "fromRaw(data: RawData, options: RawInputOptions): Image",
+      "summary": "Start with pixels you already have, such as an RGBA bitmap from Jimp. You can resize them or write a PNG without first encoding the input.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "data",
+          "type": "RawData",
+          "description": "Pass a Uint8Array or Uint8ClampedArray for 8-bit samples, a Uint16Array for 16-bit integers or a Float32Array for floating point. Store pixels left to right, starting at the top."
+        },
+        {
+          "name": "options.width",
+          "type": "number",
+          "description": "Number of pixels in each row, a positive integer."
+        },
+        {
+          "name": "options.height",
+          "type": "number",
+          "description": "Number of rows, a positive integer."
+        },
+        {
+          "name": "options.format",
+          "type": "ConvertiblePixelFormat",
+          "description": "Choose gray8, rgb8, rgba8, gray16, rgb16, rgba16, grayf32, rgbf32 or rgbaf32. Store channel values together for each pixel."
+        },
+        {
+          "name": "options.stride",
+          "type": "number",
+          "default": "Packed row size in bytes",
+          "description": "Distance in bytes between row starts. It must fit a complete row and be a multiple of the sample size. The last row needs no trailing padding."
+        },
+        {
+          "name": "options.alpha",
+          "type": "'straight' | 'premultiplied'",
+          "default": "'straight' for RGBA",
+          "description": "Use this for RGBA pixels. With rgba8, choose `premultiplied` when color values already include alpha. Converting to straight alpha clears the color channels wherever alpha is zero."
+        },
+        {
+          "name": "options.ownership",
+          "type": "'copy' | 'borrow'",
+          "default": "'copy'",
+          "description": "Choose 'borrow' to read the original array during processing. Keep it available and unchanged until all uses of the image finish."
+        },
+        {
+          "name": "options.limits",
+          "type": "ImageLimitOptions",
+          "default": "defaultImageLimits",
+          "description": "Override individual limits on input bytes, dimensions, pixel count and decoded bytes. The default input limit is 128 MiB."
+        },
+        {
+          "name": "options.threads",
+          "type": "number",
+          "default": "1",
+          "description": "Set the thread count to a positive integer. The runtime can use fewer, including just one."
+        },
+        {
+          "name": "options.signal",
+          "type": "AbortSignal",
+          "default": "None",
+          "description": "An already aborted signal stops the read before the library copies pixels. To cancel later work, also pass a signal to the output method."
+        }
+      ],
+      "returns": "An Image immediately. You can call `resize()` or another transform without awaiting the input.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/raw-input.ts",
+      "href": "/docs/api/from-raw/",
+      "markdown": "/docs/api/from-raw.md"
+    },
+    {
+      "name": "toRaw",
+      "signature": "toRaw(options?: Readonly<RawOutputOptions>): Promise<RawPixels>",
+      "summary": "Read the finished pixels into a typed array to inspect colors, feed another library or implement your own pixel operation.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "options.format",
+          "type": "'rgba8'",
+          "default": "Current pixel format",
+          "description": "Request four 8-bit channels from integer samples. RGB and gray inputs get opaque alpha. Omit this option to retain the current sample type and channel count."
+        },
+        {
+          "name": "options.signal",
+          "type": "AbortSignal",
+          "default": "None",
+          "description": "Cancel the operation while it processes the image."
+        }
+      ],
+      "returns": "A promise for width, height, format, stride in bytes, alpha and a packed data array. The array is a Uint8Array, Uint16Array or Float32Array. Color information and sample bit depths are included when available.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/raw-output.ts",
+      "href": "/docs/api/to-raw/",
+      "markdown": "/docs/api/to-raw.md"
+    },
+    {
+      "name": "fromImageData",
+      "signature": "fromImageData(input: ImageData, options?: BrowserPixelOptions): Image",
+      "summary": "Resize or filter an ImageData object in the browser. When the result is also pixels, you can skip registering file codecs.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "input",
+          "type": "ImageData",
+          "description": "An 8-bit sRGB image with straight RGBA samples in a Uint8ClampedArray. Width and height come from the object."
+        },
+        {
+          "name": "options.ownership",
+          "type": "'copy' | 'borrow'",
+          "default": "'copy'",
+          "description": "Choose 'borrow' to read the original array during processing. Keep it available and unchanged until all uses of the image finish."
+        },
+        {
+          "name": "options.limits",
+          "type": "ImageLimitOptions",
+          "default": "defaultImageLimits",
+          "description": "Override individual limits on input bytes, dimensions, pixel count and decoded bytes. The default input limit is 128 MiB."
+        },
+        {
+          "name": "options.threads",
+          "type": "number",
+          "default": "1",
+          "description": "Set the thread count to a positive integer. The runtime can use fewer, including just one."
+        },
+        {
+          "name": "options.signal",
+          "type": "AbortSignal",
+          "default": "None",
+          "description": "An already aborted signal stops the read before the library copies pixels. To cancel later work, also pass a signal to the output method."
+        }
+      ],
+      "returns": "An Image immediately, with the same dimensions and four 8-bit channels.",
+      "exampleRuntime": "Browser",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/browser-pixels.ts",
+      "href": "/docs/api/from-image-data/",
+      "markdown": "/docs/api/from-image-data.md"
+    },
+    {
+      "name": "fromCanvas",
+      "signature": "fromCanvas(input: HTMLCanvasElement | OffscreenCanvas, options?: Omit<BrowserPixelOptions, 'ownership'>): Image",
+      "summary": "Take a snapshot of a readable 2D canvas to resize, filter or encode. The snapshot uses the canvas pixel dimensions even when CSS changes its display size.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "input",
+          "type": "HTMLCanvasElement | OffscreenCanvas",
+          "description": "A canvas with a readable 2D context. The library requests sRGB pixels from the whole canvas."
+        },
+        {
+          "name": "options.limits",
+          "type": "ImageLimitOptions",
+          "default": "defaultImageLimits",
+          "description": "Override individual limits on input bytes, dimensions, pixel count and decoded bytes. The default input limit is 128 MiB."
+        },
+        {
+          "name": "options.threads",
+          "type": "number",
+          "default": "1",
+          "description": "Set the thread count to a positive integer. The runtime can use fewer, including just one."
+        },
+        {
+          "name": "options.signal",
+          "type": "AbortSignal",
+          "default": "None",
+          "description": "An already aborted signal stops the read before the library copies pixels. To cancel later work, also pass a signal to the output method."
+        }
+      ],
+      "returns": "An Image immediately. Later drawing on the canvas leaves the snapshot unchanged.",
+      "exampleRuntime": "Browser",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/browser-pixels.ts",
+      "href": "/docs/api/from-canvas/",
+      "markdown": "/docs/api/from-canvas.md"
+    },
+    {
+      "name": "toImageData",
+      "signature": "toImageData(options?: Readonly<AbortOptions>): Promise<ImageData>",
+      "summary": "Get browser ImageData you can draw with `putImageData()` or edit as RGBA bytes. Import createImageLibrary from purejsimage/browser.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "options.signal",
+          "type": "AbortSignal",
+          "default": "None",
+          "description": "Cancel the operation while it processes the image."
+        }
+      ],
+      "returns": "A promise for an ImageData object with straight RGBA8 samples in a Uint8ClampedArray.",
+      "exampleRuntime": "Browser",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/browser-pixels.ts",
+      "href": "/docs/api/to-image-data/",
+      "markdown": "/docs/api/to-image-data.md"
+    },
+    {
+      "name": "blur",
+      "signature": "blur(options?: BlurOptions): Image",
+      "summary": "Soften an image with a Gaussian blur. For a small preview, resize first so the blur width is measured in output pixels.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "options.sigma",
+          "type": "number",
+          "default": "1",
+          "description": "Gaussian standard deviation in pixels, from 0.3 to 10. The radius is three times this value rounded up. At the edges, the filter repeats the nearest pixel."
+        }
+      ],
+      "returns": "A new Image with the same dimensions and 8-bit gray, RGB or straight RGBA format. Alpha stays unchanged.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/sharpen.ts",
+      "href": "/docs/api/blur/",
+      "markdown": "/docs/api/blur.md"
+    },
+    {
+      "name": "grayscale",
+      "signature": "grayscale(): Image",
+      "summary": "Turn an 8-bit image into one gray channel. The value for each pixel is 0.2126 × red + 0.7152 × green + 0.0722 × blue, rounded to the nearest byte.",
+      "version": "0.25.0",
+      "parameters": [],
+      "returns": "A new Image with the same dimensions in gray8. Existing gray8 pixels pass through unchanged.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/color-filters.ts",
+      "href": "/docs/api/grayscale/",
+      "markdown": "/docs/api/grayscale.md"
+    },
+    {
+      "name": "modulate",
+      "signature": "modulate(options?: ModulateOptions): Image",
+      "summary": "Change brightness, saturation, hue or lightness while keeping the original alpha. Use saturation zero for a monochrome image with transparent edges.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "options.brightness",
+          "type": "number",
+          "default": "1",
+          "description": "Multiply color values by a factor from 0 to 10. A factor of 0.5 halves them."
+        },
+        {
+          "name": "options.saturation",
+          "type": "number",
+          "default": "1",
+          "description": "Scale the color difference from gray by a factor from 0 to 10. Values above 1 intensify colors."
+        },
+        {
+          "name": "options.hue",
+          "type": "number",
+          "default": "0",
+          "description": "Rotate the color channels in the Rec. 709 Cb/Cr plane by a finite number of degrees. Positive angles turn Cb toward Cr."
+        },
+        {
+          "name": "options.lightness",
+          "type": "number",
+          "default": "0",
+          "description": "Add a value from −255 to 255 to luma after applying brightness. For example, 10 lifts black to gray level 10."
+        }
+      ],
+      "returns": "A new Image with the same dimensions and 8-bit gray, RGB or straight RGBA format. With no options the pixels pass through.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/color-filters.ts",
+      "href": "/docs/api/modulate/",
+      "markdown": "/docs/api/modulate.md"
+    },
+    {
+      "name": "sharpen",
+      "signature": "sharpen(options?: SharpenOptions): Image",
+      "summary": "Make edges clearer after resizing. Each gray or RGB channel gains a fraction of the difference between the original value and a Gaussian blur.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "options.sigma",
+          "type": "number",
+          "default": "1",
+          "description": "Gaussian standard deviation in pixels, from 0.3 to 10. The radius is three times this value rounded up. At the edges, the filter repeats the nearest pixel."
+        },
+        {
+          "name": "options.amount",
+          "type": "number",
+          "default": "1",
+          "description": "Multiply the difference by a factor from 0 to 10 before adding it back. Zero disables sharpening."
+        },
+        {
+          "name": "options.threshold",
+          "type": "number",
+          "default": "0",
+          "description": "Skip differences smaller than this many byte levels, from 0 to 255. Raise the threshold to avoid amplifying small variations in smooth areas."
+        }
+      ],
+      "returns": "A new Image with the same dimensions and 8-bit gray, RGB or straight RGBA format. The filter keeps alpha unchanged.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/sharpen.ts",
+      "href": "/docs/api/sharpen/",
+      "markdown": "/docs/api/sharpen.md"
+    },
+    {
+      "name": "text",
+      "signature": "text(value: string, options: TextOptions): Image",
+      "summary": "Draw a caption or watermark with a font you supply. For the example, put a TrueType font named `caption.ttf` beside `photo.jpg`.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "value",
+          "type": "string",
+          "description": "Text to draw, up to 16,384 UTF-16 code units. Use a newline to start another line."
+        },
+        {
+          "name": "options.font",
+          "type": "TextFont",
+          "description": "Pass TrueType or OpenType bytes to `loadFont()` from purejsimage/text. Reuse the returned font across images."
+        },
+        {
+          "name": "options.size",
+          "type": "number",
+          "description": "Font em size in pixels. Use a positive number up to 4096. The visible letter height depends on the font."
+        },
+        {
+          "name": "options.color",
+          "type": "Background",
+          "default": "'#000000'",
+          "description": "Use #RRGGBB, #RRGGBBAA or transparent. Opacity also applies to the color’s alpha."
+        },
+        {
+          "name": "options.maxWidth",
+          "type": "number",
+          "default": "Width of the longest line",
+          "description": "Width of the text box in pixels. A positive width enables wrapping. Without it only explicit line breaks start new lines."
+        },
+        {
+          "name": "options.align",
+          "type": "'left' | 'center' | 'right'",
+          "default": "'left'",
+          "description": "Align lines within the text box. Use gravity, left and top to position the box on the image."
+        },
+        {
+          "name": "options.lineHeight",
+          "type": "number",
+          "default": "From the font metrics",
+          "description": "Positive distance between consecutive baselines in pixels."
+        },
+        {
+          "name": "options.gravity",
+          "type": "CompositeGravity",
+          "default": "'southeast'",
+          "description": "Place the box at center, north, south, east, west, northeast, northwest, southeast or southwest."
+        },
+        {
+          "name": "options.left",
+          "type": "number",
+          "default": "From gravity",
+          "description": "Integer x coordinate of the left edge in pixels. Overrides horizontal placement only."
+        },
+        {
+          "name": "options.top",
+          "type": "number",
+          "default": "From gravity",
+          "description": "Integer y coordinate of the top edge in pixels. Overrides vertical placement only."
+        },
+        {
+          "name": "options.opacity",
+          "type": "number",
+          "default": "1",
+          "description": "Multiply the alpha by a number from 0 (invisible) to 1 (original opacity)."
+        }
+      ],
+      "returns": "A new Image with the text drawn on the existing 8-bit gray, RGB or straight RGBA pixels. The canvas size stays the same.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/text/index.ts",
+      "href": "/docs/api/text/",
+      "markdown": "/docs/api/text.md"
+    },
+    {
+      "name": "composite",
+      "signature": "composite(overlay: Uint8Array, options?: CompositeOptions): Image",
+      "summary": "Place a logo or badge on an image. The overlay can be an encoded PNG with transparency. By default it sits in the bottom right corner.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "overlay",
+          "type": "Uint8Array",
+          "description": "Encoded image bytes, including a Node.js Buffer. Register the overlay codec alongside the base image codec."
+        },
+        {
+          "name": "options.gravity",
+          "type": "CompositeGravity",
+          "default": "'southeast'",
+          "description": "Place the box at center, north, south, east, west, northeast, northwest, southeast or southwest."
+        },
+        {
+          "name": "options.left",
+          "type": "number",
+          "default": "From gravity",
+          "description": "Integer x coordinate of the left edge in pixels. Overrides horizontal placement only."
+        },
+        {
+          "name": "options.top",
+          "type": "number",
+          "default": "From gravity",
+          "description": "Integer y coordinate of the top edge in pixels. Overrides vertical placement only."
+        },
+        {
+          "name": "options.opacity",
+          "type": "number",
+          "default": "1",
+          "description": "Multiply the alpha by a number from 0 (invisible) to 1 (original opacity)."
+        }
+      ],
+      "returns": "A new Image with the overlay blended into the 8-bit gray, RGB or straight RGBA base. The output keeps the base dimensions.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/composite.ts",
+      "href": "/docs/api/composite/",
+      "markdown": "/docs/api/composite.md"
+    },
+    {
+      "name": "lut",
+      "signature": "lut(options: LutOptions): Image",
+      "summary": "Map each byte value through a 256-entry lookup table. Use it to invert gray values, color a grayscale image or adjust RGBA channels independently.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "options.format",
+          "type": "LutPixelFormat",
+          "description": "Choose gray8, rgb8 or rgba8 for gray8 input. With rgba8 input the output must also be rgba8."
+        },
+        {
+          "name": "options.table",
+          "type": "Uint8Array",
+          "description": "Store all output channels together for each value from 0 through 255. Supply exactly 256 bytes for gray8, 768 for rgb8 or 1024 for rgba8."
+        }
+      ],
+      "returns": "A new Image with unchanged dimensions and the requested output format.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/lut.ts",
+      "href": "/docs/api/lut/",
+      "markdown": "/docs/api/lut.md"
+    },
+    {
+      "name": "jpeg",
+      "signature": "jpeg(options?: JpegEncodeOptions): Image",
+      "summary": "Save a photo as a JPEG. For a thumbnail, orient and resize the photo first. If you need to rotate a JPEG without another round of compression, use `preserveCoefficients`.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "options.quality",
+          "type": "number",
+          "default": "80",
+          "description": "Integer from 1 to 100. Higher values preserve more detail and usually cost more bytes. Even 100 can change pixels."
+        },
+        {
+          "name": "options.background",
+          "type": "Background",
+          "default": "'#ffffff'",
+          "description": "Color behind transparent pixels. Use `#RRGGBB` or `#RRGGBBAA`. JPEG uses the RGB part only. The value `transparent` also gives a white background."
+        },
+        {
+          "name": "options.chromaSubsampling",
+          "type": "'420' | '422' | '444'",
+          "default": "'420' unless optimized at quality 95 or higher",
+          "description": "Choose `444` to keep full color detail around text and sharp edges. `422` halves horizontal color resolution. `420` halves it in both directions. Optimized JPEG defaults to `444` at quality 95 and above."
+        },
+        {
+          "name": "options.optimize",
+          "type": "boolean",
+          "default": "false",
+          "description": "Spend more time looking for a smaller file. This changes how the encoder rounds coefficients, so compare the resulting image as well as its size."
+        },
+        {
+          "name": "options.progressive",
+          "type": "boolean",
+          "default": "false",
+          "description": "Write several scans so viewers can show a coarse preview as the file arrives. The default writes a baseline JPEG."
+        },
+        {
+          "name": "options.restartInterval",
+          "type": "number",
+          "default": "0",
+          "description": "Insert a restart marker every 1 to 65,535 minimum coded units (MCUs). A decoder can resume at a marker. Zero disables markers."
+        },
+        {
+          "name": "options.preserveCoefficients",
+          "type": "boolean",
+          "default": "false",
+          "description": "Reorder the original quantized JPEG coefficients and write a sequential JPEG. Supports eligible 8-bit Huffman grayscale and YCbCr JPEGs, including progressive input. Use only with orientation, quarter turns, flips and aligned crops. The only other JPEG option allowed is `trimEdges`. To retain EXIF or an ICC profile, call `keepExif()` or `keepIcc()` before encoding."
+        },
+        {
+          "name": "options.trimEdges",
+          "type": "boolean",
+          "default": "false",
+          "description": "With `preserveCoefficients: true`, allow the transform to drop a partial block that would move to the top or left edge. This can reduce the output dimensions. Crop origins must still align with the current MCU grid. For 4:2:0 use multiples of 16 on both axes. For 4:2:2 use multiples of 16 horizontally and 8 vertically. A quarter turn swaps these axes."
+        }
+      ],
+      "returns": "A new image pipeline. Call `toFile()` to write the JPEG in Node.js or `toUint8Array()` to collect the bytes in either runtime.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/image-core.ts",
+      "href": "/docs/api/jpeg/",
+      "markdown": "/docs/api/jpeg.md"
+    },
+    {
+      "name": "png",
+      "signature": "png(options?: PngEncodeOptions): Image",
+      "summary": "Write an 8-bit or 16-bit PNG. Keep the default for exact pixel values, compare lossless filters with `optimize`, or reduce the color count with `quantize`. Open an animation with `animated: true` to write APNG.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "options.compressionLevel",
+          "type": "number",
+          "default": "6",
+          "description": "In Node.js choose an integer from 0 to 9. Zero skips compression and higher levels spend more time compressing. The browser CompressionStream path supports level 6."
+        },
+        {
+          "name": "options.palette",
+          "type": "boolean",
+          "default": "true",
+          "description": "For still 8-bit RGB or RGBA with at most 256 distinct colors, use an indexed PNG if it is smaller. This preserves each color and its alpha. Set to `false` to disable indexed output."
+        },
+        {
+          "name": "options.optimize",
+          "type": "boolean",
+          "default": "false",
+          "description": "For a still image, compare three lossless filter choices before writing. This takes more time and memory."
+        },
+        {
+          "name": "options.quantize",
+          "type": "PngEncodeOptions['quantize']",
+          "default": "off",
+          "description": "Pass an object to reduce 8-bit gray, RGB or RGBA data to a palette. An APNG shares one palette across all frames. Omit `optimize` and leave `palette` enabled."
+        },
+        {
+          "name": "options.quantize.colors",
+          "type": "number",
+          "default": "256",
+          "description": "Maximum number of palette entries, an integer from 2 to 256."
+        },
+        {
+          "name": "options.quantize.dither",
+          "type": "number",
+          "default": "0",
+          "description": "Error diffusion strength from 0 to 1. Increase it to smooth gradients. Keep it at zero for flat colors and crisp edges."
+        },
+        {
+          "name": "options.quantize.maxWorkingBytes",
+          "type": "number",
+          "default": "67,108,864 (64 MiB)",
+          "description": "Positive integer limit for sample storage and quantizer scratch buffers. It excludes compression and output storage."
+        }
+      ],
+      "returns": "A new pipeline for PNG or APNG output. For APNG, the first frame is also the default still image.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/image-core.ts",
+      "href": "/docs/api/png/",
+      "markdown": "/docs/api/png.md"
+    },
+    {
+      "name": "webp",
+      "signature": "webp(options?: WebpEncodeOptions): Image",
+      "summary": "Encode a photo as lossy WebP or keep screen text and graphics exact with lossless WebP. To convert an animation, open the input with `animated: true`.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "options.quality",
+          "type": "number",
+          "default": "80",
+          "description": "Integer from 1 to 100 for lossy VP8 output. Higher values generally keep more detail. For exact pixels use `lossless: true`."
+        },
+        {
+          "name": "options.lossless",
+          "type": "boolean",
+          "default": "false",
+          "description": "Write VP8L instead of VP8. Omit `nearLossless` to keep the input samples unchanged."
+        },
+        {
+          "name": "options.effort",
+          "type": "number",
+          "default": "4 for lossless, standard search for lossy",
+          "description": "Integer from 0 to 6. Higher lossless settings try more compression choices. For lossy WebP, 6 enables extra predictor, quantization and filter searches."
+        },
+        {
+          "name": "options.nearLossless",
+          "type": "number",
+          "default": "100",
+          "description": "Requires `lossless: true`. An integer from 0 to 99 lets the encoder change pixels before VP8L compression. Zero makes the strongest adjustments. At 100 this step is off."
+        },
+        {
+          "name": "options.lowMemory",
+          "type": "boolean",
+          "default": "false",
+          "description": "For lossy output, choose encoding settings from the first band of rows. The file size and decoded pixels can differ from the default."
+        },
+        {
+          "name": "options.loop",
+          "type": "number",
+          "default": "source play count",
+          "description": "For animated output, total plays including the first, from 0 to 65,535. Zero repeats forever. Use 1 to play once."
+        }
+      ],
+      "returns": "A new pipeline that writes a still or animated WebP when you request output.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/image-core.ts",
+      "href": "/docs/api/webp/",
+      "markdown": "/docs/api/webp.md"
+    },
+    {
+      "name": "gif",
+      "signature": "gif(options?: GifEncodeOptions): Image",
+      "summary": "Save a still GIF or resize all frames of an animation. To keep the animation, pass `animated: true` to `open()`. The encoder writes only the rectangle that changed in each subsequent frame.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "options.dither",
+          "type": "number",
+          "default": "1",
+          "description": "Floyd-Steinberg dithering strength from 0 to 1. This applies when a frame needs more than 256 colors. Use zero for flat graphics and increase it to smooth gradients in photos."
+        },
+        {
+          "name": "options.loop",
+          "type": "number",
+          "default": "source repeat count, otherwise 0",
+          "description": "Number of repeats after the first play, from 0 to 65,535. Zero repeats forever. A value of 1 plays twice. Omit it to keep the source animation’s play count."
+        }
+      ],
+      "returns": "A new pipeline that writes GIF89a output with a palette for each frame.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/image-core.ts",
+      "href": "/docs/api/gif/",
+      "markdown": "/docs/api/gif.md"
+    },
+    {
+      "name": "avif",
+      "signature": "avif(options?: AvifEncodeOptions): Image",
+      "summary": "Encode an AVIF still, grid or animation. Color photos default to 8-bit YUV 4:2:0. Transparent pixels get separate alpha unless you specify a solid background.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "options.bitDepth",
+          "type": "8 | 10 | 12",
+          "default": "8",
+          "description": "Scale 8-bit or 16-bit samples to this precision before encoding."
+        },
+        {
+          "name": "options.chromaSubsampling",
+          "type": "'420' | '444'",
+          "description": "Choose 444 for full color resolution in lossy stills. Odd-sized color grids require 444."
+        },
+        {
+          "name": "options.tileSize",
+          "type": "number",
+          "description": "Write a still as a grid. Choose a multiple of 64 from 64 to 2048, such as 512."
+        },
+        {
+          "name": "options.keyFrameInterval",
+          "type": "number",
+          "default": "1",
+          "description": "Animation frames are independent by default. Set 2 to 65535 to predict intervening frames from a reference frame."
+        },
+        {
+          "name": "options.loop",
+          "type": "number",
+          "default": "source play count",
+          "description": "Total animation plays from 1 to 65535. Use 0 to repeat forever."
+        },
+        {
+          "name": "options.quality",
+          "type": "number",
+          "default": "72",
+          "description": "Lossy color quality, an integer from 1 to 100. Higher settings keep more detail. The scale differs from JPEG and WebP."
+        },
+        {
+          "name": "options.effort",
+          "type": "number",
+          "default": "1",
+          "description": "Choose 1 for fast quantization or 2 to try more color predictors and weigh detail against the number of bytes."
+        },
+        {
+          "name": "options.lossless",
+          "type": "boolean | 'rgb'",
+          "default": "false",
+          "description": "Use `true` to preserve the converted 4:2:0 planes and alpha. Use `rgb` to preserve RGB and alpha at the chosen bit depth."
+        },
+        {
+          "name": "options.alpha",
+          "type": "number",
+          "default": "exact",
+          "description": "For lossy AVIF, set an integer from 1 to 100 to compress alpha with some loss. Omit this option to keep sharp transparency edges."
+        },
+        {
+          "name": "options.background",
+          "type": "Background",
+          "default": "keep alpha",
+          "description": "Flatten onto an opaque background such as `#ffffff` or `#ffffffff`. Translucent backgrounds are rejected. Omit this option to preserve transparency."
+        }
+      ],
+      "returns": "A new AVIF output pipeline. To check whether the file contains alpha, reopen the encoded bytes and call `metadata()`. Before encoding, metadata describes the input.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/image-core.ts",
+      "href": "/docs/api/avif/",
+      "markdown": "/docs/api/avif.md"
+    },
+    {
+      "name": "jpegxl",
+      "signature": "jpegxl(options?: JpegXlEncodeOptions): Image",
+      "summary": "Save a still image as JPEG XL. The default preserves supported pixel values. For a smaller photo, choose lossy mode and adjust `distance`.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "options.mode",
+          "type": "'lossless' | 'lossy'",
+          "default": "'lossless'",
+          "description": "Use lossless for exact samples. Choose lossy for VarDCT photo compression. Only lossy mode accepts `distance` and `progressive`."
+        },
+        {
+          "name": "options.distance",
+          "type": "number",
+          "default": "1 in lossy mode",
+          "description": "A value from 0.25 to 25. Lower values ask the encoder to preserve more detail. The result depends on the image."
+        },
+        {
+          "name": "options.progressive",
+          "type": "boolean",
+          "default": "false",
+          "description": "In lossy mode, let compatible viewers display the image in stages."
+        },
+        {
+          "name": "options.effort",
+          "type": "1 | 3 | 5 | 7 | 9",
+          "default": "1 for lossless, 3 for lossy",
+          "description": "Higher effort spends more time searching for a smaller encoding. Lossy effort 9 tries additional complete encodes and can be slow."
+        },
+        {
+          "name": "options.container",
+          "type": "boolean",
+          "default": "true",
+          "description": "Write the JPEG XL container. Set to `false` for a bare codestream when the image and metadata allow it."
+        },
+        {
+          "name": "options.gainMap",
+          "type": "boolean",
+          "description": "Keep a compatible JPEG XL gain map by default. Use true to require a map or false to strip it. A bare codestream cannot carry a map."
+        },
+        {
+          "name": "options.codestreamLevel",
+          "type": "'auto' | 5 | 10",
+          "default": "'auto'",
+          "description": "Automatically choose the lowest valid level. Forcing level 5 rejects images that need level 10. Level 10 requires the container."
+        },
+        {
+          "name": "options.maxWorkingBytes",
+          "type": "number",
+          "default": "maxDecodedBytes (normally 1 GiB)",
+          "description": "Positive integer limit for buffers owned by the encoder, including staged pixels, temporary storage and output buffers."
+        },
+        {
+          "name": "options.maxOutputBytes",
+          "type": "number",
+          "default": "134,217,728 (128 MiB)",
+          "description": "Positive integer limit on the complete file including container and metadata, up to 128 MiB. The encoder fails if the output exceeds it."
+        },
+        {
+          "name": "options.sampleBitDepth",
+          "type": "JpegXlEncodeOptions['sampleBitDepth']",
+          "default": "input storage depth",
+          "description": "Declare the number of meaningful bits when it differs from the storage depth. For example, set 12 for unscaled values from 0 to 4,095 in 16-bit storage. Samples must fit the declared range."
+        },
+        {
+          "name": "options.alphaBitDepth",
+          "type": "JpegXlEncodeOptions['alphaBitDepth']",
+          "default": "color depth",
+          "description": "Declare a separate alpha precision for compatible RGBA input."
+        },
+        {
+          "name": "options.orientation",
+          "type": "1 | 2 | 3 | 4 | 5 | 6 | 7 | 8",
+          "default": "1",
+          "description": "Store a display orientation in the header. To rotate the pixels based on the source tag, use `autoOrient()` before encoding."
+        },
+        {
+          "name": "options.intrinsicSize",
+          "type": "JpegXlEncodeOptions['intrinsicSize']",
+          "description": "Declare intrinsic `width` and `height` as positive integers. This writes metadata. Call `resize()` to change pixel dimensions."
+        },
+        {
+          "name": "options.toneMapping",
+          "type": "JpegXlEncodeOptions['toneMapping']",
+          "description": "Supply luminance metadata with `intensityTarget`, `minNits`, `relativeToMaxDisplay` and `linearBelow`. Numbers must fit finite half precision. The minimum luminance cannot exceed the target."
+        }
+      ],
+      "returns": "A new pipeline that encodes JPEG XL when you write or collect the output.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/image-core.ts",
+      "href": "/docs/api/jpegxl/",
+      "markdown": "/docs/api/jpegxl.md"
+    },
+    {
+      "name": "encodeToSize",
+      "signature": "encodeToSize(image: Image, options: SizeTargetOptions): Promise<SizeTargetResult>",
+      "summary": "Fit a still JPEG or lossy WebP into an upload limit. Import `encodeToSize` from `purejsimage/encode-to-size`. It runs the pipeline and returns the highest tested quality that fits at the selected dimensions.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "image",
+          "type": "Image",
+          "description": "Pass a pipeline with one JPEG or lossy WebP output. Its `quality` sets the upper bound. Omit quality to start at 100, even though a normal JPEG or WebP encode defaults to 80."
+        },
+        {
+          "name": "options.maxBytes",
+          "type": "number",
+          "description": "Required positive integer. The entire encoded file must fit, including metadata and container overhead. A decimal 100 KB limit is 100,000 bytes."
+        },
+        {
+          "name": "options.minQuality",
+          "type": "number",
+          "default": "1",
+          "description": "Lowest allowed quality, an integer from 1 up to the quality on the output pipeline."
+        },
+        {
+          "name": "options.maxAttempts",
+          "type": "number",
+          "default": "10",
+          "description": "Total number of trial encodes across both sizes, from 1 to 100. A single attempt tests only the highest quality."
+        },
+        {
+          "name": "options.fallbackWidth",
+          "type": "number",
+          "default": "keep dimensions",
+          "description": "Allow a second, proportionally smaller width in pixels. Choose a positive integer below the first output width. The search tries it if the minimum quality misses the target and attempts remain."
+        },
+        {
+          "name": "options.maxCacheBytes",
+          "type": "number",
+          "default": "8,388,608 (8 MiB)",
+          "description": "Limit cached downsized pixels for repeat trials. Use zero to disable reuse. The cache also respects `maxDecodedBytes`."
+        },
+        {
+          "name": "options.sink",
+          "type": "ImageSink",
+          "default": "return bytes in data",
+          "description": "Write only the selected file to the sink. If no candidate fits, the sink stays untouched."
+        },
+        {
+          "name": "options.signal",
+          "type": "AbortSignal",
+          "description": "Pass an AbortController signal to cancel the search."
+        }
+      ],
+      "returns": "A promise for `format`, `width`, `height`, `quality`, `bytes` and `attempts`. Without a sink, the result also includes `data` as a Uint8Array. If no tested file fits, the promise rejects with `LIMIT_EXCEEDED`.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/encode-to-size.ts",
+      "href": "/docs/api/encode-to-size/",
+      "markdown": "/docs/api/encode-to-size.md"
+    },
+    {
+      "name": "bmp",
+      "signature": "bmp(options?: BmpEncodeOptions): Image",
+      "summary": "Write an uncompressed Windows bitmap for older desktop software. Use 24-bit RGB for opaque photos or 32-bit RGBA for transparency.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "options.alpha",
+          "type": "boolean",
+          "default": "true for RGBA input, false otherwise",
+          "description": "Write a 32-bit bitmap with an alpha channel. Set this to `false` for a 24-bit bitmap."
+        }
+      ],
+      "returns": "A new image pipeline. Call `toBuffer()` to get BMP bytes or `toFile()` to save a `.bmp` file.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/image-core.ts",
+      "href": "/docs/api/bmp/",
+      "markdown": "/docs/api/bmp.md"
+    },
+    {
+      "name": "ico",
+      "signature": "ico(options?: IcoEncodeOptions): Image",
+      "summary": "Make a favicon or Windows icon with several sizes in one file. Each size fits the picture inside a transparent square.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "options.sizes",
+          "type": "readonly number[]",
+          "default": "[16, 32, 48]",
+          "description": "Supply 1 to 16 whole numbers from 1 to 256 pixels. The encoder removes duplicates and sorts the sizes. Entries below 256 use 32-bit BMP. A 256-pixel entry uses PNG."
+        }
+      ],
+      "returns": "A new image pipeline. Call `toFile(\"favicon.ico\")` to write the icon in Node.js.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/image-core.ts",
+      "href": "/docs/api/ico/",
+      "markdown": "/docs/api/ico.md"
+    },
+    {
+      "name": "hdr",
+      "signature": "hdr(options?: HdrEncodeOptions): Image",
+      "summary": "Write a Radiance HDR image from floating-point RGB samples. RGBE stores the three color channels with a shared exponent, so it can represent highlights above 1.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "options.exposure",
+          "type": "number",
+          "default": "omitted",
+          "description": "Write a positive, finite exposure value in the file header. This does not multiply the pixels."
+        },
+        {
+          "name": "options.gamma",
+          "type": "number",
+          "default": "omitted",
+          "description": "Write a positive, finite gamma value in the header. This does not apply a gamma curve."
+        }
+      ],
+      "returns": "A new image pipeline that encodes Radiance RGBE when you request output.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/image-core.ts",
+      "href": "/docs/api/hdr/",
+      "markdown": "/docs/api/hdr.md"
+    },
+    {
+      "name": "qoi",
+      "signature": "qoi(options?: QoiEncodeOptions): Image",
+      "summary": "Save 8-bit RGB or RGBA pixels without loss for an application that reads Quite OK Image (QOI) files.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "options.channels",
+          "type": "3 | 4",
+          "default": "4 for RGBA input, 3 otherwise",
+          "description": "Use `3` for RGB or `4` for RGBA. Choosing `3` discards the alpha channel."
+        },
+        {
+          "name": "options.colorspace",
+          "type": "'srgb' | 'linear'",
+          "default": "'srgb'",
+          "description": "Label RGB samples as sRGB or linear in the QOI header."
+        }
+      ],
+      "returns": "A new image pipeline. Call `toBuffer()` to get the encoded QOI bytes.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/image-core.ts",
+      "href": "/docs/api/qoi/",
+      "markdown": "/docs/api/qoi.md"
+    },
+    {
+      "name": "netpbm",
+      "signature": "netpbm(options?: NetpbmEncodeOptions): Image",
+      "summary": "Write pixel values in a simple format for tests or scientific tools. Use plain text to inspect a small image or binary output for larger arrays.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "options.format",
+          "type": "'pbm' | 'pgm' | 'ppm' | 'pam' | 'pfm'",
+          "default": "Chosen from pixel format",
+          "description": "PBM is black and white. The defaults are PGM for grayscale, PPM for RGB, PAM for RGBA and PFM for floating-point samples."
+        },
+        {
+          "name": "options.ascii",
+          "type": "boolean",
+          "default": "false",
+          "description": "Use plain text for PBM, PGM or PPM. PAM and PFM are binary."
+        },
+        {
+          "name": "options.bitDepth",
+          "type": "8 | 16",
+          "default": "16 for 16-bit input, 8 otherwise",
+          "description": "Bits per sample for PGM, PPM and PAM. PBM uses one bit per pixel."
+        },
+        {
+          "name": "options.endian",
+          "type": "'little' | 'big'",
+          "default": "'little'",
+          "description": "Byte order for PFM floating-point samples."
+        },
+        {
+          "name": "options.scale",
+          "type": "number",
+          "default": "1",
+          "description": "Positive, finite PFM scale. Each stored float is the input value divided by this number."
+        }
+      ],
+      "returns": "A new image pipeline. You can also call `pbm()`, `pgm()`, `ppm()`, `pam()` or `pfm()` directly.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/image-core.ts",
+      "href": "/docs/api/netpbm/",
+      "markdown": "/docs/api/netpbm.md"
+    },
+    {
+      "name": "tga",
+      "signature": "tga(options?: TgaEncodeOptions): Image",
+      "summary": "Write a TGA texture for software that expects 24-bit RGB or 32-bit RGBA. Run-length encoding can save space when neighboring pixels repeat.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "options.alpha",
+          "type": "boolean",
+          "default": "true for RGBA input, false otherwise",
+          "description": "Use 32-bit output to include alpha. Set this to `false` for 24-bit RGB."
+        },
+        {
+          "name": "options.rle",
+          "type": "boolean",
+          "default": "false",
+          "description": "Use lossless run-length encoding (RLE) to store repeated pixels together."
+        }
+      ],
+      "returns": "A new image pipeline that writes a TGA file when you request output.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/image-core.ts",
+      "href": "/docs/api/tga/",
+      "markdown": "/docs/api/tga.md"
+    },
+    {
+      "name": "tiff",
+      "signature": "tiff(options?: TiffEncodeOptions): Image",
+      "summary": "Write an 8-bit RGB or RGBA TIFF. Use strips to read rows in sequence or tiles when a reader needs to zoom in on small areas.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "options.layout",
+          "type": "'strips' | 'tiles'",
+          "default": "'strips'",
+          "description": "Split the image into full-width strips or a grid of tiles."
+        },
+        {
+          "name": "options.rowsPerStrip",
+          "type": "number",
+          "default": "About 128 KiB per strip",
+          "description": "Positive whole number of rows for strip output. The default uses the uncompressed row size and includes at least one row."
+        },
+        {
+          "name": "options.tileWidth",
+          "type": "number",
+          "default": "256",
+          "description": "Tile width in pixels. Use a positive multiple of 16 with `layout: \"tiles\"`."
+        },
+        {
+          "name": "options.tileHeight",
+          "type": "number",
+          "default": "256",
+          "description": "Tile height in pixels. Use a positive multiple of 16 with `layout: \"tiles\"`."
+        },
+        {
+          "name": "options.format",
+          "type": "'classic' | 'bigtiff' | 'auto'",
+          "default": "'classic'",
+          "description": "BigTIFF uses 64-bit file offsets. With `auto`, the writer tries Classic TIFF first and switches to BigTIFF if needed."
+        },
+        {
+          "name": "options.compression",
+          "type": "'deflate'",
+          "default": "'deflate'",
+          "description": "Compress each strip or tile independently with Deflate."
+        },
+        {
+          "name": "options.compressionLevel",
+          "type": "number",
+          "default": "6",
+          "description": "Use a whole number from 0 to 9 in Node.js. The browser requires `CompressionStream` and accepts only level 6."
+        },
+        {
+          "name": "options.predictor",
+          "type": "'horizontal'",
+          "default": "'horizontal'",
+          "description": "Store changes between adjacent samples in each row before compression."
+        }
+      ],
+      "returns": "A new image pipeline. To write multiple pages or a pyramid, use `encodeTiffDocument()` from `purejsimage/tiff`.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/image-core.ts",
+      "href": "/docs/api/tiff/",
+      "markdown": "/docs/api/tiff.md"
+    },
+    {
+      "name": "encode",
+      "signature": "encode(format: 'jpeg', options?: JpegEncodeOptions): Image",
+      "summary": "Choose the output codec by name. For example, `encode(\"jpeg\", options)` works like `jpeg(options)`. Each supported format has its own TypeScript overload.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "format",
+          "type": "'avif' | 'bmp' | 'gif' | 'hdr' | 'ico' | 'jpeg' | 'jpegxl' | 'netpbm' | 'png' | 'qoi' | 'tga' | 'tiff' | 'webp'",
+          "description": "Use an output format name registered with `createImageLibrary()`. For JPEG, use `jpeg`, even if your filename ends in `.jpg`."
+        },
+        {
+          "name": "options",
+          "type": "Depends on format",
+          "default": "Encoder defaults",
+          "description": "Pass the same options as the matching method, such as `JpegEncodeOptions` for JPEG or `PngEncodeOptions` for PNG."
+        }
+      ],
+      "returns": "A new image pipeline with the selected output format. You can reuse the original pipeline for another format.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/image-core.ts",
+      "href": "/docs/api/encode/",
+      "markdown": "/docs/api/encode.md"
+    },
+    {
+      "name": "toBuffer",
+      "signature": "toBuffer(options?: ImageExecutionOptions): Promise<Uint8Array>\ntoBuffer(options: ImageExecutionOptions & { resolveWithObject: true }): Promise<{ data: Uint8Array, info: ImageOutputInfo }>",
+      "summary": "Get the complete encoded file in memory. In Node.js the bytes are a Buffer.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "options.signal",
+          "type": "AbortSignal",
+          "description": "Cancel this output operation, including reads from its source."
+        },
+        {
+          "name": "options.evidence",
+          "type": "EvidenceContext",
+          "description": "Pass a session context from `purejsimage/evidence` to record the work."
+        },
+        {
+          "name": "options.resolveWithObject",
+          "type": "boolean",
+          "default": "false",
+          "description": "Return the encoded bytes in data and the output details in info."
+        }
+      ],
+      "returns": "A promise for the encoded bytes by default, or for `{ data, info }` with `resolveWithObject: true`.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/image-core.ts",
+      "href": "/docs/api/to-buffer/",
+      "markdown": "/docs/api/to-buffer.md"
+    },
+    {
+      "name": "toUint8Array",
+      "signature": "toUint8Array(options?: Readonly<ImageExecutionOptions>): Promise<Uint8Array>",
+      "summary": "Get encoded file bytes for a web response or another JavaScript API in Node.js or a browser.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "options.signal",
+          "type": "AbortSignal",
+          "description": "Cancel this output operation, including reads from its source."
+        },
+        {
+          "name": "options.evidence",
+          "type": "EvidenceContext",
+          "description": "Pass a session context from `purejsimage/evidence` to record the work."
+        }
+      ],
+      "returns": "A promise for a Uint8Array containing the complete encoded file.",
+      "exampleRuntime": "Browser",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/image-core.ts",
+      "href": "/docs/api/to-uint8-array/",
+      "markdown": "/docs/api/to-uint8-array.md"
+    },
+    {
+      "name": "toBlob",
+      "signature": "toBlob(options?: Readonly<ImageExecutionOptions>): Promise<Blob>",
+      "summary": "Create a Blob for a browser upload, preview or download.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "options.signal",
+          "type": "AbortSignal",
+          "description": "Cancel this output operation, including reads from its source."
+        },
+        {
+          "name": "options.evidence",
+          "type": "EvidenceContext",
+          "description": "Pass a session context from `purejsimage/evidence` to record the work."
+        }
+      ],
+      "returns": "A promise for a Blob with the output codec’s MIME type.",
+      "exampleRuntime": "Browser",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/image-core.ts",
+      "href": "/docs/api/to-blob/",
+      "markdown": "/docs/api/to-blob.md"
+    },
+    {
+      "name": "toSink",
+      "signature": "toSink(sink: ImageSink, options?: ImageWriteOptions): Promise<ImageWriteInfo | undefined>",
+      "summary": "Consume encoded chunks as the encoder writes them. For example, calculate a file hash without keeping the whole output.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "sink",
+          "type": "ImageSink",
+          "description": "Provide async methods `write(chunk)`, `close()` and `abort(reason)`. Finish each write before resolving its promise."
+        },
+        {
+          "name": "options.signal",
+          "type": "AbortSignal",
+          "description": "Cancel this output operation, including reads from its source."
+        },
+        {
+          "name": "options.evidence",
+          "type": "EvidenceContext",
+          "description": "Pass a session context from `purejsimage/evidence` to record the work."
+        }
+      ],
+      "returns": "After the final write and successful close, the promise resolves to the output details with `resolveWithObject: true`, or to undefined by default.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/image-core.ts",
+      "href": "/docs/api/to-sink/",
+      "markdown": "/docs/api/to-sink.md"
+    },
+    {
+      "name": "toFile",
+      "signature": "toFile(path: string, options?: ImageFileOptions): Promise<ImageWriteInfo | undefined>",
+      "summary": "Write an encoded image to a local path in Node.js.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "path",
+          "type": "string",
+          "description": "A new output path in an existing directory. Relative paths start at the process working directory."
+        },
+        {
+          "name": "options.signal",
+          "type": "AbortSignal",
+          "description": "Cancel this output operation, including reads from its source."
+        },
+        {
+          "name": "options.evidence",
+          "type": "EvidenceContext",
+          "description": "Pass a session context from `purejsimage/evidence` to record the work."
+        }
+      ],
+      "returns": "After the file closes, the promise resolves to the output details with `resolveWithObject: true`, or to undefined by default.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/image-core.ts",
+      "href": "/docs/api/to-file/",
+      "markdown": "/docs/api/to-file.md"
+    },
+    {
+      "name": "perceptualHash",
+      "signature": "perceptualHash(image: Image, options?: AbortOptions): Promise<string>",
+      "summary": "Make a 64-bit fingerprint of a photo to find visually similar images.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "image",
+          "type": "Image",
+          "description": "A still image or selected frame. Call `autoOrient()` first to compare photos as displayed."
+        },
+        {
+          "name": "options.signal",
+          "type": "AbortSignal",
+          "default": "undefined",
+          "description": "Cancel the operation with an AbortController."
+        }
+      ],
+      "returns": "A promise for 16 lowercase hexadecimal digits. Compare two results with `hammingDistance()`.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/similarity.ts",
+      "href": "/docs/api/perceptual-hash/",
+      "markdown": "/docs/api/perceptual-hash.md"
+    },
+    {
+      "name": "hammingDistance",
+      "signature": "hammingDistance(a: string, b: string): number",
+      "summary": "Count how many bits differ between two image fingerprints.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "a",
+          "type": "string",
+          "description": "The first 16-digit hexadecimal hash, including any leading zeros."
+        },
+        {
+          "name": "b",
+          "type": "string",
+          "description": "The second 16-digit hexadecimal hash. Both inputs accept uppercase or lowercase letters."
+        }
+      ],
+      "returns": "An integer from 0 for identical hashes to 64 when every bit differs. Invalid hashes throw `INVALID_INPUT`.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/similarity.ts",
+      "href": "/docs/api/hamming-distance/",
+      "markdown": "/docs/api/hamming-distance.md"
+    },
+    {
+      "name": "measureText",
+      "signature": "measureText(value: string, options: TextOptions): TextMeasurement",
+      "summary": "Measure a caption before drawing it. Use the same font and layout options with `text()`.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "value",
+          "type": "string",
+          "description": "Text to lay out, up to 16,384 UTF-16 code units. Newlines start new lines."
+        },
+        {
+          "name": "options.font",
+          "type": "TextFont",
+          "description": "Load font bytes with `loadFont()` or `loadFontAsync()`. Supply a TrueType font named `caption.ttf` for the example."
+        },
+        {
+          "name": "options.size",
+          "type": "number",
+          "description": "Font size in pixels, greater than 0 and at most 4,096."
+        },
+        {
+          "name": "options.maxWidth",
+          "type": "number",
+          "default": "No wrapping limit",
+          "description": "Wrap lines at this width in pixels and use it for the alignment box."
+        },
+        {
+          "name": "options.lineHeight",
+          "type": "number",
+          "default": "Font metrics",
+          "description": "Distance in pixels between consecutive baselines. The default includes the font’s line gap."
+        }
+      ],
+      "returns": "Read `width` for the longest line, `boxWidth` for alignment, `height` for the full layout and `lineCount` for the number of lines. Empty text gives four zeros.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/text/index.ts",
+      "href": "/docs/api/measure-text/",
+      "markdown": "/docs/api/measure-text.md"
+    },
+    {
+      "name": "createPngCodec",
+      "signature": "createPngCodec(options?: Readonly<PngCodecOptions>): ImageCodec",
+      "summary": "Choose how to handle a missing palette entry or extra decompressed bytes in PNG and APNG files.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "options.invalidPaletteIndex",
+          "type": "'error' | 'opaque-black'",
+          "default": "'error'",
+          "description": "Use `opaque-black` to replace an out-of-range palette index with opaque black. Missing or malformed palettes still fail."
+        },
+        {
+          "name": "options.maxExtraInflatedBytes",
+          "type": "number",
+          "default": "0",
+          "description": "Allow 0 to 65,536 extra bytes after the last decompressed scanline of each image or frame. Checksums still apply."
+        }
+      ],
+      "returns": "A codec to register in place of `pngCodec`. With the default settings the function returns `pngCodec` itself.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/codecs/png.ts",
+      "href": "/docs/api/create-png-codec/",
+      "markdown": "/docs/api/create-png-codec.md"
+    },
+    {
+      "name": "createPlaceholder",
+      "signature": "createPlaceholder(image: Image, options?: PlaceholderOptions): Promise<ImagePlaceholder>",
+      "summary": "Get a background color and a BlurHash to display while a photo loads.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "image",
+          "type": "Image",
+          "description": "A still image or selected frame. Apply the desired crop and orientation before sampling."
+        },
+        {
+          "name": "options.componentsX",
+          "type": "number",
+          "default": "4",
+          "description": "Horizontal BlurHash components, an integer from 1 to 9."
+        },
+        {
+          "name": "options.componentsY",
+          "type": "number",
+          "default": "3",
+          "description": "Vertical BlurHash components, an integer from 1 to 9."
+        },
+        {
+          "name": "options.background",
+          "type": "string",
+          "default": "'#ffffff'",
+          "description": "A six-digit `#RRGGBB` color to show behind transparent pixels."
+        },
+        {
+          "name": "options.signal",
+          "type": "AbortSignal",
+          "default": "undefined",
+          "description": "Cancel sampling with an AbortController."
+        }
+      ],
+      "returns": "A promise for `dominantColor`, a CSS hex color from the most common group of similar colors, and `blurHash`, a string describing the preview.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/placeholder.ts",
+      "href": "/docs/api/create-placeholder/",
+      "markdown": "/docs/api/create-placeholder.md"
+    },
+    {
+      "name": "keepPhotoCredits",
+      "signature": "keepPhotoCredits(image: Image, fields?: readonly PhotoCredit[]): Image",
+      "summary": "Copy selected EXIF credits from a JPEG while dropping other EXIF tags, including GPS coordinates.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "image",
+          "type": "Image",
+          "description": "An image opened from a JPEG. Other input formats are unsupported."
+        },
+        {
+          "name": "fields",
+          "type": "readonly PhotoCredit[]",
+          "default": "['artist', 'copyright']",
+          "description": "Choose `artist`, `copyright` or both. Each field can appear once. Values must be printable ASCII in the first EXIF directory."
+        }
+      ],
+      "returns": "A new image pipeline. When encoding, it writes fresh EXIF containing only the selected credits it found. If none are present it omits EXIF.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/codecs/jpeg-credits.ts",
+      "href": "/docs/api/keep-photo-credits/",
+      "markdown": "/docs/api/keep-photo-credits.md"
+    },
+    {
+      "name": "rasterizeSvg",
+      "signature": "rasterizeSvg(source: string, options?: SvgOptions): { width: number, height: number, data: Uint8Array, format: 'rgba8', stride: number, alpha: 'straight' }",
+      "summary": "Turn a simple static SVG into RGBA pixels you can pass to `fromRaw()`.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "source",
+          "type": "string",
+          "description": "SVG markup with dimensions or a `viewBox`. Use solid fills on basic shapes and paths."
+        },
+        {
+          "name": "options.font",
+          "type": "TextFont",
+          "default": "undefined",
+          "description": "Supply a loaded font or a font stack for horizontal text labels. The default font size is 16 pixels."
+        },
+        {
+          "name": "options.limits",
+          "type": "ImageLimitOptions",
+          "default": "defaultImageLimits",
+          "description": "Lower the allowed dimensions, pixel count or input size. SVG has additional hard limits of 1 MiB of UTF-8, 65,536 pixels per side and 16,777,216 pixels in total."
+        }
+      ],
+      "returns": "A canvas with width, height and tightly packed RGBA8 `data`. The alpha is straight and `stride` is the number of bytes per row.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/svg/index.ts",
+      "href": "/docs/api/rasterize-svg/",
+      "markdown": "/docs/api/rasterize-svg.md"
+    },
+    {
+      "name": "encodePngAnimation",
+      "signature": "encodePngAnimation(frames: AsyncIterable<PngAnimationInputFrame> | Iterable<PngAnimationInputFrame>, options: EncodePngAnimationOptions): AsyncGenerator<Uint8Array>",
+      "summary": "Write an animated PNG from a sequence of full RGBA frames with individual delays.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "frames",
+          "type": "AsyncIterable<PngAnimationInputFrame> | Iterable<PngAnimationInputFrame>",
+          "description": "Each frame supplies tightly packed RGBA8 `data` as a Uint8Array or Uint8ClampedArray and a `durationMs` from 0 to 65,535,000."
+        },
+        {
+          "name": "options.width",
+          "type": "number",
+          "description": "Canvas width in pixels, the same for every frame."
+        },
+        {
+          "name": "options.height",
+          "type": "number",
+          "description": "Canvas height in pixels. Every frame must contain exactly `width * height * 4` bytes."
+        },
+        {
+          "name": "options.frameCount",
+          "type": "number",
+          "description": "Exact number of frames. The encoder needs this before writing the PNG header."
+        },
+        {
+          "name": "options.loop",
+          "type": "number",
+          "default": "0",
+          "description": "Total plays including the first. Zero repeats forever."
+        },
+        {
+          "name": "options.limits",
+          "type": "ImageLimitOptions",
+          "default": "defaultImageLimits",
+          "description": "Defaults allow 1,000 frames and 128 MiB of input per frame. Set `maxAnimationPixels` to cap width × height × frame count. This cap is off by default."
+        },
+        {
+          "name": "options.signal",
+          "type": "AbortSignal",
+          "default": "undefined",
+          "description": "Cancel encoding with an AbortController."
+        }
+      ],
+      "returns": "An async generator of PNG byte chunks. Pass it to Node’s `writeFile()` or consume the chunks in order with `for await`.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/codecs/png-frames.ts",
+      "href": "/docs/api/encode-png-animation/",
+      "markdown": "/docs/api/encode-png-animation.md"
+    },
+    {
+      "name": "create",
+      "signature": "images.create(options: CreateImageOptions): Image",
+      "summary": "Start a solid or transparent canvas for a badge, caption or watermark.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "width, height",
+          "type": "number",
+          "description": "Positive integer dimensions in pixels. Use limits to cap dimensions and decoded bytes."
+        },
+        {
+          "name": "background",
+          "type": "Background",
+          "default": "transparent",
+          "description": "Use #RRGGBB or #RRGGBBAA. For CSS names, pass cssColor(name) from purejsimage/drawing."
+        }
+      ],
+      "returns": "An Image with straight RGBA8 pixels, ready to edit.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/image-core.ts",
+      "href": "/docs/api/create/",
+      "markdown": "/docs/api/create.md"
+    },
+    {
+      "name": "filter",
+      "signature": "image.filter(filter: ImageFilter): Image",
+      "summary": "Apply a reusable filter from purejsimage/filters to a still or to each selected 8-bit animation frame.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "filter",
+          "type": "ImageFilter",
+          "description": "Use adjust, tint, vibrance, threshold, recomb, sepia, invertLightness, invertValue, recolor, colorToAlpha, median, convolve, dilate, erode, orderedDither, grain or noise. Pass the result of calling the helper."
+        }
+      ],
+      "returns": "A new Image. Each render gets its own working buffers.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/image-core.ts",
+      "href": "/docs/api/filter/",
+      "markdown": "/docs/api/filter.md"
+    },
+    {
+      "name": "adjust",
+      "signature": "adjust(options: AdjustmentOptions): ImageFilter",
+      "summary": "Combine color adjustments into one pass using purejsimage/filters.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "gain, offset",
+          "type": "number | [number, number, number]",
+          "description": "Multiply, then add in byte units. Pass one value for all colors or separate RGB values."
+        },
+        {
+          "name": "gamma",
+          "type": "number",
+          "default": "1",
+          "description": "A positive number. Values above 1 lighten midtones."
+        },
+        {
+          "name": "contrast",
+          "type": "number",
+          "default": "0",
+          "description": "Choose from -1 to 1. Zero leaves contrast unchanged."
+        },
+        {
+          "name": "invert, posterize",
+          "type": "boolean, number",
+          "description": "Invert before rounding each color to the nearest of 2 to 256 levels."
+        },
+        {
+          "name": "opacity",
+          "type": "number | 'opaque'",
+          "description": "On RGBA, multiply alpha by 0 to 1 or set every pixel to opaque."
+        }
+      ],
+      "returns": "A filter for image.filter(). Operations run in the order shown above.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/filters.ts",
+      "href": "/docs/api/adjust/",
+      "markdown": "/docs/api/adjust.md"
+    },
+    {
+      "name": "warp",
+      "signature": "image.warp(transform: ImageWarp): Image",
+      "summary": "Apply an affine transform, rotate inside a fixed canvas, distort a still image or extend its borders.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "transform",
+          "type": "ImageWarp",
+          "description": "Import affine, rotateFixed, skew, fisheye, displace, extend or border from purejsimage/geometry. For affine, [a,b,c,d] maps (x,y) to (a*x+b*y+dx, c*x+d*y+dy). Pixel centers start at (0,0)."
+        }
+      ],
+      "returns": "A new Image. rotateFixed measures clockwise degrees and clips to the current canvas. extend and border enlarge the canvas.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/image-core.ts",
+      "href": "/docs/api/warp/",
+      "markdown": "/docs/api/warp.md"
+    },
+    {
+      "name": "trim",
+      "signature": "trim(image: Image, options?: BackgroundTrimOptions): Promise<{ image: Image; region: CropOptions; empty: boolean }>",
+      "summary": "Find and crop away a uniform border after applying earlier edits.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "image",
+          "type": "Image",
+          "description": "Use a still image before encoding, keepExif or keepIcc. Supply full-range gray8, rgb8 or straight rgba8 pixels."
+        },
+        {
+          "name": "background",
+          "type": "Background",
+          "default": "top left pixel",
+          "description": "Compare alpha and premultiplied colors against this background."
+        },
+        {
+          "name": "threshold",
+          "type": "number",
+          "default": "0",
+          "description": "Allow a difference of up to this many byte levels per channel, from 0 to 255."
+        },
+        {
+          "name": "padding, preserve",
+          "type": "number, string[]",
+          "description": "Keep extra pixels around the content or preserve entire edges. Choose top, bottom, left or right."
+        }
+      ],
+      "returns": "The measured region and an Image cropped in the current pixel coordinates. If every pixel matches, empty is true and the image stays the same size.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/smart-crop.ts",
+      "href": "/docs/api/trim/",
+      "markdown": "/docs/api/trim.md"
+    },
+    {
+      "name": "stats",
+      "signature": "stats(image: Image, options?: PaletteOptions): Promise<ImageStatistics>",
+      "summary": "Measure the current pixels once with purejsimage/statistics. Use the same report for histograms, dominant colors and an automatic threshold.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "image",
+          "type": "Image",
+          "description": "Use a still image before encoding, keepExif or keepIcc. Supply full-range gray8, rgb8 or straight rgba8 pixels."
+        },
+        {
+          "name": "colors",
+          "type": "number",
+          "default": "8",
+          "description": "Choose a maximum of 1 to 256 palette entries. Fully transparent pixels do not contribute to the palette."
+        },
+        { "name": "signal", "type": "AbortSignal", "description": "Cancel the measurement." }
+      ],
+      "returns": "Dimensions, channel and luma histograms, min, max, mean, sample standard deviation, entropy, sharpness, opacity, Otsu threshold, dominant color and palette.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/statistics.ts",
+      "href": "/docs/api/stats/",
+      "markdown": "/docs/api/stats.md"
+    },
+    {
+      "name": "normalize",
+      "signature": "normalize(image: Image, options?: NormalizeOptions): Promise<Image>",
+      "summary": "Stretch a flat photo between two percentiles with purejsimage/statistics.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "image",
+          "type": "Image",
+          "description": "Use a still image before encoding, keepExif or keepIcc. Supply full-range gray8, rgb8 or straight rgba8 pixels."
+        },
+        {
+          "name": "lower, upper",
+          "type": "number",
+          "default": "0, 100",
+          "description": "Percentiles from 0 to 100. Keep lower below upper. Use 1 and 99 to reduce the effect of outliers."
+        },
+        {
+          "name": "mode",
+          "type": "'channels' | 'luma'",
+          "default": "channels",
+          "description": "Adjust colors separately or use the luma range for all three."
+        }
+      ],
+      "returns": "A new Image. Constant channels and alpha keep their original values.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/statistics.ts",
+      "href": "/docs/api/normalize/",
+      "markdown": "/docs/api/normalize.md"
+    },
+    {
+      "name": "otsu",
+      "signature": "otsu(image: Image, options?: AbortOptions): Promise<Image>",
+      "summary": "Choose a threshold from the brightness histogram and apply it with purejsimage/statistics.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "image",
+          "type": "Image",
+          "description": "Use a still image before encoding, keepExif or keepIcc. Supply full-range gray8, rgb8 or straight rgba8 pixels."
+        },
+        {
+          "name": "signal",
+          "type": "AbortSignal",
+          "description": "Cancel the measurement. Supply a signal again to cancel the final render."
+        }
+      ],
+      "returns": "An Image with black and white color values. To get only the cutoff, call otsuThreshold(image).",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/statistics.ts",
+      "href": "/docs/api/otsu/",
+      "markdown": "/docs/api/otsu.md"
+    },
+    {
+      "name": "to8Bit",
+      "signature": "image.to8Bit(): Image",
+      "summary": "Map a still image to 8-bit display values for filters, masks and alpha edits. Keep the original image for native-depth output.",
+      "version": "0.25.0",
+      "parameters": [],
+      "returns": "An Image with gray8, rgb8 or straight rgba8 pixels. Full-range byte samples pass through unchanged.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/image-core.ts",
+      "href": "/docs/api/to-8-bit/",
+      "markdown": "/docs/api/to-8-bit.md"
+    },
+    {
+      "name": "ensureAlpha",
+      "signature": "image.ensureAlpha(alpha?: number): Image",
+      "summary": "Add coverage to a gray or RGB still. Existing alpha stays unchanged.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "alpha",
+          "type": "number",
+          "default": "1",
+          "description": "Use 0 for transparent or 1 for opaque. Values in between are rounded to the nearest byte."
+        }
+      ],
+      "returns": "An Image with straight RGBA8 pixels.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/image-core.ts",
+      "href": "/docs/api/ensure-alpha/",
+      "markdown": "/docs/api/ensure-alpha.md"
+    },
+    {
+      "name": "removeAlpha",
+      "signature": "image.removeAlpha(): Image",
+      "summary": "Discard transparency and retain the underlying colors of an 8-bit still.",
+      "version": "0.25.0",
+      "parameters": [],
+      "returns": "An RGB8 Image.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/image-core.ts",
+      "href": "/docs/api/remove-alpha/",
+      "markdown": "/docs/api/remove-alpha.md"
+    },
+    {
+      "name": "flatten",
+      "signature": "image.flatten(options?: { background?: `#${string}` }): Image",
+      "summary": "Blend transparency into a solid color before saving an opaque image.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "background",
+          "type": "string",
+          "default": "#000000",
+          "description": "Supply an opaque six-digit hex color such as #ffffff."
+        }
+      ],
+      "returns": "An RGB8 Image.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/image-core.ts",
+      "href": "/docs/api/flatten/",
+      "markdown": "/docs/api/flatten.md"
+    },
+    {
+      "name": "extractChannel",
+      "signature": "image.extractChannel(channel: ImageChannel): Image",
+      "summary": "Read one color channel or the alpha mask of a still image.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "channel",
+          "type": "0 | 1 | 2 | 3 | 'red' | 'green' | 'blue' | 'alpha'",
+          "description": "Channels start at zero in RGBA order. Gray accepts only the first channel."
+        }
+      ],
+      "returns": "A single gray8 channel.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/image-core.ts",
+      "href": "/docs/api/extract-channel/",
+      "markdown": "/docs/api/extract-channel.md"
+    },
+    {
+      "name": "layers",
+      "signature": "layers(items: readonly Layer[]): CompositeLayer",
+      "summary": "Paint several raw images or shapes in one row pass with purejsimage/rgba.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "items",
+          "type": "readonly Layer[]",
+          "description": "Supply each input in paint order. Use left and top or gravity to position it. For a raw image, tile repeats it and operation selects a Porter-Duff operation."
+        }
+      ],
+      "returns": "A layer for image.composite(). For encoded image bytes, call image.composite([{ input, left, top }]) directly.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/layers.ts",
+      "href": "/docs/api/layers/",
+      "markdown": "/docs/api/layers.md"
+    },
+    {
+      "name": "linearGradient",
+      "signature": "linearGradient(from: Point, to: Point, stops: readonly GradientStop[]): Gradient",
+      "summary": "Fill shapes or text with a gradient from purejsimage/drawing.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "from, to",
+          "type": "Point",
+          "description": "Give distinct points with x and y in canvas pixels. For a circular gradient use radialGradient(center, radius, stops)."
+        },
+        {
+          "name": "stops",
+          "type": "readonly GradientStop[]",
+          "description": "Supply 2 to 64 stops. Each has a CSS color and an offset from 0 to 1 in ascending order."
+        }
+      ],
+      "returns": "A paint for rectangle, ellipse, polygon or path. For text, set gradient and omit color.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/gradient.ts",
+      "href": "/docs/api/linear-gradient/",
+      "markdown": "/docs/api/linear-gradient.md"
+    },
+    {
+      "name": "floodFill",
+      "signature": "floodFill(pixels: RawPixels, x: number, y: number, color: number, options?): RawPixels",
+      "summary": "Replace a connected region of an existing straight RGBA8 bitmap with purejsimage/rgba.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "pixels, x, y",
+          "type": "RawPixels, number, number",
+          "description": "Use a writable RGBA8 bitmap and a seed pixel inside it. The top left corner is (0, 0)."
+        },
+        {
+          "name": "color",
+          "type": "number",
+          "description": "Pack the replacement bytes as 0xRRGGBBAA."
+        },
+        {
+          "name": "tolerance",
+          "type": "number",
+          "default": "0",
+          "description": "Allow a difference of 0 to 255 from the seed in each channel."
+        },
+        {
+          "name": "maxWorkingBytes",
+          "type": "number",
+          "default": "16777216",
+          "description": "Cap scratch space in bytes. If the cap is exceeded, the bitmap stays unchanged."
+        }
+      ],
+      "returns": "The same bitmap, edited in place. The fill follows horizontal and vertical neighbors.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/rgba.ts",
+      "href": "/docs/api/flood-fill/",
+      "markdown": "/docs/api/flood-fill.md"
+    },
+    {
+      "name": "decodeBlurHash",
+      "signature": "decodeBlurHash(hash: string, width: number, height: number, punch?: number): RawPixels",
+      "summary": "Turn a stored BlurHash into a small preview with purejsimage/placeholder.",
+      "version": "0.25.0",
+      "parameters": [
+        { "name": "hash", "type": "string", "description": "Pass the complete BlurHash string." },
+        {
+          "name": "width, height",
+          "type": "number",
+          "description": "Choose integer dimensions up to 4,096 per side and 1,048,576 pixels total."
+        },
+        {
+          "name": "punch",
+          "type": "number",
+          "default": "1",
+          "description": "Adjust the strength of color variation."
+        }
+      ],
+      "returns": "Opaque RGBA8 pixels.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/placeholder.ts",
+      "href": "/docs/api/decode-blur-hash/",
+      "markdown": "/docs/api/decode-blur-hash.md"
+    },
+    {
+      "name": "streamSource",
+      "signature": "streamSource(stream: ReadableStream<Uint8Array>, options?: StreamSourceOptions): Promise<ImageSource>",
+      "summary": "Read a Web byte stream once and reopen the encoded bytes for multiple edits with purejsimage/streams.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "stream",
+          "type": "ReadableStream<Uint8Array>",
+          "description": "Supply an unlocked binary stream. For a fetch response call responseSource(response, options). For Node streams import nodeSource from purejsimage/streams/node."
+        },
+        {
+          "name": "maxInputBytes",
+          "type": "number",
+          "default": "33554432",
+          "description": "Limit retained encoded bytes. Set pixel limits separately on images.open."
+        },
+        {
+          "name": "signal",
+          "type": "AbortSignal",
+          "description": "Cancel ingestion and release the reader lock. Pass a signal again when processing the image."
+        }
+      ],
+      "returns": "A replayable source for images.open once the stream ends.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/streams.ts",
+      "href": "/docs/api/stream-source/",
+      "markdown": "/docs/api/stream-source.md"
+    },
+    {
+      "name": "webSink",
+      "signature": "webSink(stream: WritableStream<Uint8Array>, options?: AbortOptions): ImageSink",
+      "summary": "Send an encoded image to a Web writable stream with purejsimage/streams.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "stream",
+          "type": "WritableStream<Uint8Array>",
+          "description": "Pass a writable stream without an existing writer."
+        },
+        {
+          "name": "signal",
+          "type": "AbortSignal",
+          "description": "When using image.toSink, you can pass the signal there. For direct writes pass it to webSink."
+        }
+      ],
+      "returns": "A sink that takes ownership of the writer and releases its lock on close or abort.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/streams.ts",
+      "href": "/docs/api/web-sink/",
+      "markdown": "/docs/api/web-sink.md"
+    },
+    {
+      "name": "nodeSink",
+      "signature": "nodeSink(stream: Writable, options?: AbortOptions): ImageSink",
+      "summary": "Write an image directly to a Node.js writable stream with purejsimage/streams/node.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "stream",
+          "type": "Writable",
+          "description": "Pass a file stream or a Node HTTP ServerResponse. For an HTTP response, set Content-Type before calling toSink. The sink ends the writable on success and destroys it on failure."
+        },
+        {
+          "name": "signal",
+          "type": "AbortSignal",
+          "description": "For image.toSink pass the signal there. Pass it to nodeSink when using the adapter directly."
+        }
+      ],
+      "returns": "An ImageSink. Await toSink to wait for the destination to finish.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/node-streams.ts",
+      "href": "/docs/api/node-sink/",
+      "markdown": "/docs/api/node-sink.md"
+    },
+    {
+      "name": "toDataURL",
+      "signature": "toDataURL(image: Image, options?: AbortOptions): Promise<string>",
+      "summary": "Encode a small preview as a data URL with purejsimage/output.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "image",
+          "type": "Image",
+          "description": "Choose the output encoder before calling the helper. Its MIME type becomes the data URL prefix."
+        },
+        { "name": "signal", "type": "AbortSignal", "description": "Cancel encoding." }
+      ],
+      "returns": "A data URL. For only the Base64 text, call toBase64(image) from the same module.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/output.ts",
+      "href": "/docs/api/to-data-url/",
+      "markdown": "/docs/api/to-data-url.md"
+    },
+    {
+      "name": "writePhotoMetadata",
+      "signature": "writePhotoMetadata(data: Uint8Array, sink: ImageSink, options: PhotoMetadataOptions): Promise<void>",
+      "summary": "Replace or remove XMP and selected EXIF fields on a single JPEG, still PNG or still WebP without re-encoding pixels.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "data, sink",
+          "type": "Uint8Array, ImageSink",
+          "description": "Keep the encoded input available until the promise settles. The helper closes the sink on success and aborts it on failure."
+        },
+        {
+          "name": "xmp",
+          "type": "string | null",
+          "description": "Use a complete UTF-8 packet that fits one standard JPEG APP1 segment. Pass null to remove it. Omit it to keep the existing packet."
+        },
+        {
+          "name": "exif",
+          "type": "JpegTags | null",
+          "description": "Replace the whole directory with printable ASCII artist, description, copyright, software and orientation 1 to 8. Pass null to remove EXIF. Omit the option to preserve it."
+        },
+        { "name": "signal", "type": "AbortSignal", "description": "Cancel the write." }
+      ],
+      "returns": "Resolves when the sink closes. Read the packet with readXmp(data) from the same module.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/photo-metadata.ts",
+      "href": "/docs/api/write-photo-metadata/",
+      "markdown": "/docs/api/write-photo-metadata.md"
+    },
+    {
+      "name": "readXmp",
+      "signature": "readXmp(data: Uint8Array, options?: AbortOptions): Promise<string | undefined>",
+      "summary": "Read a standard XMP packet from a JPEG, still PNG, still WebP or still AVIF with purejsimage/photo-metadata.",
+      "version": "0.25.0",
+      "parameters": [
+        {
+          "name": "data",
+          "type": "Uint8Array",
+          "description": "Pass the encoded file. The helper returns raw UTF-8 text and does not parse the XML."
+        },
+        { "name": "signal", "type": "AbortSignal", "description": "Cancel the read." }
+      ],
+      "returns": "A string, or undefined if the packet is absent.",
+      "exampleRuntime": "Node.js",
+      "source": "https://github.com/PureJsImage/PureJsImage/blob/v0.25.0/src/photo-metadata.ts",
+      "href": "/docs/api/read-xmp/",
+      "markdown": "/docs/api/read-xmp.md"
+    }
+  ]
+}

@@ -4,13 +4,20 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
-### Changed
-
-- Point documentation, package metadata and citation links to
-  [PureJsImage/PureJsImage](https://github.com/PureJsImage/PureJsImage).
+## [0.26.0] - 2026-12-17
 
 ### Added
 
+- The [scientific reader registry](docs/scientific-reader-registry.md) grows from
+  36 to 106 readers. New readers include HDF5, NetCDF-4, NPZ, Zarr, Zeiss CZI,
+  Nikon ND2, Leica LIF, NASA PDS3 and PDS4, and GRIB2. Check the
+  [format limits](https://purejsimage.com/scientific-formats/) for each reader.
+- Compare spectra from two regions with `readRegionSpectrum()`, sum or average
+  selected channels with `reduceSpectralRange()` and form a virtual detector
+  image with `reduceVirtualDetector()`. Use `exportScientificNpy()` to save
+  native samples or `createVirtualOmeZarrStore()` to expose a dataset as OME-Zarr.
+- Preview a selected image plane or crop in the browser, inspect spectra and
+  [export a native array](docs/scientific-reader-registry.md#export-a-native-array).
 - Read Delmic Odemis HDF5 spectra, intensity images, time traces and
   angle-resolved scans with [`delmicReader`](docs/scientific-reader-registry.md#delmic-odemis-hdf5).
   Select a measurement by acquisition path and a detector image by scan position.
@@ -21,8 +28,19 @@ All notable changes to PureJsImage are documented in this file.
   without a pixel scale and NetCDF grids with irregular coordinate vectors.
   The Geo reader keeps these arrays separate from affine grids.
 
+### Changed
+
+- Point documentation, package metadata and citation links to
+  [PureJsImage/PureJsImage](https://github.com/PureJsImage/PureJsImage).
+  The [agent guide](https://purejsimage.com/docs/agents/) links to the library,
+  LabViewer and the independent image test corpus.
+
 ### Fixed
 
+- Resolve OME-TIFF planes across companion files by filename, UUID and TIFF
+  directory. Preserve irregular time coordinates and reject contradictory
+  plane mappings. Keep 16-bit PNG samples in the scientific reader.
+- Include `THIRD_PARTY_NOTICES` when reporting the unpacked npm package size.
 - Correct ENVI map origins and BLO detector order. Read single-component
   LERC2 v4 tiles, ASCII grids with one sample per line and indexed EDF fields.
   Ignore FITS blank values outside the stored integer range.
@@ -2741,4 +2759,5 @@ Speeds below are paired medians against 0.20.0 on an idle machine.
 [0.23.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.22.0...v0.23.0
 [0.24.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.23.0...v0.24.0
 [0.25.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.24.0...v0.25.0
-[Unreleased]: https://github.com/PureJsImage/PureJsImage/compare/v0.25.0...HEAD
+[0.26.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.25.0...v0.26.0
+[Unreleased]: https://github.com/PureJsImage/PureJsImage/compare/v0.26.0...HEAD
