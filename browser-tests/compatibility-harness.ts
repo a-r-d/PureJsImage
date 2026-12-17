@@ -67,6 +67,7 @@ import {
   parseDicomPart10,
 } from '../src/scientific/formats/dicom/parser.ts'
 import { openHdf5File } from '../src/scientific/formats/hdf5-file.ts'
+import { createNetcdf4Reader } from '../src/scientific/readers/netcdf4.ts'
 import type { Hdf5FilterPipeline } from '../src/scientific/formats/hdf5-filter-message.ts'
 import { decodeHdf5ChunkFilters, hdf5Fletcher32 } from '../src/scientific/formats/hdf5-filters.ts'
 import {
@@ -428,6 +429,36 @@ const hdf5Filters = async (): Promise<BrowserWorkflowResult> => {
   return {
     detail: 'portable HDF5 Fletcher32, Deflate, and Shuffle filters decoded in reverse order',
     outputBytes: decoded.byteLength,
+  }
+}
+
+const netcdf4CF = async (bytes: readonly number[]): Promise<BrowserWorkflowResult> => {
+  const file = new File([Uint8Array.from(bytes)], 'packed.nc')
+  const reader = createNetcdf4Reader({ decodeCF: true })
+  const doc = await reader.open(createScientificFileContext(file))
+  try {
+    const dataset = await doc.openDataset('/air')
+    const latitude = dataset.descriptor.axes[1]?.coordinates
+    if (
+      !dataset.readSeries ||
+      latitude?.type !== 'lookup' ||
+      latitude.values.join(',') !== '55,45,23'
+    )
+      throw new Error('NetCDF-4 latitude calibration is missing')
+    const samples: number[] = []
+    for await (const block of dataset.readSeries({
+      axisId: 'axis2',
+      fixedIndices: [
+        { axisId: 'axis0', index: 1 },
+        { axisId: 'axis1', index: 1 },
+      ],
+    })) {
+      const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
+      for (let i = 0; i < block.data.byteLength; i += 8) samples.push(view.getFloat64(i))
+    }
+    return { detail: samples.join(','), outputBytes: samples.length * 8 }
+  } finally {
+    await doc.close?.()
   }
 }
 
@@ -6354,6 +6385,7 @@ const harness: BrowserCompatibilityHarness = Object.freeze({
   heifPqDisplay,
   heifSequence,
   hdf5DatasetBlocks,
+  netcdf4CF,
   hdf5Filters,
   dicomEncapsulatedFileSmoke,
   dicomJpegBaselineFileSmoke,

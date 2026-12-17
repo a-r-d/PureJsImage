@@ -1014,11 +1014,13 @@
         "tests/scientific-blosc.test.ts",
         "tests/lz4-block.test.ts",
         "tests/ome-zarr-http.test.ts",
-        "tests/ome-zarr-compatibility.test.ts"
+        "tests/ome-zarr-compatibility.test.ts",
+        "browser-tests/ome-zarr.pw.ts"
       ],
       "fixtures": [
         "tests/fixtures/scientific-ome-zarr/corpus.json",
-        "benchmark/ome-zarr/official-corpus.json"
+        "benchmark/ome-zarr/official-corpus.json",
+        "tests/fixtures/scientific-containers/scene06.ozx"
       ]
     },
     {
@@ -1241,8 +1243,15 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "volume", "spectrum"],
       "directRangeReads": true,
-      "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
-      "fixtures": ["tests/fixtures/scientific-containers/signal.nxs"]
+      "evidence": [
+        "tests/scientific-containers.test.ts",
+        "browser-tests/scientific.pw.ts",
+        "tests/hdf5-filters.test.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/signal.nxs",
+        "tests/fixtures/scientific-containers/scaled.bdv.h5"
+      ]
     },
     {
       "id": "purejsimage/npz",
@@ -1283,8 +1292,15 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "volume"],
       "directRangeReads": true,
-      "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
-      "fixtures": ["tests/fixtures/scientific-containers/stack.lif"]
+      "evidence": [
+        "tests/scientific-containers.test.ts",
+        "browser-tests/scientific.pw.ts",
+        "tests/scientific-lif.test.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/stack.lif",
+        "tests/fixtures/scientific-containers/channels.lif"
+      ]
     },
     {
       "id": "purejsimage/nd2",
@@ -1296,8 +1312,16 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "volume"],
       "directRangeReads": true,
-      "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
-      "fixtures": ["tests/fixtures/scientific-containers/frames.nd2"]
+      "evidence": [
+        "tests/scientific-containers.test.ts",
+        "browser-tests/scientific.pw.ts",
+        "tests/scientific-nd2.test.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/frames.nd2",
+        "tests/fixtures/scientific-containers/lossless.nd2",
+        "tests/fixtures/scientific-containers/positions.nd2"
+      ]
     },
     {
       "id": "purejsimage/czi",
@@ -1307,10 +1331,17 @@
       "extensions": ["czi"],
       "mediaTypes": ["application/x-czi"],
       "resourceModel": "single",
-      "datasetKinds": ["image", "volume"],
+      "datasetKinds": ["image", "volume", "pyramid"],
       "directRangeReads": true,
-      "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
-      "fixtures": ["tests/fixtures/scientific-containers/stack.czi"]
+      "evidence": [
+        "tests/scientific-containers.test.ts",
+        "browser-tests/scientific.pw.ts",
+        "tests/scientific-czi.test.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/stack.czi",
+        "tests/fixtures/scientific-containers/mosaic.czi"
+      ]
     },
     {
       "id": "purejsimage/netcdf4",
@@ -1322,8 +1353,16 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "volume", "spectrum"],
       "directRangeReads": true,
-      "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
-      "fixtures": ["tests/fixtures/scientific-containers/climate.nc"]
+      "evidence": [
+        "tests/scientific-containers.test.ts",
+        "browser-tests/scientific.pw.ts",
+        "tests/scientific-netcdf4.test.ts",
+        "browser-tests/compatibility.pw.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/climate.nc",
+        "tests/fixtures/scientific-containers/packed.nc"
+      ]
     },
     {
       "id": "purejsimage/nexus",
@@ -1348,8 +1387,16 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "pyramid"],
       "directRangeReads": false,
-      "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
-      "fixtures": ["tests/fixtures/scientific-containers/slide.ndpi"]
+      "evidence": [
+        "tests/scientific-containers.test.ts",
+        "browser-tests/scientific.pw.ts",
+        "tests/scientific-ndpi.test.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/slide.ndpi",
+        "tests/fixtures/scientific-containers/strips.ndpi",
+        "tests/fixtures/scientific-containers/indexed.ndpi"
+      ]
     },
     {
       "id": "purejsimage/bdv",
@@ -1362,7 +1409,11 @@
       "datasetKinds": ["image", "volume", "pyramid"],
       "directRangeReads": true,
       "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
-      "fixtures": ["tests/fixtures/scientific-containers/volume.bdv.h5"]
+      "fixtures": [
+        "tests/fixtures/scientific-containers/volume.bdv.h5",
+        "tests/fixtures/scientific-containers/scaled.bdv.h5",
+        "tests/fixtures/scientific-containers/labels.bdv.h5"
+      ]
     },
     {
       "id": "purejsimage/mat",

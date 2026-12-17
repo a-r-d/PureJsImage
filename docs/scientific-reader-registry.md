@@ -86,8 +86,28 @@ try {
 
 In a browser, pass the source from `createScientificFileContext(file)` instead.
 Use the `ims`, `netcdf4` or `nexus` reader for Imaris pyramids, raw NetCDF-4 variables
-or named NXdata signals. The NetCDF-4 reader leaves scale factors, offsets and masks to
-the caller. The NeXus reader uses array indices for coordinates.
+or named NXdata signals. The NeXus reader uses array indices for coordinates.
+
+### NetCDF-4 packed values
+
+The default `netcdf4Reader` preserves raw samples, including fill values.
+To read physical values, import `createNetcdf4Reader` from
+`purejsimage/scientific/readers/netcdf4` and register
+`createNetcdf4Reader({ decodeCF: true })`. Select the same variable path and
+axis IDs as for the raw reader.
+
+CF mode reads one-dimensional dimension scales. A regular scale gives a linear axis.
+A monotonic irregular scale gives a lookup table. Times remain offsets in the
+declared units. The default limit is 65,536 coordinate values at open. Set
+`maxCoordinateValues` to change it. Repeated axis lookups have an aggregate limit
+of 1,048,576 entries.
+
+The reader checks `_FillValue`, `missing_value`, `valid_range`, `valid_min` and
+`valid_max` before applying `raw * scale_factor + add_offset`. It returns decoded
+samples as float64 with NaN for masked values. For example, a raw value of 10 with
+scale 0.5 and offset 273.15 becomes 278.15 K. A declared fill value stays missing.
+Packed 64-bit integers, `_Unsigned` conversion, auxiliary coordinates, projections
+and calendar conversion are outside this mode.
 
 ### MATLAB and BigDataViewer
 
@@ -101,7 +121,19 @@ view such as `t00000/s00`. Select the level with `resolutionLevel`. The axes are
 `z`, `y` and `x` in native voxel indices. Sample types follow HDF5 storage, including
 signed integers. The reader does not apply registration transforms or fuse views.
 Open a `.bdv.h5` file directly or supply the SpimData XML and its relative HDF5
-companion. For a plain `.h5` file, set `readerId: 'purejsimage/bdv'`.
+companion. For a plain `.h5` file, set `readerId: 'purejsimage/bdv'`. The
+`bdv.hdf5.ulong` loader requires uint64 label cells. The HDF5 reader also supports
+automatic lossless Scale-Offset packing for little-endian 8, 16 and 32-bit integers.
+It expands only the requested chunks.
+
+### Vendor microscope files
+
+| Reader | Selecting data | Storage limits |
+| --- | --- | --- |
+| CZI | For multiple scenes, choose a dataset such as `scene-0`. For a single scene, use `image`. Choose a level with `resolutionLevel`. At overlapping pixels the tile with the highest M index wins. | Single-file Gray8, Gray16 or Gray32Float. Raw, Zstd0 and Zstd1 tiles are supported. Compressed tiles and their decoded contents must each fit in 64 MiB. No JPEG, JPEG XR or gaps in the mosaic. |
+| ND2 | Use the recorded time, position, Z and channel axes when present. Ambiguous sequences keep a frame index. Z spacing is relative to the first slice. Time uses the first acquisition at each time point or the recorded period. | Versions 2.1 and 3.0 with unsigned 8-bit or 16-bit samples. Uncompressed files support direct reads. Lossless zlib needs `DecompressionStream` and caches the selected frame. Both compressed and decoded frames must fit in 64 MiB. |
+| LIF | Channels with the same sample type follow XML order, even when stored out of order. For mixed types, select `<memory-id>/channel/<index>`. | Byte-aligned uint8, uint16, uint32, float32 and float64. Planar and interleaved storage may include padding. No bit packing or tile stitching. |
+| NDPI | Select a focus plane and level, then request an XY region. The reader follows 64-bit offsets and reads the intersecting strips or indexed JPEG restart intervals. | Separate JPEG strips need valid 16-bit JPEG dimensions. Oversized images need a baseline 4:4:4 restart index aligned to MCU rows. Indexed headers are limited to 1 MiB and spans to 16 MiB. JPEG limits apply per strip or span. |
 
 ### HyperSpy and detector spectra
 
@@ -241,8 +273,10 @@ metadata and chunks resolve by normalized relative name through the existing com
 A ZIP archive with that root metadata, or a single nested `*.zarr/` prefix, is accepted as a
 single-file store (`.ozx`, `.zip`, and `.zarr` names are probe hints; `__MACOSX/` sidecars are
 ignored). Image `multiscales` from NGFF 0.4, 0.5 and 0.6 become scientific resolution levels.
-Version 0.6 supports a single intrinsic coordinate system with identity, scale or a sequence
-of scale followed by translation. Scenes, plates and labels in 0.6 are unsupported.
+Version 0.6 supports images, labels and scenes. Read `document.metadata.scene`
+for scene placement and `dataset.descriptor.metadata.omeZarrCoordinates` for the
+named systems and transforms of an image. Each image keeps its native pixels.
+Plates and wells in 0.6 are unsupported.
 For versions 0.4 and 0.5, the following mappings also apply.
 Sibling `labels/` groups, plate/well fields, and `bioformats2raw.layout` series become additional
 datasets. The reader fetches only intersecting chunks, including Blosc 1 LZ4/zlib/zstd payloads

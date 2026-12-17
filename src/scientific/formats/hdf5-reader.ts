@@ -1,6 +1,10 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
-import { normalizeScientificDatasetDescriptor, type ScientificMetadataObject } from '../dataset.ts'
+import {
+  normalizeScientificDatasetDescriptor,
+  type ScientificDataset,
+  type ScientificMetadataObject,
+} from '../dataset.ts'
 import type {
   ScientificOpenContext,
   ScientificReader,
@@ -95,7 +99,7 @@ const imsLength = (attr: Hdf5Attribute | undefined, max: number) => {
   return n
 }
 
-const numericArrays = async (file: Hdf5File, kind: Container, options: AbortOptions) => {
+export const hdf5NumericArrays = async (file: Hdf5File, kind: Container, options: AbortOptions) => {
   const entries: ReturnType<typeof imageDataset>[] = []
   const pyramids = new Map<string, Map<number, Level>>()
   const seen = new Set<bigint>()
@@ -228,7 +232,7 @@ export const createHdf5ContainerReader = (
     },
     async open(context: Readonly<ScientificOpenContext>) {
       return openHdf5Document(context, descriptor, (file, options) =>
-        numericArrays(file, kind, options),
+        hdf5NumericArrays(file, kind, options),
       )
     },
   })
@@ -237,7 +241,10 @@ export const createHdf5ContainerReader = (
 export const openHdf5Document = async (
   context: Readonly<ScientificOpenContext>,
   descriptor: ScientificReaderDescriptor,
-  enumerate: (file: Hdf5File, options: AbortOptions) => Promise<ReturnType<typeof imageDataset>[]>,
+  enumerate: (
+    file: Hdf5File,
+    options: AbortOptions,
+  ) => Promise<readonly { id: string; name: string; dataset: ScientificDataset }[]>,
   resource: ScientificResource = context.primary,
 ) => {
   const options = context.signal ? { signal: context.signal } : {}

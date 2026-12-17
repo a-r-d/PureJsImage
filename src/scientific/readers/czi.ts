@@ -1,7 +1,15 @@
+import { type AbortOptions, throwIfAborted } from '../../abort.ts'
+import { decodeZstd } from '../../compression/zstd/decode.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { rasterSampleBytes } from '../../raster.ts'
-import { readExactly } from '../../source.ts'
+import { type ImageSource, MemorySource, readExactly } from '../../source.ts'
+import {
+  normalizeScientificDatasetDescriptor,
+  normalizeScientificPlaneReadRequest,
+  type ScientificPlaneReadRequest,
+} from '../dataset.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
+import { type CziTile, cziLayout, cziScenes, cziLabel as label } from './czi-layout.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
 import {
   checkExtent,
@@ -11,7 +19,7 @@ import {
   uint64,
   viewOf,
 } from './microscopy-shared.ts'
-import { singleDatasetDocument } from './shared.ts'
+import { arrayDocument } from './shared.ts'
 
 export const cziReaderDescriptor = Object.freeze({
   id: 'purejsimage/czi',
@@ -19,10 +27,8 @@ export const cziReaderDescriptor = Object.freeze({
   format: 'Zeiss CZI',
   extensions: Object.freeze(['czi']),
   mediaTypes: Object.freeze(['application/x-czi']),
-  capabilities: Object.freeze({ resources: 'single', datasets: 'single', axes: 'xyzct' }),
+  capabilities: Object.freeze({ resources: 'single', datasets: 'multiple', axes: 'xyzct' }),
 })
-const ascii = new TextDecoder()
-const label = (bytes: Uint8Array) => ascii.decode(bytes).replace(/\0+$/, '')
 const segment = (bytes: Uint8Array, name: string, position: number, size: number) => {
   if (label(bytes.subarray(0, 16)) !== name) throw invalidInput(`Missing ${name} segment`)
   const view = viewOf(bytes)
@@ -33,83 +39,220 @@ const segment = (bytes: Uint8Array, name: string, position: number, size: number
   return used
 }
 
-interface Plane {
-  readonly entry: Uint8Array
-  readonly position: number
-  readonly z: number
-  readonly c: number
-  readonly t: number
+type Layout = ReturnType<typeof cziLayout>
+
+const decompress = (
+  tile: CziTile,
+  input: Uint8Array,
+  expected: number,
+  sampleType: Layout['sampleType'],
+) => {
+  let split = false
+  let start = 0
+  if (tile.compression === 6) {
+    // Zstd1 prefixes the frame with a header length and optional byte-plane flags.
+    if (input[0] === 1) start = 1
+    else if (input[0] === 3 && input[1] === 1 && (input[2] === 0 || input[2] === 1)) {
+      start = 3
+      split = input[2] === 1
+    } else throw unsupportedOperation('Unknown CZI Zstd1 header')
+  }
+  if (split && sampleType !== 'uint16') throw unsupportedOperation('CZI byte planes require Gray16')
+  const raw = decodeZstd(input.subarray(start), {
+    expectedOutputBytes: expected,
+    maxOutputBytes: expected,
+  })
+  if (!split) return raw
+  const pixels = new Uint8Array(expected)
+  const count = expected / 2
+  for (let i = 0; i < count; i++) {
+    pixels[i * 2] = raw[i] ?? 0
+    pixels[i * 2 + 1] = raw[i + count] ?? 0
+  }
+  return pixels
 }
 
-const directoryPlanes = (bytes: Uint8Array, count: number) => {
-  const view = viewOf(bytes)
-  let offset = 0
-  let width = 0,
-    height = 0,
-    pixelType = -1,
-    depth = 1,
-    channels = 1,
-    times = 1
-  const planes: Plane[] = []
-  for (let i = 0; i < count; i++) {
-    checkExtent(offset, 32, bytes.length)
-    const start = offset
-    if (
-      view.getUint16(offset) !== 0x4456 ||
-      view.getUint32(offset + 14, true) !== 0 ||
-      view.getUint32(offset + 18, true) !== 0
+const tileRange = async (
+  source: ImageSource,
+  tile: CziTile,
+  sampleType: Layout['sampleType'],
+  options: AbortOptions,
+) => {
+  const prefix = Math.max(256, 16 + tile.entry.length)
+  const sub = await readExactly(source, tile.position, 32 + prefix, options)
+  const used = segment(sub, 'ZISRAWSUBBLOCK', tile.position, source.size)
+  const fields = viewOf(sub)
+  const metadataBytes = fields.getUint32(32, true)
+  const attachmentBytes = fields.getUint32(36, true)
+  const length = uint64(fields, 40)
+  const expected = tile.width * tile.height * rasterSampleBytes(sampleType)
+  if (
+    !Number.isSafeInteger(expected) ||
+    !length ||
+    (tile.compression === 0 && length !== expected) ||
+    length > used - prefix - metadataBytes - attachmentBytes ||
+    !tile.entry.every((value, i) => sub[48 + i] === value)
+  )
+    throw invalidInput('CZI subblock disagrees with its directory')
+  return { dataOffset: tile.position + 32 + prefix + metadataBytes, length, expected }
+}
+
+const tileDataset = async (
+  source: ImageSource,
+  tile: CziTile,
+  sampleType: Layout['sampleType'],
+  options: AbortOptions,
+) => {
+  const range = await tileRange(source, tile, sampleType, options)
+  const { length, expected } = range
+  let dataOffset = range.dataOffset
+  let payload = source
+  if (tile.compression !== 0) {
+    if (length > microscopyLimits.maxRegionBytes || expected > microscopyLimits.maxRegionBytes)
+      throw limitExceeded('CZI compressed tile exceeds 64 MiB')
+    const input = await readExactly(source, dataOffset, length, options)
+    throwIfAborted(options.signal)
+    payload = new MemorySource(decompress(tile, input, expected, sampleType))
+    dataOffset = 0
+  }
+  return createContiguousArrayDataset({
+    source: payload,
+    dataOffset,
+    sourceSampleType: sampleType,
+    sourceLittleEndian: true,
+    axes: [indexAxis('x', tile.width, 'space'), indexAxis('y', tile.height, 'space')],
+    components: [{ id: 'value', kind: 'intensity' }],
+    limits: microscopyLimits,
+  })
+}
+
+const sceneDataset = (source: ImageSource, scene: number, layout: Layout) => {
+  const { levels, sampleType, channels, depth, times, left, top } = layout
+  const base = levels[0]
+  if (!base) throw invalidInput('Missing CZI base level')
+  const axes = [indexAxis('x', base.width, 'space'), indexAxis('y', base.height, 'space')]
+  if (channels > 1) axes.push(indexAxis('channel', channels, 'channel'))
+  if (depth > 1) axes.push(indexAxis('z', depth, 'space'))
+  if (times > 1) axes.push(indexAxis('time', times, 'time'))
+  const metadata = {
+    czi: {
+      scene,
+      origin: [left, top],
+      downsample: levels.map((l) => l.scale),
+      overlap: 'highest-m-index',
+    },
+  }
+  // Keep full raw planes on the indexed path. Repeated crops share a validated
+  // subblock offset without retaining any pixels or per-tile dataset wrappers.
+  if (layout.rawPlanes) {
+    const planeBytes = base.width * base.height * rasterSampleBytes(sampleType)
+    const planes = indexedPlaneSource(
+      source,
+      base.planes.size,
+      planeBytes,
+      async (key, options) => {
+        const tile = base.planes.get(key)?.[0]
+        if (!tile) throw invalidInput('Missing CZI plane')
+        return (await tileRange(source, tile, sampleType, options)).dataOffset
+      },
     )
-      throw unsupportedOperation('CZI requires uncompressed single-file DV subblocks')
-    const type = view.getUint32(offset + 2, true)
-    if (i && type !== pixelType) throw unsupportedOperation('Mixed CZI pixel types')
-    pixelType = type
-    const position = uint64(view, offset + 6)
-    const rank = view.getUint32(offset + 28, true)
-    if (rank < 2 || rank > 16) throw invalidInput('Invalid CZI rank')
-    offset += 32
-    checkExtent(offset, 20 * rank, bytes.length)
-    const coordinates = new Map<string, number>()
-    for (let n = 0; n < rank; n++, offset += 20) {
-      const axis = label(bytes.subarray(offset, offset + 4))
-      const origin = view.getInt32(offset + 4, true)
-      const size = view.getInt32(offset + 8, true)
-      const stored = view.getInt32(offset + 16, true)
-      if (coordinates.has(axis) || size < 1 || origin < 0)
-        throw invalidInput('Invalid CZI dimension')
-      if (stored !== size) throw unsupportedOperation('CZI pyramid subblocks are unsupported')
-      coordinates.set(axis, origin)
-      if (axis === 'X' || axis === 'Y') {
-        const previous = axis === 'X' ? width : height
-        if (origin !== 0 || (i && size !== previous))
-          throw unsupportedOperation('CZI requires one full subblock per XY plane')
-        if (axis === 'X') width = size
-        else height = size
-      } else if (size !== 1 || (!['Z', 'C', 'T'].includes(axis) && origin !== 0)) {
-        throw unsupportedOperation('Unsupported CZI scene, mosaic or dimension')
+    return createContiguousArrayDataset({
+      source: planes,
+      dataOffset: 0,
+      sourceSampleType: sampleType,
+      sourceLittleEndian: true,
+      axes,
+      components: [{ id: 'value', kind: 'intensity' }],
+      metadata,
+      limits: microscopyLimits,
+    })
+  }
+  const descriptor = normalizeScientificDatasetDescriptor({
+    schemaVersion: 1,
+    axes,
+    sampleType,
+    components: [{ id: 'value', kind: 'intensity' }],
+    levels: levels.map(({ width, height }, level) => ({
+      level,
+      axisLengths: axes.map(({ id, length }) => ({
+        axisId: id,
+        length: id === 'x' ? width : id === 'y' ? height : length,
+      })),
+    })),
+    metadata,
+    capabilities: {
+      regionReads: true,
+      resolutionLevels: levels.length > 1,
+      planeReads: { kind: 'ordered-axis-pairs', pairs: [['x', 'y']] },
+    },
+  })
+  return {
+    descriptor,
+    async *readPlane(request: Readonly<ScientificPlaneReadRequest>) {
+      const selected = normalizeScientificPlaneReadRequest(descriptor, request)
+      const { x, y, width, height, signal } = selected
+      const options = signal ? { signal } : {}
+      const fixed = new Map(selected.fixedIndices.map(({ axisId, index }) => [axisId, index]))
+      const index =
+        (fixed.get('channel') ?? 0) +
+        channels * ((fixed.get('z') ?? 0) + depth * (fixed.get('time') ?? 0))
+      const tiles = levels[selected.resolutionLevel]?.planes.get(index)
+      if (!tiles) throw invalidInput('Missing CZI plane')
+      if (tiles.length === 1 && tiles[0]) {
+        const data = await tileDataset(source, tiles[0], sampleType, options)
+        yield* data.readPlane({ ...selected, resolutionLevel: 0, fixedIndices: [] })
+        return
       }
-    }
-    if (!coordinates.has('X') || !coordinates.has('Y'))
-      throw invalidInput('Missing CZI XY dimensions')
-    const z = coordinates.get('Z') ?? 0,
-      c = coordinates.get('C') ?? 0,
-      t = coordinates.get('T') ?? 0
-    depth = Math.max(depth, z + 1)
-    channels = Math.max(channels, c + 1)
-    times = Math.max(times, t + 1)
-    planes.push({ position, entry: bytes.subarray(start, offset), z, c, t })
+      const bytes = rasterSampleBytes(sampleType)
+      const stride = width * bytes
+      if (stride > microscopyLimits.maxRegionBytes) throw limitExceeded('CZI row exceeds 64 MiB')
+      const rows = Math.max(1, Math.floor(8_388_608 / stride))
+      const format = Object.freeze({ sampleType, channels: 1, planar: false })
+      const visible = tiles.filter(
+        (t) => t.x < x + width && t.x + t.width > x && t.y < y + height && t.y + t.height > y,
+      )
+      if (visible.length * Math.ceil(height / rows) > microscopyLimits.maxReadOperations)
+        throw limitExceeded('CZI mosaic selection exceeds tile work limit')
+      // Composite bounded strips in M order so the highest-index tile owns an overlap.
+      let operations = 0
+      for (let start = y; start < y + height; start += rows) {
+        throwIfAborted(signal)
+        const end = Math.min(start + rows, y + height)
+        const data = new Uint8Array(stride * (end - start))
+        for (const tile of visible) {
+          const first = Math.max(start, tile.y)
+          const last = Math.min(end, tile.y + tile.height)
+          if (first >= last) continue
+          const left = Math.max(x, tile.x)
+          const right = Math.min(x + width, tile.x + tile.width)
+          operations += last - first
+          if (operations > microscopyLimits.maxReadOperations)
+            throw limitExceeded('CZI mosaic exceeds row read limit')
+          const input = await tileDataset(source, tile, sampleType, options)
+          for await (const block of input.readPlane({
+            displayAxes: ['x', 'y'],
+            fixedIndices: [],
+            x: left - tile.x,
+            y: first - tile.y,
+            width: right - left,
+            height: last - first,
+            ...options,
+          })) {
+            const dest = (block.y + tile.y - start) * stride + (left - x) * bytes
+            for (let row = 0; row < block.height; row++) {
+              const offset = row * block.stride
+              data.set(
+                block.data.subarray(offset, offset + block.width * bytes),
+                dest + row * stride,
+              )
+            }
+            block.release?.()
+          }
+        }
+        yield { x, y: start, width, height: end - start, stride, data, format }
+      }
+    },
   }
-  if (depth * channels * times !== count)
-    throw unsupportedOperation('CZI requires a complete XYZCT grid')
-  const ordered = new Map<number, Plane>()
-  for (const plane of planes) {
-    const index = plane.c + channels * (plane.z + depth * plane.t)
-    if (ordered.has(index)) throw invalidInput('Duplicate CZI plane')
-    ordered.set(index, plane)
-  }
-  const sampleType =
-    pixelType === 0 ? 'uint8' : pixelType === 1 ? 'uint16' : pixelType === 2 ? 'float32' : undefined
-  if (!sampleType) throw unsupportedOperation('CZI requires Gray8, Gray16 or Gray32Float')
-  return { sampleType, width, height, channels, depth, times, ordered } as const
 }
 
 export const cziReader: ScientificReader = Object.freeze({
@@ -137,47 +280,16 @@ export const cziReader: ScientificReader = Object.freeze({
     if (!count || count > 100000 || length > 16777216)
       throw limitExceeded('Unsupported CZI directory size')
     const bytes = Uint8Array.from(await readExactly(source, offset + 160, length, context))
-    const { width, height, sampleType, channels, depth, times, ordered } = directoryPlanes(
-      bytes,
-      count,
-    )
-    const planeBytes = width * height * rasterSampleBytes(sampleType)
-    const planes = indexedPlaneSource(source, count, planeBytes, async (index, options) => {
-      const plane = ordered.get(index)
-      if (!plane) throw invalidInput('Missing CZI plane')
-      const prefix = Math.max(256, 16 + plane.entry.length)
-      const sub = await readExactly(source, plane.position, 32 + prefix, options)
-      const used = segment(sub, 'ZISRAWSUBBLOCK', plane.position, source.size)
-      const fields = viewOf(sub)
-      const metadataBytes = fields.getUint32(32, true)
-      const attachmentBytes = fields.getUint32(36, true)
-      if (
-        uint64(fields, 40) !== planeBytes ||
-        prefix + metadataBytes + planeBytes + attachmentBytes > used ||
-        !plane.entry.every((value, i) => sub[48 + i] === value)
-      )
-        throw invalidInput('CZI subblock disagrees with its directory')
-      return plane.position + 32 + prefix + metadataBytes
-    })
-    const axes = [indexAxis('x', width, 'space'), indexAxis('y', height, 'space')]
-    if (channels > 1) axes.push(indexAxis('channel', channels, 'channel'))
-    if (depth > 1) axes.push(indexAxis('z', depth, 'space'))
-    if (times > 1) axes.push(indexAxis('time', times, 'time'))
-    const dataset = createContiguousArrayDataset({
-      source: planes,
-      dataOffset: 0,
-      sourceSampleType: sampleType,
-      sourceLittleEndian: true,
-      axes,
-      components: [{ id: 'value', kind: 'intensity' }],
-      limits: microscopyLimits,
-    })
-    return singleDatasetDocument({
-      context,
-      reader: cziReaderDescriptor,
-      metadata: { subblocks: count },
-      dataset,
-      datasetId: 'image',
-    })
+    const scenes = cziScenes(bytes, count)
+    const arrays = []
+    for (const [scene, tiles] of [...scenes].sort(([a], [b]) => a - b)) {
+      const id = scenes.size === 1 ? 'image' : `scene-${scene}`
+      arrays.push({
+        id,
+        name: `Scene ${scene}`,
+        dataset: sceneDataset(source, scene, cziLayout(tiles)),
+      })
+    }
+    return arrayDocument(context, cziReaderDescriptor, arrays, { subblocks: count })
   },
 })

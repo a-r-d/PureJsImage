@@ -605,7 +605,8 @@ Required first:
 - Fletcher32 verification;
 - correct reverse-order decoding of filter pipelines;
 - per-chunk filter masks;
-- explicit errors for N-bit, Scale-Offset, SZIP, or unknown filters.
+- lossless integer Scale-Offset for the supported BigDataViewer layouts
+- explicit errors for N-bit, other Scale-Offset modes, SZIP and unknown filters.
 
 Add only after real files require them:
 
@@ -623,9 +624,10 @@ D5 is complete for the required internal filter subset. Dataset metadata now par
 optional flags, shared-message resolution, and the format's 32-filter ceiling. The decoded-chunk
 stream applies active filters in reverse order, supports raw, Deflate, Shuffle, and verified
 Fletcher32 data, honors per-chunk masks, requires exact decoded sizes, bounds decompression and
-filter scratch, and checks cancellation between stages. Active N-bit, Scale-Offset, SZIP, and
-unknown filters fail explicitly with the dataset path and filter identity; masked filters remain
-skipped. A revision- and SHA-256-pinned HDF Group file verifies individual Deflate, Shuffle, and
+filter scratch, and checks cancellation between stages. BigDataViewer files also use automatic
+lossless Scale-Offset with little-endian 8, 16 and 32-bit integers. Active N-bit, unsupported
+Scale-Offset modes, SZIP and unknown filters fail with the dataset path and filter identity.
+The reader skips masked filters. A revision- and SHA-256-pinned HDF Group file verifies individual Deflate, Shuffle, and
 Fletcher32 datasets, the real combined Shuffle/Fletcher32/Deflate pipeline, and N-bit rejection.
 Generated hostile tests cover both message versions, corrupt checksums, invalid masks and
 parameters, byte limits, and cancellation, while a real Chromium workflow verifies the portable
@@ -776,7 +778,9 @@ Generated hostile coverage verifies padding, missing heap objects, and both stri
 the exact method reads `AcquisitionSettings` from the pinned version-11 stream. This removes the last
 container-level metadata gap without registering sparse spectra ahead of the Lab Viewer gate.
 
-The dormant E3 core substrate is also complete behind that gate. It indexes dense spectra and every
+Dense rank-two `Spectrum` arrays with one shared metadata column are available through the
+Velox reader. Select a detector by its `Spectrum/<id>` path, then choose a series and energy
+interval. The sparse event reader remains private. It indexes dense spectra and every
 separate `SpectrumStream` detector, reads pretty-printed metadata plus bounded acquisition settings,
 derives exact cropped X/Y dimensions and native eV calibration, validates monotonic frame tables,
 and deliberately leaves the sparse event payload unread during discovery. Its point decoder reads
@@ -953,7 +957,7 @@ These should be small independent readers after the foundational contracts are s
 Status: **initial milestone complete**. Every non-deferred row below has a public explicit reader,
 bounded fixture coverage, package/browser validation, capability-manifest entry, and measured size
 ceiling. Pinned real RosettaSciIO files verify RPL/RAW, ISO EMSA, BLO, and processed Merlin MIB.
-EDAX and Bruker BCF remain intentionally deferred as the table originally specified. Registration
+EDAX and per-pixel Bruker spectrum maps remain deferred. Registration
 and a representative scenario in the separate Lab Viewer repository remain integration work.
 Committed surface-format binaries use
 `tests/fixtures/scientific-surface/corpus.json` as the authoritative per-file source revision, URL,
@@ -971,7 +975,7 @@ license, attribution, redistribution, hash, and oracle record.
 | Complete for processed data | MIB | Medium for 4D-STEM | U08/U16/U32 detector frames and optional HDR metadata; packed raw R64 words reject explicitly. |
 | Complete for rectangular grids | ANG / CTF | Medium-low | Raw Euler/phase/confidence components; IPF colors and grain math remain outside the reader. |
 | Deferred as planned | EDAX SPC/SPD/IPR | Later | Valuable EDS compatibility, but needs rank-1 plots, companion calibration, and spectrum-image workflows. |
-| Deferred as planned | Bruker BCF | Later | Hybrid virtual filesystem, XML, compressed binary, images, and hyperspectral EDS. It is not a cheap single reader. |
+| Partial | Bruker BCF | Embedded images and summed spectra | SFS 2.6 and 2.8 HeaderData with raw or AACS compression. Per-pixel EDS maps and EBSD remain deferred. |
 
 ## Codec and byte-encoding backlog
 

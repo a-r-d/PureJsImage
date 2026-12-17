@@ -352,3 +352,104 @@ describe('MATLAB v7.3 and BigDataViewer', () => {
     await expect(bdvReader.open(input('https://example.org/data.h5'))).rejects.toThrow(/relative/)
   })
 })
+
+describe('BigDataViewer integer storage', () => {
+  it('reads little-endian lossless Scale-Offset with Deflate, including fill and raw chunks', async () => {
+    const input = context('scaled.bdv.h5')
+    const file = await openHdf5File(input.primary.source)
+    for (const [path, expected] of [
+      ['/signed', [-5, 4, -3, -2, -1, 0, 1, 2]],
+      ['/custom-fill', [0, 1, 2, 3, 999, 5, 6, 7]],
+      ['/unsigned32', [1, 2, 35, 54, 0, 5, 6, 7]],
+      ['/unsigned8', [3, 4, 5, 8, 0, 5, 6, 7]],
+    ] as const) {
+      const values: number[] = []
+      for await (const block of file.readDataset(path, { start: [0, 0, 0], shape: [1, 1, 8] })) {
+        const view = new DataView(block.data.buffer, block.data.byteOffset)
+        for (let i = 0; i < 8; i++)
+          values.push(
+            path === '/unsigned8'
+              ? view.getUint8(i)
+              : path === '/unsigned32'
+                ? view.getUint32(4 * i, true)
+                : view.getInt16(2 * i, true),
+          )
+      }
+      expect(values).toEqual(expected)
+    }
+    file.close()
+    const doc = await bdvReader.open(input)
+    const data = await doc.openDataset('t00000/s00')
+    const result = new Uint16Array(40)
+    for await (const block of data.readPlane({
+      displayAxes: ['x', 'y'],
+      fixedIndices: [{ axisId: 'z', index: 0 }],
+    })) {
+      const view = new DataView(block.data.buffer, block.data.byteOffset)
+      for (let y = 0; y < block.height; y++)
+        for (let x = 0; x < block.width; x++)
+          result[(block.y + y) * 8 + block.x + x] = view.getUint16(y * block.stride + x * 2)
+    }
+    expect([...result]).toEqual([
+      500,
+      502,
+      501,
+      509,
+      510,
+      0,
+      502,
+      504,
+      ...Array(8).fill(42),
+      ...Array(8).fill(0),
+      65535,
+      1,
+      0,
+      1,
+      0,
+      33333,
+      65534,
+      12,
+      120,
+      120,
+      121,
+      121,
+      121,
+      122,
+      0,
+      122,
+    ])
+    await doc.close?.()
+  })
+  it('preserves uint64 labels above the JS exact integer range through the ulong loader', async () => {
+    const input = (name: string): ScientificOpenContext => ({
+      ...context(
+        'volume.xml',
+        new TextEncoder().encode(
+          '<SpimData><SequenceDescription><ImageLoader format="bdv.hdf5.ulong"><hdf5 type="relative">labels.h5</hdf5></ImageLoader></SequenceDescription></SpimData>',
+        ),
+      ),
+      companions: {
+        async resolve() {
+          return context('labels.h5', bytes(name)).primary
+        },
+      },
+    })
+    const registry = new ScientificReaderRegistry([bdvReader])
+    const doc = await registry.open(input('labels.bdv.h5'))
+    const dataset = await doc.openDataset('t00000/s00')
+    const values: bigint[] = []
+    for await (const block of dataset.readPlane({
+      displayAxes: ['x', 'y'],
+      fixedIndices: [{ axisId: 'z', index: 0 }],
+      x: 1,
+      y: 1,
+      width: 1,
+      height: 1,
+    })) {
+      values.push(new DataView(block.data.buffer, block.data.byteOffset).getBigUint64(0))
+    }
+    expect(values).toEqual([9007199254740993n])
+    await doc.close?.()
+    await expect(registry.open(input('volume.bdv.h5'))).rejects.toThrow(/uint64/)
+  })
+})

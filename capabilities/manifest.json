@@ -363,17 +363,19 @@
       "resourceModel": "directory-like",
       "datasetKinds": ["image", "volume", "pyramid"],
       "directRangeReads": true,
-      "boundary": "OME-NGFF 0.6 image multiscales support one intrinsic coordinate system with identity, scale or a scale and translation sequence. Additional spaces, scenes, labels and plates in 0.6 are unsupported. OME-NGFF 0.4 and 0.5 image multiscales, required 0.5 OMERO channel windows/colors and plate layout/version metadata, image-label colors/properties/source with 0.5 associated-pyramid parity, path-backed scale/translation, preserved pyramid-generation metadata, and rich plates/wells/acquisitions on Zarr v2 and v3 directory stores, range-first bounded public HTTP contexts with v2/v3 root discovery, or a ZIP archive with root-level or a single nested zarr.json/.zgroup (including *.zarr / *.ome.zarr names and ignored __MACOSX/ sidecars), plus explicit OME.series and consecutive bioformats2raw.layout fallback roots. Integer arrays include exact signed/unsigned 64-bit canonical bytes and BigInt access. Regular and sharding_indexed chunk grids; bytes, gzip, zlib, zstd, crc32c, transpose, shuffle, and Blosc 1 with byte shuffle or 8-element-aligned bitshuffle and LZ4/zlib/zstd or memcpy; missing chunks become fill values; selected planes fetch only intersecting chunks. BloscLZ, Snappy, malformed bitshuffle blocks, complex/boolean/structured dtypes, tables, storage_transformers, non-regular chunk grids, RFC-9 zip-comment/jsonFirst requirements, multi-root ZIPs, and writers are rejected.",
+      "boundary": "OME-NGFF 0.6 on Zarr v3 supports images, labels, scenes and additional named coordinate systems. Array levels use identity, scale or scale followed by translation. Named transforms support equal-rank 2D to 5D identity, scale, translation, rotation, affine, mapAxis and sequences. Coordinates are exposed without resampling. No deformation fields, dimension changes or 0.6 plates and wells. OME-NGFF 0.4 and 0.5 image multiscales, required 0.5 OMERO channel windows/colors and plate layout/version metadata, image-label colors/properties/source with 0.5 associated-pyramid parity, path-backed scale/translation, preserved pyramid-generation metadata, and rich plates/wells/acquisitions on Zarr v2 and v3 directory stores, range-first bounded public HTTP contexts with v2/v3 root discovery, or a ZIP archive with root-level or a single nested zarr.json/.zgroup (including *.zarr / *.ome.zarr names and ignored __MACOSX/ sidecars), plus explicit OME.series and consecutive bioformats2raw.layout fallback roots. Integer arrays include exact signed/unsigned 64-bit canonical bytes and BigInt access. Regular and sharding_indexed chunk grids; bytes, gzip, zlib, zstd, crc32c, transpose, shuffle, and Blosc 1 with byte shuffle or 8-element-aligned bitshuffle and LZ4/zlib/zstd or memcpy; missing chunks become fill values; selected planes fetch only intersecting chunks. BloscLZ, Snappy, malformed bitshuffle blocks, complex/boolean/structured dtypes, tables, storage_transformers, non-regular chunk grids, RFC-9 zip-comment/jsonFirst requirements, multi-root ZIPs, and writers are rejected.",
       "evidence": [
         "tests/scientific-ome-zarr.test.ts",
         "tests/scientific-blosc.test.ts",
         "tests/lz4-block.test.ts",
         "tests/ome-zarr-http.test.ts",
-        "tests/ome-zarr-compatibility.test.ts"
+        "tests/ome-zarr-compatibility.test.ts",
+        "browser-tests/ome-zarr.pw.ts"
       ],
       "fixtures": [
         "tests/fixtures/scientific-ome-zarr/corpus.json",
-        "benchmark/ome-zarr/official-corpus.json"
+        "benchmark/ome-zarr/official-corpus.json",
+        "tests/fixtures/scientific-containers/scene06.ozx"
       ]
     },
     {
@@ -608,9 +610,16 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "volume", "spectrum"],
       "directRangeReads": true,
-      "boundary": "Read numeric arrays by absolute path, with axes in storage order. The read-only file API lists links and compact attributes, inspects shapes and reads rectangular hyperslabs from supported compact, contiguous and chunked datasets. External links, dense attributes, virtual datasets and unsupported filters are excluded.",
-      "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
-      "fixtures": ["tests/fixtures/scientific-containers/signal.nxs"]
+      "boundary": "Read numeric arrays by absolute path, in storage order. List links and compact attributes, inspect shapes and read rectangular selections from compact, contiguous and chunked datasets. Supports Deflate, Shuffle, Fletcher32 and lossless Scale-Offset for little-endian 8, 16 and 32-bit integers. No external links, dense attributes, virtual datasets or lossy filters.",
+      "evidence": [
+        "tests/scientific-containers.test.ts",
+        "browser-tests/scientific.pw.ts",
+        "tests/hdf5-filters.test.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/signal.nxs",
+        "tests/fixtures/scientific-containers/scaled.bdv.h5"
+      ]
     },
     {
       "id": "purejsimage/npz",
@@ -653,9 +662,16 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "volume"],
       "directRangeReads": true,
-      "boundary": "Read LIF v1 and v2 XML and memory blocks with byte-aligned unsigned 8-bit or 16-bit storage, uniform channel spacing and XY planes. Tiles remain separate indices.",
-      "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
-      "fixtures": ["tests/fixtures/scientific-containers/stack.lif"]
+      "boundary": "Read LIF v1 and v2 XY planes with byte-aligned uint8, uint16, uint32, float32 or float64 samples. Channels can be interleaved, planar, reordered or padded. Mixed sample types use a dataset per channel. Bit-packed data and tile stitching are unsupported.",
+      "evidence": [
+        "tests/scientific-containers.test.ts",
+        "browser-tests/scientific.pw.ts",
+        "tests/scientific-lif.test.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/stack.lif",
+        "tests/fixtures/scientific-containers/channels.lif"
+      ]
     },
     {
       "id": "purejsimage/nd2",
@@ -667,9 +683,17 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "volume"],
       "directRangeReads": true,
-      "boundary": "Read ND2 3.0 uncompressed unsigned 8-bit or 16-bit frames with a chunk map and scalar ImageAttributesLV fields. Sequence order is a frame index. No inferred Z or time coordinates.",
-      "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
-      "fixtures": ["tests/fixtures/scientific-containers/frames.nd2"]
+      "boundary": "Read ND2 2.1 XML and 3.0 CLx unsigned 8-bit and 16-bit frames. Raw frames support direct ranges. Lossless zlib decodes one selected frame in memory with 64 MiB limits on compressed and decoded bytes. Use recorded time, position and Z loops when unambiguous. Other sequences retain a frame index. No lossy compression.",
+      "evidence": [
+        "tests/scientific-containers.test.ts",
+        "browser-tests/scientific.pw.ts",
+        "tests/scientific-nd2.test.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/frames.nd2",
+        "tests/fixtures/scientific-containers/lossless.nd2",
+        "tests/fixtures/scientific-containers/positions.nd2"
+      ]
     },
     {
       "id": "purejsimage/czi",
@@ -679,11 +703,18 @@
       "mediaTypes": ["application/x-czi"],
       "packageExport": "purejsimage/scientific/readers/czi",
       "resourceModel": "single",
-      "datasetKinds": ["image", "volume"],
+      "datasetKinds": ["image", "volume", "pyramid"],
       "directRangeReads": true,
-      "boundary": "Read single-file CZI v1 uncompressed Gray8, Gray16 and Gray32Float data with a complete XYZCT grid of full XY subblocks. No mosaics, extra scenes or pyramid scaling.",
-      "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
-      "fixtures": ["tests/fixtures/scientific-containers/stack.czi"]
+      "boundary": "Read single-file CZI v1 Gray8, Gray16 and Gray32Float scenes, tiled mosaics and aligned integer pyramid levels. Each level requires a complete zero-based ZCT grid. Higher M indices take priority in overlaps. Raw tiles support direct ranges. Zstd0 and Zstd1 tiles have 64 MiB compressed and decoded limits. No JPEG, JPEG XR or mosaic gaps.",
+      "evidence": [
+        "tests/scientific-containers.test.ts",
+        "browser-tests/scientific.pw.ts",
+        "tests/scientific-czi.test.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/stack.czi",
+        "tests/fixtures/scientific-containers/mosaic.czi"
+      ]
     },
     {
       "id": "purejsimage/netcdf4",
@@ -695,9 +726,17 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "volume", "spectrum"],
       "directRangeReads": true,
-      "boundary": "Read raw numeric HDF5 variables in files with _NCProperties. Retains units and long names. No CF coordinate inference, masking or scale and offset conversion.",
-      "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
-      "fixtures": ["tests/fixtures/scientific-containers/climate.nc"]
+      "boundary": "Read raw NetCDF-4 variables by default. Enable decodeCF for one-dimensional coordinate scales, packed values and explicit missing and valid-range masks. Decoded values use float64 with NaN for masked samples. Time offsets stay numeric. No calendar conversion, projection, auxiliary coordinates, _Unsigned reinterpretation or packed 64-bit integers.",
+      "evidence": [
+        "tests/scientific-containers.test.ts",
+        "browser-tests/scientific.pw.ts",
+        "tests/scientific-netcdf4.test.ts",
+        "browser-tests/compatibility.pw.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/climate.nc",
+        "tests/fixtures/scientific-containers/packed.nc"
+      ]
     },
     {
       "id": "purejsimage/nexus",
@@ -723,9 +762,17 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "pyramid"],
       "directRangeReads": false,
-      "boundary": "Read little-endian slides below 4 GiB with one RGB or YCbCr JPEG strip per level. Select a focus plane, pyramid level or macro image. JPEG dimensions must match and fit in 16 bits. JPEG input and decoded size limits apply to the selected level. No restart-index acceleration.",
-      "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
-      "fixtures": ["tests/fixtures/scientific-containers/slide.ndpi"]
+      "boundary": "Read little-endian NDPI with 64-bit directory and strip offsets and counts. Read intersecting self-contained JPEG strips or indexed baseline 4:4:4 JPEG intervals aligned to MCU rows. Oversized dimensions require the restart index. JPEG limits apply per strip or span. The indexed header limit is 1 MiB and the span limit is 16 MiB.",
+      "evidence": [
+        "tests/scientific-containers.test.ts",
+        "browser-tests/scientific.pw.ts",
+        "tests/scientific-ndpi.test.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/slide.ndpi",
+        "tests/fixtures/scientific-containers/strips.ndpi",
+        "tests/fixtures/scientific-containers/indexed.ndpi"
+      ]
     },
     {
       "id": "purejsimage/bdv",
@@ -737,9 +784,13 @@
       "resourceModel": "companion-set",
       "datasetKinds": ["image", "volume", "pyramid"],
       "directRangeReads": true,
-      "boundary": "Read native Z/Y/X cells by time point, setup and consecutive level. Open .bdv.h5 directly or supply a SpimData XML file with one relative HDF5 companion. For plain .h5, select the reader explicitly. Uses stored sample types and index coordinates. No partitions, registration transforms or fusion.",
+      "boundary": "Read native Z/Y/X cells per time point, setup and consecutive level. Open .bdv.h5 or provide SpimData XML with a relative bdv.hdf5 or bdv.hdf5.ulong companion. For plain .h5, select this reader explicitly. Use stored sample types and index coordinates. No partitions, registration transforms or fusion.",
       "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
-      "fixtures": ["tests/fixtures/scientific-containers/volume.bdv.h5"]
+      "fixtures": [
+        "tests/fixtures/scientific-containers/volume.bdv.h5",
+        "tests/fixtures/scientific-containers/scaled.bdv.h5",
+        "tests/fixtures/scientific-containers/labels.bdv.h5"
+      ]
     },
     {
       "id": "purejsimage/mat",

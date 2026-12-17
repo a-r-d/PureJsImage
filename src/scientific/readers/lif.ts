@@ -1,7 +1,14 @@
+import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
-import { readExactly } from '../../source.ts'
+import { type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
+import { type ImageSource, readExactly } from '../../source.ts'
 import { parseXmlDocument, type XmlElement, xmlChild, xmlChildren } from '../../xml.ts'
-import type { ScientificAxisDescriptor } from '../dataset.ts'
+import {
+  normalizeScientificDatasetDescriptor,
+  normalizeScientificPlaneReadRequest,
+  type ScientificAxisDescriptor,
+  type ScientificDataset,
+} from '../dataset.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
 import { checkExtent, indexAxis, microscopyLimits, uint64, viewOf } from './microscopy-shared.ts'
@@ -20,13 +27,209 @@ const signature = (bytes: Uint8Array) =>
 const decode = (bytes: Uint8Array) => new TextDecoder('utf-16le').decode(bytes)
 const integer = (node: XmlElement, key: string) => {
   const value = Number(node.attributes[key])
-  if (!Number.isSafeInteger(value) || value < 0) throw invalidInput(`Invalid LIF ${key}`)
+  if (!node.attributes[key]?.trim() || !Number.isSafeInteger(value) || value < 0)
+    throw invalidInput(`Invalid LIF ${key}`)
   return value
 }
 const imageElements = function* (root: XmlElement): Generator<XmlElement> {
   for (const child of root.children) {
     if (child.name === 'Element' && xmlChild(child, 'Memory')) yield child
     yield* imageElements(child)
+  }
+}
+
+const sampleType = (node: XmlElement, bits: number): RasterSampleType => {
+  const type = integer(node, 'DataType')
+  if (Number(node.attributes.BitInc ?? 0) !== 0)
+    throw unsupportedOperation('Bit-packed LIF channels are unsupported')
+  if (type === 0 && bits > 0) {
+    if (bits <= 8) return 'uint8'
+    if (bits <= 16) return 'uint16'
+    if (bits === 32) return 'uint32'
+  }
+  if (type === 1 && bits === 32) return 'float32'
+  if (type === 1 && bits === 64) return 'float64'
+  throw unsupportedOperation('Unsupported LIF channel data type or resolution')
+}
+
+const channelInfo = (node: XmlElement, index: number) => {
+  const bits = integer(node, 'Resolution')
+  const type = sampleType(node, bits)
+  const properties = xmlChildren(node, 'ChannelProperty')
+  const property = (key: string) => properties.find((p) => xmlChild(p, 'Key')?.text.trim() === key)
+  const dye = property('DyeName')
+  const detector = property('DetectorName')
+  const name =
+    node.attributes.NameOfMeasuredQuantity?.trim() ||
+    (dye && xmlChild(dye, 'Value')?.text.trim()) ||
+    (detector && xmlChild(detector, 'Value')?.text.trim()) ||
+    node.attributes.LUTName?.trim() ||
+    `Channel ${index}`
+  const unit = node.attributes.Unit?.trim()
+  return {
+    index,
+    offset: integer(node, 'BytesInc'),
+    bits,
+    type,
+    bytes: rasterSampleBytes(type),
+    name,
+    ...(unit ? { unit } : {}),
+  }
+}
+type Channel = ReturnType<typeof channelInfo>
+
+// Validate from the innermost stride out. Channels that share a pixel, row
+// or plane must fit within a single stride before that group repeats. Sorting
+// is only for this check. Reads preserve the original XML channel order.
+const checkLayout = (
+  channels: readonly Channel[],
+  axes: readonly ScientificAxisDescriptor[],
+  strides: readonly number[],
+  size: number,
+) => {
+  if (!channels.length) throw invalidInput('LIF image has no channels')
+  let ranges = channels
+    .map(({ offset, bytes }) => ({ start: offset, end: offset + bytes }))
+    .sort((a, b) => a.start - b.start)
+  let previousEnd = 0
+  for (const range of ranges) {
+    if (range.start < previousEnd) throw invalidInput('Overlapping LIF channels')
+    previousEnd = range.end
+  }
+  const dimensions = axes
+    .map((axis, i) => ({ length: axis.length, stride: strides[i] ?? 0 }))
+    .sort((a, b) => a.stride - b.stride)
+  for (const { length, stride } of dimensions) {
+    if (length === 0) throw invalidInput('Empty LIF dimension')
+    if (length === 1) continue
+    const distance = (length - 1) * stride
+    const expanded: typeof ranges = []
+    for (const { start, end } of ranges) {
+      const last = expanded.at(-1)
+      if (last && start < last.end) {
+        if (end - last.start > stride) throw invalidInput('Overlapping LIF channels')
+        last.end = end + distance
+      } else {
+        if (end - start > stride) throw invalidInput('Overlapping LIF dimensions')
+        expanded.push({ start, end: end + distance })
+      }
+    }
+    ranges = expanded
+  }
+  for (const { start, end } of ranges) checkExtent(start, end - start, size)
+}
+
+const lifDataset = (
+  source: ImageSource,
+  offset: number,
+  dimensions: readonly ScientificAxisDescriptor[],
+  strides: readonly number[],
+  channels: readonly Channel[],
+): ScientificDataset => {
+  const first = channels[0]
+  if (!first) throw invalidInput('LIF image has no channels')
+  const { bytes, type } = first
+  const axes = [...dimensions]
+  if (channels.length > 1)
+    axes.push({
+      ...indexAxis('channel', channels.length, 'channel'),
+      entries: channels.map(({ name, unit, index }) => ({
+        id: String(index),
+        name,
+        ...(unit ? { unit } : {}),
+      })),
+    })
+  const metadata = {
+    ...(channels.every((c) => c.bits === first.bits) ? { bits: first.bits } : {}),
+    channels: channels.map(({ index, name, bits, offset, unit }) => ({
+      index,
+      name,
+      bits,
+      offset,
+      ...(unit ? { unit } : {}),
+    })),
+  }
+  const components = [{ id: 'value', kind: 'intensity' as const }]
+  const channelStep = (channels[1]?.offset ?? first.offset) - first.offset
+  if (
+    strides.every((s) => s % bytes === 0) &&
+    channelStep % bytes === 0 &&
+    channels.every((c, i) => c.offset === first.offset + i * channelStep)
+  ) {
+    const axisStrides = strides.map((stride) => stride / bytes)
+    if (channels.length > 1) axisStrides.push(channelStep / bytes)
+    return createContiguousArrayDataset({
+      source,
+      dataOffset: offset + first.offset,
+      sourceSampleType: type,
+      sourceLittleEndian: true,
+      axes,
+      axisStrides,
+      components,
+      metadata,
+      limits: microscopyLimits,
+    })
+  }
+
+  // Some cameras pad rows or interleave channels with different sample sizes.
+  // Address these layouts in bytes and gather only the requested XY window.
+  const descriptor = normalizeScientificDatasetDescriptor({
+    schemaVersion: 1,
+    axes,
+    sampleType: type,
+    components,
+    metadata,
+    capabilities: {
+      regionReads: true,
+      resolutionLevels: false,
+      planeReads: { kind: 'ordered-axis-pairs', pairs: [['x', 'y']] },
+    },
+  })
+  const format = { sampleType: type, channels: 1, planar: false }
+  const dx = strides[0] ?? 0
+  const dy = strides[1] ?? 0
+  return {
+    descriptor,
+    async *readPlane(request) {
+      const { x, y, width, height, fixedIndices, signal } = normalizeScientificPlaneReadRequest(
+        descriptor,
+        request,
+      )
+      let start = offset + x * dx + y * dy
+      let channel = first
+      for (const fixed of fixedIndices) {
+        if (fixed.axisId === 'channel') {
+          const selected = channels[fixed.index]
+          if (!selected) throw invalidInput('Missing LIF channel')
+          channel = selected
+        } else {
+          const axis = dimensions.findIndex((a) => a.id === fixed.axisId)
+          start += fixed.index * (strides[axis] ?? 0)
+        }
+      }
+      start += channel.offset
+      const stride = bytes * width
+      const span = (width - 1) * dx + bytes
+      const { maxRegionBytes, maxReadOperations, rowsPerBlock } = microscopyLimits
+      if (span > maxRegionBytes || stride > maxRegionBytes || height > maxReadOperations)
+        throw limitExceeded('LIF selection exceeds read limits')
+      const rows = Math.min(rowsPerBlock, Math.floor(maxRegionBytes / stride))
+      const options = signal ? { signal } : {}
+      for (let row = 0; row < height; row += rows) {
+        const count = Math.min(rows, height - row)
+        const data = new Uint8Array(stride * count)
+        let target = 0
+        for (let line = 0; line < count; line++) {
+          throwIfAborted(signal)
+          const input = await readExactly(source, start + (row + line) * dy, span, options)
+          for (let pixel = 0; pixel < width; pixel++) {
+            const end = pixel * dx + bytes
+            for (let k = 1; k <= bytes; k++) data[target++] = input[end - k] ?? 0
+          }
+        }
+        yield { x, y: y + row, width, height: count, stride, format, data }
+      }
+    },
   }
 }
 
@@ -91,27 +294,15 @@ export const lifReader: ScientificReader = Object.freeze({
       const block = id && blocks.get(id)
       if (!dims || !channels || !block || !memory || !id || integer(memory, 'Size') !== block.size)
         throw invalidInput('Missing or inconsistent LIF image memory')
-      const channelList = xmlChildren(channels, 'ChannelDescription')
-      const first = channelList[0]
-      if (!first) throw invalidInput('LIF image has no channels')
-      const bits = integer(first, 'Resolution')
-      if (
-        bits < 1 ||
-        bits > 16 ||
-        channelList.some(
-          (c) =>
-            integer(c, 'Resolution') !== bits ||
-            integer(c, 'DataType') !== 0 ||
-            Number(c.attributes.BitInc ?? 0) !== 0,
-        )
-      )
-        throw unsupportedOperation('LIF requires uniform unsigned byte-aligned channels')
-      const bytes = bits <= 8 ? 1 : 2
+      const channelNodes = xmlChildren(channels, 'ChannelDescription')
+      if (channelNodes.length > 4096) throw limitExceeded('Too many LIF channels')
+      const channelList = channelNodes.map(channelInfo)
       const axes: ScientificAxisDescriptor[] = []
       const strides: number[] = []
       const dimensions = [...xmlChildren(dims, 'DimensionDescription')].sort(
         (a, b) => integer(a, 'DimID') - integer(b, 'DimID'),
       )
+      if (dimensions.length > 32) throw limitExceeded('Too many LIF dimensions')
       for (const dimension of dimensions) {
         const code = integer(dimension, 'DimID')
         const name =
@@ -148,38 +339,26 @@ export const lifReader: ScientificReader = Object.freeze({
               }
             : axis,
         )
-        strides.push(integer(dimension, 'BytesInc') / bytes)
+        strides.push(integer(dimension, 'BytesInc'))
       }
       if (axes[0]?.id !== 'x' || axes[1]?.id !== 'y')
         throw unsupportedOperation('LIF requires XY images')
-      const base = integer(first, 'BytesInc')
-      if (channelList.length > 1) {
-        const step = integer(channelList[1] ?? first, 'BytesInc') - base
-        if (step <= 0 || channelList.some((c, i) => integer(c, 'BytesInc') !== base + step * i))
-          throw unsupportedOperation('Nonuniform LIF channel offsets')
-        axes.push(indexAxis('channel', channelList.length, 'channel'))
-        strides.push(step / bytes)
+      checkLayout(channelList, axes, strides, block.size)
+      const name = element.attributes.Name || id
+      if (channelList.every((c) => c.type === channelList[0]?.type)) {
+        const dataset = lifDataset(source, block.offset, axes, strides, channelList)
+        arrays.push({ id, name, dataset })
+      } else {
+        // A ScientificDataset has exactly one sample type. Keep each detector's native precision.
+        for (const channel of channelList) {
+          const dataset = lifDataset(source, block.offset, axes, strides, [channel])
+          arrays.push({
+            id: `${id}/channel/${channel.index}`,
+            name: `${name} / ${channel.name}`,
+            dataset,
+          })
+        }
       }
-      let extent = bytes
-      for (const { axis, stride } of axes
-        .map((axis, i) => ({ axis, stride: (strides[i] ?? 0) * bytes }))
-        .sort((a, b) => a.stride - b.stride)) {
-        if (axis.length > 1 && stride < extent) throw invalidInput('Overlapping LIF dimensions')
-        extent += (axis.length - 1) * stride
-      }
-      checkExtent(base, extent, block.size)
-      const dataset = createContiguousArrayDataset({
-        source,
-        dataOffset: block.offset + base,
-        sourceSampleType: bytes === 1 ? 'uint8' : 'uint16',
-        sourceLittleEndian: true,
-        axes,
-        axisStrides: strides,
-        components: [{ id: 'value', kind: 'intensity' }],
-        metadata: { bits },
-        limits: microscopyLimits,
-      })
-      arrays.push({ id, name: element.attributes.Name ?? id, dataset })
     }
     if (!arrays.length) throw unsupportedOperation('No LIF images found')
     return arrayDocument(context, lifReaderDescriptor, arrays)

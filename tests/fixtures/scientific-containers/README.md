@@ -21,6 +21,14 @@ them offline. The scientific reader smoke workloads use the same input bytes.
 | `frames.nd2` | Two uncompressed 2×2 uint16 sequences, each with an eight-byte timestamp. The second starts at 101. |
 | `stack.czi` | Two uncompressed gray planes. The directory lists Z=1 before Z=0. |
 | `slide.ndpi` | A synthetic little-endian NDPI directory points to one 8×8 JPEG strip encoded by jpeg-js. Each RGB component is 128. |
+| `scaled.bdv.h5` | HDF5 C generated Scale-Offset and Deflate chunks. The first row is 500, 502, 501, 509, 510, 0, 502, 504. Other rows test constant values, fill, full-width storage and packed 2-bit offsets. The file includes signed samples and a custom fill value of 999. |
+| `labels.bdv.h5` | HDF5 C wrote a 2×2 uint64 label image. The final value is 9007199254740993, one above 2⁵³. |
+| `scene06.ozx` | Two 2×2 uint16 OME-Zarr 0.6 images. The second origin is one micrometer to the right. Their values are 1 through 4 and 101 through 104. The first image has labels 0, 1, 1, 0. |
+| `channels.lif` | A v2 memory block with three float32 channels at offsets 8, 0 and 12. Pixels occupy 16 bytes. Row and depth strides are 50 and 106 bytes. At Z=1, channel 2, row 1 ends in 111.25 and 112.25. |
+| `lossless.nd2`, `positions.nd2` | The v3.0 file stores four zlib frames in order 3, 1, 2, 0. Frame i has six uint16 samples starting at 100i. The v2.1 XML file has two positions, two time points and two interleaved uint8 channels. Each frame starts at 20i. |
+| `mosaic.czi` | A reverse-order directory describes two scenes. Overlapping raw and Zstd1 tiles form a 5×2 mosaic containing 1 through 10. A reduced Zstd0 level contains 250, 300, 350. The second scene contains 101 through 104. Node zlib encoded the Zstandard test frames. |
+| `strips.ndpi`, `indexed.ndpi` | The first image has separate 8×8 and 8×4 JPEG strips of gray values 32 and 224. The second has 16×16 pixels, one restart per MCU and split offset tables. Its quadrants are 32, 96, 160 and 224. The test JPEGs were encoded by jpeg-js. |
+| `packed.nc` | NetCDF C generated a 2×3×3 int16 variable with a 0.5 scale, 273.15 K offset, fill value −32768 and missing values −999 and −998. Coordinates include a descending irregular latitude and a packed longitude. |
 
 ## Separate checks on public files
 
@@ -46,3 +54,32 @@ Display axis 1 horizontally and axis 0 vertically for HyperSpy.
 | [RosettaSciIO HSpy](https://raw.githubusercontent.com/hyperspy/rosettasciio/main/rsciio/tests/data/hspy/example2_v3.1.hspy) | `7e598f0ba4af5c5ce40d1511c650ddcf3ff387f9d0ddd9bf2baf7c3f60597b60` | The 16×16 diffraction pattern starts with 834, 823, 834. Both axes have a step of 0.17443285882472992 in 1/nm. |
 | [RosettaSciIO ZSpy](https://raw.githubusercontent.com/hyperspy/rosettasciio/main/rsciio/tests/data/zspy/signal1d_10x10-ZipStore.zspy) | `adab307009ff9e1daa7089bbb3ac42985d8a94ae6a0b219c08fdcb8dab36c179` | The first three int64 samples are 0, 1, 2. |
 | [RosettaSciIO Bruker](https://raw.githubusercontent.com/hyperspy/rosettasciio/main/rsciio/tests/data/bruker/30x30_instructively_packed_16bit_compressed.bcf) | `2ed9597332ee09e760ccc192f84750c18fa6c260b72e4916ac1939691efa259e` | The AsB image starts with 23008, 18736, 25024. SpectrumData0 totals 18,621,587 counts. |
+
+## Additional selections from public files
+
+Use the XML next to each BigDataViewer HDF5 file. Pixel coordinates below start at zero.
+For the three ND2 files, the 3×1 window starts at (1, 1) on the last frame and channel.
+
+| File | SHA-256 of the binary file | Selection and expected values |
+| --- | --- | --- |
+| [pybdv example](https://raw.githubusercontent.com/constantinpape/pybdv/e81cc73cd6a949c7306c6d069308e0249449a9f7/data/example.h5) | `3e69f2c903f85eca433dc4f4d05bbd99b7e1954b2b5eeadf07be68f04d166224` | Z=0 at (64, 0) starts with 42148, 41377, 42148. HDF5 C returned the same three values for this 13-bit packed chunk. |
+| [MoBIE fluorescence](https://raw.githubusercontent.com/mobie/mobie-viewer-fiji/8bf2fbaa52885a7694a4a17d415072c1869471cb/src/test/resources/collections/xyc-fluo-cells-bdv-hdf5.h5) | `1e9e0715d604eb91e14644e79fd7740fce136e9d408c91e007429ef61095b1da` | Three setups with two levels each. The first setup starts with 16, 15, 18. |
+| [MoBIE labels](https://raw.githubusercontent.com/mobie/mobie-viewer-fiji/8bf2fbaa52885a7694a4a17d415072c1869471cb/src/test/resources/ulong-spimdata/bdv_mipmap-labels.h5) | `42050844485d9329f3e1fc5d69717e3677f7a7d527fdcc4c8202f8863bcb5dc2` | Four levels. The first three uint64 labels are 24938. |
+| [Leica Project007](https://downloads.openmicroscopy.org/images/Leica-LIF/zenodo-6606445/Project007.lif) | `a4bc49b2fb9f1adf3a66872d01e1450db1d898fc7f4d2386aefa28836c2ec419` | MemBlock_2642, Z=3, channel 1, (256, 256) gives 85, 57, 98, 117 at byte offset 4259165. |
+| [Nikon lossless](https://github.com/tlambert03/nd2/releases/download/test-data/compressed_lossless.nd2) | `a65660fd3f0cb6221734586a6af35835cd1038b450bbaddd3fc1a91acd03a3e9` | Position 1 gives 125, 113, 118. Python zlib produced the same values. |
+| [Nikon nested loops](https://github.com/tlambert03/nd2/releases/download/test-data/dims_p4z5t3c2y32x32.nd2) | `8ede83cef47dc302464fcc6bc489805436b0e54a4b0acfd77d22ae02decb6f55` | T=2, position 3, Z=4, channel 1 gives 98, 95, 96. |
+| [Nikon XML 2.1](https://downloads.openmicroscopy.org/images/ND2/jonas/header_test2.nd2) | `48a6302fa0667b68fea455a880d4ccc8fd589fcbdfe771114af2d0034b86ad05` | T=3, Z=4 gives 201, 202, 219. |
+| [CZI mosaic](https://media.githubusercontent.com/media/bioio-devs/bioio-czi/main/bioio_czi/tests/resources/S=2_4x2_T=2=Z=3_CH=2.czi) | `b9a25666e495d73299b706f503c20e5f914bec3c62185f10c73ac716553e7a7d` | In scene-0, Z=C=T=0 at (228, 0) gives 156, 1242, 1299 across a tile edge. Level 1 starts with 425, 571, 884. |
+| [CZI Zstd1](https://raw.githubusercontent.com/zeiss-microscopy/OAD/master/jupyter_notebooks/pylibCZIrw/data/CellDivision_T=16_CH=2_ZSTD.czi) | `4f5141674715e445e0fa5e139162b5fa4de2dac834fe764c8e05a25a2b0eb71d` | The frame at byte 523465, channel 0, T=4 starts with 718, 741, 560 after decoding split bytes. |
+
+On the 6,901,027,524-byte [Hamamatsu-1 slide](https://openslide.cs.cmu.edu/download/openslide-testdata/Hamamatsu/Hamamatsu-1.ndpi),
+a 3×1 base-level read at (3841, 101370) returned RGB (223, 226, 231), (226, 227, 233)
+and (231, 229, 236). The 5,396-byte restart span at offset 4800822431 has SHA-256
+`5eea5680bf09c724b216f0f1bd3b9eb4b1caedde3683221c31183aae37ec5ec5`.
+For an independent JPEG check, use the 660-byte header at offset 2681 with SOF dimensions
+3840×8. Remove the leading restart marker and replace the last marker with EOI.
+ImageMagick returned (223, 226, 231), (227, 228, 233) and (231, 230, 236) at (1, 2).
+
+The [NGFF 0.6 scene stitching example](https://ngff.openmicroscopy.org/specifications/0.6/examples/scene/scene.html#examples-scene-scene-stitching)
+with synthetic tile arrays yielded four translations in declared axis order.
+They were (0, 0), (0, 348), (276, 0) and (276, 348).

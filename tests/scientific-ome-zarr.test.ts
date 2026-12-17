@@ -4697,3 +4697,288 @@ describe('OME-Zarr 0.6 intrinsic coordinates', () => {
     })
   })
 })
+
+describe('OME-Zarr 0.6 scene and label registration', () => {
+  const physical = { name: 'physical' }
+  const world = { name: 'world' }
+  const axes = [
+    { name: 'y', type: 'space', unit: 'micrometer' },
+    { name: 'x', type: 'space', unit: 'micrometer' },
+  ]
+  const dataset = {
+    path: '0',
+    coordinateTransformations: [
+      { type: 'scale', scale: [0.5, 0.25], input: { path: '0' }, output: physical },
+    ],
+  }
+  const multiscale = { coordinateSystems: [{ ...physical, axes }], datasets: [dataset] }
+  const group = (ome: Record<string, unknown>) =>
+    text({ zarr_format: 3, node_type: 'group', attributes: { ome: { version: '0.6', ...ome } } })
+  const tile = (path: string, extra: Record<string, unknown> = {}) => ({
+    [`${path}zarr.json`]: group({ multiscales: [multiscale], ...extra }),
+    [`${path}0/zarr.json`]: arrayMeta([2, 2], [2, 2], bytesCodec),
+    [`${path}0/c/0/0`]: Uint8Array.of(10, 20, 30, 40),
+  })
+  const registration = (transformation: Record<string, unknown>) =>
+    tile('', {
+      multiscales: [
+        {
+          ...multiscale,
+          coordinateSystems: [
+            { ...world, axes },
+            { ...physical, axes },
+          ],
+          coordinateTransformations: [{ input: physical, output: world, ...transformation }],
+        },
+      ],
+    })
+  it('reads separate native scene images, registered integer labels and their source', async () => {
+    const doc = await omeZarrReader.open(
+      await createScientificPathContext('tests/fixtures/scientific-containers/scene06.ozx'),
+    )
+    expect(doc.datasets.map((entry) => entry.id)).toEqual(['left', 'left/labels/cells', 'right'])
+    expect(doc.metadata.scene).toMatchObject({
+      coordinateSystems: [world],
+      coordinateTransformations: [
+        {
+          input: { ...physical, path: 'left' },
+          output: world,
+          matrix: [
+            [1, 0, 0],
+            [0, 1, 0],
+          ],
+        },
+        {
+          input: { ...physical, path: 'right' },
+          output: world,
+          matrix: [
+            [1, 0, 0],
+            [0, 1, 1],
+          ],
+        },
+      ],
+    })
+    const left = await doc.openDataset('left')
+    expect(await planeValues(left)).toEqual([1, 2, 3, 4])
+    expect(await planeValues(await doc.openDataset('right'))).toEqual([101, 102, 103, 104])
+    expect(left.descriptor.metadata?.omeZarrCoordinates).toMatchObject({
+      intrinsic: 'physical',
+      coordinateTransformations: [
+        {
+          input: { path: 'labels/cells' },
+          output: physical,
+          matrix: [
+            [1, 0, 0],
+            [0, 1, 0],
+          ],
+        },
+      ],
+    })
+    const label = await doc.openDataset('left/labels/cells')
+    expect(label.descriptor.metadata).toMatchObject({
+      kind: 'label',
+      imageLabel: {
+        source: { datasetId: 'left' },
+        colors: [{ value: 0 }, { value: 1, rgba: [40, 80, 255, 255] }],
+        properties: [{ value: 1, metadata: { class: 'nucleus' } }],
+      },
+    })
+    expect(await planeValues(label)).toEqual([0, 1, 1, 0])
+  })
+  it('composes a named registration in authored order and keeps the second system as intrinsic', async () => {
+    const data = registration({
+      type: 'sequence',
+      transformations: [
+        { type: 'translation', translation: [2, 3] },
+        { type: 'scale', scale: [5, 7] },
+        { type: 'mapAxis', mapAxis: [1, 0] },
+        {
+          type: 'rotation',
+          rotation: [
+            [0, -1],
+            [1, 0],
+          ],
+        },
+        {
+          type: 'affine',
+          affine: [
+            [1, 0, 1],
+            [0, 1, 2],
+          ],
+        },
+      ],
+    })
+    const { context, resolved } = trackingContext(data)
+    const doc = await omeZarrReader.open(context)
+    expect(resolved).not.toContain('0/c/0/0')
+    const image = await doc.openDataset('image')
+    expect(image.descriptor.axes[0]).toMatchObject({
+      coordinates: { origin: 0, step: 0.5 },
+      calibration: { locator: 'ome:multiscales/0/coordinateSystems/1/axes/0' },
+    })
+    expect(image.descriptor.metadata?.omeZarrCoordinates).toMatchObject({
+      intrinsic: 'physical',
+      coordinateTransformations: [
+        {
+          matrix: [
+            [-5, 0, -9],
+            [0, 7, 23],
+          ],
+        },
+      ],
+    })
+    expect(await planeValues(image)).toEqual([10, 20, 30, 40])
+  })
+  it('resolves an array-backed affine linking child images without an intervening world system', async () => {
+    const transform = {
+      type: 'affine',
+      path: 'coordinateTransformations/A',
+      input: { ...physical, path: 'a' },
+      output: { ...physical, path: 'b' },
+    }
+    const { context, resolved } = trackingContext({
+      'zarr.json': group({ scene: { coordinateTransformations: [transform] } }),
+      ...tile('a/'),
+      ...tile('b/'),
+      'coordinateTransformations/A/zarr.json': arrayMeta([2, 3], [2, 3], bytesCodec),
+      'coordinateTransformations/A/c/0/0': Uint8Array.of(1, 2, 3, 0, 1, 4),
+    })
+    expect((await omeZarrReader.probe(context)).confidence).toBeGreaterThan(0.9)
+    const doc = await omeZarrReader.open(context)
+    expect(doc.metadata.scene).toMatchObject({
+      coordinateTransformations: [
+        {
+          ...transform,
+          matrix: [
+            [1, 2, 3],
+            [0, 1, 4],
+          ],
+        },
+      ],
+    })
+    expect(resolved.filter((path) => path.includes('/c/'))).toEqual([
+      'coordinateTransformations/A/c/0/0',
+    ])
+    await expect(
+      createOmeZarrReader({ limits: { maxDatasets: 1 } }).open(context),
+    ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+  })
+  it('opens standalone label multiscales and label indexes', async () => {
+    const label = { 'image-label': { colors: [{ 'label-value': 10, rgba: [0, 0, 255, 255] }] } }
+    const single = await omeZarrReader.open(trackingContext(tile('', label)).context)
+    expect(single.datasets[0]?.descriptor.metadata?.kind).toBe('label')
+    const index = await omeZarrReader.open(
+      trackingContext({ 'zarr.json': group({ labels: ['cell'] }), ...tile('cell/', label) })
+        .context,
+    )
+    expect(await planeValues(await index.openDataset('labels/cell'))).toEqual([10, 20, 30, 40])
+  })
+  it('rejects an unlisted label reference or mismatched pyramid', async () => {
+    const linked = tile('', {
+      multiscales: [
+        {
+          ...multiscale,
+          coordinateTransformations: [
+            { type: 'identity', input: physical, output: { ...physical, path: 'labels/mask' } },
+          ],
+        },
+      ],
+    })
+    await expect(omeZarrReader.open(trackingContext(linked).context)).rejects.toThrow(
+      /Unknown OME-Zarr coordinate system/,
+    )
+    const label = {
+      ...multiscale,
+      datasets: [
+        dataset,
+        {
+          path: '1',
+          coordinateTransformations: [{ type: 'identity', input: { path: '1' }, output: physical }],
+        },
+      ],
+    }
+    const { context } = trackingContext({
+      ...linked,
+      'labels/zarr.json': group({ labels: ['mask'] }),
+      ...tile('labels/mask/', { multiscales: [label] }),
+      'labels/mask/1/zarr.json': arrayMeta([1, 1], [1, 1], bytesCodec),
+    })
+    await expect(omeZarrReader.open(context)).rejects.toThrow(/label pyramid/)
+  })
+  it('links nested labels to the image without overwriting explicit sources', async () => {
+    const doc = await omeZarrReader.open(
+      trackingContext({
+        ...tile(''),
+        'labels/zarr.json': group({ labels: ['group/cells', 'group/external'] }),
+        ...tile('labels/group/cells/'),
+        ...tile('labels/group/external/', { 'image-label': { source: { image: '../../' } } }),
+      }).context,
+    )
+    const cells = await doc.openDataset('labels/group/cells')
+    expect(cells.descriptor.metadata?.imageLabel).toMatchObject({
+      source: { image: '../../../', datasetId: 'image' },
+    })
+    const external = await doc.openDataset('labels/group/external')
+    expect(external.descriptor.metadata?.imageLabel).not.toMatchObject({
+      source: { datasetId: 'image' },
+    })
+  })
+  it('rejects unsafe or disconnected scene references', async () => {
+    const transform = { type: 'identity', input: { ...physical, path: 'a' }, output: world }
+    const scene = {
+      coordinateSystems: [
+        { ...world, axes },
+        { name: 'unrelated', axes },
+      ],
+      coordinateTransformations: [transform],
+    }
+    const { context } = trackingContext({ 'zarr.json': group({ scene }), ...tile('a/') })
+    await expect(omeZarrReader.open(context)).rejects.toThrow(/Disconnected/)
+    const unsafe = trackingContext({
+      'zarr.json': group({
+        scene: {
+          coordinateTransformations: [{ ...transform, input: { ...physical, path: '../escape' } }],
+        },
+      }),
+    })
+    await expect(omeZarrReader.open(unsafe.context)).rejects.toThrow(/traversal/)
+    expect(unsafe.resolved).toEqual([])
+  })
+  it.each([
+    { type: 'scale', scale: [1] },
+    { type: 'identity', output: { name: 'missing' } },
+    { type: 'mapAxis', mapAxis: [1, 1] },
+    {
+      type: 'rotation',
+      rotation: [
+        [1, 0],
+        [0, -1],
+      ],
+    },
+    {
+      type: 'rotation',
+      rotation: [
+        [1, 0],
+        [0, 2],
+      ],
+    },
+    {
+      type: 'affine',
+      affine: [
+        [1, 0],
+        [0, 1],
+      ],
+    },
+  ])('rejects malformed named $type transforms', async (transform) => {
+    await expect(
+      omeZarrReader.open(trackingContext(registration(transform)).context),
+    ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+  })
+  it('refuses displacement fields instead of publishing unregistered data', async () => {
+    await expect(
+      omeZarrReader.open(
+        trackingContext(registration({ type: 'displacements', path: 'field' })).context,
+      ),
+    ).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+  })
+})

@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, type Page, test } from '@playwright/test'
 import { heifSequence } from '../tests/fixtures/heif-sequence.ts'
 
@@ -83,6 +84,18 @@ test('decodes the required HDF5 filters in a real browser', async ({ page }) => 
   const result = await page.evaluate(() => window.pureJsImageBrowserTests.hdf5Filters())
   expect(result.outputBytes).toBe(64)
   expect(result.detail).toContain('decoded in reverse order')
+})
+
+test('decodes NetCDF-4 CF dimension scales and masks packed samples in a browser File', async ({
+  page,
+}) => {
+  await harness(page)
+  const bytes = await readFile('tests/fixtures/scientific-containers/packed.nc')
+  const result = await page.evaluate(
+    (input) => window.pureJsImageBrowserTests.netcdf4CF(input),
+    Array.from(bytes),
+  )
+  expect(result).toEqual({ detail: '277.65,NaN,278.65', outputBytes: 24 })
 })
 
 test('reads exact HDF5 dataset blocks in a real browser', async ({ page }) => {

@@ -226,3 +226,31 @@ describe('HDF5 D5 filter decoding', () => {
     ).toBe(36)
   })
 })
+
+it('rejects invalid packed integer scale-offset data before returning samples', async () => {
+  const datatype = {
+    kind: 'integer',
+    version: 1,
+    byteLength: 2,
+    byteOrder: 'little-endian',
+    signed: false,
+    bitOffset: 0,
+    bitPrecision: 16,
+    lowPadding: 0,
+    highPadding: 0,
+  } as const
+  const params = [2, 0, 8, 0, 2, 0, 0, 1, ...new Uint32Array(12)]
+  const decode = (chunk: Uint8Array, values = params) =>
+    decodeHdf5ChunkFilters(chunk, 16, 2, pipeline([filter(6, values)]), 0, { datatype })
+  const chunk = new Uint8Array(26)
+  chunk.set([4, 0, 0, 0, 8, 244, 1])
+  chunk.set([2, 25, 175, 36, 0], 21)
+  await expect(decode(chunk.subarray(0, 25))).rejects.toThrow(/length/)
+  await expect(decode(chunk, params.with(2, 9))).rejects.toThrow(/disagree/)
+  await expect(decode(chunk, params.with(1, 2))).rejects.toThrow(/lossless/)
+  await expect(decode(chunk.with(0, 17))).rejects.toThrow(/precision/)
+  await expect(decode(chunk.with(0, 16))).rejects.toThrow(/length/)
+  await expect(decode(chunk.with(4, 1))).rejects.toThrow(/header/)
+  await expect(decode(chunk.with(7, 1))).rejects.toThrow(/minimum/)
+  await expect(decode(chunk.with(5, 255).with(6, 255))).rejects.toThrow(/range/)
+})

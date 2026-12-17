@@ -32,7 +32,7 @@ const companion = async (context: Readonly<ScientificOpenContext>) => {
   const file = loader && xmlChild(loader, 'hdf5')
   if (
     root.name !== 'SpimData' ||
-    loader?.attributes.format !== 'bdv.hdf5' ||
+    (loader?.attributes.format !== 'bdv.hdf5' && loader?.attributes.format !== 'bdv.hdf5.ulong') ||
     !file ||
     xmlChildren(loader, 'hdf5').length !== 1 ||
     xmlChild(loader, 'partition') ||
@@ -50,7 +50,7 @@ const companion = async (context: Readonly<ScientificOpenContext>) => {
   const data = await companions?.resolve({ kind: 'relative-name', name }, context)
   if (!data || data.id === primary.id)
     throw invalidInput(`Missing BigDataViewer HDF5 companion ${name}`)
-  return data
+  return { resource: data, unsignedLong: loader.attributes.format === 'bdv.hdf5.ulong' }
 }
 
 export const bdvReader: ScientificReader = Object.freeze({
@@ -62,7 +62,7 @@ export const bdvReader: ScientificReader = Object.freeze({
       return {
         confidence:
           /<SpimData[\s>]/.test(text) &&
-          /<ImageLoader\s[^>]*format\s*=\s*["']bdv\.hdf5["']/.test(text)
+          /<ImageLoader\s[^>]*format\s*=\s*["']bdv\.hdf5(?:\.ulong)?["']/.test(text)
             ? 1
             : 0,
       }
@@ -72,9 +72,9 @@ export const bdvReader: ScientificReader = Object.freeze({
     return { confidence: (await probeHdf5Signature(source, context)) !== undefined ? 0.95 : 0 }
   },
   async open(context: Readonly<ScientificOpenContext>) {
-    const resource = context.primary.name?.toLowerCase().endsWith('.xml')
+    const { resource, unsignedLong } = context.primary.name?.toLowerCase().endsWith('.xml')
       ? await companion(context)
-      : context.primary
+      : { resource: context.primary, unsignedLong: false }
     return openHdf5Document(
       context,
       bdvReaderDescriptor,
@@ -103,6 +103,9 @@ export const bdvReader: ScientificReader = Object.freeze({
               const object = await file.get(`${path}/${name}/cells`, options)
               if (object?.kind !== 'dataset' || object.metadata.dataspace.rank !== 3)
                 throw invalidInput('Expected a Z/Y/X BigDataViewer cells dataset')
+              const type = object.metadata.datatype
+              if (unsignedLong && (type.kind !== 'integer' || type.signed || type.byteLength !== 8))
+                throw invalidInput('BigDataViewer ulong labels must use uint64 cells')
               levels.push({ object, shape: object.metadata.dataspace.dimensions })
             }
             entries.push(imageDataset(file, id, levels, { timepoint: time, setup }, true))

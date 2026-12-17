@@ -107,7 +107,7 @@ export const omeZarrReaderDescriptor: ScientificReaderDescriptor = Object.freeze
     datasets: 'multiple',
     axes: 'labeled',
     zarr: '2-3',
-    omeNgff: '0.4-0.5',
+    omeNgff: '0.4-0.6',
     zipStore: 'root-metadata',
   }),
 })
