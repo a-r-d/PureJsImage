@@ -219,12 +219,22 @@ export const createSrtmHgtReader = (
     async probe(context: Readonly<ScientificOpenContext>) {
       throwIfAborted(context.signal)
       const dimension = dimensionForSize(context.primary.source.size)
-      if (dimension === undefined)
+      const location = override ?? locationFromName(context.primary.name)
+      if (dimension === undefined) {
+        // An unknown square resolution may be a valid variant. A truncated
+        // square of signed 16-bit samples cannot be a complete tile.
+        const side = Math.sqrt(context.primary.source.size / 2)
+        if (
+          context.readerId === srtmHgtReaderDescriptor.id &&
+          location &&
+          (side === 0 || !Number.isInteger(side))
+        )
+          throw invalidInput('HGT file size cannot hold a square of 16-bit samples')
         return Object.freeze({
           confidence: 0,
           reason: 'HGT file size is not a supported square tile',
         })
-      const location = override ?? locationFromName(context.primary.name)
+      }
       return location === undefined
         ? Object.freeze({ confidence: 0, reason: 'HGT tile location is unavailable' })
         : Object.freeze({

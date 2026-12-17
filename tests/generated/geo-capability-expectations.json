@@ -669,7 +669,7 @@
         },
         "rotated-affine": {
           "state": "recognized-unsupported",
-          "detail": "Only regular affine and rectilinear one-dimensional coordinates are accepted.",
+          "detail": "Only regular one-dimensional coordinates define an affine grid. Pixel-space arrays have no affine transform.",
           "evidence": ["test-netcdf"]
         },
         "pixel-is-area": {

@@ -352,6 +352,23 @@ NODATA_value -9999
 })
 
 describe('SRTM HGT geo reader', () => {
+  it('diagnoses truncated named tiles only on an explicit HGT probe', async () => {
+    const primary = resource('truncated', 'N00E000.hgt', new Uint8Array(1000))
+    const readerId = srtmHgtReader.descriptor.id
+    await expect(srtmHgtReader.probe({ primary })).resolves.toMatchObject({ confidence: 0 })
+    await expect(srtmHgtReader.probe({ primary, readerId })).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+      message: expect.stringContaining('size'),
+    })
+    for (const other of [
+      resource('other', 'unknown.bin', new Uint8Array(1000)),
+      resource('square', 'N00E000.hgt', new Uint8Array(18)),
+    ])
+      await expect(srtmHgtReader.probe({ primary: other, readerId })).resolves.toMatchObject({
+        confidence: 0,
+      })
+  })
+
   const hgt = (): Uint8Array => {
     const bytes = new Uint8Array(1_201 * 1_201 * 2)
     const view = new DataView(bytes.buffer)

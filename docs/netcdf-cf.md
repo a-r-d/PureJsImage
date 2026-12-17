@@ -5,8 +5,8 @@
 Import `geoNetCdfReader` from `purejsimage/geo/readers/netcdf` to open CDF-1 or CDF-2 files that
 describe a regular rectilinear CF grid. The reader works with browser `File` sources, in-memory
 sources, local `ImageSource` adapters, and `HttpRangeSource`. It keeps time, vertical, band-like,
-ensemble, and custom dimensions selectable. It does not support CDF-5, HDF5-backed NetCDF4,
-curvilinear grids, or irregular coordinate lookup.
+ensemble, and custom dimensions selectable. For irregular one-dimensional coordinates use
+`document.pixelSpace`. CDF-5, HDF5-backed NetCDF4 and curvilinear grids remain unsupported.
 
 ```ts
 import { createScientificFileContext } from "purejsimage/scientific/browser";
@@ -68,11 +68,15 @@ CF coordinate values locate pixel centers, so normalized grids use `pixel-is-poi
 pixel-to-world affine is `[xStep, 0, firstX, 0, yStep, firstY]`. No north-up direction is assumed.
 Bounds are calculated by the shared Geo contract from transformed pixel coordinates.
 
-Irregular one-dimensional coordinates are detected but not fitted to an affine. The document keeps
-their variable names and a `netcdf-irregular-rectilinear-grid` diagnostic. Two-dimensional latitude
-and longitude coordinates are detected as curvilinear and produce
-`netcdf-curvilinear-grid`. Neither case is exposed as an inaccurate affine dataset. A future Geo
-coordinate-lookup contract can add those grids without changing the classic container parser.
+When either spatial vector has uneven spacing, the document reports
+`netcdf-irregular-rectilinear-grid`. If both vectors are finite and fit the coordinate limits,
+`document.pixelSpace` lists the variable with both vectors as lookup coordinates. Use the original
+dimension names. For example, for a variable with dimensions time, latitude and longitude, open
+the variable with `await document.pixelSpace.openDataset('pr')`. Set
+`displayAxes: ['longitude', 'latitude']` and `fixedIndices: [{ axisId: 'time', index: 1 }]`
+on a plane request to read the second record. Reads preserve the file's row order and stored
+values, including fill values. Two-dimensional latitude and longitude coordinates produce
+`netcdf-curvilinear-grid` and remain inspection only.
 
 ## Grid mappings
 

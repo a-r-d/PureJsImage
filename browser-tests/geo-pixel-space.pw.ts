@@ -1,0 +1,111 @@
+import { expect, test } from '@playwright/test'
+import { createNetCdfClassicFixture } from '../tests/helpers/netcdf-classic-fixture.ts'
+import { loadBundles } from './load-bundles.ts'
+
+declare const sources: typeof import('../src/source.ts')
+declare const cf: typeof import('../src/geo/readers/netcdf.ts')
+declare const hgt: typeof import('../src/geo/readers/srtm-hgt.ts')
+declare const zarr: typeof import('../src/geo/readers/geozarr/index.ts')
+
+test('reads an irregular CF grid by record and pixel without creating an affine', async ({
+  page,
+}) => {
+  const { bytes } = createNetCdfClassicFixture({
+    version: 1,
+    numRecords: 2,
+    dimensions: [
+      { name: 'time', length: 0, unlimited: true },
+      { name: 'lat', length: 2 },
+      { name: 'lon', length: 3 },
+    ],
+    variables: [
+      {
+        name: 'lat',
+        dimensions: ['lat'],
+        type: 'float',
+        attributes: [{ name: 'units', type: 'char', values: 'degrees_north' }],
+        values: [51, 50],
+      },
+      {
+        name: 'lon',
+        dimensions: ['lon'],
+        type: 'float',
+        attributes: [{ name: 'units', type: 'char', values: 'degrees_east' }],
+        values: [-4, -3, 1],
+      },
+      {
+        name: 'rain',
+        dimensions: ['time', 'lat', 'lon'],
+        type: 'short',
+        values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      },
+    ],
+  })
+  if (!bytes) throw new Error('Expected in-memory NetCDF')
+  await loadBundles(page, { sources: 'src/source.ts', cf: 'src/geo/readers/netcdf.ts' })
+  const result = await page.evaluate(
+    async (input) => {
+      const doc = await cf.geoNetCdfReader.open({
+        primary: {
+          id: 'cf',
+          name: 'rain.nc',
+          source: new sources.MemorySource(Uint8Array.from(input)),
+        },
+      })
+      try {
+        if (!doc.pixelSpace) throw new Error('Missing pixel arrays')
+        const d = await doc.pixelSpace.openDataset('rain')
+        const data: number[] = []
+        for await (const block of d.readPlane({
+          displayAxes: ['lon', 'lat'],
+          fixedIndices: [{ axisId: 'time', index: 1 }],
+          x: 1,
+          y: 0,
+          width: 2,
+          height: 2,
+        }))
+          data.push(...block.data)
+        return {
+          grids: doc.datasets.length,
+          longitudes: d.descriptor.axes.find((a) => a.id === 'lon')?.coordinates,
+          data,
+        }
+      } finally {
+        await doc.close?.()
+      }
+    },
+    [...bytes],
+  )
+  expect(result).toEqual({
+    grids: 0,
+    longitudes: { type: 'lookup', values: [-4, -3, 1] },
+    data: [0, 8, 0, 9, 0, 11, 0, 12],
+  })
+})
+
+test('distinguishes explicit bad geo inputs from unrelated files', async ({ page }) => {
+  await loadBundles(page, {
+    sources: 'src/source.ts',
+    hgt: 'src/geo/readers/srtm-hgt.ts',
+    zarr: 'src/geo/readers/geozarr/index.ts',
+  })
+  expect(
+    await page.evaluate(async () => {
+      const values: (number | string)[] = []
+      for (const [reader, name, bytes] of [
+        [hgt.srtmHgtReader, 'N00E000.hgt', new Uint8Array(1000)],
+        [zarr.geoZarrReader, 'zarr.json', new TextEncoder().encode('["zarr_format":3}')],
+      ] as const) {
+        const primary = { id: 'input', name, source: new sources.MemorySource(bytes) }
+        values.push((await reader.probe({ primary })).confidence)
+        try {
+          await reader.probe({ primary, readerId: reader.descriptor.id })
+        } catch (e) {
+          if (!(e instanceof Error) || !('code' in e) || typeof e.code !== 'string') throw e
+          values.push(e.code)
+        }
+      }
+      return values
+    }),
+  ).toEqual([0, 'INVALID_INPUT', 0, 'INVALID_INPUT'])
+})

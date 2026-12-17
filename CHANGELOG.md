@@ -12,6 +12,9 @@ All notable changes to PureJsImage are documented in this file.
 - Read DigitalMicrograph series, Boolean masks and complex samples, early
   HyperSpy spectra, signed 64-bit NCEM EMD arrays and Bruker BCF energy by X
   planes. Gzip ENVI rasters expand into bounded memory at open.
+- Read native planes through `document.pixelSpace` for GeoTIFF control points
+  without a pixel scale and NetCDF grids with irregular coordinate vectors.
+  The Geo reader keeps these arrays separate from affine grids.
 
 ### Fixed
 
@@ -20,6 +23,8 @@ All notable changes to PureJsImage are documented in this file.
   Ignore FITS blank values outside the stored integer range.
 - Keep single-vector HyperSpy RPL spectra and report the extra endpoint found
   in some EMSA 1.0 spectra. Set `strictPointCount` to reject count mismatches.
+- Explicit GeoZarr and SRTM HGT probes report invalid JSON metadata and
+  malformed tile sizes. Automatic detection can still skip unrelated inputs.
 
 ## [0.25.0] - 2026-12-16
 

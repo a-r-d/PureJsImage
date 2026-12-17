@@ -88,7 +88,7 @@
       "id": "geotiff",
       "name": "GeoTIFF",
       "publicEntry": "purejsimage/geo/readers/geotiff",
-      "boundary": "Classic TIFF and BigTIFF georeferencing over the shared TIFF decoder.",
+      "boundary": "Classic TIFF and BigTIFF georeferencing over the shared TIFF decoder. For ground control points without a pixel scale, inspect the points and read native pixel planes. No GCP warp.",
       "capabilities": {
         "local-open": {
           "state": "implemented-tested",
@@ -274,7 +274,7 @@
       "id": "geozarr",
       "name": "GeoZarr",
       "publicEntry": "purejsimage/geo/readers/geozarr",
-      "boundary": "Read-only GeoZarr over the shared generic Zarr substrate and pinned conventions.",
+      "boundary": "Read-only GeoZarr over the shared Zarr reader and pinned conventions. Explicit probes check complete JSON objects within the probe limit.",
       "capabilities": {
         "local-open": {
           "state": "implemented-tested",
@@ -646,7 +646,7 @@
       "id": "srtm-hgt",
       "name": "SRTM HGT",
       "publicEntry": "purejsimage/geo/readers/srtm-hgt",
-      "boundary": "Exact-size big-endian elevation tiles with validated names or explicit location.",
+      "boundary": "Exact-size big-endian elevation tiles with validated names or explicit location. Explicit probes diagnose non-square tile sizes.",
       "capabilities": {
         "local-open": {
           "state": "implemented-tested",
@@ -739,7 +739,7 @@
       "id": "netcdf-cf",
       "name": "Classic NetCDF / CF",
       "publicEntry": "purejsimage/geo/readers/netcdf",
-      "boundary": "CDF-1 and CDF-2 with a bounded regular and rectilinear CF subset; no NetCDF4/HDF5.",
+      "boundary": "CDF-1 and CDF-2 regular CF grids. Irregular one-dimensional coordinates support native pixel reads with coordinate lookup. No curvilinear grids or NetCDF4/HDF5.",
       "capabilities": {
         "local-open": {
           "state": "implemented-tested",
@@ -768,7 +768,7 @@
         },
         "rotated-affine": {
           "state": "recognized-unsupported",
-          "detail": "Only regular affine and rectilinear one-dimensional coordinates are accepted.",
+          "detail": "Only regular one-dimensional coordinates define an affine grid. Pixel-space arrays have no affine transform.",
           "evidence": ["test-netcdf"]
         },
         "pixel-is-area": {

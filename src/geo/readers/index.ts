@@ -1,5 +1,6 @@
 import type { AbortOptions } from '../../abort.ts'
 import type {
+  ScientificDocument,
   ScientificOpenContext,
   ScientificProbeResult,
   ScientificReaderDescriptor,
@@ -22,6 +23,9 @@ export interface GeoRasterDocument {
   readonly reader: { readonly id: string; readonly version: string }
   readonly format: string
   readonly metadata: GeoMetadataObject
+  /** Native arrays without a usable affine grid. Their lifetime follows this document.
+   * Read planes by index. Never pass these to a world-coordinate operation. */
+  readonly pixelSpace?: Pick<ScientificDocument, 'datasets' | 'openDataset'>
   readonly datasets: readonly GeoRasterDatasetSummary[]
   openDataset(id: string, options?: Readonly<AbortOptions>): Promise<GeoRasterDataset>
   close?(): void | Promise<void>
