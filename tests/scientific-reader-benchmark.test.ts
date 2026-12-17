@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -14,6 +15,11 @@ import {
   payloadBytesRead,
 } from '../benchmark/scientific-readers/sources.ts'
 import { scientificReaderWorkloads } from '../benchmark/scientific-readers/workloads.ts'
+import {
+  readTiaSerCorpusManifest,
+  tiaSerCorpusDirectory,
+  tiaSerCorpusPath,
+} from '../benchmark/tia-ser/corpus.ts'
 import { dicomReader } from '../src/scientific/readers/dicom.ts'
 import { type ImageSource, type ImageSourceReadOptions, MemorySource } from '../src/source.ts'
 
@@ -225,6 +231,16 @@ describe('scientific reader benchmark harness', () => {
       expect(count).toBe(expected)
     } finally {
       await document.close?.()
+    }
+  })
+
+  it('keeps pinned SER downloads in their declared generation directories', async () => {
+    const { fixtures } = await readTiaSerCorpusManifest()
+    for (const { file } of fixtures) {
+      expect(tiaSerCorpusPath(file)).toBe(join(tiaSerCorpusDirectory, file))
+    }
+    for (const file of ['other/x.ser', 'old/../x.ser', 'new/sub/x.ser', 'old/x.raw']) {
+      expect(() => tiaSerCorpusPath(file)).toThrow('Expected a SER file')
     }
   })
 

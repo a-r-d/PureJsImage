@@ -18,7 +18,7 @@ for (const fixture of manifest.fixtures) {
   await mkdir(dirname(destination), { recursive: true })
   console.log(`download ${fixture.file}`)
   await downloadPinnedFile({
-    allowedDirectory: tiaSerCorpusDirectory,
+    allowedDirectory: dirname(destination),
     allowedHosts: new Set(['raw.githubusercontent.com']),
     destination,
     expectedSha256: fixture.sha256,

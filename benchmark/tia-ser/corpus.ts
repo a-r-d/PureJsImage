@@ -226,4 +226,9 @@ export const readTiaSerCorpusManifest = async (): Promise<TiaSerCorpusManifestVa
   return assertCorpusManifest(value)
 }
 
-export const tiaSerCorpusPath = (file: string): string => join(tiaSerCorpusDirectory, file)
+export const tiaSerCorpusPath = (file: string): string => {
+  if (!/^(?:old|new)\/[A-Za-z0-9_-]+\.ser$/u.test(file)) {
+    throw new Error('Expected a SER file in the old or new corpus directory')
+  }
+  return join(tiaSerCorpusDirectory, file)
+}
