@@ -1,0 +1,19 @@
+scripts/build-docs-site.ts
+  s_6f7488375f7bf5::t_bd7ab867b4c1c8 250-253
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ac893f59e371ea4919b28643a627f1b1e3ce1042",
+  "prompts": {},
+  "sessions": {
+    "s_6f7488375f7bf5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a283cf-32f2-7363-8b55-bf15e288432e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
