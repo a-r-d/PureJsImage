@@ -348,7 +348,7 @@ writing. GitHub confirmed the specific alert as dismissed for a false positive
 on 2026-09-05. No source validation or unrelated rule was suppressed.
 
 The prior core revision's extended run
-[33940245789](https://github.com/a-r-d/PureJsImage/actions/runs/33940245789)
+[33940245789](https://github.com/PureJsImage/PureJsImage/actions/runs/33940245789)
 completed successfully with all 17 evidence gates validated. Its artifact
 `9962268071` has digest
 `sha256:c5cbb6aab056a5a31672918b8916570274bbe4ed642d5ccec7684b43da83ca5f`.

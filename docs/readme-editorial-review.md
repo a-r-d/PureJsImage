@@ -67,7 +67,7 @@ Local review artifacts are in `.tmp/readme-review/`: `before.md`, `before.html`,
 
 ## GitHub CI follow-up
 
-The CI run for the review base, [36602021986](https://github.com/a-r-d/PureJsImage/actions/runs/36602021986), failed in Node 24 and all three browser jobs.
+The CI run for the review base, [36602021986](https://github.com/PureJsImage/PureJsImage/actions/runs/36602021986), failed in Node 24 and all three browser jobs.
 
 - Older JPEG XL browser tests still looked for converter and progressive controls on the hub. They now open the separate tool routes and use their current controls and measurements. The progressive test checks bounded source reads, a fresh session on repeat, and the same viewport dimensions. Embedded-preview and pixel checks remain.
 - The local-file privacy test used two untracked fixture paths. It now reads the committed `gray8-linear.jxl` fixture directly.

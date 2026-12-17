@@ -69,7 +69,7 @@ const pageTitle =
           <a class="doc-markdown" href={markdown} type="text/markdown"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1" y="4" width="18" height="12" rx="2"/><path d="M4 13V7l3 3 3-3v6m5-6v6m-2-2 2 2 2-2"/></svg>Markdown</a>
         </div>
         <h1 class:list={{'method-heading':method}}>{title}</h1>
-        {method?.unreleased && <p class="doc-alert"><strong>Unreleased.</strong> This method needs a <a href="https://github.com/a-r-d/PureJsImage">source checkout</a>. It is unavailable in <code>purejsimage@{docsVersion}</code>.</p>}
+        {method?.unreleased && <p class="doc-alert"><strong>Unreleased.</strong> This method needs a <a href="https://github.com/PureJsImage/PureJsImage">source checkout</a>. It is unavailable in <code>purejsimage@{docsVersion}</code>.</p>}
         <p class="doc-lede"><Inline text={data.summary}/></p>
         {page.slug==='api' && <p><a href="/docs/agents/#versions">Download the {docsVersion} reference</a> or <a href="/api/">browse all types and options</a>.</p>}
       </header>

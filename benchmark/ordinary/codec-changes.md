@@ -3,8 +3,8 @@
 [Individual timings, hashes and byte counts](../results/public/codec-changes.json) ·
 [Charts](https://purejsimage.com/performance/#codec-changes)
 
-On December 13, 2026, we compared PureJsImage [5331995d](https://github.com/a-r-d/PureJsImage/commit/5331995d)
-and [24e715a3](https://github.com/a-r-d/PureJsImage/commit/24e715a3) on the same Intel Core i7-10700
+On December 13, 2026, we compared PureJsImage [5331995d](https://github.com/PureJsImage/PureJsImage/commit/5331995d)
+and [24e715a3](https://github.com/PureJsImage/PureJsImage/commit/24e715a3) on the same Intel Core i7-10700
 running Linux x64 and Node 24.16.0. Both ran JavaScript. These tests isolate operations
 that the [resize comparisons](../README.md) skip.
 

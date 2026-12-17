@@ -11,7 +11,7 @@
   <a href="https://purejsimage.com/">Website</a> ·
   <a href="https://purejsimage.com/integrations/express/"><strong>Package guide</strong></a> ·
   <a href="https://purejsimage.com/docs/">Docs</a> ·
-  <a href="https://github.com/a-r-d/PureJsImage/tree/main/packages/express">Source</a>
+  <a href="https://github.com/PureJsImage/PureJsImage/tree/main/packages/express">Source</a>
 </p>
 
 # Validate, resize and compress image uploads in Express
@@ -166,6 +166,6 @@ Image processing consumes CPU on the Node.js thread. Authenticate callers, limit
 
 Use Node.js 22 or newer, Express 5.3.x or a compatible later 5.x, and PureJsImage 0.24.x or 0.25.x. TypeScript users need `@types/express@5` and `@types/node`. Multer is optional. This integration uses pure JavaScript codecs and enables no WASM.
 
-Keep [Multer](https://expressjs.com/en/resources/middleware/multer/) for multipart parsing. This middleware can follow `upload.single()` without replacing your storage logic. If you need a Sharp storage engine, see [sharp-multer](https://www.npmjs.com/package/sharp-multer). For signed transformations of stored images, see [express-sharp](https://www.npmjs.com/package/express-sharp). For a framework-independent endpoint, see the [JPEG example](https://github.com/a-r-d/PureJsImage/tree/main/examples/image-endpoints).
+Keep [Multer](https://expressjs.com/en/resources/middleware/multer/) for multipart parsing. This middleware can follow `upload.single()` without replacing your storage logic. If you need a Sharp storage engine, see [sharp-multer](https://www.npmjs.com/package/sharp-multer). For signed transformations of stored images, see [express-sharp](https://www.npmjs.com/package/express-sharp). For a framework-independent endpoint, see the [JPEG example](https://github.com/PureJsImage/PureJsImage/tree/main/examples/image-endpoints).
 
-[Express middleware guide](https://expressjs.com/en/guide/writing-middleware/) · [MIT license](https://github.com/a-r-d/PureJsImage/blob/main/LICENSE)
+[Express middleware guide](https://expressjs.com/en/guide/writing-middleware/) · [MIT license](https://github.com/PureJsImage/PureJsImage/blob/main/LICENSE)

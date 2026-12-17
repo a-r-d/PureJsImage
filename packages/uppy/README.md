@@ -11,7 +11,7 @@
   <a href="https://purejsimage.com/">Website</a> ·
   <a href="https://purejsimage.com/integrations/uppy/"><strong>Package guide</strong></a> ·
   <a href="https://purejsimage.com/docs/">Docs</a> ·
-  <a href="https://github.com/a-r-d/PureJsImage/tree/main/packages/uppy">Source</a>
+  <a href="https://github.com/PureJsImage/PureJsImage/tree/main/packages/uppy">Source</a>
 </p>
 
 # Compress a JPEG before upload with Uppy
@@ -135,7 +135,7 @@ const uppy = new Uppy().use(ImageOptimizer, {
 })
 ```
 
-The [local example](https://github.com/a-r-d/PureJsImage/tree/main/packages/uppy/example)
+The [local example](https://github.com/PureJsImage/PureJsImage/tree/main/packages/uppy/example)
 uses esbuild and sends the resulting File to a local endpoint. If TypeScript
 reports a missing `Symbol.dispose` in Uppy, include `ESNext.Disposable`
 alongside `ES2024` and `DOM` in your app's `lib` setting. Use `ES2024` and
@@ -177,7 +177,7 @@ input, see [Compress an image before upload](https://purejsimage.com/compress-im
 
 ## Run the browser example
 
-From the [PureJsImage checkout](https://github.com/a-r-d/PureJsImage/tree/main/packages/uppy),
+From the [PureJsImage checkout](https://github.com/PureJsImage/PureJsImage/tree/main/packages/uppy),
 use Node.js 26 and run these commands at the repository root.
 
 ```sh

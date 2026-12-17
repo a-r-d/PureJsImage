@@ -6,9 +6,9 @@ This document is the authoritative human-readable ledger for the staged JPEG XL 
 
 - Released in: `0.18.0`, tag `v0.18.0` at `35ede753ceae95fd7c69cdb99511e274396f3d62`
 - Program status: M0 through M10 are merged. Target C is the current target.
-- M0 through M5 merged in [#35](https://github.com/a-r-d/PureJsImage/pull/35) at `d157a8dc5a704410563026e53e438b79db6161db`.
-- M6 through M10 merged in [#36](https://github.com/a-r-d/PureJsImage/pull/36) on 2026-09-20 at `db8fef9ed98371f4135d04a31ee80b5f9ba6a756`. The branch head was `672aba537214af16e10af381c769d11521c080a1`.
-- Later JPEG XL work landed on `main` after #36 and shipped in 0.18.0: practical coverage in [#37](https://github.com/a-r-d/PureJsImage/pull/37), lossless and lossy compression work, effort 7 and 9 photo decisions ported from libjxl, and the `keepIcc()` and untagged-input encoder fixes. `CHANGELOG.md` lists them.
+- M0 through M5 merged in [#35](https://github.com/PureJsImage/PureJsImage/pull/35) at `d157a8dc5a704410563026e53e438b79db6161db`.
+- M6 through M10 merged in [#36](https://github.com/PureJsImage/PureJsImage/pull/36) on 2026-09-20 at `db8fef9ed98371f4135d04a31ee80b5f9ba6a756`. The branch head was `672aba537214af16e10af381c769d11521c080a1`.
+- Later JPEG XL work landed on `main` after #36 and shipped in 0.18.0: practical coverage in [#37](https://github.com/PureJsImage/PureJsImage/pull/37), lossless and lossy compression work, effort 7 and 9 photo decisions ported from libjxl, and the `keepIcc()` and untagged-input encoder fixes. `CHANGELOG.md` lists them.
 - Capability labels: decode is Stable for the common static subset. Lossless writing, the documented static lossy subset and exact JPEG transcode are Stable. Lossy animation remains Experimental.
 - The [completion ledger](jpegxl-m6-m10-completion.md) keeps the M6 through M10 evidence and the remaining named boundaries.
 
@@ -29,17 +29,17 @@ Target C is the Level 10 stretch target. M10 must pass before the project can cl
 
 | ID | Target | Status | Branch | PR | Start SHA | Final SHA | Stable gate |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| M0 | A | merged | `codex/jpegxl-m00-program-baseline` | [#35](https://github.com/a-r-d/PureJsImage/pull/35) | `1cd965dfeba27865c920c4e27bd44dbb4ea0404b` | pending | no promotion permitted |
-| M1 | A | merged | `codex/jpegxl-m00-program-baseline` | [#35](https://github.com/a-r-d/PureJsImage/pull/35) | `16eca4041e572da4f4c69a7fec392da66e5bd9ff` | pending | passed locally |
-| M2 | A | merged | `codex/jpegxl-m00-program-baseline` | [#35](https://github.com/a-r-d/PureJsImage/pull/35) | `548a30321dbd149c7d71e17c37db0a4933d9c5de` | pending | passed locally |
-| M3 | A | merged | `codex/jpegxl-m00-program-baseline` | [#35](https://github.com/a-r-d/PureJsImage/pull/35) | `32d5a438e23486b1a46f8ad7269505b5c93034bc` | `13e1e36c521eae0894df53e38134a0c7b5b5d7bb` | passed |
-| M4 | A | merged | `codex/jpegxl-m00-program-baseline` | [#35](https://github.com/a-r-d/PureJsImage/pull/35) | `eb0d1697132a81a2dcc9eb6822b384e09c781bec` | `d61e238814018b8f234c806e57282d07dda39357` | passed |
-| M5 | A | merged | `codex/jpegxl-m00-program-baseline` | [#35](https://github.com/a-r-d/PureJsImage/pull/35) | `a57fbd548c1317af457636a2ddad4563e8bad330` | `71ee81cdf3c9c8433daba7968ddc46a2c7191739` | passed |
-| M6 | A | merged | `codex/jpegxl-m06-m10-completion` | [#36](https://github.com/a-r-d/PureJsImage/pull/36) | `d157a8dc5a704410563026e53e438b79db6161db` | `98b3ba58e881109f962887e9a8a17de50bc43947` | passed |
-| M7 | B | merged | `codex/jpegxl-m06-m10-completion` | [#36](https://github.com/a-r-d/PureJsImage/pull/36) | `2d931aa3b1617561aed770e73d53dcfabeb8b236` | `672aba537214af16e10af381c769d11521c080a1` | static lossy subset Stable; lossy animation Experimental |
-| M8 | B | merged | `codex/jpegxl-m06-m10-completion` | [#36](https://github.com/a-r-d/PureJsImage/pull/36) | `1c6e1433a938bcb3f22a41c3f388c9a22156cbd2` | `672aba537214af16e10af381c769d11521c080a1` | sequence and native-channel contracts complete; lossy animation Experimental |
-| M9 | B | merged | `codex/jpegxl-m06-m10-completion` | [#36](https://github.com/a-r-d/PureJsImage/pull/36) | `df8a3af907bc7d799f3ddf5753559661c8d3f779` | `a7cd5582474afe721604e8d5c0563e18be03917d` | hardening gates passed; no capability promotion |
-| M10 | C | merged | `codex/jpegxl-m06-m10-completion` | [#36](https://github.com/a-r-d/PureJsImage/pull/36) | `dc870f2cfa896ed2ddb2b05d66a314ad3109b011` | `a7cd5582474afe721604e8d5c0563e18be03917d` | all 39 official conformance cases pass; bounded Level 10 native subset |
+| M0 | A | merged | `codex/jpegxl-m00-program-baseline` | [#35](https://github.com/PureJsImage/PureJsImage/pull/35) | `1cd965dfeba27865c920c4e27bd44dbb4ea0404b` | pending | no promotion permitted |
+| M1 | A | merged | `codex/jpegxl-m00-program-baseline` | [#35](https://github.com/PureJsImage/PureJsImage/pull/35) | `16eca4041e572da4f4c69a7fec392da66e5bd9ff` | pending | passed locally |
+| M2 | A | merged | `codex/jpegxl-m00-program-baseline` | [#35](https://github.com/PureJsImage/PureJsImage/pull/35) | `548a30321dbd149c7d71e17c37db0a4933d9c5de` | pending | passed locally |
+| M3 | A | merged | `codex/jpegxl-m00-program-baseline` | [#35](https://github.com/PureJsImage/PureJsImage/pull/35) | `32d5a438e23486b1a46f8ad7269505b5c93034bc` | `13e1e36c521eae0894df53e38134a0c7b5b5d7bb` | passed |
+| M4 | A | merged | `codex/jpegxl-m00-program-baseline` | [#35](https://github.com/PureJsImage/PureJsImage/pull/35) | `eb0d1697132a81a2dcc9eb6822b384e09c781bec` | `d61e238814018b8f234c806e57282d07dda39357` | passed |
+| M5 | A | merged | `codex/jpegxl-m00-program-baseline` | [#35](https://github.com/PureJsImage/PureJsImage/pull/35) | `a57fbd548c1317af457636a2ddad4563e8bad330` | `71ee81cdf3c9c8433daba7968ddc46a2c7191739` | passed |
+| M6 | A | merged | `codex/jpegxl-m06-m10-completion` | [#36](https://github.com/PureJsImage/PureJsImage/pull/36) | `d157a8dc5a704410563026e53e438b79db6161db` | `98b3ba58e881109f962887e9a8a17de50bc43947` | passed |
+| M7 | B | merged | `codex/jpegxl-m06-m10-completion` | [#36](https://github.com/PureJsImage/PureJsImage/pull/36) | `2d931aa3b1617561aed770e73d53dcfabeb8b236` | `672aba537214af16e10af381c769d11521c080a1` | static lossy subset Stable; lossy animation Experimental |
+| M8 | B | merged | `codex/jpegxl-m06-m10-completion` | [#36](https://github.com/PureJsImage/PureJsImage/pull/36) | `1c6e1433a938bcb3f22a41c3f388c9a22156cbd2` | `672aba537214af16e10af381c769d11521c080a1` | sequence and native-channel contracts complete; lossy animation Experimental |
+| M9 | B | merged | `codex/jpegxl-m06-m10-completion` | [#36](https://github.com/PureJsImage/PureJsImage/pull/36) | `df8a3af907bc7d799f3ddf5753559661c8d3f779` | `a7cd5582474afe721604e8d5c0563e18be03917d` | hardening gates passed; no capability promotion |
+| M10 | C | merged | `codex/jpegxl-m06-m10-completion` | [#36](https://github.com/PureJsImage/PureJsImage/pull/36) | `dc870f2cfa896ed2ddb2b05d66a314ad3109b011` | `a7cd5582474afe721604e8d5c0563e18be03917d` | all 39 official conformance cases pass; bounded Level 10 native subset |
 
 Milestone goals and required gates are recorded in `status.json`, generated from `program-state.json`. The completion brief superseded the one-milestone-per-PR rule for M6 through M10.
 
@@ -109,10 +109,10 @@ git diff --check
 
 The exact remote workflows passed for revision `14596426179e5c3cd62aa79c3a12e3c61c87c102`:
 
-- [CI](https://github.com/a-r-d/PureJsImage/actions/runs/33766236347)
-- [CodeQL](https://github.com/a-r-d/PureJsImage/actions/runs/33766236336)
-- [Imazen codec corpus](https://github.com/a-r-d/PureJsImage/actions/runs/33766236377)
-- [JPEG XL pinned corpus](https://github.com/a-r-d/PureJsImage/actions/runs/33766236426), including the complete pinned matrix and all three browsers with retries disabled
+- [CI](https://github.com/PureJsImage/PureJsImage/actions/runs/33766236347)
+- [CodeQL](https://github.com/PureJsImage/PureJsImage/actions/runs/33766236336)
+- [Imazen codec corpus](https://github.com/PureJsImage/PureJsImage/actions/runs/33766236377)
+- [JPEG XL pinned corpus](https://github.com/PureJsImage/PureJsImage/actions/runs/33766236426), including the complete pinned matrix and all three browsers with retries disabled
 
 The required JPEG XL workflow is `.github/workflows/jpegxl-corpus.yml`; it runs weekly and on relevant pull requests.
 
@@ -232,10 +232,10 @@ ceiling.
 
 The exact remote workflows passed for revision `a32bab2bcd4bb543fb9d85e61aa3d3fffd46f8f8`:
 
-- [CI](https://github.com/a-r-d/PureJsImage/actions/runs/33808860739)
-- [CodeQL](https://github.com/a-r-d/PureJsImage/actions/runs/33808860757)
-- [Imazen codec corpus](https://github.com/a-r-d/PureJsImage/actions/runs/33808860562)
-- [JPEG XL pinned corpus](https://github.com/a-r-d/PureJsImage/actions/runs/33808860771), including the complete
+- [CI](https://github.com/PureJsImage/PureJsImage/actions/runs/33808860739)
+- [CodeQL](https://github.com/PureJsImage/PureJsImage/actions/runs/33808860757)
+- [Imazen codec corpus](https://github.com/PureJsImage/PureJsImage/actions/runs/33808860562)
+- [JPEG XL pinned corpus](https://github.com/PureJsImage/PureJsImage/actions/runs/33808860771), including the complete
   pinned matrices and all three workbench browsers with retries disabled
 
 ## M3 common static VarDCT
@@ -299,10 +299,10 @@ Other package ceilings are unchanged.
 
 The exact remote workflows passed for revision `13e1e36c521eae0894df53e38134a0c7b5b5d7bb`:
 
-- [CI](https://github.com/a-r-d/PureJsImage/actions/runs/33903652654)
-- [CodeQL](https://github.com/a-r-d/PureJsImage/actions/runs/33903652381)
-- [Imazen codec corpus](https://github.com/a-r-d/PureJsImage/actions/runs/33903652657)
-- [JPEG XL pinned corpus](https://github.com/a-r-d/PureJsImage/actions/runs/33903652411), including the pinned
+- [CI](https://github.com/PureJsImage/PureJsImage/actions/runs/33903652654)
+- [CodeQL](https://github.com/PureJsImage/PureJsImage/actions/runs/33903652381)
+- [Imazen codec corpus](https://github.com/PureJsImage/PureJsImage/actions/runs/33903652657)
+- [JPEG XL pinned corpus](https://github.com/PureJsImage/PureJsImage/actions/runs/33903652411), including the pinned
   conformance, reconstruction, compression, correctness, performance, memory, and three-browser gates
 
 The local capability wording is promoted to common static sRGB JPEG XL photograph decoding. Broad
@@ -386,10 +386,10 @@ than intermediate JPEG component clipping; the failed old output is not a valid 
 M4 is complete for the documented common static boundary. The exact remote workflows passed
 for revision `d61e238814018b8f234c806e57282d07dda39357`:
 
-- [CI](https://github.com/a-r-d/PureJsImage/actions/runs/33917200500)
-- [CodeQL](https://github.com/a-r-d/PureJsImage/actions/runs/33917200599)
-- [Imazen codec corpus](https://github.com/a-r-d/PureJsImage/actions/runs/33917200721)
-- [JPEG XL pinned corpus](https://github.com/a-r-d/PureJsImage/actions/runs/33917200496)
+- [CI](https://github.com/PureJsImage/PureJsImage/actions/runs/33917200500)
+- [CodeQL](https://github.com/PureJsImage/PureJsImage/actions/runs/33917200599)
+- [Imazen codec corpus](https://github.com/PureJsImage/PureJsImage/actions/runs/33917200721)
+- [JPEG XL pinned corpus](https://github.com/PureJsImage/PureJsImage/actions/runs/33917200496)
 
 The following ledger commit records those results without changing implementation or fixtures.
 PR 35 remains open; review and merge are external. M5 began after this M4 closure.
@@ -504,10 +504,10 @@ browser tests passed again; the isolated pipeline oracle checks were refreshed s
 
 M5 is complete at code revision `71ee81cdf3c9c8433daba7968ddc46a2c7191739`. All exact-head workflows passed:
 
-- [CI](https://github.com/a-r-d/PureJsImage/actions/runs/33925901150)
-- [CodeQL](https://github.com/a-r-d/PureJsImage/actions/runs/33925901083)
-- [Imazen codec corpus](https://github.com/a-r-d/PureJsImage/actions/runs/33925901031)
-- [JPEG XL pinned corpus](https://github.com/a-r-d/PureJsImage/actions/runs/33925901001)
+- [CI](https://github.com/PureJsImage/PureJsImage/actions/runs/33925901150)
+- [CodeQL](https://github.com/PureJsImage/PureJsImage/actions/runs/33925901083)
+- [Imazen codec corpus](https://github.com/PureJsImage/PureJsImage/actions/runs/33925901031)
+- [JPEG XL pinned corpus](https://github.com/PureJsImage/PureJsImage/actions/runs/33925901001)
 
 The following documentation-only commit records these results. PR 35 remains open for review;
 M6, merge, version changes and publication are outside this change.

@@ -8,7 +8,7 @@ import SiteLayout from '../../layouts/SiteLayout.astro'
 const title = 'I used PureJsImage to animate its own logo'
 const description =
   'I asked Codex to animate the PureJsImage logo in 3 formats. Here are the GIF, WebP and animated PNG, the code and how I wound up using 127 MiB to make an icon.'
-const repo = 'https://github.com/a-r-d/PureJsImage'
+const repo = 'https://github.com/PureJsImage/PureJsImage'
 const mark = '/assets/readme/brand-mark.svg'
 const svg = await readFile(new URL(mark.slice(1), publicDir), 'utf8')
 const mosaic = `data:image/svg+xml,${encodeURIComponent(brandFrame(svg, 1120))}`

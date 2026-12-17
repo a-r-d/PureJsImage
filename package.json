@@ -69,10 +69,10 @@
   "author": "Aaron Decker",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/a-r-d/PureJsImage.git"
+    "url": "git+https://github.com/PureJsImage/PureJsImage.git"
   },
   "bugs": {
-    "url": "https://github.com/a-r-d/PureJsImage/issues"
+    "url": "https://github.com/PureJsImage/PureJsImage/issues"
   },
   "homepage": "https://purejsimage.com/",
   "type": "module",

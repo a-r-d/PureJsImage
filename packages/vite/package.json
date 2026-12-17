@@ -18,12 +18,12 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/a-r-d/PureJsImage.git",
+    "url": "git+https://github.com/PureJsImage/PureJsImage.git",
     "directory": "packages/vite"
   },
   "homepage": "https://purejsimage.com/integrations/vite/",
   "bugs": {
-    "url": "https://github.com/a-r-d/PureJsImage/issues"
+    "url": "https://github.com/PureJsImage/PureJsImage/issues"
   },
   "type": "module",
   "main": "./dist/vite/index.js",

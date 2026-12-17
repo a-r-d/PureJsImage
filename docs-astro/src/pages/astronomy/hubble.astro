@@ -60,7 +60,7 @@ const filters = ['F814W', 'F555W', 'F435W']
     </section>
     <article>
       <h2>What makes the colors?</h2>
-      <p><a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/astronomy-reprojection.md">Align images on a common sky grid in TypeScript</a> or <a href="/scientific/astronomy/#processing">explore other workflows</a>.</p>
+      <p><a href="https://github.com/PureJsImage/PureJsImage/blob/main/docs/astronomy-reprojection.md">Align images on a common sky grid in TypeScript</a> or <a href="/scientific/astronomy/#processing">explore other workflows</a>.</p>
       <p>Hubble recorded near-infrared (F814W), visible (F555W) and blue (F435W) light in separate images. Dust lanes look darker in blue. Choose F435W for all three channels to see them in grayscale.</p>
       <p>Each filter has a slightly different sky grid. The browser uses <code>reprojectSky</code> to interpolate the two outer bands onto F555W with bilinear weights. The preview uses the first and 99th percentiles of each band to balance the intensities and applies <code>luptonRgb</code> to stretch the shared brightness. Set the stretch to zero for a linear view. Bilinear alignment does not preserve integrated flux. Turn alignment off to export the original samples.</p>
       <p>These are 384 × 320 excerpts at 0.2 arcseconds per pixel. The original floating-point samples are unchanged. We use the declared TAN grid and omit distortion terms without a SIP axis label. For astrometry and calibrated measurements use the <a href="https://archive.stsci.edu/prepds/m51/">MAST archive products</a>.</p>

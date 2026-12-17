@@ -19,12 +19,12 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/a-r-d/PureJsImage.git",
+    "url": "git+https://github.com/PureJsImage/PureJsImage.git",
     "directory": "packages/jimp-webp"
   },
   "homepage": "https://purejsimage.com/integrations/jimp-webp/",
   "bugs": {
-    "url": "https://github.com/a-r-d/PureJsImage/issues"
+    "url": "https://github.com/PureJsImage/PureJsImage/issues"
   },
   "type": "module",
   "main": "./dist/index.js",

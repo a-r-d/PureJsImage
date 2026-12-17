@@ -104,7 +104,7 @@ node -p "require('sharp').versions.vips"`} />
             <RecipeCode id="vercel-handler" label="thumbnail.ts" code={handler} />
           </details>
           <RecipeCode id="vercel-route" label="app/api/thumbnail/route.ts" code={route} />
-          <p>The example uses <code>allowImportingTsExtensions</code> in its <a href="https://github.com/a-r-d/PureJsImage/blob/main/examples/image-endpoints/tsconfig.example.json">TypeScript settings</a>. With extensionless imports, remove the final <code>.ts</code> from the route’s import. Keep your authentication and rate limits around the handler. This change only replaces your thumbnail code. Other routes and Next.js itself may still use Sharp.</p>
+          <p>The example uses <code>allowImportingTsExtensions</code> in its <a href="https://github.com/PureJsImage/PureJsImage/blob/main/examples/image-endpoints/tsconfig.example.json">TypeScript settings</a>. With extensionless imports, remove the final <code>.ts</code> from the route’s import. Keep your authentication and rate limits around the handler. This change only replaces your thumbnail code. Other routes and Next.js itself may still use Sharp.</p>
         </section>
         <section id="verify">
           <h2>Send the same JPEG locally and on Preview</h2>

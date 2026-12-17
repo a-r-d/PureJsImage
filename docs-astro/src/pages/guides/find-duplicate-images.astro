@@ -57,9 +57,9 @@ console.table(await compareJpegs(first, second))`
         </section>
         <section id="code">
           <h2>Run the comparison in JavaScript</h2>
-          <p>The <a href="https://github.com/a-r-d/PureJsImage/blob/main/examples/recipes/find-duplicate-images.ts">TypeScript example</a> uses the same code in a browser and in Node.js. It accepts a <code>File</code>, <code>Blob</code> or <code>Uint8Array</code>. It applies <a href="/api/#auto-orient">EXIF orientation</a> before hashing so a phone photo and its upright copy face the same way.</p>
+          <p>The <a href="https://github.com/PureJsImage/PureJsImage/blob/main/examples/recipes/find-duplicate-images.ts">TypeScript example</a> uses the same code in a browser and in Node.js. It accepts a <code>File</code>, <code>Blob</code> or <code>Uint8Array</code>. It applies <a href="/api/#auto-orient">EXIF orientation</a> before hashing so a phone photo and its upright copy face the same way.</p>
           <RecipeCode id="comparison-code" label="find-duplicate-images.ts" code={recipe} />
-          <p>To reproduce the demo, save this file as <code>compare.mjs</code> at the root of a <a href="https://github.com/a-r-d/PureJsImage">PureJsImage checkout</a>. Use Node.js 24.</p>
+          <p>To reproduce the demo, save this file as <code>compare.mjs</code> at the root of a <a href="https://github.com/PureJsImage/PureJsImage">PureJsImage checkout</a>. Use Node.js 24.</p>
           <RecipeCode id="comparison-node" label="compare.mjs" code={run} />
           <RecipeCode id="comparison-run" label="Terminal" code={'npm ci\nnpm run build\nnode compare.mjs'} />
         </section>

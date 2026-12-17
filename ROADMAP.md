@@ -77,7 +77,7 @@ the other items are in progress.
 
 ## Developer adoption
 
-Follow the [adoption plan and experiment log](https://github.com/a-r-d/PureJsImage/blob/main/docs/developer-adoption.md).
+Follow the [adoption plan and experiment log](https://github.com/PureJsImage/PureJsImage/blob/main/docs/developer-adoption.md).
 The [EXIF orientation kit](https://purejsimage.com/exif-orientation-test/),
 [React upload](examples/react-upload/), [thumbnail endpoints](examples/image-endpoints/)
 and [migration playground](examples/migrations/playground/) give developers
@@ -103,7 +103,7 @@ in their own app. Treat search phrases as hypotheses until we have query data.
    version once released. Run the examples against the published package
    in clean Node and browser projects before promoting them.
 3. **Reach developers where they work.** Link the most useful recipes from
-   the npm README and GitHub. Use the [browser and Node upload examples](https://github.com/a-r-d/PureJsImage/tree/main/examples/jpeg-upload). Ask early users where they got stuck. Use the answers
+   the npm README and GitHub. Use the [browser and Node upload examples](https://github.com/PureJsImage/PureJsImage/tree/main/examples/jpeg-upload). Ask early users where they got stuck. Use the answers
    to choose between a migration guide, a framework example or an API change.
 4. **Measure use.** Review successful sample runs, copied examples and npm or GitHub clicks
    on the landing pages. Keep file names, images and pixel data out of

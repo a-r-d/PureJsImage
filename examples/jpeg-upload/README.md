@@ -1,6 +1,6 @@
 # Resize a JPEG and fit it into 500 KB
 
-[Open this starter in StackBlitz](https://stackblitz.com/fork/github/a-r-d/PureJsImage/tree/main/examples/jpeg-upload)
+[Open this starter in StackBlitz](https://stackblitz.com/fork/github/PureJsImage/PureJsImage/tree/main/examples/jpeg-upload)
 or copy this directory to an empty folder outside the repository.
 For local use, run the commands below with Node.js 22.12 or newer.
 

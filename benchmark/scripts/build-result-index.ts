@@ -314,7 +314,7 @@ entries.sort((left, right) => right.date.localeCompare(left.date))
 const report = {
   schemaVersion: 1,
   generatedAt: new Date().toISOString(),
-  repository: 'a-r-d/PureJsImage',
+  repository: 'PureJsImage/PureJsImage',
   resultCount: entries.length,
   results: entries,
 }

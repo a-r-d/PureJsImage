@@ -27,8 +27,8 @@ const metrics = [
   ['repeat', 'Warm peak RSS', 'warm', 'medianPeakMiB', 'MiB'],
 ] as const
 const inputs = ['baseline', 'progressive'] as const
-const folder = 'https://github.com/a-r-d/PureJsImage/tree/main/benchmark/ordinary/jpeg-2026'
-const commands = `git clone https://github.com/a-r-d/PureJsImage.git
+const folder = 'https://github.com/PureJsImage/PureJsImage/tree/main/benchmark/ordinary/jpeg-2026'
+const commands = `git clone https://github.com/PureJsImage/PureJsImage.git
 cd PureJsImage
 npm ci
 npm run fixtures:prepare -- tundra-4000x3000 tundra-4000x3000-progressive
@@ -124,7 +124,7 @@ node benchmark/ordinary/jpeg-2026/run.ts > my-results.json`
         </section>
         <section id="reproduce">
           <h2>Repeat the test</h2>
-          <p>Use Linux with Node.js 24. The <a href={folder}>benchmark folder</a> includes the library calls, dependency lockfile and <a href="https://github.com/a-r-d/PureJsImage/blob/main/benchmark/ordinary/jpeg-2026/results.json">raw measurements with SHA-256 hashes</a>. The script checks both input hashes before reporting results.</p>
+          <p>Use Linux with Node.js 24. The <a href={folder}>benchmark folder</a> includes the library calls, dependency lockfile and <a href="https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/ordinary/jpeg-2026/results.json">raw measurements with SHA-256 hashes</a>. The script checks both input hashes before reporting results.</p>
           <RecipeCode id="jpeg-study" label="Terminal" code={commands} />
           <p>For a different workload, see our <a href="/performance/#image-jobs">browser and upload benchmarks</a> or try <a href="/resize-image-nodejs/">resizing a JPEG in Node.js</a>.</p>
         </section>

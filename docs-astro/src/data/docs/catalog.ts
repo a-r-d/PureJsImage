@@ -38,7 +38,7 @@ export function methodById(id: string): Method {
   return method
 }
 export const sourceUrl = (method: Method) =>
-  `https://github.com/a-r-d/PureJsImage/blob/${method.unreleased ? 'main' : `v${docsVersion}`}/${method.source}`
+  `https://github.com/PureJsImage/PureJsImage/blob/${method.unreleased ? 'main' : `v${docsVersion}`}/${method.source}`
 
 const api: Chapter = {
   id: 'api',

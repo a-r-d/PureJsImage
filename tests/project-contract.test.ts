@@ -1096,7 +1096,7 @@ describe('package contract', () => {
     expect(header).toContain('href={siteBase}')
     expect(header).toContain('https://lab.purejsimage.com/')
     expect(header).toContain('https://geo.purejsimage.com/')
-    expect(header).toContain('https://github.com/a-r-d/PureJsImage')
+    expect(header).toContain('https://github.com/PureJsImage/PureJsImage')
     expect(header).toContain('Scientific imagery')
     expect(header).toContain('Geospatial')
     expect(header).not.toContain('Open App')

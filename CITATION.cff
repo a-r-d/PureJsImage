@@ -32,6 +32,6 @@ keywords:
   - "OME-Zarr"
   - "GeoTIFF"
 license: MIT
-repository-code: "https://github.com/a-r-d/PureJsImage"
+repository-code: "https://github.com/PureJsImage/PureJsImage"
 repository-artifact: "https://www.npmjs.com/package/purejsimage/v/0.25.0"
 url: "https://purejsimage.com/"

@@ -38,7 +38,7 @@ Use CPUs available to your process. This subset has a different warmup history f
 The other 114 files use the external `jpeg-png-lab.zip` fixture recipes. In a fresh extraction of that archive, run the following with Python 3.12, Pillow 13.0.0 (LittleCMS 2.19), scikit-learn 1.8.0 and NumPy. Keep the archive and its scripts outside this checkout. The generator only needs the pinned repository and the two photographs from scikit-learn.
 
 ```bash
-git clone https://github.com/a-r-d/PureJsImage.git repo
+git clone https://github.com/PureJsImage/PureJsImage.git repo
 git -C repo checkout --detach 6422ac416754c2409afefce3df446355af675556
 python3 corpus.py
 python3 expand.py
@@ -75,7 +75,7 @@ done | awk 'NR==1 || !/^group,/' > "$tmp/cold.csv"
 
 ## Controls
 
-The palette-only revision is `df1ae204126dafa70ef8ebe7aa63a602acd65e99`. Make three clean, detached copies in `$tmp/single`, `$tmp/bytes` and `$tmp/words`. Change only [png-decode.ts lines 429–448](https://github.com/a-r-d/PureJsImage/blob/df1ae204126dafa70ef8ebe7aa63a602acd65e99/src/codecs/png-decode.ts#L429-L448).
+The palette-only revision is `df1ae204126dafa70ef8ebe7aa63a602acd65e99`. Make three clean, detached copies in `$tmp/single`, `$tmp/bytes` and `$tmp/words`. Change only [png-decode.ts lines 429–448](https://github.com/PureJsImage/PureJsImage/blob/df1ae204126dafa70ef8ebe7aa63a602acd65e99/src/codecs/png-decode.ts#L429-L448).
 
 - Delete lines 429–448 for `single`. This leaves the checked scalar loop with one 16-bit and one 8-bit store per RGB pixel.
 - For `bytes` replace lines 444–446 with twelve `dest.setUint8` calls. For each word `a` through `d` write its low byte, the word shifted right by 8, then by 16, at consecutive offsets 0 through 11. Keep the four lookups and validation unchanged.

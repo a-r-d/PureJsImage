@@ -4,7 +4,7 @@ import budget from '../../../../examples/webpack-jpeg-budget/jpeg-budget.ts?raw'
 import RecipeCode from '../../components/RecipeCode.astro'
 import SiteLayout from '../../layouts/SiteLayout.astro'
 
-const setup = `git clone --depth 1 --filter=blob:none --sparse https://github.com/a-r-d/PureJsImage.git
+const setup = `git clone --depth 1 --filter=blob:none --sparse https://github.com/PureJsImage/PureJsImage.git
 git -C PureJsImage sparse-checkout set examples/webpack-jpeg-budget
 cp -R PureJsImage/examples/webpack-jpeg-budget webpack-demo
 cd webpack-demo
@@ -51,7 +51,7 @@ export default {
 
         <section id="run">
           <h2>Run the build with a sample photo</h2>
-          <p>Use Node.js 24.16 or later and Git in a new directory. The <a href="https://github.com/a-r-d/PureJsImage/tree/main/examples/webpack-jpeg-budget">example project</a> uses webpack 5.113.0, minimizer-webpack-plugin 5.16.1 and PureJsImage 0.22.0.</p>
+          <p>Use Node.js 24.16 or later and Git in a new directory. The <a href="https://github.com/PureJsImage/PureJsImage/tree/main/examples/webpack-jpeg-budget">example project</a> uses webpack 5.113.0, minimizer-webpack-plugin 5.16.1 and PureJsImage 0.22.0.</p>
           <RecipeCode id="webpack-setup" label="Terminal" code={setup} />
           <p>Our <a href="/assets/readme/whole-slide-viewer.jpg">sample photo</a> went from 231,879 bytes to <strong>146,786 bytes</strong>. Both images display at 1400 × 864 pixels. Open <code>dist/photo.jpg</code> and compare it with the original.</p>
           <p>Try <code>npm run build -- 100000</code> in the same directory. The smaller budget produces a build error for <code>photo.jpg</code> with the message <code>No output fit maxBytes=100000 in 10 attempts</code>. A failed build can leave the previous file in <code>dist</code>. Deploy only when the build succeeds.</p>

@@ -254,7 +254,7 @@ const cardStatus = (
 const cardsBlock = (codecs: readonly CodecCapability[]): string => {
   const cards = codecs.map((codec) => {
     const status = cardStatus(codec)
-    return `            <article class="card codec-card" id="${html(codec.id)}"><div class="codec-card-head"><h3>${html(codec.name)}</h3><span class="status ${status.className}">${html(status.label)}</span></div><p>${html(codec.description)}</p><a class="card-link" href="https://github.com/a-r-d/PureJsImage/blob/main/${html(codec.supportFile)}" target="_blank" rel="noreferrer">Full ${html(codec.name)} checklist →</a></article>`
+    return `            <article class="card codec-card" id="${html(codec.id)}"><div class="codec-card-head"><h3>${html(codec.name)}</h3><span class="status ${status.className}">${html(status.label)}</span></div><p>${html(codec.description)}</p><a class="card-link" href="https://github.com/PureJsImage/PureJsImage/blob/main/${html(codec.supportFile)}" target="_blank" rel="noreferrer">Full ${html(codec.name)} checklist →</a></article>`
   })
   return ['          <div class="codec-grid">', ...cards, '          </div>'].join('\n')
 }
@@ -322,7 +322,7 @@ const llmsBlock = (codecs: readonly CodecCapability[]): string => {
       `- Primary boundary: ${codec.boundary}`,
       `- Memory model: ${codec.memory}`,
       `- Recommended output use: ${codec.recommendation}`,
-      `- Full checked capability contract: https://github.com/a-r-d/PureJsImage/blob/main/${codec.supportFile}`,
+      `- Full checked capability contract: https://github.com/PureJsImage/PureJsImage/blob/main/${codec.supportFile}`,
       '',
     ]
   })

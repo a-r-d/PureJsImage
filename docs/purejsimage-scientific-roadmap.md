@@ -1,10 +1,10 @@
 # PureJsImage | A browser library for scientific images across disciplines
 
-Engineering roadmap · 17 December 2026 · [PR #97](https://github.com/a-r-d/PureJsImage/pull/97) at [a702435](https://github.com/a-r-d/PureJsImage/tree/a702435742d5aa21000cf5a58dbc9c04fbaaa7fd)
+Engineering roadmap · 17 December 2026 · [PR #97](https://github.com/PureJsImage/PureJsImage/pull/97) at [a702435](https://github.com/PureJsImage/PureJsImage/tree/a702435742d5aa21000cf5a58dbc9c04fbaaa7fd)
 
 **The promise** is that a developer can build a scientific image tool once. A new instrument arrives, the developer updates the library, and the same tool can open the file, locate a measurement in physical coordinates, extract the underlying values and save the result.
 
-The [manifest at this revision](https://github.com/a-r-d/PureJsImage/blob/a702435742d5aa21000cf5a58dbc9c04fbaaa7fd/capabilities/manifest.json) lists 50 scientific registry entries, including ordinary image codecs. Of those, 35 advertise some direct range access. There are additional geospatial and astronomy capabilities outside this count. This is a source review of an open branch. It does not certify the latest build.
+The [manifest at this revision](https://github.com/PureJsImage/PureJsImage/blob/a702435742d5aa21000cf5a58dbc9c04fbaaa7fd/capabilities/manifest.json) lists 50 scientific registry entries, including ordinary image codecs. Of those, 35 advertise some direct range access. There are additional geospatial and astronomy capabilities outside this count. This is a source review of an open branch. It does not certify the latest build.
 
 ## Where to compete
 
@@ -41,7 +41,7 @@ Each row is an engineering target. Some are new binary formats, some are instrum
 
 ### 2. Surface metrology and scanning probes
 
-Use [Gwyddion’s format inventory](https://gwyddion.net/documentation/user-guide-en/file-formats.html) and independently exported calibrated fields. The [current roadmap](https://github.com/a-r-d/PureJsImage/blob/a702435742d5aa21000cf5a58dbc9c04fbaaa7fd/docs/PUREJSIMAGE_CORE_FORMAT_ROADMAP.md) already documents difficult NanoScope calibration cases.
+Use [Gwyddion’s format inventory](https://gwyddion.net/documentation/user-guide-en/file-formats.html) and independently exported calibrated fields. The [current roadmap](https://github.com/PureJsImage/PureJsImage/blob/a702435742d5aa21000cf5a58dbc9c04fbaaa7fd/docs/PUREJSIMAGE_CORE_FORMAT_ROADMAP.md) already documents difficult NanoScope calibration cases.
 
 | # | Input | First useful capability and decisive check |
 |---|---|---|
@@ -165,7 +165,7 @@ Field values may represent density, potential, orbitals or another computed quan
 
 ### Put one shared operation in front of many readers
 
-The [current dataset contract](https://github.com/a-r-d/PureJsImage/blob/a702435742d5aa21000cf5a58dbc9c04fbaaa7fd/src/scientific/dataset.ts) already has blockwise plane reads and optional one-axis series reads. Use them directly for dense data. Add optional capabilities for position-dependent signal axes and event batches only where the existing representation loses information.
+The [current dataset contract](https://github.com/PureJsImage/PureJsImage/blob/a702435742d5aa21000cf5a58dbc9c04fbaaa7fd/src/scientific/dataset.ts) already has blockwise plane reads and optional one-axis series reads. Use them directly for dense data. Add optional capabilities for position-dependent signal axes and event batches only where the existing representation loses information.
 
 A useful flagship is **select a region to get a signal, then select part of that signal to get an image**. For WDF that could mean summing a Raman band. For processed imzML each pixel can have different mass coordinates. For EDS the input can be sparse counts. For a 4D-STEM scan the selection is a region of a 2D detector. Reuse the interaction and rendering, keep the reduction scientifically explicit.
 
@@ -182,7 +182,7 @@ Show the developer a CZI or ND2 opened in the viewer without writing a converted
 
 ### Scale detection before the registry crosses 64
 
-At this revision the [browser catalog](https://github.com/a-r-d/PureJsImage/blob/a702435742d5aa21000cf5a58dbc9c04fbaaa7fd/src/scientific/browser-reader-catalog.ts) returns the whole catalog when no hints match. The [registry](https://github.com/a-r-d/PureJsImage/blob/a702435742d5aa21000cf5a58dbc9c04fbaaa7fd/src/scientific/reader.ts) rejects automatic detection if more than 64 readers are registered under its default limits. Explicit selection bypasses that check.
+At this revision the [browser catalog](https://github.com/PureJsImage/PureJsImage/blob/a702435742d5aa21000cf5a58dbc9c04fbaaa7fd/src/scientific/browser-reader-catalog.ts) returns the whole catalog when no hints match. The [registry](https://github.com/PureJsImage/PureJsImage/blob/a702435742d5aa21000cf5a58dbc9c04fbaaa7fd/src/scientific/reader.ts) rejects automatic detection if more than 64 readers are registered under its default limits. Explicit selection bypasses that check.
 
 Generate a small signature index. Fetch shared header bytes once, identify likely containers and inspect a bounded set of discriminating tags, paths or companion names. Dynamically import the remaining candidates and keep final byte validation. For ambiguous raw data, offer a user-supplied layout. Test with 200 catalog entries, extensionless files, wrong extensions, unrelated XML, ambiguous HDF5 and remote URLs. Record how much JavaScript and data each case loads.
 

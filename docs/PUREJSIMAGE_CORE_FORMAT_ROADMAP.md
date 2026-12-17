@@ -1097,10 +1097,10 @@ The converter should also emit a small provenance JSON containing the original f
 
 ## Primary references
 
-- [Current PureJsImage TIFF capability contract](https://github.com/a-r-d/PureJsImage/blob/c3ba42a6a2b1f10cc66d7df7115f1c7e3a6b852d/tiff-codec-support.md)
-- [Current PureJsImage scientific reader contract](https://github.com/a-r-d/PureJsImage/blob/c3ba42a6a2b1f10cc66d7df7115f1c7e3a6b852d/src/scientific/reader.ts)
-- [Current Lab Viewer reader loader list](https://github.com/a-r-d/PureJsImage-LabViewer/blob/1e222dc8b8226285651571020c53a157a81cf11a/packages/imaging/src/worker-readers.ts)
-- [Current Lab Viewer product north star](https://github.com/a-r-d/PureJsImage-LabViewer/blob/1e222dc8b8226285651571020c53a157a81cf11a/docs/PRODUCT_NORTH_STAR.md)
+- [Current PureJsImage TIFF capability contract](https://github.com/PureJsImage/PureJsImage/blob/c3ba42a6a2b1f10cc66d7df7115f1c7e3a6b852d/tiff-codec-support.md)
+- [Current PureJsImage scientific reader contract](https://github.com/PureJsImage/PureJsImage/blob/c3ba42a6a2b1f10cc66d7df7115f1c7e3a6b852d/src/scientific/reader.ts)
+- [Current Lab Viewer reader loader list](https://github.com/PureJsImage/PureJsImage-LabViewer/blob/1e222dc8b8226285651571020c53a157a81cf11a/packages/imaging/src/worker-readers.ts)
+- [Current Lab Viewer product north star](https://github.com/PureJsImage/PureJsImage-LabViewer/blob/1e222dc8b8226285651571020c53a157a81cf11a/docs/PRODUCT_NORTH_STAR.md)
 - [HDF5 File Format Specification 4.0](https://support.hdfgroup.org/documentation/hdf5/latest/_f_m_t4.html)
 - [RosettaSciIO supported formats](https://hyperspy.org/rosettasciio/supported_formats/index.html)
 - [RosettaSciIO DigitalMicrograph notes](https://hyperspy.org/rosettasciio/supported_formats/digitalmicrograph.html)

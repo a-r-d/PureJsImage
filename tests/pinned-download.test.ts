@@ -56,8 +56,8 @@ describe('pinned benchmark downloads', () => {
     ])
     // Every request, including the redirected one, names the project as Wikimedia's policy asks.
     expect(userAgents).toEqual([
-      'PureJsImage-pinned-download/1.0 (+https://github.com/a-r-d/PureJsImage)',
-      'PureJsImage-pinned-download/1.0 (+https://github.com/a-r-d/PureJsImage)',
+      'PureJsImage-pinned-download/1.0 (+https://github.com/PureJsImage/PureJsImage)',
+      'PureJsImage-pinned-download/1.0 (+https://github.com/PureJsImage/PureJsImage)',
     ])
     expect(new Uint8Array(await readFile(destination))).toEqual(data)
     await expect(readFile(`${destination}.download`)).rejects.toMatchObject({ code: 'ENOENT' })

@@ -211,7 +211,7 @@ try {
 <span class="tok-key">await</span> clip.resize(&#123; width: 320 &#125;).png().toFile(<span class="tok-string">'clip.apng'</span>)</code></pre></div>
           <p>Both controls require <code>animated: true</code>. In animation mode, <code>metadata().frames</code> counts frames after playback edits and range selection. Set <code>frameRange.start</code> to 0 for the first frame. Set <code>count</code> to a positive number of frames or omit it to continue through the last frame. Omit <code>delayMs</code> to keep the source timing, or supply one integer from 0 to 655,350 for all selected frames or an array with one value per selected frame. GIF rounds to 10 ms steps.</p>
           <p>The decoder handles intra pictures and some single-reference P pictures. Hidden references count toward <a href="#limits">decode limits</a> and stay out of the output. B pictures and complex edits remain unsupported.</p>
-          <div class="callout warning"><strong>Experimental and opt-in.</strong> HEIC commonly contains HEVC/H.265 image data that may be subject to third-party patent rights. PureJsImage's MIT license covers this implementation's copyright and grants no third-party patent rights. Users and distributors are responsible for determining whether their use requires additional licenses, particularly for commercial products, services, or high-volume distribution. The codec is shipped in the package but is never loaded by the root entry, <code>allCodecs</code>, or the default browser demo. See the <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/heif-codec-support.md" target="_blank" rel="noreferrer">experimental HEIF/HEIC contract</a>.</div>
+          <div class="callout warning"><strong>Experimental and opt-in.</strong> HEIC commonly contains HEVC/H.265 image data that may be subject to third-party patent rights. PureJsImage's MIT license covers this implementation's copyright and grants no third-party patent rights. Users and distributors are responsible for determining whether their use requires additional licenses, particularly for commercial products, services, or high-volume distribution. The codec is shipped in the package but is never loaded by the root entry, <code>allCodecs</code>, or the default browser demo. See the <a href="https://github.com/PureJsImage/PureJsImage/blob/main/docs/codecs/heif-codec-support.md" target="_blank" rel="noreferrer">experimental HEIF/HEIC contract</a>.</div>
         </section>
 
         <section id="editing" data-search-item>
@@ -394,7 +394,7 @@ try {
           <h2><code>purejsimage/worker</code></h2>
           <p>Run crop, resize and encode jobs in a dedicated browser worker. Register codecs with <code>serveImageWorker(library)</code> inside the worker. On the page, call <code>createImageWorker(factory)</code> and reuse the client.</p>
           <p>Pass a File, Blob, ArrayBuffer or Uint8Array to <code>client.run(input, job, options)</code>. It returns a promise for a Uint8Array. Byte inputs are copied by default. With <code>transfer: true</code>, the full buffer detaches when the queue accepts it. Pass <code>signal</code> to cancel and <code>onProgress</code> for updates. Call <code>client.close()</code> when finished.</p>
-          <p><a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/browser-support.md#run-a-thumbnail-in-a-web-worker">Try the two-file worker example</a> or <a href="../performance/#image-jobs">compare worker and main-thread timings</a>.</p>
+          <p><a href="https://github.com/PureJsImage/PureJsImage/blob/main/docs/browser-support.md#run-a-thumbnail-in-a-web-worker">Try the two-file worker example</a> or <a href="../performance/#image-jobs">compare worker and main-thread timings</a>.</p>
           <h3>Worker options</h3>
           <p>Set <code>autoOrient: true</code> to apply EXIF orientation before crop and resize. For JPEG or lossy WebP, set <code>sizeTarget: &#123; maxBytes: 100_000 &#125;</code> to cap the entire output. If no attempt fits, the job fails with <code>LIMIT_EXCEEDED</code>.</p>
           <p>Use <code>createImageWorker(factory, &#123; maxQueuedBytes: 8 * 1024 * 1024 &#125;)</code> to cap waiting inputs at 8 MiB. A job over that cap fails before transfer. The active job is separate. Supply both resize dimensions when setting <code>fit</code>.</p>
@@ -418,7 +418,7 @@ try {
             <article class="api-item" data-search-item><h3>jpeg(options?)</h3><p>Writes dual, ISO-only, or Ultra-HDR-only compound JPEG output with independent base and map quality. The sRGB primary carries the generated PureJsImage sRGB ICC profile. Adapted Float32 rendering remains block-bounded.</p><span class="returns">returns Promise&lt;Uint8Array&gt;</span></article>
             <article class="api-item" data-search-item><h3>avif(options?)</h3><p>Writes an ISO gain-map AVIF still with one or three gain channels and optional straight alpha. The 8-bit SDR or HDR base and alternate rendition must share sRGB or Display P3 primaries.</p><span class="returns">returns Promise&lt;Uint8Array&gt;</span></article>
           </div>
-          <p>See the <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/hdr-surgery.md" target="_blank" rel="noreferrer">gain-map HDR guide</a> and the <a href="../hdr-surgery/">local browser workbench</a>.</p>
+          <p>See the <a href="https://github.com/PureJsImage/PureJsImage/blob/main/docs/hdr-surgery.md" target="_blank" rel="noreferrer">gain-map HDR guide</a> and the <a href="../hdr-surgery/">local browser workbench</a>.</p>
         </section>
 
         <section id="entry-evidence" data-search-item>
@@ -430,7 +430,7 @@ try {
           <p>Run <code>node trace.mjs</code> beside the <a href="/fixtures/exif/orientation-1.jpg" download="photo.jpg">sample photo.jpg</a>. This prints the area the decoder needs, the output size in bytes and the memory tracked by the library.</p>
           <RecipeCode id="trace-code" label="trace.mjs" code={trace} />
           <p>Summary mode records counts, byte ranges and memory totals. Trace mode also records individual events and cache use. Reports can be saved as JSON and omit source names by default. Measure total process or browser memory separately.</p>
-          <p><a href="../xray/">Inspect a report in Raster X-Ray</a> · <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/execution-evidence.md">Read the report field guide</a></p>
+          <p><a href="../xray/">Inspect a report in Raster X-Ray</a> · <a href="https://github.com/PureJsImage/PureJsImage/blob/main/docs/execution-evidence.md">Read the report field guide</a></p>
         </section>
 
         <section id="application-entrypoints" data-search-item>
@@ -614,7 +614,7 @@ try {
 
 <span class="tok-key">const</span> registry = createTiffProfileRegistry([vendorProfile])
 <span class="tok-key">const</span> dataset = <span class="tok-key">await</span> registry.openWith(document, vendorProfile)</code></pre></div>
-          <div class="callout"><strong>Limit metadata reads.</strong> Use <code>getTag(tag, &#123; maxBytes &#125;)</code> or <code>readBytes(offset, length, &#123; maxBytes &#125;)</code>. Validate directory mappings before decoding and report ambiguous layouts as unsupported. The reader checks limits even for cached tags. Byte-valued tags and raw reads return copies. See the <a href="https://github.com/a-r-d/PureJsImage/blob/main/examples/tiff-profile-leica/index.ts">Leica profile example</a>.</div>
+          <div class="callout"><strong>Limit metadata reads.</strong> Use <code>getTag(tag, &#123; maxBytes &#125;)</code> or <code>readBytes(offset, length, &#123; maxBytes &#125;)</code>. Validate directory mappings before decoding and report ambiguous layouts as unsupported. The reader checks limits even for cached tags. Byte-valued tags and raw reads return copies. See the <a href="https://github.com/PureJsImage/PureJsImage/blob/main/examples/tiff-profile-leica/index.ts">Leica profile example</a>.</div>
           <p><a href="../tiff/">Read the TIFF guide for formats, examples and memory limits</a>.</p>
         </section>
         <section id="zstandard" data-search-item>
@@ -1026,7 +1026,7 @@ try {
               <li><code>purejsimage/scientific/readers/fits</code> exports <code>fitsReader</code> and <code>createFitsReader(options)</code>. Use <code>openFits(bytes)</code> for headers, table row windows and numeric images.</li>
               <li><code>purejsimage/scientific/writers/fits</code> exports <code>encodeFits(options)</code> for bytes and <code>writeFits(options, sink)</code> for image and table HDUs. Use <code>encodeFitsCompressed</code>, <code>encodeFitsCutout</code> and <code>verifyFitsChecksums</code> for tiled images, standalone regions and integrity checks.</li>
               <li><code>purejsimage/scientific/astronomy</code> exports <code>astroPlane</code>, <code>createCelestialWcs</code>, <code>reprojectSky</code>, <code>mosaicSky</code>, <code>calibrateFrame</code>, <code>detectStars</code>, <code>registerStars</code>, <code>stackTiles</code>, <code>aperturePhotometry</code>, <code>extractSpectrum</code> and <code>spectralMoments</code>.</li>
-              <li>Use the same opt-in entry for <code>openSer</code>, <code>stackSerFrames</code>, <code>openHealpixMap</code> and <code>openHips</code>. See <a href="https://github.com/a-r-d/PureJsImage/blob/main/docs/astronomy.md">examples, units and limitations</a>.</li>
+              <li>Use the same opt-in entry for <code>openSer</code>, <code>stackSerFrames</code>, <code>openHealpixMap</code> and <code>openHips</code>. See <a href="https://github.com/PureJsImage/PureJsImage/blob/main/docs/astronomy.md">examples, units and limitations</a>.</li>
               <li>Use <code>encodeAsdf</code> and <code>encodeXisf</code> from the individual <code>purejsimage/scientific/writers/asdf</code> and <code>purejsimage/scientific/writers/xisf</code> entries.</li>
               <li><code>purejsimage/scientific/fits-tan</code> exports <code>createFitsTanProjection(hdu)</code> for undistorted RA and Dec in degrees.</li>
               <li>Register <code>asdfReader</code> from <code>purejsimage/scientific/readers/asdf</code> for internal numeric arrays or <code>xisfReader</code> from <code>purejsimage/scientific/readers/xisf</code> for monolithic images.</li>
@@ -1128,7 +1128,7 @@ console.log(report.likelyCog, report.directories, report.issues)</code></pre></d
             <li>Process pixels with <code>ImageDecoder</code>, <code>ImageEncoder</code>, <code>PixelBlock</code>, <code>PixelFormat</code> and <code>BufferPool</code>.</li>
             <li>Write output with <code>ImageSink</code> or <code>Uint8ArraySink</code>. Node.js also exports <code>BufferSink</code>, <code>FileSink</code> and <code>FileSource</code>.</li>
           </ul>
-          <p><a class="text-link" href="https://github.com/a-r-d/PureJsImage/blob/main/src/index.ts" target="_blank" rel="noreferrer">View public exports on GitHub →</a></p>
+          <p><a class="text-link" href="https://github.com/PureJsImage/PureJsImage/blob/main/src/index.ts" target="_blank" rel="noreferrer">View public exports on GitHub →</a></p>
         </section>
         <div class="empty-search" data-search-empty>No API entries match that filter.</div>
       </article>

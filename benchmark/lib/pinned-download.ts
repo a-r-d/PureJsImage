@@ -12,7 +12,8 @@ const maximumRetryDelayMilliseconds = 60_000
 
 // Wikimedia and other public hosts rate-limit generic clients, and Wikimedia's User-Agent policy
 // asks automated downloads to name themselves and give a contact URL.
-const downloadUserAgent = 'PureJsImage-pinned-download/1.0 (+https://github.com/a-r-d/PureJsImage)'
+const downloadUserAgent =
+  'PureJsImage-pinned-download/1.0 (+https://github.com/PureJsImage/PureJsImage)'
 
 export interface DownloadRequestInit {
   readonly headers: { readonly 'user-agent': string }
