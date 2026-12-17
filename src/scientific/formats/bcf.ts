@@ -1,10 +1,10 @@
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { readExactly } from '../../source.ts'
-import { type XmlElement, parseXmlDocument } from '../../xml.ts'
+import { parseXmlDocument } from '../../xml.ts'
 import type { ScientificOpenContext } from '../reader.ts'
 import { inflateBlock } from './deflate-block.ts'
 
-const headerLimit = 16 * 1024 * 1024
+const memberLimit = 16 * 1024 * 1024
 const view = (bytes: Uint8Array) => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
 const ascii = new TextDecoder()
 
@@ -13,8 +13,9 @@ export const isBcfContainer = (bytes: Uint8Array) =>
   ascii.decode(bytes.subarray(280, 288)) === 'AASFSSGN'
 
 // SFS offsets are chunk numbers relative to byte 280. Each chunk starts with
-// 32 bytes of housekeeping. Only fetch the directory, index and HeaderData.
-const headerData = async (context: Readonly<ScientificOpenContext>) => {
+// 32 bytes of housekeeping. Copy the directory and pointer tables before the
+// next read since an ImageSource can reuse its storage.
+const openDirectory = async (context: Readonly<ScientificOpenContext>) => {
   const { source } = context.primary
   const bytes = await readExactly(source, 0, 332, context)
   if (!isBcfContainer(bytes)) throw invalidInput('Missing Bruker SFS signature')
@@ -37,9 +38,9 @@ const headerData = async (context: Readonly<ScientificOpenContext>) => {
     visited.add(index)
     return readExactly(source, 312 + stride * index, length, context)
   }
-  const tree = await chunk(header.getUint32(320, true), entries * 512)
+  const tree = Uint8Array.from(await chunk(header.getUint32(320, true), entries * 512))
   const directory = view(tree)
-  const find = (name: string, parent: number) => {
+  const find = (name: string, parent: number, optional = false) => {
     let found = -1
     for (let i = 0; i < entries; i++) {
       const start = i * 512
@@ -50,29 +51,39 @@ const headerData = async (context: Readonly<ScientificOpenContext>) => {
       if (found >= 0) throw invalidInput(`Ambiguous BCF directory entry ${name}`)
       found = i
     }
-    if (found < 0) throw unsupportedOperation(`Missing BCF ${name}`)
+    if (found < 0 && !optional) throw unsupportedOperation(`Missing BCF ${name}`)
     return found
   }
-  const file = find('HeaderData', find('EDSDatabase', -1)) * 512
-  const length = Number(directory.getBigUint64(file + 4, true))
-  if (length < 1 || length > headerLimit)
-    throw limitExceeded('BCF HeaderData must be between 1 byte and 16 MiB')
-  const count = Math.ceil(length / capacity)
-  if (count * 4 > capacity)
-    throw unsupportedOperation('BCF HeaderData must use a single chunk index')
-  const pointers = view(await chunk(directory.getUint32(file, true), count * 4))
-  const data = new Uint8Array(length)
-  for (let i = 0; i < count; i++) {
-    const offset = i * capacity
-    data.set(
-      await chunk(pointers.getUint32(i * 4, true), Math.min(capacity, length - offset)),
-      offset,
-    )
+  const parent = find('EDSDatabase', -1)
+  const readMember = async (index: number, name: string) => {
+    const file = index * 512
+    const length = Number(directory.getBigUint64(file + 4, true))
+    if (length < 1 || length > memberLimit)
+      throw limitExceeded(`BCF ${name} must be between 1 byte and 16 MiB`)
+    const count = Math.ceil(length / capacity)
+    if (count * 4 > capacity)
+      throw unsupportedOperation(`BCF ${name} must use a single chunk index`)
+    const pointers = view(Uint8Array.from(await chunk(directory.getUint32(file, true), count * 4)))
+    const data = new Uint8Array(length)
+    for (let i = 0; i < count; i++) {
+      const offset = i * capacity
+      data.set(
+        await chunk(pointers.getUint32(i * 4, true), Math.min(capacity, length - offset)),
+        offset,
+      )
+    }
+    return decompress(data, context.signal, name)
   }
-  return data
+  const xml = await readMember(find('HeaderData', parent), 'HeaderData')
+  const map = find('SpectrumData0', parent, true)
+  return { header: xml, readMap: map < 0 ? undefined : () => readMember(map, 'SpectrumData0') }
 }
 
-const decompress = async (bytes: Uint8Array<ArrayBuffer>, signal?: AbortSignal) => {
+const decompress = async (
+  bytes: Uint8Array<ArrayBuffer>,
+  signal: AbortSignal | undefined,
+  name: string,
+) => {
   if (ascii.decode(bytes.subarray(0, 4)) !== 'AACS') return bytes
   if (bytes.length < 128) throw invalidInput('Incomplete BCF AACS header')
   const fields = view(bytes)
@@ -91,11 +102,11 @@ const decompress = async (bytes: Uint8Array<ArrayBuffer>, signal?: AbortSignal) 
     if (offset + span > bytes.length || length < 1 || length > blockSize)
       throw invalidInput('Invalid BCF block extent')
     total += length
-    if (total > headerLimit) throw limitExceeded('Decoded BCF HeaderData exceeds 16 MiB')
+    if (total > memberLimit) throw limitExceeded(`Decoded BCF ${name} exceeds 16 MiB`)
     blocks.push({ input: bytes.subarray(offset + 16, offset + span), length })
     offset += span
   }
-  if (offset !== bytes.length) throw invalidInput('Trailing bytes in BCF HeaderData')
+  if (offset !== bytes.length) throw invalidInput(`Trailing bytes in BCF ${name}`)
   const output = new Uint8Array(total)
   let written = 0
   for (const { input, length } of blocks) {
@@ -105,22 +116,20 @@ const decompress = async (bytes: Uint8Array<ArrayBuffer>, signal?: AbortSignal) 
   return output
 }
 
-export const readBcfDatabase = async (
-  context: Readonly<ScientificOpenContext>,
-): Promise<XmlElement> => {
-  const bytes = await decompress(await headerData(context), context.signal)
+export const readBcfDatabase = async (context: Readonly<ScientificOpenContext>) => {
+  const { header: bytes, readMap } = await openDirectory(context)
   const declaration = ascii.decode(bytes.subarray(0, 128))
   const decoder = /encoding=['"]windows-1252['"]/i.test(declaration)
     ? new TextDecoder('windows-1252')
     : ascii
   const root = parseXmlDocument(decoder.decode(bytes), {
     maxElements: 100000,
-    maxCharacters: headerLimit,
+    maxCharacters: memberLimit,
   })
   const databases = root.children.filter(
     (c) => c.name === 'ClassInstance' && c.attributes.Type === 'TRTSpectrumDatabase',
   )
   if (root.name !== 'TRTSpectrumDatabase' || databases.length !== 1 || !databases[0])
     throw unsupportedOperation('BCF requires one TRTSpectrumDatabase')
-  return databases[0]
+  return { db: databases[0], readMap }
 }

@@ -902,6 +902,7 @@ const readerFamilyIds: Readonly<Record<string, readonly string[]>> = {
     'purejsimage/tia-ser',
     'purejsimage/tia-emi',
     'purejsimage/ncem-emd',
+    'purejsimage/empad',
     'purejsimage/bcf',
     'purejsimage/zspy',
     'purejsimage/hspy',
@@ -917,6 +918,7 @@ const readerFamilyIds: Readonly<Record<string, readonly string[]>> = {
     'purejsimage/x3p',
   ],
   'medical-volume-interchange': [
+    'purejsimage/gaussian-cube',
     'purejsimage/mrc',
     'purejsimage/nrrd',
     'purejsimage/meta-image',
@@ -928,6 +930,7 @@ const readerFamilyIds: Readonly<Record<string, readonly string[]>> = {
     'purejsimage/envi',
     'purejsimage/cbf',
     'purejsimage/rpl',
+    'purejsimage/wdf',
     'purejsimage/emsa',
     'purejsimage/ebsd-text',
   ],

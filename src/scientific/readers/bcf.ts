@@ -1,7 +1,8 @@
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { MemorySource } from '../../source.ts'
-import { xmlChild, type XmlElement } from '../../xml.ts'
+import { type XmlElement, xmlChild } from '../../xml.ts'
 import { isBcfContainer, readBcfDatabase } from '../formats/bcf.ts'
+import { bcfMapDataset } from '../formats/bcf-map.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
 import { indexAxis, microscopyLimits } from './microscopy-shared.ts'
@@ -88,12 +89,14 @@ const summedSpectrum = (node: XmlElement, resourceId: string) => {
   if (counts.length !== length) throw invalidInput('Inconsistent BCF spectrum channel count')
   const bytes = new Uint8Array(length * 4)
   const view = new DataView(bytes.buffer)
+  let summedCounts = 0
   for (let i = 0; i < length; i++) {
     const text = counts[i]?.trim()
     const value = Number(text)
     if (!text || !Number.isSafeInteger(value) || value < 0 || value > 0xffffffff)
       throw unsupportedOperation('BCF spectrum requires unsigned 32-bit counts')
     view.setUint32(i * 4, value)
+    summedCounts += value
   }
   const dataset = createContiguousArrayDataset({
     source: new MemorySource(bytes),
@@ -118,6 +121,7 @@ const summedSpectrum = (node: XmlElement, resourceId: string) => {
     limits: microscopyLimits,
   })
   return {
+    summedCounts,
     id: node.name,
     name: `Summed EDS spectrum ${node.name.slice('SpectrumData'.length)}`,
     dataset,
@@ -134,7 +138,8 @@ export const bcfReader: ScientificReader = Object.freeze({
     }
   },
   async open(context: Readonly<ScientificOpenContext>) {
-    const db = await readBcfDatabase(context)
+    const { db, readMap } = await readBcfDatabase(context)
+    let aggregate: ReturnType<typeof summedSpectrum> | undefined
     // Named TRTImageData stores auxiliary arrays such as Counter or PixelTimes.
     const arrays = []
     for (const node of db.children) {
@@ -144,9 +149,41 @@ export const bcfReader: ScientificReader = Object.freeze({
         !node.attributes.Name
       )
         arrays.push(...images(node))
-      if (/^SpectrumData\d+$/.test(node.name)) arrays.push(summedSpectrum(node, context.primary.id))
+      if (/^SpectrumData\d+$/.test(node.name)) {
+        const spectrum = summedSpectrum(node, context.primary.id)
+        arrays.push(spectrum)
+        if (node.name === 'SpectrumData0') aggregate = spectrum
+      }
     }
     if (!arrays.length) throw unsupportedOperation('No BCF microscope images or summed spectra')
+    if (readMap) {
+      try {
+        const energy = aggregate?.dataset.descriptor.axes[0]
+        if (!aggregate || !energy || xmlChild(db, 'DetectorCount')?.text.trim() !== '1')
+          throw unsupportedOperation('BCF maps require a single calibrated detector')
+        const dataset = bcfMapDataset(
+          await readMap(),
+          db,
+          energy,
+          aggregate.summedCounts,
+          context.primary.id,
+          context.signal,
+        )
+        arrays.push({ id: 'map/0', name: 'EDS map 0', dataset })
+      } catch (error) {
+        // The independently stored image and summed spectrum remain usable
+        // for unsupported spatial profiles. Never hide corrupt records or aborts.
+        if (
+          !(error instanceof ImageError) ||
+          context.signal?.aborted ||
+          (error.code !== 'UNSUPPORTED_OPERATION' && error.code !== 'LIMIT_EXCEEDED')
+        )
+          throw error
+        return arrayDocument(context, bcfReaderDescriptor, arrays, {
+          bcf: { skippedMap: error.message },
+        })
+      }
+    }
     return arrayDocument(context, bcfReaderDescriptor, arrays)
   },
 })

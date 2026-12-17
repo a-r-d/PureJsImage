@@ -103,7 +103,7 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // 2026-12-16: allow 100 more bytes for the shared reader after merging main with AVIF.
   // 2026-12-16: owner approved the shared AVIF grid decode and alpha worker adapters.
   // The shared pipeline can pass a compatible gain map to the selected encoder.
-  scientific: { baselineMinifiedBytes: 143_546, maxMinifiedBytes: 239_000 },
+  scientific: { baselineMinifiedBytes: 143_546, maxMinifiedBytes: 255_000 },
   geo: { baselineMinifiedBytes: 138_715, maxMinifiedBytes: 181_000 },
   'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 816_000 },
   'scientific-reader-gsf': { baselineMinifiedBytes: 37_864, maxMinifiedBytes: 50_000 },

@@ -215,7 +215,7 @@ describe('package contract', () => {
       name: 'Core + scientific platform',
       contents: expect.stringContaining('./src/scientific/index.ts'),
       baselineMinifiedBytes: 143_546,
-      maxMinifiedBytes: 239_000,
+      maxMinifiedBytes: 255_000,
     })
     const expectedReaderTargetIds = [
       ...capabilityManifest.scientificReaders.map(
@@ -863,6 +863,9 @@ describe('package contract', () => {
       'purejsimage/scientific/readers/dicom',
       'purejsimage/scientific/readers/nifti',
       'purejsimage/scientific/readers/npy',
+      'purejsimage/scientific/readers/wdf',
+      'purejsimage/scientific/readers/empad',
+      'purejsimage/scientific/readers/gaussian-cube',
       'purejsimage/scientific/readers/bcf',
       'purejsimage/scientific/readers/zspy',
       'purejsimage/scientific/readers/hspy',
@@ -933,6 +936,9 @@ describe('package contract', () => {
     expect(allScientificReaders).toHaveProperty('metaImageReader')
     expect(allScientificReaders).toHaveProperty('niftiReader')
     expect(allScientificReaders).toHaveProperty('npyReader')
+    expect(allScientificReaders).toHaveProperty('wdfReader')
+    expect(allScientificReaders).toHaveProperty('empadReader')
+    expect(allScientificReaders).toHaveProperty('gaussianCubeReader')
     expect(allScientificReaders).toHaveProperty('bcfReader')
     expect(allScientificReaders).toHaveProperty('zspyReader')
     expect(allScientificReaders).toHaveProperty('hspyReader')
@@ -1158,6 +1164,9 @@ describe('package contract', () => {
       './scientific/readers/meta-image',
       './scientific/readers/nifti',
       './scientific/readers/npy',
+      './scientific/readers/wdf',
+      './scientific/readers/empad',
+      './scientific/readers/gaussian-cube',
       './scientific/readers/bcf',
       './scientific/readers/zspy',
       './scientific/readers/hspy',

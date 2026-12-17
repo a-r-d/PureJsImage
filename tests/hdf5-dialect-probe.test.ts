@@ -148,7 +148,7 @@ describe('HDF5 dialect probe budget', () => {
   })
 
   it('runs the actual all-reader registry against a late X3P match within defaults', async () => {
-    expect(allReaders).toHaveLength(50)
+    expect(allReaders).toHaveLength(53)
     const bytes = Uint8Array.from(
       readFileSync('tests/fixtures/scientific-surface/iso5436-sample1.x3p'),
     )
@@ -161,8 +161,8 @@ describe('HDF5 dialect probe budget', () => {
     })
     expect(detection).toMatchObject({
       reader: { id: 'purejsimage/x3p' },
-      // Astro-Zarr and unhinted HDF5 dialects skip reads. NPZ checks the first ZIP member name.
-      stats: { readers: 50, reads: 42 },
+      // WDF reads four signature bytes. Unhinted EMPAD and Cube skip the source.
+      stats: { readers: 53, reads: 43, bytes: 16_915 },
     })
   })
 })

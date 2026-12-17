@@ -148,9 +148,11 @@ export type {
   SpectralCompositeRenderOptions,
   SpectralDerivedDataset,
   SpectralRangeOptions,
+  SpectralReductionOptions,
   SpectralChannelSelection,
   SpectralCompositeRenderResult,
 } from './spectral.ts'
+export { reduceSpectralRange } from './spectral.ts'
 export type {
   ScientificVolumeProjectionOptions,
   ScientificVolumeSliceOptions,

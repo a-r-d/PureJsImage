@@ -1455,6 +1455,48 @@
       "fixtures": ["tests/fixtures/scientific-containers/spectra.zspy"]
     },
     {
+      "id": "purejsimage/wdf",
+      "version": "1.0.0",
+      "format": "Renishaw WiRE WDF",
+      "packageExport": "purejsimage/scientific/readers/wdf",
+      "extensions": ["wdf"],
+      "mediaTypes": ["application/x-renishaw-wdf"],
+      "resourceModel": "single",
+      "datasetKinds": ["spectrum-image"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-wdf.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/raman.wdf"]
+    },
+    {
+      "id": "purejsimage/empad",
+      "version": "1.0.0",
+      "format": "EMPAD XML + RAW",
+      "packageExport": "purejsimage/scientific/readers/empad",
+      "extensions": ["xml"],
+      "mediaTypes": ["application/x-empad+xml"],
+      "resourceModel": "companion-pair",
+      "datasetKinds": ["image", "spectrum-image"],
+      "directRangeReads": true,
+      "evidence": ["tests/scientific-empad.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/scan.empad.xml",
+        "tests/fixtures/scientific-containers/scan_x3_y2.raw"
+      ]
+    },
+    {
+      "id": "purejsimage/gaussian-cube",
+      "version": "1.0.0",
+      "format": "Gaussian Cube",
+      "packageExport": "purejsimage/scientific/readers/gaussian-cube",
+      "extensions": ["cube", "cub"],
+      "mediaTypes": ["chemical/x-gaussian-cube"],
+      "resourceModel": "single",
+      "datasetKinds": ["volume"],
+      "directRangeReads": false,
+      "evidence": ["tests/scientific-gaussian-cube.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/field.cube"]
+    },
+    {
       "id": "purejsimage/bcf",
       "version": "1.0.0",
       "format": "Bruker BCF",
@@ -1462,10 +1504,17 @@
       "extensions": ["bcf"],
       "mediaTypes": ["application/x-bruker-bcf"],
       "resourceModel": "single",
-      "datasetKinds": ["image", "spectrum"],
+      "datasetKinds": ["image", "spectrum", "spectrum-image"],
       "directRangeReads": false,
-      "evidence": ["tests/scientific-bcf.test.ts", "browser-tests/scientific.pw.ts"],
-      "fixtures": ["tests/fixtures/scientific-containers/image.bcf"]
+      "evidence": [
+        "tests/scientific-bcf.test.ts",
+        "tests/scientific-bcf-map.test.ts",
+        "browser-tests/scientific.pw.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/image.bcf",
+        "tests/fixtures/scientific-containers/bcf-map.bcf"
+      ]
     },
     {
       "id": "purejsimage/npy",

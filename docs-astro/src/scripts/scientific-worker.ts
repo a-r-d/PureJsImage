@@ -6,6 +6,7 @@ import {
   createScientificLibrary,
   measureScientificPlane,
   projectScientificVolume,
+  reduceSpectralRange,
   renderScientificPlane,
   sliceScientificVolume,
   supportsScientificPlaneRead,
@@ -42,6 +43,7 @@ let documentName = ''
 let sourceBytes = 0
 let genericDocument = false
 let latestSequence = 0
+let currentRender: AbortController | undefined
 let generation = 0
 let latestDisplay:
   | { readonly width: number; readonly height: number; readonly pixels: Uint8ClampedArray }
@@ -170,6 +172,25 @@ const beginDataset = (opened: ScientificDataset, bytes: number): void => {
 const axisStep = (selected: ScientificAxisDescriptor): number | undefined =>
   selected.coordinates.type === 'linear' ? selected.coordinates.step : undefined
 
+const initialSpectralWindow = (axis: ScientificAxisDescriptor) => {
+  const { coordinates } = axis
+  if (axis.kind !== 'spectral' || axis.length < 2) return {}
+  const a =
+    coordinates.type === 'linear'
+      ? coordinates.origin
+      : coordinates.type === 'lookup'
+        ? coordinates.values[0]
+        : undefined
+  const b =
+    coordinates.type === 'linear'
+      ? coordinates.origin + coordinates.step
+      : coordinates.type === 'lookup'
+        ? coordinates.values[1]
+        : undefined
+  if (a === undefined || b === undefined) return {}
+  return { spectralWindow: [Math.min(a, b), Math.max(a, b)] as const }
+}
+
 const modeForReader = (readerId: string): ScientificDemoMode =>
   readerId === 'purejsimage/gsf'
     ? 'surface'
@@ -266,6 +287,10 @@ const openedMetadata = (
           name: entry.name ?? entry.id,
           kind: entry.kind,
           length: entry.length,
+          ...(active.descriptor.capabilities.regionReads &&
+          active.descriptor.components.length === 1
+            ? initialSpectralWindow(entry)
+            : {}),
           ...(entry.unit === undefined ? {} : { unit: entry.unit }),
         }),
       ),
@@ -472,6 +497,7 @@ const rangeOptions = (settings: ScientificDemoRenderSettings): ScientificRange =
 
 const measuredRange = async (
   active: ScientificDataset,
+  signal: AbortSignal,
   displayAxes: readonly [string, string],
   selectedIndices: Readonly<Record<string, number>>,
   settings: ScientificDemoRenderSettings,
@@ -482,6 +508,7 @@ const measuredRange = async (
   const cached = rangeCache.get(key)
   if (cached) return cached
   const measured = await measureScientificPlane(active, {
+    signal,
     plane: { displayAxes, fixedIndices: fixedIndices(active, displayAxes, selectedIndices) },
     range,
   })
@@ -518,6 +545,7 @@ const rgbaPixels = async (
 
 const renderChannel = async (
   active: ScientificDataset,
+  signal: AbortSignal,
   displayAxes: readonly [string, string],
   selectedIndices: Readonly<Record<string, number>>,
   settings: ScientificDemoRenderSettings,
@@ -528,9 +556,20 @@ const renderChannel = async (
   readonly pixels: Uint8ClampedArray<ArrayBuffer>
   readonly measurement: ScientificPlaneMeasurement
 }> => {
-  const measurement = await measuredRange(active, displayAxes, selectedIndices, settings, viewKey)
+  const measurement = await measuredRange(
+    active,
+    signal,
+    displayAxes,
+    selectedIndices,
+    settings,
+    viewKey,
+  )
   const image = await renderScientificPlane(active, {
-    plane: { displayAxes, fixedIndices: fixedIndices(active, displayAxes, selectedIndices) },
+    plane: {
+      signal,
+      displayAxes,
+      fixedIndices: fixedIndices(active, displayAxes, selectedIndices),
+    },
     range: { mode: 'explicit', min: measurement.range.min, max: measurement.range.max },
     scale: settings.scale,
     palette,
@@ -546,7 +585,11 @@ const renderChannel = async (
   return { pixels: await rgbaPixels(image.width, image.height, image.pixels), measurement }
 }
 
-const render = async (sequence: number, settings: ScientificDemoRenderSettings): Promise<void> => {
+const render = async (
+  sequence: number,
+  settings: ScientificDemoRenderSettings,
+  signal: AbortSignal,
+): Promise<void> => {
   const active = dataset
   const openedDocument = document
   if (!active || !openedDocument) throw new Error('Open a scientific raster before rendering')
@@ -558,16 +601,26 @@ const render = async (sequence: number, settings: ScientificDemoRenderSettings):
   let displayed = active
   let displayAxes: readonly [string, string] = [x.id, y.id]
   let viewKey = ''
+  let spectralLabel: string | undefined
   let genericIndices: Readonly<Record<string, number>> = {}
   if (genericDocument) {
     displayAxes = settings.genericDisplayAxes
     if (!supportsScientificPlaneRead(active.descriptor, displayAxes)) {
       throw new Error('The selected ordered axis pair is not readable')
     }
+    const map = settings.spectralMap
     genericIndices = Object.fromEntries(
-      settings.genericFixedIndices.map(({ axisId, index }) => [axisId, index]),
+      settings.genericFixedIndices
+        .filter(({ axisId }) => axisId !== map?.spectralAxis)
+        .map(({ axisId, index }) => [axisId, index]),
     )
-    viewKey = `generic:${displayAxes.join('/')}:${JSON.stringify(genericIndices)}`
+    if (map) {
+      const reduced = reduceSpectralRange(active, map)
+      const unit = axis(active, map.spectralAxis)?.unit
+      spectralLabel = `${map.reduction === 'sum' ? 'Sum' : 'Mean'} of ${reduced.sourceIndices.length} channels · ${map.from}–${map.to}${unit ? ` ${unit}` : ''}`
+      displayed = reduced
+    }
+    viewKey = JSON.stringify([displayAxes, map])
   } else if (depth !== undefined) {
     if (settings.projection === 'none') {
       const requestedSliceAxes =
@@ -630,6 +683,7 @@ const render = async (sequence: number, settings: ScientificDemoRenderSettings):
     displayWidth = preview.axisLengths.find(({ axisId }) => axisId === displayX.id)?.length ?? 0
     displayHeight = preview.axisLengths.find(({ axisId }) => axisId === displayY.id)?.length ?? 0
     const blocks = displayed.readPlane({
+      signal,
       displayAxes,
       fixedIndices: fixedIndices(displayed, displayAxes, genericIndices),
       resolutionLevel: preview.level,
@@ -658,6 +712,7 @@ const render = async (sequence: number, settings: ScientificDemoRenderSettings):
     selectionLabel = `ENVI Classification · ${Array.isArray(envi?.classes) ? envi.classes.length : 0} classes`
   } else if (
     openedDocument.reader.id === 'purejsimage/envi' &&
+    !genericDocument &&
     settings.displayMode === 'composite'
   ) {
     const selectedChannels = [settings.red, settings.green, settings.blue]
@@ -666,6 +721,7 @@ const render = async (sequence: number, settings: ScientificDemoRenderSettings):
       rendered.push(
         await renderChannel(
           displayed,
+          signal,
           displayAxes,
           channelId === undefined ? {} : { [channelId]: channel },
           settings,
@@ -701,6 +757,7 @@ const render = async (sequence: number, settings: ScientificDemoRenderSettings):
         : { [channelId]: channel }
     const rendered = await renderChannel(
       displayed,
+      signal,
       displayAxes,
       selectedIndices,
       settings,
@@ -712,10 +769,11 @@ const render = async (sequence: number, settings: ScientificDemoRenderSettings):
     rangeLabel = `${rendered.measurement.range.min.toPrecision(6)}–${rendered.measurement.range.max.toPrecision(6)}`
     if (settings.rangeMode === 'dataset') nativeRangeLabel = rangeLabel
     if (genericDocument) {
-      selectionLabel =
-        settings.genericFixedIndices
-          .map(({ axisId, index }) => `${axis(active, axisId)?.name ?? axisId} index ${index}`)
-          .join(' · ') || undefined
+      const labels = Object.entries(genericIndices).map(
+        ([axisId, index]) => `${axis(active, axisId)?.name ?? axisId} index ${index}`,
+      )
+      if (spectralLabel) labels.unshift(spectralLabel)
+      selectionLabel = labels.join(' · ') || undefined
     } else if (openedDocument.reader.id === 'purejsimage/envi') {
       const spectral = channels?.entries?.[channel]?.spectral
       selectionLabel =
@@ -731,7 +789,7 @@ const render = async (sequence: number, settings: ScientificDemoRenderSettings):
           : `${sourceLabel}${settings.projection} projection through ${depth.name ?? depth.id}`
     }
   }
-  if (sequence < latestSequence) return
+  if (signal.aborted || sequence < latestSequence) return
   latestDisplay = {
     width: displayWidth,
     height: displayHeight,
@@ -788,6 +846,7 @@ const downloadPng = async (): Promise<void> => {
 
 scope.onmessage = (event): void => {
   const request = event.data
+  if (request.type !== 'download-png') currentRender?.abort()
   let operation: Promise<void>
   if (request.type === 'open-generic') {
     operation = openGenericFiles(request.files, request.primaryIndex, request.readerId)
@@ -800,6 +859,14 @@ scope.onmessage = (event): void => {
   else if (request.type === 'select-fits-hdu') operation = selectFitsHdu(request.index)
   else if (request.type === 'select-dataset') operation = selectDataset(request.id)
   else if (request.type === 'download-png') operation = downloadPng()
-  else operation = render(request.sequence, request.settings)
+  else {
+    const controller = new AbortController()
+    currentRender = controller
+    operation = render(request.sequence, request.settings, controller.signal).catch(
+      (cause: unknown) => {
+        if (!controller.signal.aborted) throw cause
+      },
+    )
+  }
   void operation.catch((cause: unknown) => post({ type: 'error', message: errorMessage(cause) }))
 }

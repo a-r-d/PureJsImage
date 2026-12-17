@@ -9,6 +9,10 @@ them offline. The scientific reader smoke workloads use the same input bytes.
 | `volume.bdv.h5` | The HDF5 C library wrote two time points and one setup. The first stores 0 through 23 at level 0 and 91 through 94 at level 1. The second adds 100 to both levels. |
 | `spectra.hspy`, `spectra.zspy` | The HDF5 C library and Python ZipFile wrote a 2×3×4 uint16 Scan experiment. The last spectrum contains 20 through 23 with a 0.25 eV step. The ZIP appends corrected attribute records after invalid ones. |
 | `image.bcf` | Synthetic Bruker SFS 2.6 with a 3×2 microscope image containing 1 through 6. Its summed spectrum contains 10, 20, 30 and 40 counts with a 0.01 keV step from −0.5 keV. |
+| `raman.wdf` | A 3×2 Raman map with Y changing fastest. The shifts are 500, 525, 575 and 610 cm⁻¹. Each intensity is `1 + x + 3*y + 10*channel` with zero-based indices. Summing 520 through 580 cm⁻¹ gives rows of 32, 34, 36 and 38, 40, 42. |
+| `bcf-map.bcf` | A single-detector SFS file with an image, a summed spectrum and a 3×2×4 EDS map. The spectrum at (2, 1) is 3, 6, 60, 70000. Summing 0.375 through 0.5 keV gives 11, 22, 33, 44, 55, 66 in row order. |
+| `scan.empad.xml`, `scan_x3_y2.raw` | A 3×2 scan of little-endian float32 records. The first 128 rows of each 128×130 record contain `100000*(3*scanY + scanX) + 128*ky + kx + 0.25`. The last two rows are outside the image. The 3×2 detector window at (123, 126) sums to 3,097,897.5 in the final frame. |
+| `field.cube` | Two atoms and a 3×2×4 skewed grid starting at (0.5, −2, 3) Bohr. Values run from −12 to 11 with Z changing fastest. The first two samples across X at Y=Z=0 are −12 and −4. |
 | `a.ome.tif`, `b.ome.tif` | Two 2×2 TIFFs with OME-XML and different root UUIDs. Each uses IFD 0. The first Z plane contains 1 through 4 and the second contains 101 through 104. Opening the first alone must fail. |
 | `imagej.tif` | Twelve 2×2 pages with ImageJ metadata for two channels, three slices and two frames. The first pixel of page i is 10i + 1. |
 | `image06.ozx` | A stored ZIP with an OME-Zarr 0.6 image, 0.5 micrometer pixels and one 2×2 little-endian uint16 chunk containing 1 through 4. |
@@ -84,3 +88,59 @@ ImageMagick returned (223, 226, 231), (227, 228, 233) and (231, 230, 236) at (1,
 The [NGFF 0.6 scene stitching example](https://ngff.openmicroscopy.org/specifications/0.6/examples/scene/scene.html#examples-scene-scene-stitching)
 with synthetic tile arrays yielded four translations in declared axis order.
 They were (0, 0), (0, 348), (276, 0) and (276, 348).
+
+## Scientific roadmap checks
+
+Save the six linked files in one local directory with their original names. From the
+repository root on Node.js 24, run the following command with your directory path.
+The script checks each input's SHA-256 before reading measurements. It runs offline.
+
+```sh
+node benchmark/scientific-readers/verify-roadmap.ts /path/to/files
+```
+
+| File | SHA-256 | Reference |
+| --- | --- | --- |
+| [renishaw_test_map.wdf](https://raw.githubusercontent.com/hyperspy/rosettasciio/ca69d3588af72aaefbac4373204925fbc4239466/rsciio/tests/data/renishaw/renishaw_test_map.wdf) | `92f9051e9330c9bb61c5eca1b230c1d05137d8596da490b72a3684dc3665b9fe` | 3×3 points, 47 shifts |
+| [renishaw_test_map2.wdf](https://raw.githubusercontent.com/hyperspy/rosettasciio/ca69d3588af72aaefbac4373204925fbc4239466/rsciio/tests/data/renishaw/renishaw_test_map2.wdf) | `72484b2337b9e95676d01b1a6a744a7a82db72af1c58c72ce5b55f07546e49c6` | 20×20 points, 1,015 shifts |
+| [renishaw_test_streamline.wdf](https://raw.githubusercontent.com/hyperspy/rosettasciio/ca69d3588af72aaefbac4373204925fbc4239466/rsciio/tests/data/renishaw/renishaw_test_streamline.wdf) | `857acee66c0c4fa7b009cb68f1eb6ac2493769271de0e0ef81902e64a0890f80` | 45×49 points, 394 shifts, Y changes fastest |
+| [30x30_instructively_packed_16bit_compressed.bcf](https://raw.githubusercontent.com/hyperspy/rosettasciio/ca69d3588af72aaefbac4373204925fbc4239466/rsciio/tests/data/bruker/30x30_instructively_packed_16bit_compressed.bcf) | `2ed9597332ee09e760ccc192f84750c18fa6c260b72e4916ac1939691efa259e` | 448,316 counts across 900 pixels at 1.747 through 1.758 keV |
+| [empad_v1.raw](https://media.githubusercontent.com/media/hexane360/phaser/bcd09e31f8d5ad2ae1cc15b3d63985ebb9862111/tests/input_files/empad_v1.raw) | `1ebcd484eaa0c636a50c49dd61ceca66235e631b952545f7fad41da981bbdeff` | 65,536 detector samples in four patterns |
+| [aelta.cube](https://raw.githubusercontent.com/theochem/iodata/25926adfa44a8001b4d0ff5ffcf650a5fd5ab396/iodata/test/data/aelta.cube) | `b2fea6a96cef900ccac9dba8151528e45f6d87f0a77e30857063fbb703f8ce0c` | Grid point (2, 1, 2) is at (3.7252, 3.2626, 3.7252) Bohr and has value 0.00420631. |
+
+For the WDF references, Python's `struct` read the DATA records and sorted them by
+recorded Y and X in ORGN, independently of the WMAP scan flags. The script compares
+all 1,275,193 float32 intensities and 1,456 float64 Raman shifts in big-endian order.
+For wavelength axes, subtract 10⁷ divided by the wavelength in nm from the laser
+wavenumber in cm⁻¹. At 1309.2734375 cm⁻¹ in the Y-fast scan, the top-left and
+bottom-right intensities are 431.3124694824219 and 554.3555908203125.
+
+For BCF, the reference sums channels 222 and 223 of RosettaSciIO's
+[30x30_16bit.npy](https://raw.githubusercontent.com/hyperspy/rosettasciio/ca69d3588af72aaefbac4373204925fbc4239466/rsciio/tests/data/bruker/30x30_16bit.npy)
+in row order as little-endian uint32 values. The reference array's SHA-256 is
+`34339dc9af008334d7ba9b34707f4472fd818029438b6fed9932140b6eb5e91c`.
+The corner sums are 475, 689, 520 and 523 in row order.
+Across all channels the spatial data total 18,621,362 counts. The separately
+stored XML spectrum totals 18,621,587. The reader preserves both totals.
+
+The EMPAD RAW file has no accompanying instrument XML. The script supplies a synthetic
+2×2 scan header and compares all active samples with a Python `struct` reference that
+skips two footer rows per frame. This checks frame layout and sample values. It leaves
+the instrument's scan geometry and calibration unverified.
+
+### Check the same files in the explorer
+
+Choose **All package readers** and **Dataset min/max**. For WDF, choose
+**Sum channels** and keep the first two channel centers as the endpoints.
+For EMPAD, save the header string in the verification script as `scan.xml`
+and select it with `empad_v1.raw`. The table shows the ranges displayed
+in Chromium, rounded to six significant digits.
+
+| File | Selection | Width × height | Minimum | Maximum |
+| --- | --- | --- | --- | --- |
+| `renishaw_test_map.wdf` | First two channels summed | 3 × 3 | 1.04281 | 4.51788 |
+| `renishaw_test_map2.wdf` | First two channels summed | 20 × 20 | 66.5901 | 96.0800 |
+| `renishaw_test_streamline.wdf` | First two channels summed | 45 × 49 | 813.201 | 55813.8 |
+| `30x30_instructively_packed_16bit_compressed.bcf` | EDS map 0, sum from 1.747 to 1.758 keV | 30 × 30 | 22.0000 | 1130.00 |
+| `empad_v1.raw` | Scan X and Y both at index 1 | 128 × 128 | 0.00000 | 1.00000 |
+| `aelta.cube` | Z index 2 | 12 × 12 | 0.0000154290 | 2.51159 |

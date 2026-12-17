@@ -642,6 +642,7 @@ export const scientificReaderFamilies: Readonly<Record<string, readonly string[]
     'purejsimage/tia-ser',
     'purejsimage/tia-emi',
     'purejsimage/ncem-emd',
+    'purejsimage/empad',
     'purejsimage/bcf',
     'purejsimage/zspy',
     'purejsimage/hspy',
@@ -657,6 +658,7 @@ export const scientificReaderFamilies: Readonly<Record<string, readonly string[]
     'purejsimage/x3p',
   ],
   'Medical and volume interchange': [
+    'purejsimage/gaussian-cube',
     'purejsimage/mrc',
     'purejsimage/nrrd',
     'purejsimage/meta-image',
@@ -668,6 +670,7 @@ export const scientificReaderFamilies: Readonly<Record<string, readonly string[]
     'purejsimage/envi',
     'purejsimage/cbf',
     'purejsimage/rpl',
+    'purejsimage/wdf',
     'purejsimage/emsa',
     'purejsimage/ebsd-text',
   ],

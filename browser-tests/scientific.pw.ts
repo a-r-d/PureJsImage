@@ -412,3 +412,102 @@ test('explains a series-only file and can still open a subsequent image', async 
   await expect(status).toHaveText('Rendered locally from native numeric samples.')
   await expect(status).toHaveAttribute('data-error', 'false')
 })
+
+for (const [file, unit, from, to, sum, mean] of [
+  ['raman.wdf', 'cm⁻¹', '520', '580', '32.0000–42.0000', '16.0000–21.0000'],
+  ['bcf-map.bcf', 'keV', '0.375', '0.5', '11.0000–66.0000', '5.50000–33.0000'],
+] as const) {
+  test(`maps a calibrated spectral window in ${file}`, async ({ page }) => {
+    await page.goto('/scientific/')
+    await page.getByRole('tab', { name: 'All package readers' }).click()
+    await page
+      .locator('#scientific-generic-files')
+      .setInputFiles(`tests/fixtures/scientific-containers/${file}`)
+    await page.locator('#scientific-open-generic').click()
+    if (file === 'bcf-map.bcf') await page.locator('#scientific-dataset').selectOption('map/0')
+    await expect(page.locator('#scientific-spectral-label')).toContainText(unit)
+    await expect(page.locator('#scientific-metric-dimensions')).toHaveText('3 × 2')
+    await page.locator('#scientific-range-mode').selectOption('dataset')
+    const reduction = page.locator('#scientific-spectral-reduction')
+    const range = page.locator('#scientific-metric-range')
+    await reduction.selectOption('sum')
+    const upper = page.locator('#scientific-spectral-to')
+    await upper.fill(to)
+    await page.locator('#scientific-spectral-from').fill(from)
+    await upper.focus()
+    await expect(range).toHaveText(sum)
+    await expect(page.locator('#scientific-selection')).toHaveText(
+      `Sum of 2 channels · ${from}–${to} ${unit}`,
+    )
+    await reduction.selectOption('mean')
+    await expect(range).toHaveText(mean)
+    await reduction.selectOption('single')
+    await expect(page.locator('#scientific-spectral-window')).toBeHidden()
+    await expect(page.locator('#scientific-generic-fixed-axes input')).toBeVisible()
+    await expect(page.locator('#scientific-selection')).toContainText('index 0')
+  })
+}
+
+test('opens a signed Gaussian Cube field and navigates the final Z slice', async ({ page }) => {
+  await page.goto('/scientific/')
+  await page.getByRole('tab', { name: 'All package readers' }).click()
+  await page
+    .locator('#scientific-generic-files')
+    .setInputFiles('tests/fixtures/scientific-containers/field.cube')
+  await page.locator('#scientific-open-generic').click()
+  await expect(page.locator('#scientific-metric-physical')).toContainText(
+    'purejsimage/gaussian-cube',
+  )
+  await expect(page.locator('#scientific-metric-dimensions')).toHaveText('3 × 2')
+  await page.locator('#scientific-range-mode').selectOption('dataset')
+  await expect(page.locator('#scientific-metric-range')).toHaveText('-12.0000–8.00000')
+  await page.locator('#scientific-generic-fixed-axes input').fill('3')
+  await expect(page.locator('#scientific-metric-range')).toHaveText('-9.00000–11.0000')
+})
+
+test('opens paired EMPAD files and omits the footer rows on the last pattern', async ({ page }) => {
+  await page.goto('/scientific/')
+  await page.getByRole('tab', { name: 'All package readers' }).click()
+  const folder = 'tests/fixtures/scientific-containers'
+  const files = page.locator('#scientific-generic-files')
+  const open = page.locator('#scientific-open-generic')
+  await files.setInputFiles(`${folder}/scan.empad.xml`)
+  await open.click()
+  await expect(page.locator('#scientific-status')).toContainText('Missing EMPAD RAW companion')
+  await files.setInputFiles([`${folder}/scan.empad.xml`, `${folder}/scan_x3_y2.raw`])
+  await open.click()
+  await expect(page.locator('#scientific-metric-physical')).toContainText('purejsimage/empad')
+  await expect(page.locator('#scientific-metric-dimensions')).toHaveText('128 × 128')
+  await page.locator('#scientific-range-mode').selectOption('dataset')
+  const indices = page.locator('#scientific-generic-fixed-axes')
+  await indices.locator('input[max="2"]').fill('2')
+  await indices.locator('input[max="1"]').fill('1')
+  await expect(page.locator('#scientific-metric-range')).toHaveText('500000–516383')
+})
+
+test('uses the same calibrated sum on an existing ENVI cube and recovers from an empty interval', async ({
+  page,
+}) => {
+  await page.goto('/scientific/')
+  await page.getByRole('tab', { name: 'All package readers' }).click()
+  const prefix = 'docs-astro/public/demo-data/scientific/synthetic-hyperspectral'
+  await page.locator('#scientific-generic-files').setInputFiles([`${prefix}.hdr`, `${prefix}.bin`])
+  await page.locator('#scientific-open-generic').click()
+  await expect(page.locator('#scientific-spectral-label')).toContainText('Nanometers')
+  await page.locator('#scientific-range-mode').selectOption('dataset')
+  await page.locator('#scientific-spectral-reduction').selectOption('sum')
+  const range = page.locator('#scientific-metric-range')
+  // Independently summed the first two BIL rows for each line (450 and 472 nm).
+  await expect(range).toHaveText('52075.0–100796')
+  const lower = page.locator('#scientific-spectral-from')
+  const upper = page.locator('#scientific-spectral-to')
+  await lower.fill('455')
+  await upper.fill('465')
+  await upper.blur()
+  await expect(page.locator('#scientific-status')).toContainText('no channel centers')
+  await lower.fill('450')
+  await upper.fill('472')
+  await upper.blur()
+  await expect(page.locator('#scientific-status')).toHaveAttribute('data-error', 'false')
+  await expect(range).toHaveText('52075.0–100796')
+})

@@ -6,7 +6,7 @@
   },
   "support": {
     "experimentalCodecs": ["HEIF / HEIC (experimental)"],
-    "scientificReaderCount": 50,
+    "scientificReaderCount": 53,
     "scientificReaderFamilies": [
       {
         "id": "common-raster-whole-slide",
@@ -37,6 +37,7 @@
           "purejsimage/tia-ser",
           "purejsimage/tia-emi",
           "purejsimage/ncem-emd",
+          "purejsimage/empad",
           "purejsimage/bcf",
           "purejsimage/zspy",
           "purejsimage/hspy",
@@ -60,6 +61,7 @@
         "id": "medical-volume-interchange",
         "label": "Medical and volume interchange",
         "readerIds": [
+          "purejsimage/gaussian-cube",
           "purejsimage/mrc",
           "purejsimage/nrrd",
           "purejsimage/meta-image",
@@ -84,6 +86,7 @@
           "purejsimage/envi",
           "purejsimage/cbf",
           "purejsimage/rpl",
+          "purejsimage/wdf",
           "purejsimage/emsa",
           "purejsimage/ebsd-text"
         ]
@@ -121,14 +124,14 @@
   },
   "sizes": {
     "allGeoReaders": {
-      "brotliBytes": 163401,
-      "gzipBytes": 200291,
-      "minifiedBytes": 651496
+      "brotliBytes": 163582,
+      "gzipBytes": 200297,
+      "minifiedBytes": 651503
     },
     "allReaders": {
-      "brotliBytes": 337631,
-      "gzipBytes": 422731,
-      "minifiedBytes": 1403927
+      "brotliBytes": 343455,
+      "gzipBytes": 430281,
+      "minifiedBytes": 1424919
     },
     "allStableCodecs": {
       "brotliBytes": 520693,
@@ -151,14 +154,14 @@
       "minifiedBytes": 142299
     },
     "installedPackage": {
-      "bytes": 12647552,
+      "bytes": 12707578,
       "productionPackageCount": 1
     },
     "packageVersion": "0.25.0",
     "scientificPlatform": {
-      "brotliBytes": 65708,
-      "gzipBytes": 77116,
-      "minifiedBytes": 238859
+      "brotliBytes": 66546,
+      "gzipBytes": 77945,
+      "minifiedBytes": 241420
     }
   },
   "ordinary": {
@@ -619,7 +622,7 @@
       "oracle": "Header and binary resolve as one dataset with a readable band plane.",
       "packageExport": "purejsimage/scientific/readers/envi",
       "resourceModel": "companion-pair",
-      "supportBoundary": "ENVI headers also resolve an unambiguous .raw, .img or .dat sibling. Header-plus-binary scalar cubes with BSQ, BIL, or BIP layout and exact selected-region reads."
+      "supportBoundary": "ENVI headers also resolve an unambiguous .raw, .img, .dat or .bin sibling. Header-plus-binary scalar cubes with BSQ, BIL, or BIP layout and exact selected-region reads."
     },
     {
       "benchmarkCoverage": {
@@ -1369,7 +1372,64 @@
         "rangeFailed": 0,
         "rangeSupported": 0
       },
-      "datasetKinds": ["image", "spectrum"],
+      "datasetKinds": ["spectrum-image"],
+      "directRangeReads": true,
+      "extensions": ["wdf"],
+      "family": "spectroscopy-detector-interchange",
+      "format": "Renishaw WiRE WDF",
+      "id": "purejsimage/wdf",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/wdf",
+      "resourceModel": "single",
+      "supportBoundary": "Read complete rectangular Raman maps with X-fast or Y-fast scans, spatial planes and calibrated point spectra. Use a single WDF1 header, WMAP flags 0 or 2, XY positions and Raman shifts or wavelength with laser calibration. No white-light registration, interrupted scans or irregular grids."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "spectrum-image"],
+      "directRangeReads": true,
+      "extensions": ["xml"],
+      "family": "electron-microscopy",
+      "format": "EMPAD XML + RAW",
+      "id": "purejsimage/empad",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/empad",
+      "resourceModel": "companion-pair",
+      "supportBoundary": "Read rectangular scans and frame series from an EMPAD XML header and a supplied little-endian float32 RAW file. Use the first 128 rows of each 128 × 130 detector frame. No inferred detector calibration."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["volume"],
+      "directRangeReads": false,
+      "extensions": ["cube", "cub"],
+      "family": "medical-volume-interchange",
+      "format": "Gaussian Cube",
+      "id": "purejsimage/gaussian-cube",
+      "nativePrecision": "Native numeric samples",
+      "oracle": "",
+      "packageExport": "purejsimage/scientific/readers/gaussian-cube",
+      "resourceModel": "single",
+      "supportBoundary": "Read one scalar grid with atoms, origin and grid vectors. Keep signed float64 field values and the full lattice, including skew. Load the volume into memory at open. Default limits are 256 MiB of text and 128 MiB of samples. No multi-field or multi-orbital grids."
+    },
+    {
+      "benchmarkCoverage": {
+        "baselineFailed": 0,
+        "baselineSupported": 0,
+        "rangeFailed": 0,
+        "rangeSupported": 0
+      },
+      "datasetKinds": ["image", "spectrum", "spectrum-image"],
       "directRangeReads": false,
       "extensions": ["bcf"],
       "family": "electron-microscopy",
@@ -1379,7 +1439,7 @@
       "oracle": "",
       "packageExport": "purejsimage/scientific/readers/bcf",
       "resourceModel": "single",
-      "supportBoundary": "Read Bruker SFS 2.6 and 2.8 files with a single directory chunk and a single HeaderData index chunk. Embedded uint16 images and summed uint32 EDS spectra up to 65,536 channels are supported. Load HeaderData in memory at open, up to 16 MiB before and after decompression. AACS zlib blocks require DecompressionStream. No per-pixel spectrum maps or EBSD."
+      "supportBoundary": "Read Bruker SFS 2.6 and 2.8 embedded uint16 images and summed uint32 EDS spectra. Complete single-detector SpectrumData0 grids also support spatial maps and point spectra. Load each member into memory up to 16 MiB before and after decompression. AACS zlib blocks require DecompressionStream. No EBSD."
     },
     {
       "benchmarkCoverage": {

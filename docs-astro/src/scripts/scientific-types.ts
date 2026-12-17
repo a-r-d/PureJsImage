@@ -1,4 +1,8 @@
-import type { ScientificDisplayScale, ScientificPalette } from '../../../src/scientific/index.ts'
+import type {
+  ScientificDisplayScale,
+  ScientificPalette,
+  SpectralReductionOptions,
+} from '../../../src/scientific/index.ts'
 
 export type ScientificDemoMode = 'generic' | 'surface' | 'hyperspectral' | 'fits' | 'mrc' | 'cbf'
 export type ScientificDemoRangeMode = 'dataset' | 'percentile' | 'explicit'
@@ -26,6 +30,7 @@ export interface ScientificDemoRenderSettings {
   readonly projection: 'none' | 'max' | 'min' | 'mean'
   readonly sliceIndex: number
   readonly genericDisplayAxes: readonly [string, string]
+  readonly spectralMap?: SpectralReductionOptions
   readonly genericFixedIndices: readonly { readonly axisId: string; readonly index: number }[]
 }
 
@@ -99,6 +104,7 @@ export interface ScientificOpenedMetadata {
     readonly kind: string
     readonly length: number
     readonly unit?: string
+    readonly spectralWindow?: readonly [number, number]
   }[]
   /** The first pair is the preferred image plane for this dataset. */
   readonly displayAxisPairs: readonly (readonly [string, string])[]

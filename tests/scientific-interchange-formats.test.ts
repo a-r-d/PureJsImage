@@ -917,26 +917,34 @@ it('detects a renamed NPY array within the default full-catalog budget', async (
   ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
 })
 
-it('opens an ENVI pair in either order and rejects an ambiguous binary sibling', async () => {
-  const header = text(
-    'ENVI\nsamples = 2\nlines = 1\nbands = 1\nfile type = ENVI Standard\ndata type = 1\ninterleave = bsq\nbyte order = 0\n',
-  )
-  const raw = Uint8Array.of(1, 101)
-  const pair = { 'a.raw': resource('raw', 'a.raw', raw), 'a.hdr': resource('hdr', 'a.hdr', header) }
-  for (const name of ['a.hdr', 'a.raw']) {
-    const registry = new ScientificReaderRegistry(
-      await loadCandidateScientificBrowserReaders({ name }),
+it.each(['a.raw', 'a.bin'])(
+  'opens an ENVI pair with %s in either order and rejects an ambiguous sibling',
+  async (binary) => {
+    const header = text(
+      'ENVI\nsamples = 2\nlines = 1\nbands = 1\nfile type = ENVI Standard\ndata type = 1\ninterleave = bsq\nbyte order = 0\n',
     )
-    const doc = await registry.open(context(name, name === 'a.hdr' ? header : raw, pair))
-    expect(
-      await planeValues(
-        await doc.openDataset('raster'),
-        ['x', 'y'],
-        [{ axisId: 'channel', index: 0 }],
-      ),
-    ).toEqual([1, 101])
-    await expect(
-      registry.open(context('a.hdr', header, { ...pair, 'a.dat': resource('dat', 'a.dat', raw) })),
-    ).rejects.toThrow(/ambiguous/)
-  }
-})
+    const raw = Uint8Array.of(1, 101)
+    const pair = {
+      [binary]: resource('raw', binary, raw),
+      'a.hdr': resource('hdr', 'a.hdr', header),
+    }
+    for (const name of ['a.hdr', binary]) {
+      const registry = new ScientificReaderRegistry(
+        await loadCandidateScientificBrowserReaders({ name }),
+      )
+      const doc = await registry.open(context(name, name === 'a.hdr' ? header : raw, pair))
+      expect(
+        await planeValues(
+          await doc.openDataset('raster'),
+          ['x', 'y'],
+          [{ axisId: 'channel', index: 0 }],
+        ),
+      ).toEqual([1, 101])
+      await expect(
+        registry.open(
+          context('a.hdr', header, { ...pair, 'a.dat': resource('dat', 'a.dat', raw) }),
+        ),
+      ).rejects.toThrow(/ambiguous/)
+    }
+  },
+)

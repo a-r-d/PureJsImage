@@ -20,7 +20,11 @@ const document = await science.open({
 for (const summary of document.datasets) {
   console.log(summary.id, summary.descriptor.axes)
 }
-const dataset = await document.openDataset(document.datasets[0]!.id, { signal })
+const image = document.datasets.find(
+  ({ descriptor }) => descriptor.capabilities.planeReads.kind !== 'none',
+)
+if (!image) throw new Error('No dataset in this file has an image plane')
+const dataset = await document.openDataset(image.id, { signal })
 ```
 
 `capabilities()` returns only frozen JSON-safe reader descriptors and resource patterns. It contains
@@ -155,17 +159,67 @@ The `velox-emd` reader also returns dense detector spectra as `Spectrum/<id>`.
 Choose one series and vary the energy axis. These arrays require a single shared
 metadata column. The reader does not bin sparse event streams.
 
-Import `bcfReader` from `purejsimage/scientific/readers/bcf` to read embedded
-Bruker microscope images and summed EDS spectra. It reads the HeaderData member
-into memory at open. The compressed and decoded limits are each 16 MiB. AACS
-compression requires `DecompressionStream`. Per-pixel spectra and EBSD are outside
-this reader's scope.
-
 The `npz` reader uses each member name without its `.npy` suffix as the dataset ID.
 Stored members support range reads. Deflated members require `DecompressionStream` and
 inflate in memory when the document opens. The default limits are 128 MiB per member
 and 256 MiB total. Set smaller limits with `createNpzReader({ zip: { maxMemberBytes,
 maxTotalDecodedBytes } })`.
+
+## Raman, EDS and hyperspectral maps
+
+For a map of total counts, select **All package readers** in the [explorer](https://purejsimage.com/scientific/).
+Open [raman.wdf](../tests/fixtures/scientific-containers/raman.wdf), choose
+**Sum channels**, enter 520 and 580 cm⁻¹, and use the full dataset range.
+The 525 and 575 cm⁻¹ channels give counts from 32 to 42. Choosing **Mean of channels**
+gives 16 to 21. The same controls work with the calibrated ENVI demo and Bruker EDS maps.
+
+The following example runs from this checkout after `npm run build` on Node.js 24.
+
+```ts
+import { readFile } from 'node:fs/promises'
+import { MemorySource } from 'purejsimage'
+import { reduceSpectralRange } from 'purejsimage/scientific'
+import { wdfReader } from 'purejsimage/scientific/readers/wdf'
+
+const source = new MemorySource(await readFile('tests/fixtures/scientific-containers/raman.wdf'))
+const acquisition = await wdfReader.open({ primary: { id: 'map', name: 'raman.wdf', source } })
+const image = await acquisition.openDataset('image')
+const counts = reduceSpectralRange(image, {
+  spectralAxis: 'shift', from: 520, to: 580, reduction: 'sum',
+})
+for await (const block of counts.readPlane({
+  displayAxes: ['x', 'y'], fixedIndices: [], x: 2, y: 1, width: 1, height: 1,
+})) {
+  console.log(new DataView(block.data.buffer, block.data.byteOffset).getFloat64(0)) // 42
+  block.release?.()
+}
+await acquisition.close?.()
+```
+
+`reduceSpectralRange` includes both endpoints and weights selected channel centers
+equally. `sourceIndices` lists the channels in storage order. A missing or nonfinite
+contribution yields NaN. The float64 result retains the sample unit. For a trapezoidal
+integral weighted by the distance between centers, use `integrateSpectralRange`.
+
+The sum and mean require one stored component, region reads and a common calibration
+across resolution levels. A read visits each selected channel for the requested crop.
+The accumulator holds up to 64 rows or 1,048,576 samples. The spectral axis is limited to
+1,000,000 channels. Supply a `signal` on the plane request to cancel it. A wide window can
+read the same underlying spectra many times.
+
+### Reader profiles in this checkout
+
+These are the first four targets under development from the
+[scientific imaging roadmap](purejsimage-scientific-roadmap.md). The
+[fixture notes](../tests/fixtures/scientific-containers/README.md#scientific-roadmap-checks)
+give public input files and independent reference values.
+
+| Target | Selection | Current boundary |
+| --- | --- | --- |
+| 01 · Renishaw WiRE WDF | Import `wdfReader` from `purejsimage/scientific/readers/wdf`. Read an XY map at a fixed `shift` index or call `readSeries` along `shift` at fixed X and Y. | Complete rectangular X-fast or Y-fast scans. Opening checks the recorded stage positions. Irregular or interrupted maps and white-light registration are outside this profile. |
+| 04 · Bruker BCF | Import `bcfReader` from `purejsimage/scientific/readers/bcf`. Select `map/0` and reduce `energy` in keV, or read a point spectrum. `SpectrumData0` is the independently stored sum. See `descriptor.metadata.bcf` for both totals. | Single-detector grids with up to 1,048,576 sites and 4,096 channels. Each member must fit in 16 MiB before and after decompression. AACS requires `DecompressionStream`. Unsupported maps leave the embedded images and summed spectra available. Check `document.metadata.bcf.skippedMap` for the reason. |
+| 17 · EMPAD | Import `empadReader` from `purejsimage/scientific/readers/empad`. Supply the XML and resolve the named RAW companion. Read `diffraction` on `kx` and `ky` at fixed `scanX` and `scanY` or a series `frame`. | Each 128 × 130 little-endian float32 record contains a 128 × 128 pattern and two metadata rows. Coordinates are indices. Values have no background correction. |
+| 56 · Gaussian Cube | Import `gaussianCubeReader` from `purejsimage/scientific/readers/gaussian-cube`. Read `field` and use `descriptor.metadata.gaussianCube` for atoms, origin and grid vectors. For a skewed lattice, add each index times its vector to the origin. | One scalar field. Opening stores the float64 volume in memory. Defaults limit text to 256 MiB and values to 128 MiB. Positive grid counts mean Bohr. For all-negative counts the default is angstrom. Use `createGaussianCubeReader({ negativeGridUnit: 'bohr' })` for producers that retain atomic units. |
 
 ## AFM and surface formats
 

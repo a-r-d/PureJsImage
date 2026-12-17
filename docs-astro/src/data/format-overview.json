@@ -170,6 +170,7 @@
         "FEI/Thermo Velox EMD",
         "HyperSpy HSpy",
         "HyperSpy ZSpy",
+        "EMPAD XML + RAW",
         "Bruker BCF",
         "NanoMegas ASTAR blockfile",
         "Quantum Detectors Merlin MIB"
@@ -189,7 +190,14 @@
     {
       "label": "Medical and volume interchange",
       "anchor": "medical-volume-interchange",
-      "formats": ["MRC/CCP4", "NRRD", "MetaImage MHD/MHA", "NIfTI-1/2", "DICOM Part 10 Image"]
+      "formats": [
+        "MRC/CCP4",
+        "NRRD",
+        "MetaImage MHD/MHA",
+        "NIfTI-1/2",
+        "DICOM Part 10 Image",
+        "Gaussian Cube"
+      ]
     },
     {
       "label": "Astronomy",
@@ -204,6 +212,7 @@
         "CBF/imgCIF",
         "Lispix RPL/RAW",
         "EMSA/MAS spectrum",
+        "Renishaw WiRE WDF",
         "ANG/CTF orientation map"
       ]
     },

@@ -8099,7 +8099,7 @@
       "resourceModel": "companion-pair",
       "datasetKinds": ["image", "volume", "spectrum-image"],
       "directRangeReads": true,
-      "boundary": "ENVI headers also resolve an unambiguous .raw, .img or .dat sibling. Header-plus-binary scalar cubes with BSQ, BIL, or BIP layout and exact selected-region reads.",
+      "boundary": "ENVI headers also resolve an unambiguous .raw, .img, .dat or .bin sibling. Header-plus-binary scalar cubes with BSQ, BIL, or BIP layout and exact selected-region reads.",
       "evidence": ["tests/envi.test.ts", "tests/scientific-interchange-formats.test.ts"],
       "fixtures": ["tests/envi.test.ts"]
     },
@@ -8843,6 +8843,51 @@
       "fixtures": ["tests/fixtures/scientific-containers/spectra.zspy"]
     },
     {
+      "id": "purejsimage/wdf",
+      "version": "1.0.0",
+      "format": "Renishaw WiRE WDF",
+      "packageExport": "purejsimage/scientific/readers/wdf",
+      "extensions": ["wdf"],
+      "mediaTypes": ["application/x-renishaw-wdf"],
+      "resourceModel": "single",
+      "datasetKinds": ["spectrum-image"],
+      "directRangeReads": true,
+      "boundary": "Read complete rectangular Raman maps with X-fast or Y-fast scans, spatial planes and calibrated point spectra. Use a single WDF1 header, WMAP flags 0 or 2, XY positions and Raman shifts or wavelength with laser calibration. No white-light registration, interrupted scans or irregular grids.",
+      "evidence": ["tests/scientific-wdf.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/raman.wdf"]
+    },
+    {
+      "id": "purejsimage/empad",
+      "version": "1.0.0",
+      "format": "EMPAD XML + RAW",
+      "packageExport": "purejsimage/scientific/readers/empad",
+      "extensions": ["xml"],
+      "mediaTypes": ["application/x-empad+xml"],
+      "resourceModel": "companion-pair",
+      "datasetKinds": ["image", "spectrum-image"],
+      "directRangeReads": true,
+      "boundary": "Read rectangular scans and frame series from an EMPAD XML header and a supplied little-endian float32 RAW file. Use the first 128 rows of each 128 × 130 detector frame. No inferred detector calibration.",
+      "evidence": ["tests/scientific-empad.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/scan.empad.xml",
+        "tests/fixtures/scientific-containers/scan_x3_y2.raw"
+      ]
+    },
+    {
+      "id": "purejsimage/gaussian-cube",
+      "version": "1.0.0",
+      "format": "Gaussian Cube",
+      "packageExport": "purejsimage/scientific/readers/gaussian-cube",
+      "extensions": ["cube", "cub"],
+      "mediaTypes": ["chemical/x-gaussian-cube"],
+      "resourceModel": "single",
+      "datasetKinds": ["volume"],
+      "directRangeReads": false,
+      "boundary": "Read one scalar grid with atoms, origin and grid vectors. Keep signed float64 field values and the full lattice, including skew. Load the volume into memory at open. Default limits are 256 MiB of text and 128 MiB of samples. No multi-field or multi-orbital grids.",
+      "evidence": ["tests/scientific-gaussian-cube.test.ts", "browser-tests/scientific.pw.ts"],
+      "fixtures": ["tests/fixtures/scientific-containers/field.cube"]
+    },
+    {
       "id": "purejsimage/bcf",
       "version": "1.0.0",
       "format": "Bruker BCF",
@@ -8850,11 +8895,18 @@
       "extensions": ["bcf"],
       "mediaTypes": ["application/x-bruker-bcf"],
       "resourceModel": "single",
-      "datasetKinds": ["image", "spectrum"],
+      "datasetKinds": ["image", "spectrum", "spectrum-image"],
       "directRangeReads": false,
-      "boundary": "Read Bruker SFS 2.6 and 2.8 files with a single directory chunk and a single HeaderData index chunk. Embedded uint16 images and summed uint32 EDS spectra up to 65,536 channels are supported. Load HeaderData in memory at open, up to 16 MiB before and after decompression. AACS zlib blocks require DecompressionStream. No per-pixel spectrum maps or EBSD.",
-      "evidence": ["tests/scientific-bcf.test.ts", "browser-tests/scientific.pw.ts"],
-      "fixtures": ["tests/fixtures/scientific-containers/image.bcf"]
+      "boundary": "Read Bruker SFS 2.6 and 2.8 embedded uint16 images and summed uint32 EDS spectra. Complete single-detector SpectrumData0 grids also support spatial maps and point spectra. Load each member into memory up to 16 MiB before and after decompression. AACS zlib blocks require DecompressionStream. No EBSD.",
+      "evidence": [
+        "tests/scientific-bcf.test.ts",
+        "tests/scientific-bcf-map.test.ts",
+        "browser-tests/scientific.pw.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/image.bcf",
+        "tests/fixtures/scientific-containers/bcf-map.bcf"
+      ]
     },
     {
       "id": "purejsimage/npy",

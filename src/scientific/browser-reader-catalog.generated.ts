@@ -118,7 +118,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "spectrum-image"
     ],
     "directRangeReads": true,
-    "boundary": "ENVI headers also resolve an unambiguous .raw, .img or .dat sibling. Header-plus-binary scalar cubes with BSQ, BIL, or BIP layout and exact selected-region reads."
+    "boundary": "ENVI headers also resolve an unambiguous .raw, .img, .dat or .bin sibling. Header-plus-binary scalar cubes with BSQ, BIL, or BIP layout and exact selected-region reads."
   },
   {
     "id": "purejsimage/fits",
@@ -919,6 +919,62 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
     "boundary": "Read dense numeric HyperSpy experiments with uniform axes in root-level Zarr v2 ZIP stores or directories. The last .zattrs entry wins. Duplicate chunks are rejected. For directories, open .zgroup and select a named experiment or use the default __unnamed__. Zarr chunk and ZIP limits apply."
   },
   {
+    "id": "purejsimage/wdf",
+    "version": "1.0.0",
+    "format": "Renishaw WiRE WDF",
+    "packageExport": "purejsimage/scientific/readers/wdf",
+    "extensions": [
+      "wdf"
+    ],
+    "mediaTypes": [
+      "application/x-renishaw-wdf"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "spectrum-image"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read complete rectangular Raman maps with X-fast or Y-fast scans, spatial planes and calibrated point spectra. Use a single WDF1 header, WMAP flags 0 or 2, XY positions and Raman shifts or wavelength with laser calibration. No white-light registration, interrupted scans or irregular grids."
+  },
+  {
+    "id": "purejsimage/empad",
+    "version": "1.0.0",
+    "format": "EMPAD XML + RAW",
+    "packageExport": "purejsimage/scientific/readers/empad",
+    "extensions": [
+      "xml"
+    ],
+    "mediaTypes": [
+      "application/x-empad+xml"
+    ],
+    "resourceModel": "companion-pair",
+    "datasetKinds": [
+      "image",
+      "spectrum-image"
+    ],
+    "directRangeReads": true,
+    "boundary": "Read rectangular scans and frame series from an EMPAD XML header and a supplied little-endian float32 RAW file. Use the first 128 rows of each 128 × 130 detector frame. No inferred detector calibration."
+  },
+  {
+    "id": "purejsimage/gaussian-cube",
+    "version": "1.0.0",
+    "format": "Gaussian Cube",
+    "packageExport": "purejsimage/scientific/readers/gaussian-cube",
+    "extensions": [
+      "cube",
+      "cub"
+    ],
+    "mediaTypes": [
+      "chemical/x-gaussian-cube"
+    ],
+    "resourceModel": "single",
+    "datasetKinds": [
+      "volume"
+    ],
+    "directRangeReads": false,
+    "boundary": "Read one scalar grid with atoms, origin and grid vectors. Keep signed float64 field values and the full lattice, including skew. Load the volume into memory at open. Default limits are 256 MiB of text and 128 MiB of samples. No multi-field or multi-orbital grids."
+  },
+  {
     "id": "purejsimage/bcf",
     "version": "1.0.0",
     "format": "Bruker BCF",
@@ -932,10 +988,11 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
     "resourceModel": "single",
     "datasetKinds": [
       "image",
-      "spectrum"
+      "spectrum",
+      "spectrum-image"
     ],
     "directRangeReads": false,
-    "boundary": "Read Bruker SFS 2.6 and 2.8 files with a single directory chunk and a single HeaderData index chunk. Embedded uint16 images and summed uint32 EDS spectra up to 65,536 channels are supported. Load HeaderData in memory at open, up to 16 MiB before and after decompression. AACS zlib blocks require DecompressionStream. No per-pixel spectrum maps or EBSD."
+    "boundary": "Read Bruker SFS 2.6 and 2.8 embedded uint16 images and summed uint32 EDS spectra. Complete single-detector SpectrumData0 grids also support spatial maps and point spectra. Load each member into memory up to 16 MiB before and after decompression. AACS zlib blocks require DecompressionStream. No EBSD."
   },
   {
     "id": "purejsimage/npy",
@@ -1072,6 +1129,9 @@ export const importGeneratedScientificReaderModule = (id: string): Promise<unkno
     case "purejsimage/mat": return import('./readers/mat.ts')
     case "purejsimage/hspy": return import('./readers/hspy.ts')
     case "purejsimage/zspy": return import('./readers/zspy.ts')
+    case "purejsimage/wdf": return import('./readers/wdf.ts')
+    case "purejsimage/empad": return import('./readers/empad.ts')
+    case "purejsimage/gaussian-cube": return import('./readers/gaussian-cube.ts')
     case "purejsimage/bcf": return import('./readers/bcf.ts')
     case "purejsimage/npy": return import('./readers/npy.ts')
     case "purejsimage/blockfile": return import('./readers/blockfile.ts')

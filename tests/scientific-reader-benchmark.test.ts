@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { prepareScientificFixture } from '../benchmark/scientific-readers/catalog.ts'
 import { generatedScientificFixtures } from '../benchmark/scientific-readers/generated-fixtures.ts'
 import { allScientificReaders } from '../benchmark/scientific-readers/registry.ts'
+import { scientificBrowserReaderCatalog } from '../src/scientific/browser-reader-catalog.ts'
 import {
   CountingImageSource,
   FragmentingImageSource,
@@ -99,7 +100,9 @@ describe('scientific reader benchmark harness', () => {
     const workloadReaders = new Set(scientificReaderWorkloads.map((workload) => workload.readerId))
     for (const reader of allScientificReaders)
       expect(workloadReaders).toContain(reader.descriptor.id)
-    expect(allScientificReaders).toHaveLength(50)
+    expect(allScientificReaders.map((reader) => reader.descriptor.id).sort()).toEqual(
+      scientificBrowserReaderCatalog.map((entry) => entry.id).sort(),
+    )
   })
 
   it('keeps microfixtures as contract tests and isolates representative scaling workloads', () => {

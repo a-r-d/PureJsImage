@@ -60,6 +60,50 @@ const representative = (options: Parameters<typeof workload>[0]): ScientificWork
 
 export const scientificReaderWorkloads: readonly ScientificWorkload[] = Object.freeze([
   workload({
+    id: 'container-wdf',
+    title: 'Renishaw Raman map',
+    readerId: 'purejsimage/wdf',
+    fixtureId: 'container-wdf',
+    selection: plane({ displayAxes: ['x', 'y'], region: { x: 0, y: 0, width: 2, height: 1 } }),
+    descriptorAssertion: { sampleType: 'float32', componentCount: 1 },
+  }),
+  workload({
+    id: 'container-gaussian-cube',
+    title: 'Gaussian Cube field slice',
+    readerId: 'purejsimage/gaussian-cube',
+    fixtureId: 'container-gaussian-cube',
+    selection: plane({ displayAxes: ['x', 'y'], region: { x: 0, y: 0, width: 2, height: 1 } }),
+    descriptorAssertion: { sampleType: 'float64', componentCount: 1 },
+  }),
+  workload({
+    id: 'container-empad',
+    title: 'EMPAD last diffraction pattern',
+    readerId: 'purejsimage/empad',
+    fixtureId: 'container-empad',
+    selection: plane({
+      displayAxes: ['kx', 'ky'],
+      fixedIndices: [
+        { axisId: 'scanX', index: 2 },
+        { axisId: 'scanY', index: 1 },
+      ],
+      region: { x: 0, y: 0, width: 2, height: 1 },
+    }),
+    descriptorAssertion: { sampleType: 'float32', componentCount: 1 },
+  }),
+  workload({
+    id: 'container-bcf-map',
+    title: 'Bruker BCF spatial EDS channel',
+    readerId: 'purejsimage/bcf',
+    fixtureId: 'container-bcf-map',
+    selection: plane({
+      datasetId: 'map/0',
+      displayAxes: ['x', 'y'],
+      fixedIndices: [{ axisId: 'energy', index: 1 }],
+      region: { x: 0, y: 0, width: 2, height: 1 },
+    }),
+    descriptorAssertion: { sampleType: 'uint32', componentCount: 1 },
+  }),
+  workload({
     id: 'container-bcf',
     title: 'Bruker BCF plane',
     readerId: 'purejsimage/bcf',

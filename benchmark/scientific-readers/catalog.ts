@@ -79,6 +79,25 @@ const containerFixture = (
 })
 
 const definitions: readonly FixtureDefinition[] = [
+  containerFixture('wdf', 'raman.wdf', 'Complete Y-fast regular Raman map.', '1 and 2'),
+  containerFixture(
+    'gaussian-cube',
+    'field.cube',
+    'Signed scalar field on a skewed grid.',
+    '-12 and -4',
+  ),
+  {
+    id: 'container-empad',
+    realResources: [
+      resource('primary', 'tests/fixtures/scientific-containers/scan.empad.xml'),
+      resource('data', 'tests/fixtures/scientific-containers/scan_x3_y2.raw'),
+    ],
+    realRepresentative: false,
+    provenance: 'Synthetic scan described in tests/fixtures/scientific-containers/README.md.',
+    supportBoundary: 'Rectangular EMPAD scan with two non-image rows per frame.',
+    expectedOracle: 'At scan column 2 and row 1, the first two values are 500000.25 and 500001.25.',
+  },
+  containerFixture('bcf-map', 'bcf-map.bcf', 'Spatial EDS channel 1 in SpectrumData0.', '1 and 2'),
   containerFixture(
     'bcf',
     'image.bcf',

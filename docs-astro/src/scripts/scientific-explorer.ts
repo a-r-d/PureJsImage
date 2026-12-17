@@ -56,6 +56,13 @@ export const startScientificExplorer = (): void => {
   const genericAxisX = requiredElement('scientific-generic-axis-x', HTMLSelectElement)
   const genericAxisY = requiredElement('scientific-generic-axis-y', HTMLSelectElement)
   const genericFixedAxes = requiredElement('scientific-generic-fixed-axes', HTMLElement)
+  const spectralMap = requiredElement('scientific-spectral-map', HTMLElement)
+  const spectralLabel = requiredElement('scientific-spectral-label', HTMLElement)
+  const spectralWindow = requiredElement('scientific-spectral-window', HTMLElement)
+  const spectralReduction = requiredElement('scientific-spectral-reduction', HTMLSelectElement)
+  const spectralFrom = requiredElement('scientific-spectral-from', HTMLInputElement)
+  const spectralTo = requiredElement('scientific-spectral-to', HTMLInputElement)
+  let spectralAxis: string | undefined
   const volumeControls = requiredElement('scientific-volume-controls', HTMLElement)
   const sliceAxis = requiredElement('scientific-slice-axis', HTMLSelectElement)
   const projection = requiredElement('scientific-projection', HTMLSelectElement)
@@ -175,6 +182,18 @@ export const startScientificExplorer = (): void => {
         : 'none',
     sliceIndex: numeric(sliceIndex),
     genericDisplayAxes: [genericAxisX.value, genericAxisY.value],
+    ...(mode === 'generic' &&
+    spectralAxis !== undefined &&
+    (spectralReduction.value === 'sum' || spectralReduction.value === 'mean')
+      ? {
+          spectralMap: {
+            spectralAxis,
+            reduction: spectralReduction.value,
+            from: spectralFrom.valueAsNumber,
+            to: spectralTo.valueAsNumber,
+          },
+        }
+      : {}),
     genericFixedIndices: Object.freeze(
       [...genericFixedInputs].map(([axisId, input]) =>
         Object.freeze({ axisId, index: numeric(input) }),
@@ -419,6 +438,18 @@ export const startScientificExplorer = (): void => {
         return label
       })
     genericFixedAxes.replaceChildren(...controls)
+    const spectral = metadata.axes.find(
+      (axis) => axis.spectralWindow && genericFixedInputs.has(axis.id),
+    )
+    spectralAxis = spectral?.id
+    spectralReduction.value = 'single'
+    spectralMap.hidden = !spectral
+    spectralWindow.hidden = true
+    if (spectral?.spectralWindow) {
+      spectralLabel.textContent = `${spectral.name} map${spectral.unit ? ` (${spectral.unit})` : ''}`
+      spectralFrom.value = String(spectral.spectralWindow[0])
+      spectralTo.value = String(spectral.spectralWindow[1])
+    }
   }
 
   const rebuildGenericAxisY = (metadata: ScientificOpenedMetadata, selectedId?: string): void => {
@@ -682,6 +713,15 @@ export const startScientificExplorer = (): void => {
     rebuildGenericFixedAxes(openedMetadata)
     scheduleRender()
   })
+  spectralReduction.addEventListener('change', () => {
+    if (spectralAxis === undefined) return
+    const indexLabel = genericFixedInputs.get(spectralAxis)?.parentElement
+    spectralWindow.hidden = spectralReduction.value === 'single'
+    if (indexLabel) indexLabel.hidden = !spectralWindow.hidden
+    scheduleRender()
+  })
+  spectralFrom.addEventListener('change', scheduleRender)
+  spectralTo.addEventListener('change', scheduleRender)
   fitsHdu.addEventListener('change', () => {
     worker.postMessage({ type: 'select-fits-hdu', index: Number(fitsHdu.value) })
   })

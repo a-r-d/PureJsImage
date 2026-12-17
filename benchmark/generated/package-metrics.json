@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.25.0",
-    "unpackedPackageBytes": 12647552,
+    "unpackedPackageBytes": 12707578,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -213,6 +213,7 @@
         "purejsimage/velox-emd",
         "purejsimage/hspy",
         "purejsimage/zspy",
+        "purejsimage/empad",
         "purejsimage/bcf",
         "purejsimage/blockfile",
         "purejsimage/mib"
@@ -237,7 +238,8 @@
         "purejsimage/nrrd",
         "purejsimage/meta-image",
         "purejsimage/nifti",
-        "purejsimage/dicom"
+        "purejsimage/dicom",
+        "purejsimage/gaussian-cube"
       ]
     },
     {
@@ -258,6 +260,7 @@
         "purejsimage/cbf",
         "purejsimage/rpl",
         "purejsimage/emsa",
+        "purejsimage/wdf",
         "purejsimage/ebsd-text"
       ]
     },
@@ -637,6 +640,30 @@
     },
     {
       "demoWired": false,
+      "family": "Spectroscopy and detector interchange",
+      "format": "Renishaw WiRE WDF",
+      "id": "purejsimage/wdf",
+      "packageExport": "purejsimage/scientific/readers/wdf",
+      "targetId": "scientific-reader-wdf"
+    },
+    {
+      "demoWired": false,
+      "family": "Electron microscopy",
+      "format": "EMPAD XML + RAW",
+      "id": "purejsimage/empad",
+      "packageExport": "purejsimage/scientific/readers/empad",
+      "targetId": "scientific-reader-empad"
+    },
+    {
+      "demoWired": false,
+      "family": "Medical and volume interchange",
+      "format": "Gaussian Cube",
+      "id": "purejsimage/gaussian-cube",
+      "packageExport": "purejsimage/scientific/readers/gaussian-cube",
+      "targetId": "scientific-reader-gaussian-cube"
+    },
+    {
+      "demoWired": false,
       "family": "Electron microscopy",
       "format": "Bruker BCF",
       "id": "purejsimage/bcf",
@@ -814,18 +841,18 @@
     },
     {
       "category": "purejsimage-entry",
-      "configuredCeilingMinifiedBytes": 239000,
+      "configuredCeilingMinifiedBytes": 255000,
       "entry": {
         "packageExports": ["purejsimage/scientific"],
         "sourceEntries": ["./src/index.ts", "./src/scientific/index.ts"]
       },
-      "gzipBytes": 77116,
+      "gzipBytes": 77945,
       "id": "scientific",
       "implementation": "package-core",
-      "minifiedJsBytes": 238859,
+      "minifiedJsBytes": 241420,
       "name": "Core + scientific platform",
       "recordedBaselineMinifiedBytes": 143546,
-      "brotliBytes": 65708
+      "brotliBytes": 66546
     },
     {
       "category": "purejsimage-entry",
@@ -849,13 +876,13 @@
         "packageExports": ["purejsimage/geo/readers/all"],
         "sourceEntries": ["./src/geo/readers/all.ts"]
       },
-      "gzipBytes": 200291,
+      "gzipBytes": 200297,
       "id": "geo-readers-all",
       "implementation": "package-core",
-      "minifiedJsBytes": 651496,
+      "minifiedJsBytes": 651503,
       "name": "Geo readers: all",
       "recordedBaselineMinifiedBytes": 626956,
-      "brotliBytes": 163401
+      "brotliBytes": 163582
     },
     {
       "category": "purejsimage-entry",
@@ -1044,13 +1071,13 @@
         "packageExports": ["purejsimage/scientific/readers/envi"],
         "sourceEntries": ["./src/scientific/readers/envi.ts"]
       },
-      "gzipBytes": 19731,
+      "gzipBytes": 19735,
       "id": "scientific-reader-envi",
       "implementation": "package-core",
-      "minifiedJsBytes": 65853,
+      "minifiedJsBytes": 65860,
       "name": "Scientific reader: ENVI",
       "recordedBaselineMinifiedBytes": 56958,
-      "brotliBytes": 17347
+      "brotliBytes": 17355
     },
     {
       "category": "purejsimage-entry",
@@ -1641,16 +1668,61 @@
       "category": "purejsimage-entry",
       "configuredCeilingMinifiedBytes": null,
       "entry": {
+        "packageExports": ["purejsimage/scientific/readers/wdf"],
+        "sourceEntries": ["./src/scientific/readers/wdf.ts"]
+      },
+      "gzipBytes": 12351,
+      "id": "scientific-reader-wdf",
+      "implementation": "package-core",
+      "minifiedJsBytes": 37508,
+      "name": "Scientific reader: Renishaw WiRE WDF",
+      "recordedBaselineMinifiedBytes": null,
+      "brotliBytes": 10804
+    },
+    {
+      "category": "purejsimage-entry",
+      "configuredCeilingMinifiedBytes": null,
+      "entry": {
+        "packageExports": ["purejsimage/scientific/readers/empad"],
+        "sourceEntries": ["./src/scientific/readers/empad.ts"]
+      },
+      "gzipBytes": 14947,
+      "id": "scientific-reader-empad",
+      "implementation": "package-core",
+      "minifiedJsBytes": 46599,
+      "name": "Scientific reader: EMPAD XML + RAW",
+      "recordedBaselineMinifiedBytes": null,
+      "brotliBytes": 13001
+    },
+    {
+      "category": "purejsimage-entry",
+      "configuredCeilingMinifiedBytes": null,
+      "entry": {
+        "packageExports": ["purejsimage/scientific/readers/gaussian-cube"],
+        "sourceEntries": ["./src/scientific/readers/gaussian-cube.ts"]
+      },
+      "gzipBytes": 14618,
+      "id": "scientific-reader-gaussian-cube",
+      "implementation": "package-core",
+      "minifiedJsBytes": 45372,
+      "name": "Scientific reader: Gaussian Cube",
+      "recordedBaselineMinifiedBytes": null,
+      "brotliBytes": 12706
+    },
+    {
+      "category": "purejsimage-entry",
+      "configuredCeilingMinifiedBytes": null,
+      "entry": {
         "packageExports": ["purejsimage/scientific/readers/bcf"],
         "sourceEntries": ["./src/scientific/readers/bcf.ts"]
       },
-      "gzipBytes": 16011,
+      "gzipBytes": 17819,
       "id": "scientific-reader-bcf",
       "implementation": "package-core",
-      "minifiedJsBytes": 48744,
+      "minifiedJsBytes": 53844,
       "name": "Scientific reader: Bruker BCF",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 13832
+      "brotliBytes": 15458
     },
     {
       "category": "purejsimage-entry",
@@ -1719,13 +1791,13 @@
         "packageExports": ["purejsimage/scientific/readers/all"],
         "sourceEntries": ["./src/scientific/readers/all.ts"]
       },
-      "gzipBytes": 422731,
+      "gzipBytes": 430281,
       "id": "scientific-readers-all",
       "implementation": "package-core",
-      "minifiedJsBytes": 1403927,
+      "minifiedJsBytes": 1424919,
       "name": "Scientific readers: all",
       "recordedBaselineMinifiedBytes": 844813,
-      "brotliBytes": 337631
+      "brotliBytes": 343455
     },
     {
       "category": "purejsimage-entry",

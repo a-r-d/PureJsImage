@@ -344,6 +344,21 @@
       "import": "./dist/scientific/readers/npy.js",
       "default": "./dist/scientific/readers/npy.js"
     },
+    "./scientific/readers/wdf": {
+      "types": "./dist/scientific/readers/wdf.d.ts",
+      "import": "./dist/scientific/readers/wdf.js",
+      "default": "./dist/scientific/readers/wdf.js"
+    },
+    "./scientific/readers/empad": {
+      "types": "./dist/scientific/readers/empad.d.ts",
+      "import": "./dist/scientific/readers/empad.js",
+      "default": "./dist/scientific/readers/empad.js"
+    },
+    "./scientific/readers/gaussian-cube": {
+      "types": "./dist/scientific/readers/gaussian-cube.d.ts",
+      "import": "./dist/scientific/readers/gaussian-cube.js",
+      "default": "./dist/scientific/readers/gaussian-cube.js"
+    },
     "./scientific/readers/bcf": {
       "types": "./dist/scientific/readers/bcf.d.ts",
       "import": "./dist/scientific/readers/bcf.js",

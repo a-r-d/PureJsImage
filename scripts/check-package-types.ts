@@ -236,6 +236,9 @@ try {
     'dist/scientific/readers/dicom.js',
     'dist/scientific/readers/nifti.js',
     'dist/scientific/readers/npy.js',
+    'dist/scientific/readers/wdf.js',
+    'dist/scientific/readers/empad.js',
+    'dist/scientific/readers/gaussian-cube.js',
     'dist/scientific/readers/bcf.js',
     'dist/scientific/readers/zspy.js',
     'dist/scientific/readers/hspy.js',
@@ -464,6 +467,9 @@ export { createDicomReader, dicomReader } from 'purejsimage/scientific/readers/d
 export type { DicomFileMetaConformance, DicomReaderOptions } from 'purejsimage/scientific/readers/dicom'
 export { createNiftiReader, niftiReader } from 'purejsimage/scientific/readers/nifti'
 export { createNpyReader, npyReader } from 'purejsimage/scientific/readers/npy'
+export { wdfReader } from 'purejsimage/scientific/readers/wdf'
+export { empadReader } from 'purejsimage/scientific/readers/empad'
+export { gaussianCubeReader } from 'purejsimage/scientific/readers/gaussian-cube'
 export { bcfReader } from 'purejsimage/scientific/readers/bcf'
 export { createZspyReader, zspyReader } from 'purejsimage/scientific/readers/zspy'
 export { hspyReader } from 'purejsimage/scientific/readers/hspy'

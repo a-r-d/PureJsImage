@@ -94,6 +94,22 @@ const families = documentation.support.scientificReaderFamilies.map((family) => 
                   <label>Vertical axis<select id="scientific-generic-axis-y"></select></label>
                 </div>
                 <div id="scientific-generic-fixed-axes"></div>
+                <div id="scientific-spectral-map" hidden>
+                  <label><span id="scientific-spectral-label">Spectral map</span>
+                    <select id="scientific-spectral-reduction">
+                      <option value="single">Single channel</option>
+                      <option value="sum">Sum channels</option>
+                      <option value="mean">Mean of channels</option>
+                    </select>
+                  </label>
+                  <div id="scientific-spectral-window" hidden>
+                    <div class="scientific-inline-fields">
+                      <label>From<input id="scientific-spectral-from" type="number" step="any" required></label>
+                      <label>To<input id="scientific-spectral-to" type="number" step="any" required></label>
+                    </div>
+                    <p class="scientific-quant-note">Includes both endpoints. Each channel counts equally. A missing sample leaves a gap in the map.</p>
+                  </div>
+                </div>
               </div>
               <label id="scientific-display-mode-field" hidden>Hyperspectral view<select id="scientific-display-mode"><option value="band">Single band</option><option value="composite">False-color RGB</option></select></label>
               <label>Palette<select id="scientific-palette"><option>viridis</option><option>grayscale</option><option>magma</option><option>inferno</option><option>plasma</option></select></label>
