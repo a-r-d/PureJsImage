@@ -25,6 +25,8 @@ All notable changes to PureJsImage are documented in this file.
   in some EMSA 1.0 spectra. Set `strictPointCount` to reject count mismatches.
 - Explicit GeoZarr and SRTM HGT probes report invalid JSON metadata and
   malformed tile sizes. Automatic detection can still skip unrelated inputs.
+- Keep automatic documentation deployments tied to the same GitHub
+  repository when its owner changes.
 
 ## [0.25.0] - 2026-12-16
 
