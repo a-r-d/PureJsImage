@@ -618,58 +618,57 @@ const targetMetric = async (
   }
 }
 
+// Family labels in display order, with the reader IDs in each.
+export const scientificReaderFamilies: Readonly<Record<string, readonly string[]>> = {
+  'Common raster and whole-slide': [
+    'purejsimage/png',
+    'purejsimage/jpeg',
+    'purejsimage/webp',
+    'purejsimage/bmp',
+    'purejsimage/jp2',
+    'purejsimage/tiff',
+    'purejsimage/ome-tiff',
+    'purejsimage/ome-zarr',
+    'purejsimage/aperio-svs',
+  ],
+  'Electron microscopy': [
+    'purejsimage/digital-micrograph',
+    'purejsimage/tia-ser',
+    'purejsimage/tia-emi',
+    'purejsimage/ncem-emd',
+    'purejsimage/velox-emd',
+    'purejsimage/blockfile',
+    'purejsimage/mib',
+  ],
+  'AFM, SPM, and surface metrology': [
+    'purejsimage/gsf',
+    'purejsimage/nanonis-sxm',
+    'purejsimage/igor-binary-wave',
+    'purejsimage/digital-surf',
+    'purejsimage/x3p',
+  ],
+  'Medical and volume interchange': [
+    'purejsimage/mrc',
+    'purejsimage/nrrd',
+    'purejsimage/meta-image',
+    'purejsimage/nifti',
+    'purejsimage/dicom',
+  ],
+  Astronomy: ['purejsimage/fits', 'purejsimage/asdf', 'purejsimage/xisf', 'purejsimage/astro-zarr'],
+  'Spectroscopy and detector interchange': [
+    'purejsimage/envi',
+    'purejsimage/cbf',
+    'purejsimage/rpl',
+    'purejsimage/emsa',
+    'purejsimage/ebsd-text',
+  ],
+  'Raw numeric interchange': ['purejsimage/npy'],
+}
+
 const readerFamily = (reader: ScientificReaderCapability): string => {
-  const groups: Readonly<Record<string, readonly string[]>> = {
-    'Common raster and whole-slide': [
-      'purejsimage/png',
-      'purejsimage/jpeg',
-      'purejsimage/webp',
-      'purejsimage/bmp',
-      'purejsimage/jp2',
-      'purejsimage/tiff',
-      'purejsimage/ome-tiff',
-      'purejsimage/ome-zarr',
-      'purejsimage/aperio-svs',
-    ],
-    'Electron microscopy': [
-      'purejsimage/digital-micrograph',
-      'purejsimage/tia-ser',
-      'purejsimage/tia-emi',
-      'purejsimage/ncem-emd',
-      'purejsimage/velox-emd',
-      'purejsimage/blockfile',
-      'purejsimage/mib',
-    ],
-    'AFM, SPM, and surface metrology': [
-      'purejsimage/gsf',
-      'purejsimage/nanonis-sxm',
-      'purejsimage/igor-binary-wave',
-      'purejsimage/digital-surf',
-      'purejsimage/x3p',
-    ],
-    'Medical and volume interchange': [
-      'purejsimage/mrc',
-      'purejsimage/nrrd',
-      'purejsimage/meta-image',
-      'purejsimage/nifti',
-      'purejsimage/dicom',
-    ],
-    Astronomy: [
-      'purejsimage/fits',
-      'purejsimage/asdf',
-      'purejsimage/xisf',
-      'purejsimage/astro-zarr',
-    ],
-    'Spectroscopy and detector interchange': [
-      'purejsimage/envi',
-      'purejsimage/cbf',
-      'purejsimage/rpl',
-      'purejsimage/emsa',
-      'purejsimage/ebsd-text',
-    ],
-    'Raw numeric interchange': ['purejsimage/npy'],
-  }
-  const family = Object.entries(groups).find(([, readerIds]) => readerIds.includes(reader.id))?.[0]
+  const family = Object.entries(scientificReaderFamilies).find(([, readerIds]) =>
+    readerIds.includes(reader.id),
+  )?.[0]
   if (family === undefined) throw new Error(`Scientific reader ${reader.id} has no format family`)
   return family
 }
@@ -677,16 +676,7 @@ const readerFamily = (reader: ScientificReaderCapability): string => {
 const readerGroups = (
   readers: readonly ScientificReaderMetric[],
 ): readonly ScientificReaderGroup[] => {
-  const order = [
-    'Common raster and whole-slide',
-    'Electron microscopy',
-    'AFM, SPM, and surface metrology',
-    'Medical and volume interchange',
-    'Astronomy',
-    'Spectroscopy and detector interchange',
-    'Raw numeric interchange',
-  ] as const
-  return order.flatMap((label) => {
+  return Object.keys(scientificReaderFamilies).flatMap((label) => {
     const groupReaders = readers.filter((reader) => reader.family === label)
     if (groupReaders.length === 0) return []
     return [

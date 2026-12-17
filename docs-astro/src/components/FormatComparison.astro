@@ -1,0 +1,262 @@
+---
+import documentation from '../data/documentation-data.json'
+import {
+  comparisonChecked,
+  comparisonSources,
+  nativeBinaries,
+  otherLibrarySupport,
+  type SupportCell,
+} from '../data/format-comparison.ts'
+import overview from '../data/format-overview.json'
+import TableWrap from './TableWrap.astro'
+
+const { headline } = documentation.ordinary
+const rows = overview.codecGroups.flatMap(({ label, codecs }) =>
+  codecs.map((codec) => {
+    const others = otherLibrarySupport[codec.id]
+    if (others === undefined) throw new Error(`No library comparison for ${codec.id}`)
+    const experimental = label === 'Experimental'
+    const own: SupportCell = codec.write
+      ? { tone: 'yes', label: 'Read and write' }
+      : { tone: 'yes', label: experimental ? 'Read only, experimental' : 'Read only' }
+    return { codec, cells: [own, others.sharp, others.jimp, others.canvas] }
+  }),
+)
+const nativeCells: readonly SupportCell[] = [
+  nativeBinaries.purejsimage,
+  nativeBinaries.sharp,
+  nativeBinaries.jimp,
+  nativeBinaries.canvas,
+]
+---
+
+<section class="container compare" id="compare" aria-labelledby="compare-title">
+  <div class="compare-heading">
+    <div>
+      <p class="section-label">Library comparison · checked <time datetime={comparisonChecked}>{comparisonChecked}</time></p>
+      <h2 id="compare-title">How does it compare with Sharp, Jimp and Canvas?</h2>
+    </div>
+    <p>
+      The table shows what each library reads and writes as installed from npm, with no custom build.
+      Each library supports a subset of every format, so check its documentation for your files.
+    </p>
+  </div>
+
+  <TableWrap label="Scroll the comparison table horizontally">
+    <table class="compare-table">
+      <thead>
+        <tr>
+          <th scope="col">Format</th>
+          <th scope="col" class="own">PureJsImage</th>
+          <th scope="col">Sharp 0.35 <small>prebuilt binaries</small></th>
+          <th scope="col">Jimp 2.3</th>
+          <th scope="col">Browser Canvas</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(({ codec, cells }) => (
+          <tr>
+            <th scope="row"><a href={`/codecs/#${codec.id}`}>{codec.name}</a></th>
+            {cells.map(({ tone, label }, index) => (
+              <td class:list={[{ own: index === 0 }]}><span class={`support ${tone}`}>{label}</span></td>
+            ))}
+          </tr>
+        ))}
+        <tr class="native">
+          <th scope="row">Native binaries</th>
+          {nativeCells.map(({ tone, label }, index) => (
+            <td class:list={[{ own: index === 0 }]}><span class={`support ${tone}`}>{label}</span></td>
+          ))}
+        </tr>
+      </tbody>
+    </table>
+  </TableWrap>
+
+  <div class="compare-notes">
+    <p class="caveat">
+      <strong>Sharp is faster.</strong>{' '}
+      In our <a href="/performance/#common-web-codecs">24 MP JPEG test</a>, the resize took{' '}
+      {Math.round(headline.sharpWallMilliseconds)} ms with Sharp, {Math.round(headline.wasmWallMilliseconds)} ms with PureJsImage and optional WASM, and{' '}
+      {Math.round(headline.pureJsImageWallMilliseconds)} ms with PureJsImage in JavaScript.
+      Keep Sharp if native binaries work in your deployment and speed matters most.{' '}
+      <a href="/guides/migrate-from-sharp/">Compare a Sharp thumbnail pipeline →</a>
+    </p>
+    <p class="sources">
+      Jimp adds WebP, AVIF, JPEG XL and JPEG 2000 through separate WASM plugins.
+      Canvas support depends on the browser.
+      Sources:{' '}
+      {comparisonSources.map(({ label, url }, index) => (
+        <>{index > 0 && ', '}<a href={url} rel="noreferrer">{label}</a></>
+      ))}.
+    </p>
+  </div>
+</section>
+
+<style>
+  .compare {
+    padding-block: 44px 84px;
+  }
+
+  .compare-heading {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 44px;
+    margin-bottom: 26px;
+  }
+
+  .compare-heading h2 {
+    font-size: clamp(1.8rem, 3vw, 2.5rem);
+  }
+
+  .compare-heading > p {
+    max-width: 440px;
+    margin: 0 0 6px;
+    color: var(--text-soft);
+    font-size: 15px;
+  }
+
+  .compare-table {
+    min-width: 860px;
+    font-size: 13px;
+    table-layout: fixed;
+  }
+
+  .compare-table th:first-child {
+    width: 20%;
+  }
+
+  .compare-table tbody th,
+  .compare-table td {
+    white-space: normal;
+  }
+
+  .compare-table thead th {
+    vertical-align: bottom;
+    white-space: nowrap;
+  }
+
+  .compare-table thead small {
+    display: block;
+    color: var(--text-faint);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: none;
+  }
+
+  .compare-table tbody th {
+    background: none;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  .compare-table tbody th a {
+    color: var(--text);
+    text-decoration: none;
+  }
+
+  .compare-table tbody th a:hover {
+    color: var(--brand);
+    text-decoration: underline;
+  }
+
+  .compare-table .own {
+    background: var(--brand-soft);
+  }
+
+  .compare-table thead .own {
+    color: var(--brand-strong);
+  }
+
+  .compare-table tr.native > * {
+    border-top: 2px solid var(--line-strong);
+    border-bottom: 0;
+  }
+
+  .support {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+    color: var(--text-soft);
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  .support::before {
+    width: 8px;
+    height: 8px;
+    flex: none;
+    border-radius: 50%;
+    content: "";
+  }
+
+  .support.yes {
+    color: var(--text);
+  }
+
+  .support.yes::before {
+    background: var(--lime-strong);
+  }
+
+  .support.partial::before {
+    background: var(--amber);
+  }
+
+  .support.no {
+    color: var(--text-faint);
+    font-weight: 500;
+  }
+
+  .support.no::before {
+    border: 1.5px solid var(--line-strong);
+    background: none;
+  }
+
+  .compare-notes {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: 16px 30px;
+    margin-top: 18px;
+  }
+
+  .compare-notes p {
+    margin: 0;
+    font-size: 14px;
+  }
+
+  .caveat {
+    padding: 16px 18px;
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--amber);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text-soft);
+  }
+
+  .caveat strong {
+    color: var(--text);
+  }
+
+  .sources {
+    color: var(--text-faint);
+    font-size: 13px;
+  }
+
+  @media (max-width: 820px) {
+    .compare-heading {
+      display: block;
+    }
+
+    .compare-heading > p {
+      max-width: none;
+      margin-top: 14px;
+    }
+
+    .compare-notes {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

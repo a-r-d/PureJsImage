@@ -187,8 +187,8 @@ describe('generated codec capability contract', () => {
 
     expect(jpegxl.packageFormat).toBe('jpegxl')
     const readme = readFileSync('README.md', 'utf8')
-    expect(readme).toContain(`| [JPEG XL](${jpegxl.supportFile}) | YES | YES |`)
-    expect(readme).toContain('| [AVIF](docs/codecs/avif-codec-support.md) | YES | YES |')
+    expect(readme).toContain(`| [JPEG XL](${jpegxl.supportFile}) | Yes | Yes |`)
+    expect(readme).toContain('| [AVIF](docs/codecs/avif-codec-support.md) | Yes | Yes |')
     const page = readFileSync('docs-astro/src/pages/codecs.astro', 'utf8')
     expect(page).toContain('<strong>JPEG XL</strong>')
     expect(page).toContain('<summary>JPEG XL format limits</summary>')

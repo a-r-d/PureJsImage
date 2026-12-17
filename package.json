@@ -720,7 +720,7 @@
     "lint": "biome lint .",
     "format": "biome format --write .",
     "format:check": "biome format .",
-    "capabilities:generate": "node scripts/render-capabilities.ts && node scripts/render-tiff-cog-support.ts && node scripts/render-geo-capabilities.ts && biome format --write docs-astro/public/capabilities.json docs-astro/public/geo-capabilities.json docs-astro/src/data/geo-capabilities.json tests/generated/capability-expectations.json tests/generated/geo-capability-expectations.json",
+    "capabilities:generate": "node scripts/render-capabilities.ts && node scripts/render-tiff-cog-support.ts && node scripts/render-geo-capabilities.ts && biome format --write docs-astro/public/capabilities.json docs-astro/src/data/format-overview.json docs-astro/public/geo-capabilities.json docs-astro/src/data/geo-capabilities.json tests/generated/capability-expectations.json tests/generated/geo-capability-expectations.json",
     "capabilities:check": "node scripts/render-capabilities.ts --check && node scripts/render-tiff-cog-support.ts --check && node scripts/render-geo-capabilities.ts --check",
     "scientific:reader-catalog:generate": "node scripts/render-scientific-browser-reader-catalog.ts",
     "scientific:reader-catalog:check": "node scripts/render-scientific-browser-reader-catalog.ts --check",

@@ -1,0 +1,216 @@
+{
+  "schemaVersion": 1,
+  "codecGroups": [
+    {
+      "label": "Web images",
+      "codecs": [
+        {
+          "id": "jpeg",
+          "name": "JPEG",
+          "read": true,
+          "write": true,
+          "animation": "No",
+          "wasm": true
+        },
+        {
+          "id": "png",
+          "name": "PNG",
+          "read": true,
+          "write": true,
+          "animation": "Yes",
+          "wasm": true
+        },
+        {
+          "id": "webp",
+          "name": "WebP",
+          "read": true,
+          "write": true,
+          "animation": "Yes",
+          "wasm": true
+        },
+        {
+          "id": "avif",
+          "name": "AVIF",
+          "read": true,
+          "write": true,
+          "animation": "Yes",
+          "wasm": true
+        },
+        {
+          "id": "jpegxl",
+          "name": "JPEG XL",
+          "read": true,
+          "write": true,
+          "animation": "Separate API",
+          "wasm": false
+        },
+        {
+          "id": "gif",
+          "name": "GIF",
+          "read": true,
+          "write": true,
+          "animation": "Yes",
+          "wasm": false
+        }
+      ]
+    },
+    {
+      "label": "Other image formats",
+      "codecs": [
+        {
+          "id": "bmp",
+          "name": "BMP",
+          "read": true,
+          "write": true,
+          "animation": "No",
+          "wasm": false
+        },
+        {
+          "id": "tiff",
+          "name": "TIFF",
+          "read": true,
+          "write": true,
+          "animation": "No",
+          "wasm": false
+        },
+        {
+          "id": "ico",
+          "name": "ICO",
+          "read": true,
+          "write": true,
+          "animation": "No",
+          "wasm": false
+        },
+        {
+          "id": "jpeg2000",
+          "name": "JPEG 2000 / JP2",
+          "read": true,
+          "write": false,
+          "animation": "No",
+          "wasm": false
+        },
+        {
+          "id": "hdr",
+          "name": "Radiance HDR / RGBE",
+          "read": true,
+          "write": true,
+          "animation": "No",
+          "wasm": false
+        },
+        {
+          "id": "qoi",
+          "name": "QOI",
+          "read": true,
+          "write": true,
+          "animation": "No",
+          "wasm": false
+        },
+        {
+          "id": "netpbm",
+          "name": "Netpbm and PFM",
+          "read": true,
+          "write": true,
+          "animation": "No",
+          "wasm": false
+        },
+        {
+          "id": "tga",
+          "name": "TGA / TARGA",
+          "read": true,
+          "write": true,
+          "animation": "No",
+          "wasm": false
+        }
+      ]
+    },
+    {
+      "label": "Experimental",
+      "codecs": [
+        {
+          "id": "heif",
+          "name": "HEIF / HEIC",
+          "read": true,
+          "write": false,
+          "animation": "Read only",
+          "wasm": false
+        }
+      ]
+    }
+  ],
+  "scientificFamilies": [
+    {
+      "label": "Common raster and whole-slide",
+      "anchor": "common-raster-whole-slide",
+      "formats": [
+        "PNG",
+        "JPEG",
+        "WebP",
+        "BMP",
+        "JPEG 2000 / JP2",
+        "TIFF",
+        "OME-TIFF",
+        "OME-Zarr",
+        "Aperio SVS"
+      ]
+    },
+    {
+      "label": "Electron microscopy",
+      "anchor": "electron-microscopy",
+      "formats": [
+        "Gatan DigitalMicrograph",
+        "FEI/Thermo TIA SER",
+        "FEI/Thermo TIA EMI",
+        "NCEM EMD 0.2",
+        "FEI/Thermo Velox EMD",
+        "NanoMegas ASTAR blockfile",
+        "Quantum Detectors Merlin MIB"
+      ]
+    },
+    {
+      "label": "AFM, SPM, and surface metrology",
+      "anchor": "afm-spm-surface-metrology",
+      "formats": [
+        "Gwyddion Simple Field",
+        "Nanonis SXM",
+        "Igor Binary Wave v5",
+        "Digital Surf SUR/PRO",
+        "X3P surface exchange"
+      ]
+    },
+    {
+      "label": "Medical and volume interchange",
+      "anchor": "medical-volume-interchange",
+      "formats": ["MRC/CCP4", "NRRD", "MetaImage MHD/MHA", "NIfTI-1/2", "DICOM Part 10 Image"]
+    },
+    {
+      "label": "Astronomy",
+      "anchor": "astronomy",
+      "formats": ["FITS", "ASDF", "XISF", "Astronomy Zarr"]
+    },
+    {
+      "label": "Spectroscopy and detector interchange",
+      "anchor": "spectroscopy-detector-interchange",
+      "formats": [
+        "ENVI",
+        "CBF/imgCIF",
+        "Lispix RPL/RAW",
+        "EMSA/MAS spectrum",
+        "ANG/CTF orientation map"
+      ]
+    },
+    {
+      "label": "Raw numeric interchange",
+      "anchor": "raw-numeric-interchange",
+      "formats": ["NumPy NPY"]
+    }
+  ],
+  "geographicReaders": [
+    "GeoTIFF",
+    "GeoZarr",
+    "Image plus world file",
+    "ENVI",
+    "Esri ASCII Grid",
+    "SRTM HGT",
+    "Classic NetCDF / CF"
+  ]
+}

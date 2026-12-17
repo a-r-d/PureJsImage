@@ -1,13 +1,16 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import packageJson from '../package.json' with { type: 'json' }
+import { scientificReaderFamilies } from './bundle-size.ts'
 import {
   type CapabilityLevel,
   type CapabilityManifest,
   type CodecCapability,
   capabilityClaims,
   readCapabilityManifest,
+  type ScientificReaderCapability,
 } from './capability-manifest.ts'
+import { type GeoCapabilityManifest, readGeoCapabilityManifest } from './geo-capability-manifest.ts'
 
 const checkOnly = process.argv.includes('--check')
 const generatedMarkdownNotice =
@@ -40,11 +43,38 @@ const replaceRegion = (source: string, name: string, replacement: string): strin
 const publicCodecs = (codecs: readonly CodecCapability[]): readonly CodecCapability[] =>
   codecs.filter(({ packageFormat }) => packageFormat !== undefined)
 
+// Web formats lead the README lists. The other codecs keep manifest order.
+const webCodecIds: readonly string[] = ['jpeg', 'png', 'webp', 'avif', 'jpegxl', 'gif']
+
+const scientificFormatAnchors: Readonly<Record<string, string>> = {
+  'Common raster and whole-slide': 'common-raster-whole-slide',
+  'Electron microscopy': 'electron-microscopy',
+  'AFM, SPM, and surface metrology': 'afm-spm-surface-metrology',
+  'Medical and volume interchange': 'medical-volume-interchange',
+  Astronomy: 'astronomy',
+  'Spectroscopy and detector interchange': 'spectroscopy-detector-interchange',
+  'Raw numeric interchange': 'raw-numeric-interchange',
+}
+
+const webCodecs = (stableCodecs: readonly CodecCapability[]): readonly CodecCapability[] =>
+  webCodecIds.map((id) => {
+    const codec = stableCodecs.find((candidate) => candidate.id === id)
+    if (!codec) throw new Error(`README web codec ${id} is not a stable codec`)
+    return codec
+  })
+
+const otherCodecs = (stableCodecs: readonly CodecCapability[]): readonly CodecCapability[] =>
+  stableCodecs.filter(({ id }) => !webCodecIds.includes(id))
+
+const canWrite = ({ write }: CodecCapability): boolean =>
+  write.status === 'supported' || write.status === 'limited'
+
+const plural = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? '' : 's'}`
+
 const codecTable = (codecs: readonly CodecCapability[]): readonly string[] => [
-  '| Format | Read | Write | Optional WASM | What’s supported |',
+  '| Format | Read | Write | Animation | Optional WASM |',
   '| --- | --- | --- | --- | --- |',
   ...codecs.map((codec) => {
-    if (!codec.readmeSummary) throw new Error(`Missing README summary for ${codec.id}`)
     const hasWasm = Object.hasOwn(packageJson.exports, `./accelerators/wasm/${codec.packageFormat}`)
     if (hasWasm !== Boolean(codec.wasmSummary))
       throw new Error(`WASM summary/export mismatch for ${codec.id}`)
@@ -55,46 +85,127 @@ const codecTable = (codecs: readonly CodecCapability[]): readonly string[] => [
       codec.readmeAvailabilityLabel && (level.status === 'supported' || level.status === 'limited')
         ? codec.readmeAvailabilityLabel
         : level.label
-    return `| [${codec.name}](${codec.supportFile}) | ${label(codec.read)} | ${label(codec.write)} | ${wasm} | ${codec.readmeSummary} |`
+    return `| [${codec.name}](${codec.supportFile}) | ${label(codec.read)} | ${label(codec.write)} | ${codec.readmeAnimation ?? 'No'} | ${wasm} |`
   }),
 ]
+
+interface ScientificFamily {
+  readonly label: string
+  readonly anchor: string
+  readonly formats: readonly string[]
+}
+
+const scientificFamilies = (
+  readers: readonly ScientificReaderCapability[],
+): readonly ScientificFamily[] => {
+  const families = Object.entries(scientificReaderFamilies).map(([label, readerIds]) => {
+    const anchor = scientificFormatAnchors[label]
+    if (anchor === undefined) throw new Error(`Scientific reader family has no anchor: ${label}`)
+    const formats = readers.filter(({ id }) => readerIds.includes(id)).map(({ format }) => format)
+    return { label, anchor, formats }
+  })
+  const listed = families.reduce((sum, { formats }) => sum + formats.length, 0)
+  if (listed !== readers.length) throw new Error('A scientific reader has no format family')
+  return families
+}
+
+const canRead = ({ read }: CodecCapability): boolean =>
+  read.status === 'supported' || read.status === 'limited'
+
+const displayName = ({ name }: CodecCapability): string => name.replace(' (experimental)', '')
+
+// Data for the home page format grid and library comparison.
+const formatOverview = (
+  stableCodecs: readonly CodecCapability[],
+  experimentalCodecs: readonly CodecCapability[],
+  readers: readonly ScientificReaderCapability[],
+  geoReaders: GeoCapabilityManifest['formats'],
+): string => {
+  const group = (label: string, codecs: readonly CodecCapability[]) => ({
+    label,
+    codecs: codecs.map((codec) => ({
+      id: codec.id,
+      name: displayName(codec),
+      read: canRead(codec),
+      write: canWrite(codec),
+      animation: codec.readmeAnimation ?? 'No',
+      wasm: Boolean(codec.wasmSummary),
+    })),
+  })
+  const overview = {
+    schemaVersion: 1,
+    codecGroups: [
+      group('Web images', webCodecs(stableCodecs)),
+      group('Other image formats', otherCodecs(stableCodecs)),
+      group('Experimental', experimentalCodecs),
+    ],
+    scientificFamilies: scientificFamilies(readers),
+    geographicReaders: geoReaders.map(({ name }) => name),
+  }
+  return `${JSON.stringify(overview, null, 2)}\n`
+}
+
+// One line of names under the README tagline.
+const readmeStrip = (
+  stableCodecs: readonly CodecCapability[],
+  readers: readonly ScientificReaderCapability[],
+  geoReaders: GeoCapabilityManifest['formats'],
+): string => {
+  const names = [...webCodecs(stableCodecs), ...otherCodecs(stableCodecs)].map(
+    ({ name }) => name.split(' / ')[0],
+  )
+  return [
+    '<p>',
+    `  ${names.join(' · ')}<br>`,
+    `  <a href="#supported-formats">${plural(readers.length, 'scientific reader')} · ${plural(geoReaders.length, 'geographic raster reader')}</a>`,
+    '</p>',
+  ].join('\n')
+}
 
 const readmeBlock = (
   stableCodecs: readonly CodecCapability[],
   experimentalCodecs: readonly CodecCapability[],
+  readers: readonly ScientificReaderCapability[],
+  geoReaders: GeoCapabilityManifest['formats'],
 ): string => {
-  const codecs = [...stableCodecs, ...experimentalCodecs]
-  const links = codecs.map(
-    ({ name, supportFile }) =>
-      `[${name}](https://github.com/a-r-d/PureJsImage/blob/main/${supportFile})`,
-  )
-  const linkedRoadmaps = links
-    .map((link, index) => {
-      if (index === links.length - 1) return `and ${link}.`
-      return `${link},`
-    })
-    .join('\n')
+  const web = webCodecs(stableCodecs)
+  const other = otherCodecs(stableCodecs)
+  const codecs = [...web, ...other, ...experimentalCodecs]
+  const names = (group: readonly CodecCapability[]): string => group.map(displayName).join(', ')
   return [
-    'All formats below have a TypeScript implementation. WASM is optional and covers only the listed work; other supported operations use TypeScript. Click a format for its full support list.',
+    `PureJsImage reads **${plural(stableCodecs.length, 'image format')}** and writes ${stableCodecs.filter(canWrite).length} of them. It also has **${plural(readers.length, 'scientific reader')}** and **${plural(geoReaders.length, 'geographic raster reader')}**. All of them are TypeScript code in this repository. None needs a native binary.`,
     '',
-    '### Stable ordinary codecs',
+    '| Group | Count | Formats |',
+    '| --- | ---: | --- |',
+    `| [Web images](#image-codecs) | ${web.length} | ${names(web)} |`,
+    `| [Other image formats](#image-codecs) | ${other.length} | ${names(other)} |`,
+    `| [Experimental](#image-codecs) | ${experimentalCodecs.length} | ${names(experimentalCodecs)} |`,
+    ...scientificFamilies(readers).map(
+      ({ label, anchor, formats }) =>
+        `| [${label}](https://purejsimage.com/scientific-formats/#${anchor}) | ${formats.length} | ${formats.join(', ')} |`,
+    ),
+    `| [Geographic rasters](#geographic-rasters) | ${geoReaders.length} | ${geoReaders.map(({ name }) => name).join(', ')} |`,
     '',
-    ...codecTable(stableCodecs),
+    'The first three rows are codecs for the [image pipeline](#ordinary-image-pipeline). The next seven are [scientific readers](#scientific-datasets) that return the original numeric samples. The last row uses the [geographic API](#geographic-rasters). A format can appear in more than one row, so the counts do not add up to a number of unique formats.',
     '',
-    '### Experimental codecs',
+    '<a id="stable-ordinary-codecs"></a>',
+    '<a id="experimental-codecs"></a>',
     '',
-    ...codecTable(experimentalCodecs),
+    '### Image codecs',
     '',
-    'Read and write support covers the cases listed for each format. Experimental codecs need a separate import and are excluded from `allCodecs`.',
+    ...codecTable(codecs),
     '',
-    'WASM does not cover every file the TypeScript codec can read. JPEG acceleration handles common baseline and progressive images; PNG handles common non-interlaced 8-bit images; WebP handles lossy decode and selected lossless steps. A separate resize accelerator runs Lanczos 3 and box downscaling for 8-bit RGB and RGBA. [Setup, supported cases and fallback behavior](https://purejsimage.com/api/#wasm-acceleration).',
+    'Click a format for its full support list, or see the [codec support matrix](https://purejsimage.com/codecs/). Read and write cover the cases listed there. Experimental codecs need a separate import and are excluded from `allCodecs`.',
     '',
-    '[See the exact codec support matrix →](https://purejsimage.com/codecs/)',
+    'WASM is optional and covers only the work shown. Everything else runs in TypeScript. A separate accelerator runs Lanczos 3 and box downscaling for 8-bit RGB and RGBA. [Setup, supported cases and fallback behavior](https://purejsimage.com/api/#wasm-acceleration).',
     '',
     '<details>',
-    '<summary>Full support lists for each format</summary>',
+    '<summary>What each image codec covers</summary>',
     '',
-    linkedRoadmaps,
+    ...codecs.map((codec) => {
+      if (!codec.readmeSummary) throw new Error(`Missing README summary for ${codec.id}`)
+      return `- **[${codec.name}](${codec.supportFile}):** ${codec.readmeSummary}`
+    }),
     '',
     '</details>',
   ].join('\n')
@@ -287,10 +398,24 @@ outputs.set(
   ),
 )
 
+// COG shares the GeoTIFF reader, so count each reader entry once.
+const geoFormats = (await readGeoCapabilityManifest()).formats
+const geoReaders = geoFormats.filter(
+  ({ publicEntry }, index) =>
+    geoFormats.findIndex((format) => format.publicEntry === publicEntry) === index,
+)
 const readme = await readFile('README.md', 'utf8')
 outputs.set(
   'README.md',
-  replaceRegion(readme, 'readme', readmeBlock(stableCodecs, experimentalCodecs)),
+  replaceRegion(
+    replaceRegion(
+      readme,
+      'readme-strip',
+      readmeStrip(stableCodecs, manifest.scientificReaders, geoReaders),
+    ),
+    'readme',
+    readmeBlock(stableCodecs, experimentalCodecs, manifest.scientificReaders, geoReaders),
+  ),
 )
 
 let llmsGuide = await readFile('docs-astro/public/llms.txt', 'utf8')
@@ -311,6 +436,10 @@ for (const codec of manifest.codecs) {
   outputs.set(codec.supportFile, `${generatedMarkdownNotice}\n${codec.document.trimEnd()}\n`)
 }
 outputs.set('docs-astro/public/capabilities.json', publicJson(manifest))
+outputs.set(
+  'docs-astro/src/data/format-overview.json',
+  formatOverview(stableCodecs, experimentalCodecs, manifest.scientificReaders, geoReaders),
+)
 outputs.set('tests/generated/capability-expectations.json', generatedExpectations(manifest))
 
 const jsonEquivalent = (actual: string, expected: string): boolean => {

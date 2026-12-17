@@ -94,13 +94,25 @@ const generatedMarkdown = (manifest: GeoCapabilityManifest): string => {
   ].join('\n')
 }
 
-const readmeBlock = (manifest: GeoCapabilityManifest): string =>
-  [
+// The README table uses plain words. The generated compatibility page keeps the exact states.
+const readmeStates: Readonly<Record<GeoCapabilityState, string>> = {
+  'implemented-tested': 'Yes',
+  'implemented-fixture-limited': 'Limited',
+  'metadata-only': 'Metadata only',
+  'recognized-unsupported': 'No',
+  unavailable: 'No',
+  'intentionally-out-of-scope': 'No',
+}
+
+const readmeBlock = (manifest: GeoCapabilityManifest): string => {
+  if (manifest.formats.some(({ capabilities }) => readmeStates[capabilities.writer.state] !== 'No'))
+    throw new Error('A geo format can write. Add a Write column to the README table.')
+  return [
     '<!-- Generated from capabilities/geo-manifest.json. Do not edit directly. -->',
     '### Geographic raster compatibility',
     '',
-    '| Format | Local | Remote | Region | Multiscale | Reprojection | Write |',
-    '| --- | --- | --- | --- | --- | --- | --- |',
+    '| Format | Local | Remote | Region | Multiscale | Reprojection |',
+    '| --- | --- | --- | --- | --- | --- |',
     ...manifest.formats.map((format) => {
       const ids: readonly GeoCapabilityId[] = [
         'local-open',
@@ -108,15 +120,15 @@ const readmeBlock = (manifest: GeoCapabilityManifest): string =>
         'region-read',
         'multiscale',
         'reprojection',
-        'writer',
       ]
-      return `| ${format.name} | ${ids.map((id) => shortStates[format.capabilities[id].state]).join(' | ')} |`
+      return `| ${format.name} | ${ids.map((id) => readmeStates[format.capabilities[id].state]).join(' | ')} |`
     }),
     '',
-    '“Fixture-limited” is implemented behavior with a narrow current corpus. “Metadata only” does not',
-    'claim the related pixel operation. See the [full geographic support table](docs/generated/geo-compatibility.md)',
+    '“Limited” means the feature works and is tested on a small set of files. The geographic API reads',
+    'these formats and does not write them. See the [full geographic support table](docs/generated/geo-compatibility.md)',
     'and the [machine-readable manifest](docs-astro/public/geo-capabilities.json).',
   ].join('\n')
+}
 
 const replaceRegion = (source: string, name: string, replacement: string): string => {
   const start = `<!-- geo-capabilities:${name}:start -->`

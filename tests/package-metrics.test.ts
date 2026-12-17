@@ -28,41 +28,60 @@ const competitorTargets = createCompetitorBundleTargets(manifest)
 const targetIds = new Set(metrics.targets.map(({ id }) => id))
 
 describe('generated package metrics contract', () => {
-  it('opens with installation, usage and integrations before the codec and WASM table', () => {
+  it('lists every format after installation and usage, with compact codec and geo tables', () => {
     const readme = readFileSync('README.md', 'utf8')
     const start = readme.indexOf('<!-- capabilities:readme:start -->')
     const end = readme.indexOf('<!-- capabilities:readme:end -->')
     expect(start).toBeGreaterThan(0)
     expect(end).toBeGreaterThan(start)
     const quickStart = readme.slice(0, start)
-    expect(quickStart.match(/^## .+$/gm)?.slice(0, 3)).toEqual([
+    expect(quickStart.match(/^## .+$/gm)).toEqual([
       '## Installation',
       '## Usage',
-      '## Integrations',
+      '## Supported formats',
     ])
     expect(quickStart).toContain('## Installation\n\n```sh\nnpm install purejsimage\n```')
     expect(readme.match(/^npm install purejsimage$/gm)).toHaveLength(1)
+    expect(quickStart).toContain(
+      'JPEG · PNG · WebP · AVIF · JPEG XL · GIF · BMP · TIFF · ICO · JPEG 2000 · Radiance HDR · QOI · Netpbm and PFM · TGA<br>',
+    )
     const table = readme.slice(start, end)
-    expect(table).toContain('| Format | Read | Write | Optional WASM | What’s supported |')
-    for (const codec of manifest.codecs.filter(
-      ({ packageFormat }) => packageFormat !== undefined,
-    )) {
+    const publicCodecs = manifest.codecs.filter(({ packageFormat }) => packageFormat !== undefined)
+    const stableCodecs = publicCodecs.filter(({ experimental }) => !experimental)
+    expect(table).toContain(`reads **${stableCodecs.length} image formats**`)
+    expect(table).toContain(`**${manifest.scientificReaders.length} scientific readers**`)
+    expect(table).toContain(
+      '| [Web images](#image-codecs) | 6 | JPEG, PNG, WebP, AVIF, JPEG XL, GIF |',
+    )
+    expect(table).toContain('| [Experimental](#image-codecs) | 1 | HEIF / HEIC |')
+    expect(table).toContain('| 7 | GeoTIFF, GeoZarr, Image plus world file, ENVI,')
+    for (const reader of manifest.scientificReaders) expect(table).toContain(reader.format)
+    expect(table).toContain('| Format | Read | Write | Animation | Optional WASM |')
+    for (const codec of publicCodecs) {
       expect(codec.readmeSummary, codec.id).toBeTruthy()
       let availability = `${codec.read.label} | ${codec.write.label}`
-      if (codec.id === 'avif' || codec.id === 'jpegxl') availability = 'YES | YES'
+      if (codec.id === 'avif' || codec.id === 'jpegxl') availability = 'Yes | Yes'
       if (codec.id === 'heif') availability = 'Yes | No'
-      expect(table).toContain(`| [${codec.name}](${codec.supportFile}) | ${availability} |`)
-      expect(table).toContain(`| ${codec.readmeSummary} |`)
+      expect(table).toContain(
+        `| [${codec.name}](${codec.supportFile}) | ${availability} | ${codec.readmeAnimation ?? 'No'} |`,
+      )
+      expect(table).toContain(`- **[${codec.name}](${codec.supportFile}):** ${codec.readmeSummary}`)
       const hasWasm = Object.hasOwn(
         packageJson.exports,
         `./accelerators/wasm/${codec.packageFormat}`,
       )
       expect(Boolean(codec.wasmSummary), codec.id).toBe(hasWasm)
-      if (codec.wasmSummary)
+      if (codec.wasmSummary) {
+        expect(codec.wasmSummary.length, codec.id).toBeLessThanOrEqual(60)
         expect(table).toContain(
-          `[${codec.wasmSummary}](https://purejsimage.com/api/#wasm-acceleration)`,
+          `[${codec.wasmSummary}](https://purejsimage.com/api/#wasm-acceleration) |`,
         )
+      }
     }
+    const geo = readme.slice(readme.indexOf('<!-- geo-capabilities:readme:start -->'))
+    expect(geo).toContain('| Format | Local | Remote | Region | Multiscale | Reprojection |\n')
+    expect(geo).toContain('| GeoTIFF | Yes | Yes | Yes | Yes | Yes |')
+    expect(readme.indexOf('## Geographic rasters')).toBeLessThan(readme.indexOf(geo.slice(0, 40)))
   })
 
   it('keeps scientific reader exports, all-readers, and measured targets aligned', async () => {

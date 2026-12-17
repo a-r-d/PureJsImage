@@ -931,6 +931,7 @@
       "supportFile": "docs/codecs/png-codec-support.md",
       "packageFormat": "png",
       "readmeSummary": "1–16-bit PNG and APNG decode. Still and animated 8/16-bit grayscale, RGB and RGBA output. Exact still palettes and optional color reduction for 8-bit PNG and APNG.",
+      "readmeAnimation": "Yes",
       "wasmSummary": "8-bit read/write",
       "read": {
         "status": "supported",
@@ -1200,6 +1201,7 @@
       "supportFile": "docs/codecs/webp-codec-support.md",
       "packageFormat": "webp",
       "readmeSummary": "Static and animated lossy, lossless and near-lossless output with alpha. Optional low-memory lossy encoding.",
+      "readmeAnimation": "Yes",
       "wasmSummary": "Lossy decode; lossless steps",
       "read": {
         "status": "supported",
@@ -1880,6 +1882,7 @@
       "supportFile": "docs/codecs/gif-codec-support.md",
       "packageFormat": "gif",
       "readmeSummary": "Any frame or every animated frame; static and animated output with 256-color palettes.",
+      "readmeAnimation": "Yes",
       "read": {
         "status": "supported",
         "label": "Yes"
@@ -2657,9 +2660,10 @@
       "name": "AVIF",
       "supportFile": "docs/codecs/avif-codec-support.md",
       "packageFormat": "avif",
-      "readmeAvailabilityLabel": "YES",
-      "wasmSummary": "Eligible 8-bit monochrome, 4:2:0 and 4:4:4 stills decode in superblock rows across one or more tiles. Separate 8-bit and 10-bit alpha items decode alongside eligible color items and merge in straight or premultiplied form. Ordinary image grids stream eligible color and alpha cells. Filtered 10-bit 4:2:0 stills support deblocking, CDEF and Wiener restoration up to 2048 pixels wide. Filtered 10-bit 4:4:4 stills of that width support self-guided restoration. High-depth acceleration requires screen content tools to be disabled.",
+      "readmeAvailabilityLabel": "Yes",
+      "wasmSummary": "Selected 8-bit and 10-bit still decode",
       "readmeSummary": "Reads 8/10/12-bit stills, spatial layers and supported animations. Writes stills, grids and animations. Use purejsimage/hdr for PQ and HLG output.",
+      "readmeAnimation": "Yes",
       "read": {
         "status": "supported",
         "label": "Yes"
@@ -3584,6 +3588,7 @@
       "packageFormat": "heif",
       "readmeAvailabilityLabel": "Yes",
       "readmeSummary": "Opt-in stills, thumbnails and selected HEVC sequences. Patent notice below.",
+      "readmeAnimation": "Read only",
       "experimental": true,
       "read": {
         "status": "limited",
@@ -4234,8 +4239,9 @@
       "name": "JPEG XL",
       "supportFile": "docs/codecs/jpegxl-codec-support.md",
       "packageFormat": "jpegxl",
-      "readmeAvailabilityLabel": "YES",
+      "readmeAvailabilityLabel": "Yes",
       "readmeSummary": "Lossless and lossy stills, exact JPEG recovery, native precision and HDR gain maps. Separate animation APIs with experimental lossy writing.",
+      "readmeAnimation": "Separate API",
       "read": {
         "status": "supported",
         "label": "Stable common static"

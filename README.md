@@ -13,6 +13,13 @@
 
 <p><strong>Image processing for Node.js and browsers</strong> · Written in TypeScript</p>
 
+<!-- capabilities:readme-strip:start -->
+<p>
+  JPEG · PNG · WebP · AVIF · JPEG XL · GIF · BMP · TIFF · ICO · JPEG 2000 · Radiance HDR · QOI · Netpbm and PFM · TGA<br>
+  <a href="#supported-formats">36 scientific readers · 7 geographic raster readers</a>
+</p>
+<!-- capabilities:readme-strip:end -->
+
 <p>
   <a href="https://www.npmjs.com/package/purejsimage"><img alt="npm version" src="https://img.shields.io/npm/v/purejsimage?logo=npm&amp;logoColor=white&amp;color=d52677&amp;labelColor=262a3e"></a>
   <a href="https://github.com/a-r-d/PureJsImage/actions/workflows/ci.yml"><img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/a-r-d/PureJsImage/ci.yml?branch=main&amp;logo=githubactions&amp;logoColor=white&amp;label=CI&amp;labelColor=262a3e"></a>
@@ -67,6 +74,92 @@ await photo.autoOrient()
 
 Handling uploads? [Set byte and pixel limits](https://purejsimage.com/resize-image-nodejs/) before decoding.
 In the browser, [open a File or Blob](https://purejsimage.com/compress-image-before-upload/) with `purejsimage/browser`.
+
+## Supported formats
+
+<!-- capabilities:readme:start -->
+PureJsImage reads **14 image formats** and writes 13 of them. It also has **36 scientific readers** and **7 geographic raster readers**. All of them are TypeScript code in this repository. None needs a native binary.
+
+| Group | Count | Formats |
+| --- | ---: | --- |
+| [Web images](#image-codecs) | 6 | JPEG, PNG, WebP, AVIF, JPEG XL, GIF |
+| [Other image formats](#image-codecs) | 8 | BMP, TIFF, ICO, JPEG 2000 / JP2, Radiance HDR / RGBE, QOI, Netpbm and PFM, TGA / TARGA |
+| [Experimental](#image-codecs) | 1 | HEIF / HEIC |
+| [Common raster and whole-slide](https://purejsimage.com/scientific-formats/#common-raster-whole-slide) | 9 | PNG, JPEG, WebP, BMP, JPEG 2000 / JP2, TIFF, OME-TIFF, OME-Zarr, Aperio SVS |
+| [Electron microscopy](https://purejsimage.com/scientific-formats/#electron-microscopy) | 7 | Gatan DigitalMicrograph, FEI/Thermo TIA SER, FEI/Thermo TIA EMI, NCEM EMD 0.2, FEI/Thermo Velox EMD, NanoMegas ASTAR blockfile, Quantum Detectors Merlin MIB |
+| [AFM, SPM, and surface metrology](https://purejsimage.com/scientific-formats/#afm-spm-surface-metrology) | 5 | Gwyddion Simple Field, Nanonis SXM, Igor Binary Wave v5, Digital Surf SUR/PRO, X3P surface exchange |
+| [Medical and volume interchange](https://purejsimage.com/scientific-formats/#medical-volume-interchange) | 5 | MRC/CCP4, NRRD, MetaImage MHD/MHA, NIfTI-1/2, DICOM Part 10 Image |
+| [Astronomy](https://purejsimage.com/scientific-formats/#astronomy) | 4 | FITS, ASDF, XISF, Astronomy Zarr |
+| [Spectroscopy and detector interchange](https://purejsimage.com/scientific-formats/#spectroscopy-detector-interchange) | 5 | ENVI, CBF/imgCIF, Lispix RPL/RAW, EMSA/MAS spectrum, ANG/CTF orientation map |
+| [Raw numeric interchange](https://purejsimage.com/scientific-formats/#raw-numeric-interchange) | 1 | NumPy NPY |
+| [Geographic rasters](#geographic-rasters) | 7 | GeoTIFF, GeoZarr, Image plus world file, ENVI, Esri ASCII Grid, SRTM HGT, Classic NetCDF / CF |
+
+The first three rows are codecs for the [image pipeline](#ordinary-image-pipeline). The next seven are [scientific readers](#scientific-datasets) that return the original numeric samples. The last row uses the [geographic API](#geographic-rasters). A format can appear in more than one row, so the counts do not add up to a number of unique formats.
+
+<a id="stable-ordinary-codecs"></a>
+<a id="experimental-codecs"></a>
+
+### Image codecs
+
+| Format | Read | Write | Animation | Optional WASM |
+| --- | --- | --- | --- | --- |
+| [JPEG](docs/codecs/jpeg-codec-support.md) | Yes | Yes | No | [Baseline and progressive read; baseline write](https://purejsimage.com/api/#wasm-acceleration) |
+| [PNG](docs/codecs/png-codec-support.md) | Yes | Yes | Yes | [8-bit read/write](https://purejsimage.com/api/#wasm-acceleration) |
+| [WebP](docs/codecs/webp-codec-support.md) | Yes | Yes | Yes | [Lossy decode; lossless steps](https://purejsimage.com/api/#wasm-acceleration) |
+| [AVIF](docs/codecs/avif-codec-support.md) | Yes | Yes | Yes | [Selected 8-bit and 10-bit still decode](https://purejsimage.com/api/#wasm-acceleration) |
+| [JPEG XL](docs/codecs/jpegxl-codec-support.md) | Yes | Yes | Separate API | No |
+| [GIF](docs/codecs/gif-codec-support.md) | Yes | Yes | Yes | No |
+| [BMP](docs/codecs/bmp-codec-support.md) | Yes | Yes | No | No |
+| [TIFF](docs/codecs/tiff-codec-support.md) | Yes | Yes | No | No |
+| [ICO](docs/codecs/ico-codec-support.md) | Yes | Yes | No | No |
+| [JPEG 2000 / JP2](docs/codecs/jpeg2000-codec-support.md) | Yes | No | No | No |
+| [Radiance HDR / RGBE](docs/codecs/hdr-codec-support.md) | Yes | Yes | No | No |
+| [QOI](docs/codecs/qoi-codec-support.md) | Yes | Yes | No | No |
+| [Netpbm and PFM](docs/codecs/netpbm-codec-support.md) | Yes | Yes | No | No |
+| [TGA / TARGA](docs/codecs/tga-codec-support.md) | Yes | Yes | No | No |
+| [HEIF / HEIC (experimental)](docs/codecs/heif-codec-support.md) | Yes | No | Read only | No |
+
+Click a format for its full support list, or see the [codec support matrix](https://purejsimage.com/codecs/). Read and write cover the cases listed there. Experimental codecs need a separate import and are excluded from `allCodecs`.
+
+WASM is optional and covers only the work shown. Everything else runs in TypeScript. A separate accelerator runs Lanczos 3 and box downscaling for 8-bit RGB and RGBA. [Setup, supported cases and fallback behavior](https://purejsimage.com/api/#wasm-acceleration).
+
+<details>
+<summary>What each image codec covers</summary>
+
+- **[JPEG](docs/codecs/jpeg-codec-support.md):** 8-bit baseline and progressive, grayscale, RGB and CMYK. Supports lossless turns and aligned crops on grayscale and YCbCr. Gain maps use the HDR API.
+- **[PNG](docs/codecs/png-codec-support.md):** 1–16-bit PNG and APNG decode. Still and animated 8/16-bit grayscale, RGB and RGBA output. Exact still palettes and optional color reduction for 8-bit PNG and APNG.
+- **[WebP](docs/codecs/webp-codec-support.md):** Static and animated lossy, lossless and near-lossless output with alpha. Optional low-memory lossy encoding.
+- **[AVIF](docs/codecs/avif-codec-support.md):** Reads 8/10/12-bit stills, spatial layers and supported animations. Writes stills, grids and animations. Use purejsimage/hdr for PQ and HLG output.
+- **[JPEG XL](docs/codecs/jpegxl-codec-support.md):** Lossless and lossy stills, exact JPEG recovery, native precision and HDR gain maps. Separate animation APIs with experimental lossy writing.
+- **[GIF](docs/codecs/gif-codec-support.md):** Any frame or every animated frame; static and animated output with 256-color palettes.
+- **[BMP](docs/codecs/bmp-codec-support.md):** Common Windows/OS2 and palette/RLE inputs; 24-bit RGB or 32-bit RGBA output.
+- **[TIFF](docs/codecs/tiff-codec-support.md):** Classic TIFF/BigTIFF, strips, tiles and pages. Scientific, OME and whole-slide APIs are separate.
+- **[ICO](docs/codecs/ico-codec-support.md):** One selected PNG or DIB icon on read; multi-size icon output. No CUR.
+- **[JPEG 2000 / JP2](docs/codecs/jpeg2000-codec-support.md):** Static Part 1 JP2, 1–16-bit samples. No HTJ2K, JPX or encoding.
+- **[Radiance HDR / RGBE](docs/codecs/hdr-codec-support.md):** RGBE decode to float32 RGB and RGBE output. No XYZE.
+- **[QOI](docs/codecs/qoi-codec-support.md):** QOI v1 RGB/RGBA still images.
+- **[Netpbm and PFM](docs/codecs/netpbm-codec-support.md):** PBM, PGM, PPM, PAM and float32 PFM; one image per file.
+- **[TGA / TARGA](docs/codecs/tga-codec-support.md):** Palette, grayscale and RGB/RGBA inputs, including RLE; RGB/RGBA output.
+- **[HEIF / HEIC (experimental)](docs/codecs/heif-codec-support.md):** Opt-in stills, thumbnails and selected HEVC sequences. Patent notice below.
+
+</details>
+<!-- capabilities:readme:end -->
+
+### HEIF and HEIC
+
+Experimental HEIF/HEIC is available only from `purejsimage/codecs/experimental/heic`. It remains
+excluded from `allCodecs` because HEIC commonly carries HEVC/H.265 content that may be subject to
+third-party patent rights. The project’s MIT license grants no third-party patent rights. Users and
+distributors, including commercial products and services, must evaluate their own licensing obligations.
+
+To add HEIC to an existing library, pass `[...allCodecs, experimentalHeicCodec]` to
+`createImageLibrary`. Version 0.24.0 adds embedded previews
+and timed HEIC sequences. Use [`resolutionLevel: 1`](docs/codecs/heif-codec-support.md#open-a-phone-photo-or-its-embedded-preview)
+for the largest linked preview of a photo. A sequence opens on its cover photo
+if present, otherwise on its first visible frame. Use
+[`frame: 0` or `animated: true`](docs/codecs/heif-codec-support.md#select-a-sequence-frame-or-export-an-animation)
+to select that first frame explicitly or convert the sequence to APNG, GIF or WebP.
+The decoder handles intra pictures and some single-reference P pictures.
 
 ## Integrations
 
@@ -159,141 +252,6 @@ not imply support for every schema it can hold.
 [Install](#installation) · [JPEG XL tools](#jpeg-xl) · [Format tables](#supported-formats) ·
 [Package size](#package-sizes) · [Benchmarks](#current-benchmark-snapshots) ·
 [Development](#development)
-
-## Supported formats
-
-[Image codecs](#stable-ordinary-codecs) · [Scientific readers](#scientific-readers) ·
-[Geographic rasters](#geographic-raster-compatibility)
-
-<!-- capabilities:readme:start -->
-All formats below have a TypeScript implementation. WASM is optional and covers only the listed work; other supported operations use TypeScript. Click a format for its full support list.
-
-### Stable ordinary codecs
-
-| Format | Read | Write | Optional WASM | What’s supported |
-| --- | --- | --- | --- | --- |
-| [JPEG](docs/codecs/jpeg-codec-support.md) | Yes | Yes | [Baseline and progressive read; baseline write](https://purejsimage.com/api/#wasm-acceleration) | 8-bit baseline and progressive, grayscale, RGB and CMYK. Supports lossless turns and aligned crops on grayscale and YCbCr. Gain maps use the HDR API. |
-| [PNG](docs/codecs/png-codec-support.md) | Yes | Yes | [8-bit read/write](https://purejsimage.com/api/#wasm-acceleration) | 1–16-bit PNG and APNG decode. Still and animated 8/16-bit grayscale, RGB and RGBA output. Exact still palettes and optional color reduction for 8-bit PNG and APNG. |
-| [WebP](docs/codecs/webp-codec-support.md) | Yes | Yes | [Lossy decode; lossless steps](https://purejsimage.com/api/#wasm-acceleration) | Static and animated lossy, lossless and near-lossless output with alpha. Optional low-memory lossy encoding. |
-| [BMP](docs/codecs/bmp-codec-support.md) | Yes | Yes | No | Common Windows/OS2 and palette/RLE inputs; 24-bit RGB or 32-bit RGBA output. |
-| [TIFF](docs/codecs/tiff-codec-support.md) | Yes | Yes | No | Classic TIFF/BigTIFF, strips, tiles and pages. Scientific, OME and whole-slide APIs are separate. |
-| [GIF](docs/codecs/gif-codec-support.md) | Yes | Yes | No | Any frame or every animated frame; static and animated output with 256-color palettes. |
-| [ICO](docs/codecs/ico-codec-support.md) | Yes | Yes | No | One selected PNG or DIB icon on read; multi-size icon output. No CUR. |
-| [JPEG 2000 / JP2](docs/codecs/jpeg2000-codec-support.md) | Yes | No | No | Static Part 1 JP2, 1–16-bit samples. No HTJ2K, JPX or encoding. |
-| [AVIF](docs/codecs/avif-codec-support.md) | YES | YES | [Eligible 8-bit monochrome, 4:2:0 and 4:4:4 stills decode in superblock rows across one or more tiles. Separate 8-bit and 10-bit alpha items decode alongside eligible color items and merge in straight or premultiplied form. Ordinary image grids stream eligible color and alpha cells. Filtered 10-bit 4:2:0 stills support deblocking, CDEF and Wiener restoration up to 2048 pixels wide. Filtered 10-bit 4:4:4 stills of that width support self-guided restoration. High-depth acceleration requires screen content tools to be disabled.](https://purejsimage.com/api/#wasm-acceleration) | Reads 8/10/12-bit stills, spatial layers and supported animations. Writes stills, grids and animations. Use purejsimage/hdr for PQ and HLG output. |
-| [JPEG XL](docs/codecs/jpegxl-codec-support.md) | YES | YES | No | Lossless and lossy stills, exact JPEG recovery, native precision and HDR gain maps. Separate animation APIs with experimental lossy writing. |
-| [Radiance HDR / RGBE](docs/codecs/hdr-codec-support.md) | Yes | Yes | No | RGBE decode to float32 RGB and RGBE output. No XYZE. |
-| [QOI](docs/codecs/qoi-codec-support.md) | Yes | Yes | No | QOI v1 RGB/RGBA still images. |
-| [Netpbm and PFM](docs/codecs/netpbm-codec-support.md) | Yes | Yes | No | PBM, PGM, PPM, PAM and float32 PFM; one image per file. |
-| [TGA / TARGA](docs/codecs/tga-codec-support.md) | Yes | Yes | No | Palette, grayscale and RGB/RGBA inputs, including RLE; RGB/RGBA output. |
-
-### Experimental codecs
-
-| Format | Read | Write | Optional WASM | What’s supported |
-| --- | --- | --- | --- | --- |
-| [HEIF / HEIC (experimental)](docs/codecs/heif-codec-support.md) | Yes | No | No | Opt-in stills, thumbnails and selected HEVC sequences. Patent notice below. |
-
-Read and write support covers the cases listed for each format. Experimental codecs need a separate import and are excluded from `allCodecs`.
-
-WASM does not cover every file the TypeScript codec can read. JPEG acceleration handles common baseline and progressive images; PNG handles common non-interlaced 8-bit images; WebP handles lossy decode and selected lossless steps. A separate resize accelerator runs Lanczos 3 and box downscaling for 8-bit RGB and RGBA. [Setup, supported cases and fallback behavior](https://purejsimage.com/api/#wasm-acceleration).
-
-[See the exact codec support matrix →](https://purejsimage.com/codecs/)
-
-<details>
-<summary>Full support lists for each format</summary>
-
-[JPEG](https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/jpeg-codec-support.md),
-[PNG](https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/png-codec-support.md),
-[WebP](https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/webp-codec-support.md),
-[BMP](https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/bmp-codec-support.md),
-[TIFF](https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/tiff-codec-support.md),
-[GIF](https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/gif-codec-support.md),
-[ICO](https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/ico-codec-support.md),
-[JPEG 2000 / JP2](https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/jpeg2000-codec-support.md),
-[AVIF](https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/avif-codec-support.md),
-[JPEG XL](https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/jpegxl-codec-support.md),
-[Radiance HDR / RGBE](https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/hdr-codec-support.md),
-[QOI](https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/qoi-codec-support.md),
-[Netpbm and PFM](https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/netpbm-codec-support.md),
-[TGA / TARGA](https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/tga-codec-support.md),
-and [HEIF / HEIC (experimental)](https://github.com/a-r-d/PureJsImage/blob/main/docs/codecs/heif-codec-support.md).
-
-</details>
-<!-- capabilities:readme:end -->
-
-Experimental HEIF/HEIC is available only from `purejsimage/codecs/experimental/heic`. It remains
-excluded from `allCodecs` because HEIC commonly carries HEVC/H.265 content that may be subject to
-third-party patent rights. The project’s MIT license grants no third-party patent rights. Users and
-distributors, including commercial products and services, must evaluate their own licensing obligations.
-
-To add HEIC to an existing library, pass `[...allCodecs, experimentalHeicCodec]` to
-`createImageLibrary`. Version 0.24.0 adds embedded previews
-and timed HEIC sequences. Use [`resolutionLevel: 1`](docs/codecs/heif-codec-support.md#open-a-phone-photo-or-its-embedded-preview)
-for the largest linked preview of a photo. A sequence opens on its cover photo
-if present, otherwise on its first visible frame. Use
-[`frame: 0` or `animated: true`](docs/codecs/heif-codec-support.md#select-a-sequence-frame-or-export-an-animation)
-to select that first frame explicitly or convert the sequence to APNG, GIF or WebP.
-The decoder handles intra pictures and some single-reference P pictures.
-
-<!-- package-metrics:scientific-readers:start -->
-<!-- Generated by scripts/render-package-metrics.ts. Do not edit this block. -->
-<a id="scientific-reader-package-surface"></a>
-
-### Scientific readers
-
-Import the **36 scientific readers** from `purejsimage/scientific/readers/*` or choose a group below. Counts come from the reader manifest and package exports.
-
-| Reader family | Count | Representative formats |
-| --- | ---: | --- |
-| [Common raster and whole-slide](https://purejsimage.com/scientific-formats/#common-raster-whole-slide) | 9 | PNG, JPEG, WebP, BMP, JPEG 2000 / JP2, TIFF, OME-TIFF, OME-Zarr, Aperio SVS |
-| [Electron microscopy](https://purejsimage.com/scientific-formats/#electron-microscopy) | 7 | Gatan DigitalMicrograph, FEI/Thermo TIA SER, FEI/Thermo TIA EMI, NCEM EMD 0.2, FEI/Thermo Velox EMD, NanoMegas ASTAR blockfile, Quantum Detectors Merlin MIB |
-| [AFM, SPM, and surface metrology](https://purejsimage.com/scientific-formats/#afm-spm-surface-metrology) | 5 | Gwyddion Simple Field, Nanonis SXM, Igor Binary Wave v5, Digital Surf SUR/PRO, X3P surface exchange |
-| [Medical and volume interchange](https://purejsimage.com/scientific-formats/#medical-volume-interchange) | 5 | MRC/CCP4, NRRD, MetaImage MHD/MHA, NIfTI-1/2, DICOM Part 10 Image |
-| [Astronomy](https://purejsimage.com/scientific-formats/#astronomy) | 4 | FITS, ASDF, XISF, Astronomy Zarr |
-| [Spectroscopy and detector interchange](https://purejsimage.com/scientific-formats/#spectroscopy-detector-interchange) | 5 | ENVI, CBF/imgCIF, Lispix RPL/RAW, EMSA/MAS spectrum, ANG/CTF orientation map |
-| [Raw numeric interchange](https://purejsimage.com/scientific-formats/#raw-numeric-interchange) | 1 | NumPy NPY |
-
-Find imports and supported variants in the [scientific format reference](https://purejsimage.com/scientific-formats/), the [API reference](https://purejsimage.com/api/#scientific), and the machine-readable [capability manifest](capabilities/manifest.json).
-
-The browser explorer includes sample files for Gwyddion Simple Field (`purejsimage/scientific/readers/gsf`), ENVI (`purejsimage/scientific/readers/envi`), FITS (`purejsimage/scientific/readers/fits`), MRC/CCP4 (`purejsimage/scientific/readers/mrc`), CBF/imgCIF (`purejsimage/scientific/readers/cbf`). For other files, its generic tab uses the filename and media type to select likely readers, then checks a limited number of bytes to confirm the format. You can also select a reader yourself.
-<!-- package-metrics:scientific-readers:end -->
-
-<!-- geo-capabilities:readme:start -->
-<!-- Generated from capabilities/geo-manifest.json. Do not edit directly. -->
-### Geographic raster compatibility
-
-| Format | Local | Remote | Region | Multiscale | Reprojection | Write |
-| --- | --- | --- | --- | --- | --- | --- |
-| GeoTIFF | Tested | Tested | Tested | Tested | Tested | Out of scope |
-| COG behavior | Tested | Tested | Tested | Tested | Tested | Out of scope |
-| GeoZarr | Tested | Tested | Tested | Tested | Tested | Out of scope |
-| Image plus world file | Tested | Tested | Fixture-limited | Unavailable | Tested | Out of scope |
-| ENVI | Tested | Fixture-limited | Tested | Unavailable | Tested | Out of scope |
-| Esri ASCII Grid | Tested | Fixture-limited | Fixture-limited | Unavailable | Fixture-limited | Out of scope |
-| SRTM HGT | Tested | Fixture-limited | Tested | Unavailable | Tested | Out of scope |
-| Classic NetCDF / CF | Tested | Tested | Tested | Unavailable | Fixture-limited | Out of scope |
-
-“Fixture-limited” is implemented behavior with a narrow current corpus. “Metadata only” does not
-claim the related pixel operation. See the [full geographic support table](docs/generated/geo-compatibility.md)
-and the [machine-readable manifest](docs-astro/public/geo-capabilities.json).
-<!-- geo-capabilities:readme:end -->
-
-<!-- documentation:speed-guide:start -->
-<!-- Generated by scripts/render-documentation.ts. Do not edit this block. -->
-### How fast is it?
-
-These examples time the whole decode, resize and encode operation. Median time in milliseconds; lower is faster. WASM does not improve every operation.
-
-| Example operation | TypeScript | With optional WASM |
-| --- | ---: | ---: |
-| 12 MP JPEG → 1200 px wide JPEG (quality 80) | 404 ms | 163 ms |
-| 12 MP RGBA PNG → 1000 px wide PNG | 248 ms | 206 ms |
-| 3.2 MP WebP → 800 px wide JPEG (quality 80) | 235 ms | 93 ms |
-
-Recorded 2026-12-16 with PureJsImage 0.24.0 (workspace), Node v26.15.0, Linux 6.18.64/x64, AMD EPYC 9V74 80-Core Processor. These are Node results; browser and device speeds differ. The WASM configuration can also use TypeScript for steps without an accelerator.
-
-[Full report, settings and results for other libraries](benchmark/results/public/web-codecs-2026-12-16T14-28-28-436Z.json). Other formats have different costs; see the [benchmark charts](#current-benchmark-snapshots) for more operations.
-<!-- documentation:speed-guide:end -->
 
 ## Node.js and browser support
 
@@ -1721,6 +1679,19 @@ metrology, and 4D-STEM data.
 [Reading numeric tiles →](docs/scientific-numeric-tiles.md) ·
 [Bounded raster analysis →](docs/bounded-raster-analysis.md)
 
+<!-- package-metrics:scientific-readers:start -->
+<!-- Generated by scripts/render-package-metrics.ts. Do not edit this block. -->
+<a id="scientific-reader-package-surface"></a>
+
+### Scientific readers
+
+Import the **36 scientific readers** from `purejsimage/scientific/readers/*`. The [format table](#supported-formats) lists them by field.
+
+Find imports and supported variants in the [scientific format reference](https://purejsimage.com/scientific-formats/), the [API reference](https://purejsimage.com/api/#scientific), and the machine-readable [capability manifest](capabilities/manifest.json).
+
+The browser explorer includes sample files for Gwyddion Simple Field (`purejsimage/scientific/readers/gsf`), ENVI (`purejsimage/scientific/readers/envi`), FITS (`purejsimage/scientific/readers/fits`), MRC/CCP4 (`purejsimage/scientific/readers/mrc`), CBF/imgCIF (`purejsimage/scientific/readers/cbf`). For other files, its generic tab uses the filename and media type to select likely readers, then checks a limited number of bytes to confirm the format. You can also select a reader yourself.
+<!-- package-metrics:scientific-readers:end -->
+
 ## Geographic rasters
 
 Use `purejsimage/geo` with explicit readers from `purejsimage/geo/readers` when coordinates and
@@ -1752,6 +1723,26 @@ HDF5-backed NetCDF4, irregular coordinate lookup, and curvilinear grids are repo
 [GeoZarr reader →](docs/geozarr-reader.md) ·
 [Contained geo formats →](docs/geo-contained-formats.md) ·
 [Classic NetCDF and CF grids →](docs/netcdf-cf.md)
+
+<!-- geo-capabilities:readme:start -->
+<!-- Generated from capabilities/geo-manifest.json. Do not edit directly. -->
+### Geographic raster compatibility
+
+| Format | Local | Remote | Region | Multiscale | Reprojection |
+| --- | --- | --- | --- | --- | --- |
+| GeoTIFF | Yes | Yes | Yes | Yes | Yes |
+| COG behavior | Yes | Yes | Yes | Yes | Yes |
+| GeoZarr | Yes | Yes | Yes | Yes | Yes |
+| Image plus world file | Yes | Yes | Limited | No | Yes |
+| ENVI | Yes | Limited | Yes | No | Yes |
+| Esri ASCII Grid | Yes | Limited | Limited | No | Limited |
+| SRTM HGT | Yes | Limited | Yes | No | Yes |
+| Classic NetCDF / CF | Yes | Yes | Yes | No | Limited |
+
+“Limited” means the feature works and is tested on a small set of files. The geographic API reads
+these formats and does not write them. See the [full geographic support table](docs/generated/geo-compatibility.md)
+and the [machine-readable manifest](docs-astro/public/geo-capabilities.json).
+<!-- geo-capabilities:readme:end -->
 
 <!-- documentation:benchmarks:start -->
 <!-- Generated by scripts/render-documentation.ts. Do not edit this block. -->
@@ -1787,6 +1778,23 @@ kept separate from current local benchmark headlines. See the
 [performance page](https://purejsimage.com/performance/#lambda) for dates, architecture, and exact
 artifacts.
 
+<!-- documentation:speed-guide:start -->
+<!-- Generated by scripts/render-documentation.ts. Do not edit this block. -->
+### How fast is it?
+
+These examples time the whole decode, resize and encode operation. Median time in milliseconds; lower is faster. WASM does not improve every operation.
+
+| Example operation | TypeScript | With optional WASM |
+| --- | ---: | ---: |
+| 12 MP JPEG → 1200 px wide JPEG (quality 80) | 404 ms | 163 ms |
+| 12 MP RGBA PNG → 1000 px wide PNG | 248 ms | 206 ms |
+| 3.2 MP WebP → 800 px wide JPEG (quality 80) | 235 ms | 93 ms |
+
+Recorded 2026-12-16 with PureJsImage 0.24.0 (workspace), Node v26.15.0, Linux 6.18.64/x64, AMD EPYC 9V74 80-Core Processor. These are Node results; browser and device speeds differ. The WASM configuration can also use TypeScript for steps without an accelerator.
+
+[Full report, settings and results for other libraries](benchmark/results/public/web-codecs-2026-12-16T14-28-28-436Z.json). Other formats have different costs; see the [benchmark charts](#current-benchmark-snapshots) for more operations.
+<!-- documentation:speed-guide:end -->
+
 <!-- documentation:summary:start -->
 <!-- Generated by scripts/render-documentation.ts. Do not edit this block. -->
 <a id="current-package-surface"></a>
@@ -1797,7 +1805,7 @@ Generated from the repository manifests and recorded package metrics (package ve
 
 **14 stable ordinary codecs** and **1 experimental codec** are listed in the [format tables](#supported-formats). Read/write subsets remain separate.
 
-**36 scientific readers** are grouped in the [reader table](#scientific-reader-package-surface). This count includes ordinary image adapters; it is not an additional count of unique file formats.
+**36 scientific readers** are grouped in the [format table](#supported-formats). This count includes ordinary image adapters; it is not an additional count of unique file formats.
 
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |

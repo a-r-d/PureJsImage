@@ -1193,7 +1193,7 @@ const summaryBlock = [
   '',
   `**${stableCodecs.length} stable ordinary codecs** and **${experimentalCodecs.length} experimental codec${experimentalCodecs.length === 1 ? '' : 's'}** are listed in the [format tables](#supported-formats). Read/write subsets remain separate.`,
   '',
-  `**${manifest.scientificReaders.length} scientific readers** are grouped in the [reader table](#scientific-reader-package-surface). This count includes ordinary image adapters; it is not an additional count of unique file formats.`,
+  `**${manifest.scientificReaders.length} scientific readers** are grouped in the [format table](#supported-formats). This count includes ordinary image adapters; it is not an additional count of unique file formats.`,
   '',
   '| Bundle | Minified JS | gzip | Brotli |',
   '| --- | ---: | ---: | ---: |',

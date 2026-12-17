@@ -3,6 +3,8 @@ import codeMeta from '../../../codemeta.json' with { type: 'json' }
 import BenchmarkGallery from '../components/BenchmarkGallery.astro'
 import BrandIllustration from '../components/BrandIllustration.astro'
 import FeatureFinder from '../components/FeatureFinder.astro'
+import FormatComparison from '../components/FormatComparison.astro'
+import FormatGrid from '../components/FormatGrid.astro'
 import HubbleGallery from '../components/HubbleGallery.astro'
 import JpegMemoryDiagram from '../components/JpegMemoryDiagram.astro'
 import ProjectStory from '../components/ProjectStory.astro'
@@ -99,7 +101,7 @@ const faqPage = JSON.stringify({
             <span aria-hidden="true">$</span><code id="install-command">npm install purejsimage</code>
             <button class="copy-inline" type="button" data-copy="install-command" aria-label="Copy install command">Copy</button>
           </div>
-          <p class="switch-links"><a href="#features">Browse tasks</a> · <a href="#memory-model">JPEG memory use</a> · <a href="/docs/agents/">For AI agents</a></p>
+          <p class="switch-links"><a href="#formats">Supported formats</a> · <a href="#features">Browse tasks</a> · <a href="#memory-model">JPEG memory use</a> · <a href="/docs/agents/">For AI agents</a></p>
         </div>
         <BrandIllustration />
       </div>
@@ -182,6 +184,9 @@ const faqPage = JSON.stringify({
           The resize took {Math.round(headline.pureJsImageWallMilliseconds)} ms in JavaScript, {Math.round(headline.wasmWallMilliseconds)} ms with optional WASM and {Math.round(headline.sharpWallMilliseconds)} ms with <a href="/guides/migrate-from-sharp/">Sharp</a>.
         </p>
     </section>
+
+    <FormatGrid />
+    <FormatComparison />
 
     <FeatureFinder />
     <ProjectStory />

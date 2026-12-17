@@ -20,30 +20,8 @@ const targetById = (metrics: PackageMetricsDocument, id: string): PackageMetric 
   return target
 }
 
-const scientificFormatAnchors: Readonly<Record<string, string>> = {
-  'Common raster and whole-slide': 'common-raster-whole-slide',
-  'Electron microscopy': 'electron-microscopy',
-  'AFM, SPM, and surface metrology': 'afm-spm-surface-metrology',
-  'Medical and volume interchange': 'medical-volume-interchange',
-  Astronomy: 'astronomy',
-  'Spectroscopy and detector interchange': 'spectroscopy-detector-interchange',
-  'Raw numeric interchange': 'raw-numeric-interchange',
-}
-
 const renderScientificReaders = (metrics: PackageMetricsDocument): string => {
   const readersById = new Map(metrics.scientificReaders.map((reader) => [reader.id, reader]))
-  const groups = metrics.scientificReaderGroups.map((group) => {
-    const readers = group.readerIds.map((id) => {
-      const reader = readersById.get(id)
-      if (reader === undefined) throw new Error(`Scientific reader group references ${id}`)
-      return reader
-    })
-    const anchor = scientificFormatAnchors[group.label]
-    if (anchor === undefined)
-      throw new Error(`Scientific reader family has no format anchor: ${group.label}`)
-    const formats = readers.map((reader) => reader.format).join(', ')
-    return `| [${group.label}](https://purejsimage.com/scientific-formats/#${anchor}) | ${readers.length} | ${formats} |`
-  })
   const demoReaders = metrics.liveDemoReaderIds.map((id) => {
     const reader = readersById.get(id)
     if (reader === undefined) throw new Error(`Scientific demo references ${id}`)
@@ -54,11 +32,7 @@ const renderScientificReaders = (metrics: PackageMetricsDocument): string => {
     '',
     '### Scientific readers',
     '',
-    `Import the **${metrics.scientificReaders.length} scientific readers** from \`purejsimage/scientific/readers/*\` or choose a group below. Counts come from the reader manifest and package exports.`,
-    '',
-    '| Reader family | Count | Representative formats |',
-    '| --- | ---: | --- |',
-    ...groups,
+    `Import the **${metrics.scientificReaders.length} scientific readers** from \`purejsimage/scientific/readers/*\`. The [format table](#supported-formats) lists them by field.`,
     '',
     'Find imports and supported variants in the [scientific format reference](https://purejsimage.com/scientific-formats/), the [API reference](https://purejsimage.com/api/#scientific), and the machine-readable [capability manifest](capabilities/manifest.json).',
     '',
