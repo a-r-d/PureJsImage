@@ -1,0 +1,92 @@
+docs/geo-contained-formats.md
+  s_6f7488375f7bf5::t_8854e355ef5093 61-63
+  s_6f7488375f7bf5::t_e7117e0b6f3d38 73-75
+docs/PUREJSIMAGE_CORE_FORMAT_ROADMAP.md
+  s_6f7488375f7bf5::t_4a7371672fa58c 328-338
+  s_6f7488375f7bf5::t_ebda36b2d4e231 322-327
+src/scientific/readers/edf.ts
+  s_6f7488375f7bf5::t_2f4def8db0dd5f 58
+tests/scientific-edf.test.ts
+  s_6f7488375f7bf5::t_2f4def8db0dd5f 145-158
+tests/geo-contained-readers.test.ts
+  s_6f7488375f7bf5::t_2f4def8db0dd5f 222,284-293,295-317,319-329
+  s_6f7488375f7bf5::t_8854e355ef5093 241,249
+  s_6f7488375f7bf5::t_36ff269c4b05d4 294,318,330
+src/scientific/readers/blockfile.ts
+  s_6f7488375f7bf5::t_8854e355ef5093 269
+docs/scientific-interchange-formats.md
+  s_6f7488375f7bf5::t_8854e355ef5093 28
+tests/digital-micrograph-index.test.ts
+  s_6f7488375f7bf5::t_2f4def8db0dd5f 210-217,255-272,1394,1415-1441,1444-1520,1554-1560
+  s_6f7488375f7bf5::t_fd8226bdbc87a8 203,1561
+src/scientific/formats/hdf5-file.ts
+  s_6f7488375f7bf5::t_8854e355ef5093 192-193
+tests/hdf5-file.test.ts
+  s_6f7488375f7bf5::t_8854e355ef5093 217,219,235-238
+  s_6f7488375f7bf5::t_2f4def8db0dd5f 212-216,218,220-234
+benchmark/digital-micrograph/verify-corpus.ts
+  s_6f7488375f7bf5::t_2f4def8db0dd5f 69-82,148-149,151-153
+  s_6f7488375f7bf5::t_5ecacd79c24a24 66-68
+src/geo/readers/esri-ascii-grid.ts
+  s_6f7488375f7bf5::t_2f4def8db0dd5f 104-106,142,181,184,186-187,189,205-207,214,218,277,367,374,380,393
+  s_6f7488375f7bf5::t_0f9920a497217b 183,188,190-204
+src/scientific/formats/edf-smv.ts
+  s_6f7488375f7bf5::t_2f4def8db0dd5f 6-11,25
+  s_6f7488375f7bf5::t_0704f6c5464b6b 12
+src/scientific/readers/smv.ts
+  s_6f7488375f7bf5::t_2f4def8db0dd5f 43
+README.md
+  s_6f7488375f7bf5::t_301ca020effa10 1816,1818
+  s_6f7488375f7bf5::t_945a567263bc01 1835
+tests/scientific-interchange-formats.test.ts
+  s_6f7488375f7bf5::t_2f4def8db0dd5f 732-739
+  s_6f7488375f7bf5::t_8854e355ef5093 712,727-731,740-744
+src/geo/readers/envi.ts
+  s_6f7488375f7bf5::t_8854e355ef5093 83-85,98,101
+benchmark/scientific-interchange/corpus.json
+  s_6f7488375f7bf5::t_8854e355ef5093 51
+docs-astro/src/data/documentation-data.json
+  s_6f7488375f7bf5::t_301ca020effa10 179-181,184-186,209,971,981,1570,2531
+src/scientific/readers/digital-micrograph.ts
+  s_6f7488375f7bf5::t_18e6831b36aebd 449,452
+  s_6f7488375f7bf5::t_2f4def8db0dd5f 423-434,640-644,668,670-671,673-687,690,730-731,810-819,824-864,866-867
+  s_6f7488375f7bf5::t_7f6e99f1dbfc06 14-15,21,128,139,285-292,418,421-422,435-436,446,465,609,613,627,639,943
+benchmark/README.md
+  s_6f7488375f7bf5::t_1a2cb1fa56d9c3 640-648
+benchmark/digital-micrograph/corpus.json
+  s_6f7488375f7bf5::t_c404455f6fed72 189
+capabilities/geo-manifest.json
+  s_6f7488375f7bf5::t_3d0588fb1d400c 497,556
+capabilities/manifest.json
+  s_6f7488375f7bf5::t_d189b9a2ea2731 407,409,985,1789
+docs-astro/public/capabilities.json
+  s_6f7488375f7bf5::t_b661f58870863d 8415,8417,8993,9797
+docs-astro/public/geo-capabilities.json
+  s_6f7488375f7bf5::t_a63ca3699784a5 497,556
+src/scientific/browser-reader-catalog.generated.ts
+  s_6f7488375f7bf5::t_41e1e67dfcb488 506-507,510,1139,2098
+tests/generated/capability-expectations.json
+  s_6f7488375f7bf5::t_e248c407eabd01 1051
+tests/generated/geo-capability-expectations.json
+  s_6f7488375f7bf5::t_82a405ecaad9af 404
+benchmark/generated/package-metrics.json
+  s_6f7488375f7bf5::t_42d051711fc9cf 179,1347,1350,1353,1782,1785,1788,1827,1830,1833,1842,1845,1848,1947,1950,1953,1977,1980,1983,2037,2040,2043,2052,2055,2058,2082,2085,2088,2097,2100,2103,2112,2115,2118,2217,2220,2223,2247,2250,2253,2262,2265,2268,2307,2310,2313,2382,2385,2388,2442,2445,2997,3000,3003,3042,3045,3048
+docs-astro/src/data/package-metrics.json
+  s_6f7488375f7bf5::t_c2ae9424aa0a33 179,1347,1350,1353,1782,1785,1788,1827,1830,1833,1842,1845,1848,1947,1950,1953,1977,1980,1983,2037,2040,2043,2052,2055,2058,2082,2085,2088,2097,2100,2103,2112,2115,2118,2217,2220,2223,2247,2250,2253,2262,2265,2268,2307,2310,2313,2382,2385,2388,2442,2445,2997,3000,3003,3042,3045,3048
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4f1702edb09625df090b99bc2a65d836a5976062",
+  "prompts": {},
+  "sessions": {
+    "s_6f7488375f7bf5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a283cf-32f2-7363-8b55-bf15e288432e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
