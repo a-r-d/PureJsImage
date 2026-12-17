@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { crc32 } from 'node:zlib'
 import { server } from '@nifrajs/core/server'
 import { selfHostedLoader } from '@nifrajs/image'
 import { createImageLibrary } from 'purejsimage/browser'
@@ -54,6 +55,33 @@ test('all eight JPEG orientations through the Nifra router and WebP negotiation'
       }
     }
   }
+})
+
+test('Nifra caps a rotated PNG at its display width and rotates the pixels', async () => {
+  const pixels = new Uint8Array(120 * 80)
+  pixels.fill(255, 120 * 40)
+  const png = await images
+    .fromRaw(pixels, { width: 120, height: 80, format: 'gray8' })
+    .png()
+    .toUint8Array()
+  // Insert a TIFF orientation 6 entry in a PNG eXIf chunk immediately after IHDR.
+  const exif = Buffer.from('4d4d002a00000008000101120003000000010006000000000000', 'hex')
+  const chunk = Buffer.alloc(12 + exif.length)
+  chunk.writeUInt32BE(exif.length, 0)
+  chunk.write('eXIf', 4)
+  exif.copy(chunk, 8)
+  chunk.writeUInt32BE(crc32(chunk.subarray(4, -4)), chunk.length - 4)
+  const bytes = Buffer.concat([png.subarray(0, 33), chunk, png.subarray(33)])
+  assert.deepEqual(await photoBackend.probe(bytes), { width: 80, height: 120, format: 'png' })
+  await writeFile(join(root, 'rotated.png'), bytes)
+  const response = await local(request('/rotated.png', 100))
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('content-type'), 'image/png')
+  const output = await images.open(await response.bytes())
+  const raw = await output.toRaw({ format: 'rgba8' })
+  assert.deepEqual([raw.width, raw.height], [80, 120])
+  // A clockwise turn moves the white bottom half to the left.
+  assert.deepEqual([raw.data[0], raw.data[79 * 4]], [255, 0])
 })
 
 test('ETags track format and width, and HEAD sends no body', async () => {

@@ -1,7 +1,7 @@
 # Resize local images with Nifra and PureJsImage
 
 Serve JPEG or PNG files through Nifra’s `/_image` route. This example uses
-`@nifrajs/core` and `@nifrajs/image` 5.19.0 with PureJsImage 0.22.0.
+`@nifrajs/core` and `@nifrajs/image` 5.19.0 with PureJsImage 0.25.0.
 
 ## Try a rotated photo
 
@@ -18,13 +18,15 @@ node try.ts
 
 The script calls Nifra’s router in memory, writes a 192 × 128 `thumb.webp`
 and prints `200 304`. Move the thumbnail before running the script again.
-The tests use the repository’s JPEG orientation and animated PNG fixtures.
+The tests cover all eight JPEG orientations, a rotated PNG and an animated PNG.
 
 ## Use the backend
 
 - [`backend.ts`](./backend.ts) implements `ImageBackend` on byte arrays.
-  It reads the display size after EXIF orientation and applies the same
-  orientation before resizing. WebP is an output format only here.
+  It applies EXIF orientation to JPEG and PNG files before measuring and
+  resizing them. A 120 × 80 PNG with orientation 6 displays at 80 × 120.
+  Requesting a width of 100 returns 80 × 120 because Nifra caps the width
+  at the display width. WebP is an output format only here.
 - [`handler.ts`](./handler.ts) connects the backend to Nifra’s Node.js
   handler. Give it a dedicated folder of public photos. Remote URLs are
   disabled. Each source can have one frame, up to 2,000,000 bytes and

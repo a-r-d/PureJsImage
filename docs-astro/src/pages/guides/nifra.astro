@@ -44,7 +44,7 @@ node try.ts`
 
         <section id="run">
           <h2>Make a 192-pixel thumbnail</h2>
-          <p>Start in an empty folder with Git, npm and Node.js 24. The <a href="https://github.com/a-r-d/PureJsImage/tree/main/examples/nifra">example project</a> uses <code>@nifrajs/core</code> and <code>@nifrajs/image</code> 5.19.0 with PureJsImage 0.22.0.</p>
+          <p>Start in an empty folder with Git, npm and Node.js 24. The <a href="https://github.com/a-r-d/PureJsImage/tree/main/examples/nifra">example project</a> uses <code>@nifrajs/core</code> and <code>@nifrajs/image</code> 5.19.0 with PureJsImage 0.25.0.</p>
           <RecipeCode id="nifra-setup" label="Terminal" code={setup} />
           <p>Expect <code>200 304</code> in the terminal. Open <code>thumb.webp</code>. The sun should be at the top left and the boat at the bottom right. On Node.js 24.16.0 the file measured 192 × 128 pixels and 2,736 bytes. Move it before running the script again.</p>
           <p>The <a href="/fixtures/exif/orientation-6.jpg" download>sample JPEG</a> stores 256 × 384 pixels. EXIF tag 6 turns them 90° clockwise, giving a display size of 384 × 256. A thumbnail at half the display width should also be half the display height.</p>
@@ -56,7 +56,8 @@ node try.ts`
           <RecipeCode id="nifra-request" label="try.ts" code={request} />
           <p>In an existing Nifra app, install <code>@nifrajs/image</code> and <code>purejsimage</code>. Copy <code>handler.ts</code> and <code>backend.ts</code> into the same folder on your server. Register the <code>GET</code> route once and pass the loader to your <a href="https://nifra.dev/docs/images">Nifra Image component</a>.</p>
           <RecipeCode id="nifra-handler" label="handler.ts" code={handler} />
-          <p>The backend’s <code>probe()</code> calls <a href="/api/#auto-orient"><code>autoOrient()</code></a> before reading <a href="/api/#metadata"><code>metadata()</code></a>. This gives Nifra the display width it needs to avoid enlargement. The <code>transform()</code> method uses the same orientation before <a href="/api/#resize">resizing</a>. This example corrects JPEG orientation and keeps PNG pixels in their stored order.</p>
+          <p>For JPEG and PNG files, <code>probe()</code> calls <a href="/api/#auto-orient"><code>autoOrient()</code></a> before reading <a href="/api/#metadata"><code>metadata()</code></a>. The <code>transform()</code> method applies the same EXIF orientation before <a href="/api/#resize">resizing</a>.</p>
+          <p>A 120 × 80 PNG with EXIF orientation 6 displays at 80 × 120. A request for <code>w=100</code> returns an upright 80 × 120 PNG because Nifra caps the width at 80 pixels.</p>
           <details>
             <summary>Copy the PureJsImage backend</summary>
             <RecipeCode id="nifra-backend" label="backend.ts" code={backend} />
