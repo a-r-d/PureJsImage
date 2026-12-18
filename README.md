@@ -16,7 +16,7 @@
 <!-- capabilities:readme-strip:start -->
 <p>
   JPEG · PNG · WebP · AVIF · JPEG XL · GIF · BMP · TIFF · ICO · JPEG 2000 · Radiance HDR · QOI · Netpbm and PFM · TGA<br>
-  <a href="#supported-formats">135 scientific readers · 15 geographic raster readers</a>
+  <a href="#supported-formats">135 scientific readers · 16 geographic raster readers</a>
 </p>
 <!-- capabilities:readme-strip:end -->
 
@@ -78,7 +78,7 @@ In the browser, [open a File or Blob](https://purejsimage.com/compress-image-bef
 ## Supported formats
 
 <!-- capabilities:readme:start -->
-PureJsImage reads **14 image formats** and writes 13 of them. It also has **135 scientific readers** and **15 geographic raster readers**. All of them are TypeScript code in this repository. None needs a native binary.
+PureJsImage reads **14 image formats** and writes 13 of them. It also has **135 scientific readers** and **16 geographic raster readers**. All of them are TypeScript code in this repository. None needs a native binary.
 
 | Group | Count | Formats |
 | --- | ---: | --- |
@@ -92,7 +92,7 @@ PureJsImage reads **14 image formats** and writes 13 of them. It also has **135 
 | [Astronomy](https://purejsimage.com/scientific-formats/#astronomy) | 8 | FITS, ASDF, XISF, Astronomy Zarr, NASA PDS4, NASA PDS3, VICAR, USGS ISIS3 |
 | [Spectroscopy and detector interchange](https://purejsimage.com/scientific-formats/#spectroscopy-detector-interchange) | 31 | ENVI, CBF/imgCIF, Lispix RPL/RAW, EMSA/MAS spectrum, imzML + IBD, EIGER NXmx, ESRF EDF, ADSC SMV, Becker & Hickl SDT, Princeton Instruments SPE 3, PicoQuant PTU, ODIM_H5 radar, Andor SIF, Prophesee EVT3, GRIB2, MAR345, Bruker SFRM, NEXRAD Level II, Sentinel-1 SAFE, Renishaw WiRE WDF, ANG/CTF orientation map, HORIBA Jobin Yvon LabSpec XML, TriVista spectra, Bruker SPX, Hamamatsu streak camera IMG, KappaCCD KCD, GE ADEPT detector, FIT2D array, FIT2D mask, MPA coincidence map, GRIB edition 1 |
 | [Raw numeric interchange](https://purejsimage.com/scientific-formats/#raw-numeric-interchange) | 10 | HDF5, NumPy NPZ, NetCDF-4, NeXus NXdata, MATLAB v7.3, MATLAB Level 5, N5, Neuroglancer precomputed, Zarr, NumPy NPY |
-| [Geographic rasters](#geographic-rasters) | 15 | GeoTIFF, GeoZarr, Image plus world file, ENVI, Esri ASCII Grid, SRTM HGT, Classic NetCDF / CF, Golden Software Surfer, GRASS ASCII Grid, GXF, ISG geoid grid, Leveller, Terragen, Japanese DEM, DTED Level 0 |
+| [Geographic rasters](#geographic-rasters) | 16 | GeoTIFF, GeoZarr, Image plus world file, ENVI, Esri ASCII Grid, SRTM HGT, Classic NetCDF / CF, NetCDF-4 / CF, Golden Software Surfer, GRASS ASCII Grid, GXF, ISG geoid grid, Leveller, Terragen, Japanese DEM, DTED Level 0 |
 
 The first three rows are codecs for the [image pipeline](#ordinary-image-pipeline). The next seven are [scientific readers](#scientific-datasets) that return the original numeric samples. The last row uses the [geographic API](#geographic-rasters). A format can appear in more than one row, so the counts do not add up to a number of unique formats.
 
@@ -1715,15 +1715,16 @@ decoder. Band, time, vertical, ensemble, and custom dimensions remain selectable
 World-file TIFF, JPEG, and PNG images, georeferenced ENVI, Esri ASCII Grid, and SRTM HGT use the same
 geo API, with region-read support that depends on the format.
 Classic NetCDF CDF-1 and CDF-2 files with regular rectilinear CF coordinates are available through
-`purejsimage/geo/readers/netcdf`. Time and vertical dimensions remain selectable. CDF-5,
-HDF5-backed NetCDF4, irregular coordinate lookup, and curvilinear grids are reported explicitly.
+`purejsimage/geo/readers/netcdf`. Its `pixelSpace` also handles irregular coordinate vectors
+and named x and y indices. Use `purejsimage/geo/readers/netcdf4` for NetCDF-4 root grids
+with regular dimension scales. Both readers preserve stored values.
 
 [Geographic format table](#geographic-raster-compatibility) ·
 [Geo raster architecture →](docs/geo-architecture.md) ·
 [GeoZarr reader →](docs/geozarr-reader.md) ·
 [Contained geo formats →](docs/geo-contained-formats.md) ·
 [Terrain grids →](docs/geo-terrain-grids.md) ·
-[Classic NetCDF and CF grids →](docs/netcdf-cf.md)
+[NetCDF and CF grids →](docs/netcdf-cf.md)
 
 <!-- geo-capabilities:readme:start -->
 <!-- Generated from capabilities/geo-manifest.json. Do not edit directly. -->
@@ -1739,6 +1740,7 @@ HDF5-backed NetCDF4, irregular coordinate lookup, and curvilinear grids are repo
 | Esri ASCII Grid | Yes | Limited | Limited | No | Limited |
 | SRTM HGT | Yes | Limited | Yes | No | Yes |
 | Classic NetCDF / CF | Yes | Yes | Yes | No | Limited |
+| NetCDF-4 / CF | Yes | Limited | Yes | No | No |
 | Golden Software Surfer | Yes | Limited | Yes | No | No |
 | GRASS ASCII Grid | Yes | Limited | Yes | No | No |
 | GXF | Yes | Limited | Yes | No | No |
@@ -1822,9 +1824,9 @@ Generated from the repository manifests and recorded package metrics (package ve
 | Common web codecs | 935.6 KiB | 356.7 KiB | 293.9 KiB |
 | All stable codecs | 1760.1 KiB | 633.3 KiB | 508.4 KiB |
 | Scientific platform | 247.7 KiB | 80.6 KiB | 68.7 KiB |
-| All scientific readers | 1834.9 KiB | 577.6 KiB | 454.5 KiB |
+| All scientific readers | 1835.0 KiB | 577.6 KiB | 454.3 KiB |
 | Geo raster platform | 139.0 KiB | 37.8 KiB | 32.3 KiB |
-| All Geo readers | 664.7 KiB | 205.6 KiB | 167.6 KiB |
+| All Geo readers | 819.2 KiB | 247.9 KiB | 200.5 KiB |
 
 The extracted npm package is 13.3 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->
@@ -1841,7 +1843,7 @@ Generated for purejsimage 0.26.0. Use these imports to select an entry point; th
 | Core + common web codecs | `purejsimage/codecs/web` | 935.6 KiB | 356.7 KiB | 293.9 KiB |
 | Core + all stable codecs | `purejsimage/codecs/all` | 1760.1 KiB | 633.3 KiB | 508.4 KiB |
 | Core + scientific platform | `purejsimage/scientific` | 247.7 KiB | 80.6 KiB | 68.7 KiB |
-| Scientific readers: all | `purejsimage/scientific/readers/all` | 1834.9 KiB | 577.6 KiB | 454.5 KiB |
+| Scientific readers: all | `purejsimage/scientific/readers/all` | 1835.0 KiB | 577.6 KiB | 454.3 KiB |
 
 The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1032.5 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
 

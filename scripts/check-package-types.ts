@@ -362,6 +362,7 @@ try {
     'dist/geo/readers/esri-ascii-grid.js',
     'dist/geo/readers/srtm-hgt.js',
     'dist/geo/readers/netcdf.js',
+    'dist/geo/readers/netcdf4.js',
     'dist/geo/readers/surfer.js',
     'dist/geo/readers/grass-ascii.js',
     'dist/geo/readers/gxf.js',
@@ -536,6 +537,7 @@ import { geoEnviReader } from 'purejsimage/geo/readers/envi'
 import { esriAsciiGridReader } from 'purejsimage/geo/readers/esri-ascii-grid'
 import { srtmHgtReader } from 'purejsimage/geo/readers/srtm-hgt'
 import { geoNetCdfReader } from 'purejsimage/geo/readers/netcdf'
+import { geoNetCdf4Reader } from 'purejsimage/geo/readers/netcdf4'
 import { surferReader } from 'purejsimage/geo/readers/surfer'
 import { grassAsciiReader } from 'purejsimage/geo/readers/grass-ascii'
 import { gxfReader } from 'purejsimage/geo/readers/gxf'
@@ -783,6 +785,7 @@ export const geoReaderCount = geoReaders.length
 export const geoTiffReaderId = geoTiffReader.descriptor.id
 export const geoZarrReaderId = geoZarrReader.descriptor.id
 export const geoNetCdfReaderId = geoNetCdfReader.descriptor.id
+export const geoNetCdf4ReaderId = geoNetCdf4Reader.descriptor.id
 export { openGeoZarrDirectory, openGeoZarrHttp, openGeoZarrObjectStore }
 export { surferReader, grassAsciiReader, gxfReader, isgReader, levellerReader, terragenReader, jdemReader, dtedReader }
 export { esriAsciiGridReader, geoEnviReader, openWorldFileHttp, openWorldFilePath, srtmHgtReader, worldFileReader }

@@ -63,14 +63,15 @@ the affine, registration and band metadata.
 Classic NetCDF is another portable adapter over the scientific dataset engine. The
 `purejsimage/geo/readers/netcdf` entry parses CDF-1 and CDF-2 headers, reads only bounded coordinate
 and selected data regions, and publishes one dataset per regular rectilinear CF raster variable.
-It preserves labeled non-spatial dimensions and native values. Irregular coordinate vectors
-support native pixel reads. CDF-5, HDF5-backed NetCDF4 and curvilinear grids remain unsupported. The
-[classic NetCDF and CF guide](./netcdf-cf.md) records the supported metadata and grid rules.
+It preserves labeled non-spatial dimensions and native values. The separate NetCDF-4 reader
+uses the `scientific/readers/netcdf4-bridge.ts` adapter to reuse HDF5 storage and CF dimension
+discovery. It exposes regular root grids and preserves native band values. The
+[NetCDF and CF guide](./netcdf-cf.md) records the supported metadata and grid rules.
 
 ### Native arrays without an affine grid
 
 Look in `document.pixelSpace?.datasets` for GeoTIFF images with ground control points but no pixel
-scale, or classic NetCDF variables with irregular one-dimensional coordinates. Call
+scale, or classic NetCDF variables with irregular coordinate vectors or named x and y index axes. Call
 `document.pixelSpace.openDataset(id)` to get a scientific dataset. Use its `readPlane` method
 with pixel indices and its declared axis order. Close the parent document after the last read.
 These arrays stay out of `document.datasets`, so a world-coordinate query or reprojection cannot
@@ -283,7 +284,7 @@ in this guide. OME-Zarr keeps its existing microscopy semantics under
   the existing geo raster analysis operations.
 - `purejsimage/geo/readers` exports the geo reader type boundary.
 - `purejsimage/geo/readers/all` exports the explicit `geoReaders` set containing GeoTIFF, GeoZarr,
-  world-file image, ENVI, Esri ASCII Grid, SRTM HGT, classic NetCDF and the
+  world-file image, ENVI, Esri ASCII Grid, SRTM HGT, classic NetCDF, NetCDF-4 and the
   [eight terrain readers](./geo-terrain-grids.md).
 - `purejsimage/geo/readers/geotiff` exports the GeoTIFF adapter and structural report contracts.
 - `purejsimage/geo/readers/geozarr` exports the portable GeoZarr reader, caller-supplied object-store
@@ -295,6 +296,8 @@ in this guide. OME-Zarr keeps its existing microscopy semantics under
   contained-format readers.
 - `purejsimage/geo/readers/netcdf` exports the portable CDF-1, CDF-2, and bounded CF rectilinear
   reader plus its metadata-only grid-mapping registry.
+- `purejsimage/geo/readers/netcdf4` exports `geoNetCdf4Reader` for HDF5-backed root grids with
+  explicit CF dimension scales.
 - `purejsimage/geo/conventions/geozarr` exports the read-only, version-aware GeoZarr convention
   metadata layer.
 

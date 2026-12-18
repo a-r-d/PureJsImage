@@ -22,6 +22,7 @@ import { isgReader } from '../src/geo/readers/isg.ts'
 import { jdemReader } from '../src/geo/readers/jdem.ts'
 import { levellerReader } from '../src/geo/readers/leveller.ts'
 import * as geoNetCdfReaderApi from '../src/geo/readers/netcdf.ts'
+import { geoNetCdf4Reader } from '../src/geo/readers/netcdf4.ts'
 import * as hgtReaderApi from '../src/geo/readers/srtm-hgt.ts'
 import { surferReader } from '../src/geo/readers/surfer.ts'
 import { terragenReader } from '../src/geo/readers/terragen.ts'
@@ -74,6 +75,7 @@ describe('geo architecture boundaries', () => {
       'scientific/reader.ts',
       'scientific/readers/tiff.ts',
       'scientific/readers/tiff-bridge.ts',
+      'scientific/readers/netcdf4-bridge.ts',
       'scientific/readers/envi.ts',
       // Terrain adapters use the shared strided array dataset for bounded row reads.
       'scientific/readers/interchange-shared.ts',
@@ -171,6 +173,7 @@ describe('geo architecture boundaries', () => {
       asciiGridReaderApi.esriAsciiGridReader,
       hgtReaderApi.srtmHgtReader,
       geoNetCdfReaderApi.geoNetCdfReader,
+      geoNetCdf4Reader,
       surferReader,
       grassAsciiReader,
       gxfReader,

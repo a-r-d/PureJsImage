@@ -1,6 +1,6 @@
 # Scientific corpus results
 
-The [pinned corpus](https://github.com/PureJsImage/PureJsImage-corpus/tree/99a2387a031266f69f7416bb57d15d326d830fca)
+The [original corpus](https://github.com/PureJsImage/PureJsImage-corpus/tree/99a2387a031266f69f7416bb57d15d326d830fca)
 contains 497 scientific datasets. All 497 passed their declared checks with this change.
 The baseline is [19556d13](https://github.com/PureJsImage/PureJsImage/commit/19556d13d296281ac4c372d8892e64e6a9ed234c).
 The [roadmap](scientific-roadmap-progress.md) tracks a separate set of 60 targets.
@@ -8,10 +8,10 @@ The [roadmap](scientific-roadmap-progress.md) tracks a separate set of 60 target
 | Domain | Baseline passes | Current passes | Unsupported |
 | --- | ---: | ---: | ---: |
 | Scientific | 421 | 497 | 0 |
-| Geospatial | 39 | 51 | 56 |
+| Geospatial | 39 | 57 | 50 |
 | Ordinary images | 63 | 63 | 0 |
 | Expected rejections | 15 | 15 | 0 |
-| **Total** | **538** | **626** | **56** |
+| **Total** | **538** | **632** | **50** |
 
 All runs had zero failures, crashes, timeouts and missing inputs. The scientific registry grew from
 106 to 135 reader entries, including ordinary image adapters. The 29 new readers and two
@@ -20,6 +20,14 @@ extensions to existing readers account for all 76 scientific changes.
 The first batch reached 614 passes. The [terrain grid readers](geo-terrain-grids.md)
 added 12 passes across eight geospatial formats. The corpus checks selected regions.
 A separate comparison against Rasterio covers all 37,170 cells in those 12 files.
+
+The [NetCDF adapters](netcdf-cf.md) added six passes. The three classic files use
+named pixel indices and the three NetCDF-4 grids use regular dimension scales.
+The latter include two different HDF5 chunk layouts and a weather grid with a
+time coordinate. A local check with netCDF4 1.7.5.1.post1 compared all 810
+classic samples and 1,200 NetCDF-4 samples in file order, including the selected
+five-dimensional variable. The same samples and axis coordinates matched in
+Chromium, Firefox and WebKit.
 
 ## What was measured
 
@@ -65,11 +73,13 @@ are needed for performance comparisons.
 
 ## Bundle sizes
 
-The minified scientific all-readers entry grew from 1,831,898 to 1,878,899 bytes. Its gzip
+During the first batch the minified scientific all-readers entry grew from 1,831,898 to 1,878,899 bytes. Its gzip
 size grew from 573,833 to 591,428 bytes. The core and base scientific entries stayed
 at 28,520 and 253,653 minified bytes. Import individual readers to load only the
 formats an application needs. The [package measurements](../benchmark/generated/package-metrics.json)
-include individual entry sizes and ceilings.
+include individual entry sizes and ceilings. The NetCDF changes added 158,731 minified bytes
+to the combined geo entry, 131 to the scientific NetCDF-4 reader and 133 to the combined
+scientific entry. Most of the geo increase comes from including the shared HDF5 reader.
 
 ## Limits and next checks
 
@@ -77,7 +87,7 @@ Consult the [capability manifest](../capabilities/manifest.json) for individual 
 Small single-file instrument readers that use the shared array parser buffer up to
 32 MiB of input and accept up to 8,388,608 array samples. Compressed members have
 separate decoded limits. MINC1 and DATX support selected reads from the source.
-The remaining 56 geospatial cases use a separate API. See the
+The remaining 50 geospatial cases use a separate API. See the
 [terrain verification notes](geo-terrain-grids.md#remaining-work) for the next groups.
 
 For stronger coverage, add a nonzero ARINA acquisition with explicit scan geometry,
@@ -87,7 +97,15 @@ lookup tests. These readers are for research use.
 
 ## Reproduce
 
-Use adjacent checkouts of PureJsImage and the pinned corpus. Build the library and install
+For the current counts use corpus revision `8985b30a96b8b3e53c1251160d8e4753003115ce`
+on the local `codex/scientific-corpus-expansion` branch. Its `generated/cases.jsonl`
+SHA-256 is `acc004f23cf08d6c4f73dcc03e6fc953904d2acd663dff6b05cc411391519173`.
+The revision selects the pixel-space API for the three classic NetCDF files
+and checks index axes and the time vector. Input hashes, selections and sample
+expectations are unchanged. The earlier corpus requests a map grid for those
+three files, which do not supply one.
+
+Use adjacent checkouts of PureJsImage and the corpus. Build the library and install
 the corpus development dependencies with `npm ci`. Follow the
 [corpus setup instructions](https://github.com/PureJsImage/PureJsImage-corpus/blob/99a2387a031266f69f7416bb57d15d326d830fca/README.md)
 to populate its verified cache before running offline. The full catalog needs more than
@@ -100,7 +118,7 @@ cd ../PureJsImage-corpus
 npm run report:purejsimage -- --library ../PureJsImage --offline --jobs 4 --output /tmp/purejsimage-corpus
 ```
 
-The SHA-256 of `generated/cases.jsonl` for this run was
+The SHA-256 of `generated/cases.jsonl` for the original baseline was
 `70a9cc29af320bf1371678c01166c8288e90dcb5626469e462cd3f0f4ebdbb58`.
 
 The JSON report records the executed build digest, implementation, operations and verdict

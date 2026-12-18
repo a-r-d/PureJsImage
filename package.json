@@ -989,6 +989,11 @@
       "import": "./dist/geo/readers/netcdf.js",
       "default": "./dist/geo/readers/netcdf.js"
     },
+    "./geo/readers/netcdf4": {
+      "types": "./dist/geo/readers/netcdf4.d.ts",
+      "import": "./dist/geo/readers/netcdf4.js",
+      "default": "./dist/geo/readers/netcdf4.js"
+    },
     "./geo/readers/surfer": {
       "types": "./dist/geo/readers/surfer.d.ts",
       "import": "./dist/geo/readers/surfer.js",

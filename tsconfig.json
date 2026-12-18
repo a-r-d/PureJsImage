@@ -59,6 +59,7 @@
       "purejsimage/geo/readers/esri-ascii-grid": ["./src/geo/readers/esri-ascii-grid.ts"],
       "purejsimage/geo/readers/srtm-hgt": ["./src/geo/readers/srtm-hgt.ts"],
       "purejsimage/geo/readers/netcdf": ["./src/geo/readers/netcdf.ts"],
+      "purejsimage/geo/readers/netcdf4": ["./src/geo/readers/netcdf4.ts"],
       "purejsimage/geo/readers/surfer": ["./src/geo/readers/surfer.ts"],
       "purejsimage/geo/readers/grass-ascii": ["./src/geo/readers/grass-ascii.ts"],
       "purejsimage/geo/readers/gxf": ["./src/geo/readers/gxf.ts"],

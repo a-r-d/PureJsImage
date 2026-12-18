@@ -272,6 +272,30 @@
       }
     },
     {
+      "id": "netcdf4",
+      "name": "NetCDF-4 / CF",
+      "publicEntry": "purejsimage/geo/readers/netcdf4",
+      "states": {
+        "local-open": "tested",
+        "remote-open": "limited",
+        "range-access": "limited",
+        "region-read": "tested",
+        "multiscale": "none",
+        "rotated-affine": "none",
+        "pixel-is-area": "none",
+        "pixel-is-point": "tested",
+        "unknown-crs": "limited",
+        "bands": "none",
+        "time-dimension": "tested",
+        "vertical-dimension": "none",
+        "nodata": "tested",
+        "scale-offset": "tested",
+        "target-grid-read": "limited",
+        "reprojection": "none",
+        "writer": "out-of-scope"
+      }
+    },
+    {
       "id": "surfer",
       "name": "Golden Software Surfer",
       "publicEntry": "purejsimage/geo/readers/surfer",

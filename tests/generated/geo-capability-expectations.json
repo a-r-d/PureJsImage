@@ -730,6 +730,97 @@
       }
     },
     {
+      "id": "netcdf4",
+      "publicEntry": "purejsimage/geo/readers/netcdf4",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "Opens root grids with explicit NetCDF-4 scale IDs in memory or from a Blob.",
+          "evidence": ["test-netcdf4"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can supply a range source. Verification uses local files.",
+          "evidence": ["test-netcdf4"]
+        },
+        "range-access": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared HDF5 engine reads metadata, dimension scales and chunks intersecting a selection.",
+          "evidence": ["test-netcdf4"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "Reads native stored samples across chunk boundaries and selects nonspatial indices by name.",
+          "evidence": ["test-netcdf4"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "Each variable provides one resolution.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only separate one-dimensional X and Y coordinate vectors are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "unavailable",
+          "detail": "Coordinate vectors specify sample positions.",
+          "evidence": []
+        },
+        "pixel-is-point": {
+          "state": "implemented-tested",
+          "detail": "The first node and the signed steps define a point grid.",
+          "evidence": ["test-netcdf4"]
+        },
+        "unknown-crs": {
+          "state": "implemented-fixture-limited",
+          "detail": "The reader keeps coordinates without assigning a datum when CRS evidence is incomplete.",
+          "evidence": ["test-netcdf4"]
+        },
+        "bands": {
+          "state": "unavailable",
+          "detail": "Each variable exposes one scalar component.",
+          "evidence": []
+        },
+        "time-dimension": {
+          "state": "implemented-tested",
+          "detail": "Named time coordinates retain their numeric values and units.",
+          "evidence": ["test-netcdf4"]
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "Extra dimensions can be selected by index without vertical interpretation.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "implemented-tested",
+          "detail": "One scalar fill marker can be reported. Raw samples keep the original marker.",
+          "evidence": ["test-netcdf4"]
+        },
+        "scale-offset": {
+          "state": "implemented-tested",
+          "detail": "The band carries the scale and offset separately from stored values.",
+          "evidence": ["test-netcdf4"]
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The dataset uses the common target-grid sampler.",
+          "evidence": ["test-grid", "test-netcdf4"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "The reader does not resolve a complete projection from CF metadata.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The NetCDF-4 grid reader is read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
       "id": "surfer",
       "publicEntry": "purejsimage/geo/readers/surfer",
       "capabilities": {

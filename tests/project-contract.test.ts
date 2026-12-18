@@ -1472,6 +1472,7 @@ describe('package contract', () => {
       './geo/readers/esri-ascii-grid',
       './geo/readers/srtm-hgt',
       './geo/readers/netcdf',
+      './geo/readers/netcdf4',
       './geo/readers/surfer',
       './geo/readers/grass-ascii',
       './geo/readers/gxf',

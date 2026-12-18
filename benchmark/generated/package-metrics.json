@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.26.0",
-    "unpackedPackageBytes": 13925296,
+    "unpackedPackageBytes": 13940914,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1609,18 +1609,18 @@
     },
     {
       "category": "purejsimage-entry",
-      "configuredCeilingMinifiedBytes": 816000,
+      "configuredCeilingMinifiedBytes": 850000,
       "entry": {
         "packageExports": ["purejsimage/geo/readers/all"],
         "sourceEntries": ["./src/geo/readers/all.ts"]
       },
-      "gzipBytes": 210486,
+      "gzipBytes": 253896,
       "id": "geo-readers-all",
       "implementation": "package-core",
-      "minifiedJsBytes": 680630,
+      "minifiedJsBytes": 838885,
       "name": "Geo readers: all",
       "recordedBaselineMinifiedBytes": 626956,
-      "brotliBytes": 171581
+      "brotliBytes": 205362
     },
     {
       "category": "purejsimage-entry",
@@ -2304,13 +2304,13 @@
         "packageExports": ["purejsimage/scientific/readers/netcdf4"],
         "sourceEntries": ["./src/scientific/readers/netcdf4.ts"]
       },
-      "gzipBytes": 52906,
+      "gzipBytes": 52944,
       "id": "scientific-reader-netcdf4",
       "implementation": "package-core",
-      "minifiedJsBytes": 189022,
+      "minifiedJsBytes": 189153,
       "name": "Scientific reader: NetCDF-4",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 44824
+      "brotliBytes": 44855
     },
     {
       "category": "purejsimage-entry",
@@ -3759,13 +3759,13 @@
         "packageExports": ["purejsimage/scientific/readers/all"],
         "sourceEntries": ["./src/scientific/readers/all.ts"]
       },
-      "gzipBytes": 591428,
+      "gzipBytes": 591464,
       "id": "scientific-readers-all",
       "implementation": "package-core",
-      "minifiedJsBytes": 1878899,
+      "minifiedJsBytes": 1879032,
       "name": "Scientific readers: all",
       "recordedBaselineMinifiedBytes": 844813,
-      "brotliBytes": 465406
+      "brotliBytes": 465170
     },
     {
       "category": "purejsimage-entry",

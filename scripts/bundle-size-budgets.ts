@@ -105,7 +105,9 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // The shared pipeline can pass a compatible gain map to the selected encoder.
   scientific: { baselineMinifiedBytes: 143_546, maxMinifiedBytes: 300_000 },
   geo: { baselineMinifiedBytes: 138_715, maxMinifiedBytes: 181_000 },
-  'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 816_000 },
+  // 2026-12-17: owner approved growth for new formats. The NetCDF-4 geo
+  // adapter adds the shared HDF5 and dimension-scale readers to this entry.
+  'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 850_000 },
   'scientific-reader-gsf': { baselineMinifiedBytes: 37_864, maxMinifiedBytes: 50_000 },
   'scientific-reader-envi': { baselineMinifiedBytes: 56_958, maxMinifiedBytes: 75_000 },
   // 2026-12-12: owner approved the single FITS reader with compressed images and tables.

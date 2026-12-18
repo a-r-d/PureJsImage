@@ -1,4 +1,4 @@
-# Classic NetCDF and CF grid reader
+# NetCDF and CF grid readers
 
 ## Quick Answer
 
@@ -6,7 +6,8 @@ Import `geoNetCdfReader` from `purejsimage/geo/readers/netcdf` to open CDF-1 or 
 describe a regular rectilinear CF grid. The reader works with browser `File` sources, in-memory
 sources, local `ImageSource` adapters, and `HttpRangeSource`. It keeps time, vertical, band-like,
 ensemble, and custom dimensions selectable. For irregular one-dimensional coordinates or named `x` and `y` dimensions without coordinate variables, use
-`document.pixelSpace`. CDF-5, HDF5-backed NetCDF4 and curvilinear grids remain unsupported.
+`document.pixelSpace`. For HDF5-backed NetCDF-4 files with regular dimension scales, use
+[`geoNetCdf4Reader`](#netcdf-4-grids). CDF-5 and curvilinear grids remain unsupported.
 
 ```ts
 import { createScientificFileContext } from "purejsimage/scientific/browser";
@@ -16,7 +17,7 @@ const document = await geoNetCdfReader.open(createScientificFileContext(file));
 const dataset = await document.openDataset(document.datasets[0].id);
 ```
 
-## Container scope
+## Classic container scope
 
 The parser reads classic NetCDF XDR metadata and selected variable regions. It supports:
 
@@ -36,8 +37,7 @@ whether a candidate grid is regular. An `HttpRangeSource` may fetch its configur
 around those exact reads, but it does not fetch the complete object unless the object fits in those
 bounded blocks.
 
-CDF-5 produces an explicit unsupported-version error. HDF5-backed NetCDF4 has a different container
-format and is outside this reader. Streaming files whose record count is still marked indeterminate
+CDF-5 produces an explicit unsupported-version error. Streaming files whose record count is still marked indeterminate
 are also unsupported.
 
 ## CF subset
@@ -121,3 +121,65 @@ Region reads are row-oriented and bounded by `maxRegionBytes`, `maxRegionValues`
 `maxReadOperations`. Cancellation is checked during metadata parsing, coordinate reads, record
 iteration, and selected-region reads. The source lifecycle remains owned by the caller-provided
 scientific context.
+
+## NetCDF-4 grids
+
+Import `geoNetCdf4Reader` from `purejsimage/geo/readers/netcdf4`. It uses the HDF5
+reader and dimension-scale checks from the scientific NetCDF-4 reader. It leaves
+packed data in its original type. The scale, offset, units and a single fill
+marker are available on the band. Exclude missing samples before applying
+`stored * scale + offset`.
+
+For example, run this from the project root after `npm run build` with Node 24.
+The [fixture](../tests/fixtures/scientific-containers/README.md) has two variables
+on different grids. This reads the second time step from the temperature grid.
+
+```ts
+import { readFile } from 'node:fs/promises'
+import { MemorySource } from 'purejsimage/geo/browser'
+import { geoNetCdf4Reader } from 'purejsimage/geo/readers/netcdf4'
+
+const name = 'rectilinear.nc'
+const source = new MemorySource(await readFile('tests/fixtures/scientific-containers/' + name))
+const doc = await geoNetCdf4Reader.open({ primary: { id: name, name, source } })
+try {
+  const dataset = await doc.openDataset('temp')
+  const view = dataset.createView({
+    spatialDimensions: ['longitude', 'latitude'],
+    nonSpatial: [{ kind: 'index', axisId: 'time', index: 1 }],
+    sourceBands: [0],
+    levelId: dataset.descriptor.primaryLevelId,
+  })
+  for await (const tile of view.readPixelRegion({
+    region: { x: 1, y: 1, width: 2, height: 2 },
+  })) {
+    try {
+      console.log(tile.x, tile.y, tile.data)
+    } finally {
+      tile.release()
+    }
+  }
+} finally {
+  await doc.close?.()
+}
+```
+
+Place each tile by its X and Y offsets. The two rows are `[4, 5]` and `[-9999, 8]`.
+The band scale is 0.25 and the offset is 240 K. The valid temperatures are
+241 K, 241.25 K and 242 K. The latitude step is negative. The other grid in
+this file, `height`, has a positive Y step.
+
+The supported profile requires `_NCProperties`, root variables, and explicit
+`_Netcdf4Coordinates` links to root scales with `_Netcdf4Dimid`. The reader
+selects X and Y by their names, or longitude and latitude by their names and
+angular units. Both scales must be exactly regular. It preserves file order
+and point registration. A WKT authority, when available, is evidence for
+the CRS. The reader leaves the CRS incomplete and does not infer a datum.
+
+Opening reads up to 65,536 coordinate values across the file. A plane request
+can return up to 256 MiB. A chunked source may require decompressing complete
+intersecting chunks. Close the document to release HDF5 state.
+
+This profile excludes nested variables, missing dimension links, nonuniform
+spatial scales, unsigned reinterpretation and multiple missing-value markers.
+For direct array reads by HDF5 path use the scientific NetCDF-4 reader.

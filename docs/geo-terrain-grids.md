@@ -101,10 +101,10 @@ The [unit tests](../tests/geo-terrain-grids.test.ts) and
 
 ## Remaining work
 
-The pinned report still has 56 unsupported geospatial datasets. The largest groups
-are NetCDF (six NetCDF-4 and three classic), RMF (six), HFA and NITF (five each)
-and BAG (four). Start with the existing NetCDF reader and separate container
-support from coordinate interpretation.
+After the NetCDF changes, 50 geospatial datasets remain unsupported. The largest
+groups are RMF (six), HFA and NITF (five each) and BAG (four). Three NetCDF-4 files
+still need work. Two have data in subgroups without the dimension ID links used
+by the reader. The older grouped file lacks `_NCProperties`.
 
 Before testing GTX, address the comparison in the
 [corpus mask checker](https://github.com/PureJsImage/PureJsImage-corpus/blob/99a2387a031266f69f7416bb57d15d326d830fca/src/purejsimage/regions.ts#L245-L269).
