@@ -1,7 +1,7 @@
-import { landsatReader, decodeLandsatPixelQuality } from '../../src/geo/readers/landsat.ts'
-import { northwoodWindow } from './northwood.ts'
+import { decodeLandsatPixelQuality, landsatReader } from '../../src/geo/readers/landsat.ts'
 import { sentinel2Reader } from '../../src/geo/readers/sentinel2.ts'
 import type { ScientificOpenContext } from '../../src/scientific/reader.ts'
+import { northwoodWindow } from './northwood.ts'
 
 export const missions = [
   { reader: landsatReader, primary: 'LC08_L2SP_044034_20250304_20250308_02_T1_MTL.txt' },
@@ -33,6 +33,30 @@ export async function checkPointProduct(context: ScientificOpenContext) {
       throw Error('Invalid QA or reflectance metadata')
     const window = { x: 0, y: 0, width: 6, height: 1 }
     const words = await northwoodWindow(qa, [0], window)
+    const temperature = await doc.openDataset('ST_B10')
+    const uncertainty = await doc.openDataset('ST_QA')
+    const aerosol = await doc.openDataset('SR_QA_AEROSOL')
+    const saturation = await doc.openDataset('QA_RADSAT')
+    const kelvin = temperature.descriptor.bands[0]
+    const error = uncertainty.descriptor.bands[0]
+    if (
+      kelvin?.unit !== 'K' ||
+      kelvin.scale !== 0.00341802 ||
+      kelvin.offset !== 149 ||
+      kelvin.noData !== 0 ||
+      error?.unit !== 'K' ||
+      error.scale !== 0.01 ||
+      error.noData !== -9999 ||
+      error.categorical ||
+      uncertainty.descriptor.sampleType !== 'int16' ||
+      aerosol.descriptor.sampleType !== 'uint8' ||
+      (await northwoodWindow(temperature, [0], window)).join() !==
+        '0,42499,42487,42472,42510,42501' ||
+      (await northwoodWindow(uncertainty, [0], window)).join() !== '-9999,0,123,720,24,3' ||
+      (await northwoodWindow(aerosol, [0], window)).join() !== '1,0,2,6,100,224' ||
+      (await northwoodWindow(saturation, [0], window)).join() !== '0,1,2,2048,256,2305'
+    )
+      throw Error('Incorrect thermal calibration or quality values')
     if (
       words.join() !== '1,0,21952,55052,23826,22280' ||
       (await northwoodWindow(sr, [0], window)).join() !== '0,1,2,3,4,5'
@@ -81,13 +105,42 @@ export async function checkOptical(
   try {
     const landsat = reader === landsatReader
     const ids = doc.datasets.map((d) => d.id)
+    if (!landsat) {
+      const scl = await doc.openDataset('SCL_20m')
+      const cloud = await doc.openDataset('MSK_CLDPRB_20m')
+      const water = await doc.openDataset('WVP_20m')
+      const classes = scl.descriptor.bands[0]
+      const wvp = water.descriptor.bands[0]
+      if (
+        classes?.categories?.[6]?.label !== 'SC_WATER' ||
+        classes.noData !== 0 ||
+        !classes.categorical ||
+        classes.scale !== undefined ||
+        cloud.descriptor.grid.noData.kind !== 'none' ||
+        cloud.descriptor.bands[0]?.unit !== '%' ||
+        wvp?.unit !== 'cm' ||
+        wvp.scale !== 0.001 ||
+        wvp.offset !== 0
+      )
+        throw Error('Wrong scene categories, cloud probability or water vapor calibration')
+      for (const [ds, mod] of [
+        [scl, 12],
+        [cloud, 101],
+        [water, 3001],
+      ] as const) {
+        for (const x of [0, 62, 86]) {
+          const values = await northwoodWindow(ds, [0], { x, y: 0, width: 4, height: 1 })
+          if (values.some((v, i) => v !== (x + i) % mod)) throw Error('Unexpected auxiliary values')
+        }
+      }
+    }
     if (
-      ids.join() !== (landsat ? 'SR_B4,SR_B5' : 'B02,B08,B09,B11') ||
+      ids.join() !== (landsat ? 'SR_B4,SR_B5' : 'B02,B08,B09,B11,SCL_20m,WVP_20m,MSK_CLDPRB_20m') ||
       doc.metadata.calibrationApplied !== false
     )
       throw Error('Band list or value domain')
     let samples = 0
-    for (const id of ids) {
+    for (const id of ids.filter((name) => reference.has(name))) {
       const ref = reference.get(id)
       if (!ref) throw Error('Missing oracle')
       const [n, res, color, last, hash] = ref

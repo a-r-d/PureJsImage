@@ -4,13 +4,13 @@ import {
   nativeGraySample,
   reconstructTile,
 } from '../../codecs/jpeg2000-decode.ts'
-import { inspectJpeg2000, be16, be32 } from '../../codecs/jpeg2000-metadata.ts'
+import { be16, be32, inspectJpeg2000 } from '../../codecs/jpeg2000-metadata.ts'
 import { qualifyJpeg2000Codestream } from '../../codecs/jpeg2000-native.ts'
 import { parseCodestream } from '../../codecs/jpeg2000-packets.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { defaultImageLimits } from '../../limits.ts'
-import { bindImageSourceSignal, type ImageSource, readExactly } from '../../source.ts'
 import type { ScientificMetadataObject } from '../../scientific/dataset.ts'
+import { bindImageSourceSignal, type ImageSource, readExactly } from '../../source.ts'
 import { tileDataset } from './tiled-raster.ts'
 
 interface Part {
@@ -75,6 +75,8 @@ export async function openSentinelBand(
   source: ImageSource,
   width: number,
   height: number,
+  type: 'uint8' | 'uint16',
+  noData: number | undefined,
   metadata: ScientificMetadataObject,
   options: AbortOptions,
 ) {
@@ -94,7 +96,7 @@ export async function openSentinelBand(
     container.components !== 1 ||
     !spec ||
     spec.signed ||
-    (spec.precision !== 15 && spec.precision !== 16) ||
+    (type === 'uint8' ? spec.precision !== 8 : spec.precision !== 15 && spec.precision !== 16) ||
     spec.xSampling !== 1 ||
     spec.ySampling !== 1 ||
     size.xOrigin ||
@@ -103,7 +105,7 @@ export async function openSentinelBand(
     size.tileYOrigin
   )
     throw unsupportedOperation(
-      'Expected a reversible unsigned 15- or 16-bit grayscale Sentinel-2 JP2',
+      `Expected a reversible unsigned ${type === 'uint8' ? '8' : '15- or 16'}-bit grayscale Sentinel-2 JP2`,
     )
   if (tileWidth * tileHeight > 4194304 || tiles > 4096)
     throw limitExceeded('Sentinel-2 tile dimensions or count exceed limits')
@@ -115,10 +117,10 @@ export async function openSentinelBand(
     height,
     tileWidth,
     tileHeight,
-    type: 'uint16',
+    type,
     bands: ['gray'],
     transform: undefined,
-    noData: 0,
+    noData,
     compression: 'JPEG 2000',
     metadata,
     async readTile(index, w, h, request) {
@@ -144,9 +146,16 @@ export async function openSentinelBand(
         throw unsupportedOperation('Sentinel-2 requires complete reversible coding')
       const component = reconstructTile(bytes, parsed, tile, 1).components[0]
       if (!component) throw invalidInput('Missing Sentinel-2 samples')
+      let i = 0
+      if (type === 'uint8') {
+        const data = new Uint8Array(w * h)
+        for (let y = tile.y0; y < tile.y1; y++)
+          for (let x = tile.x0; x < tile.x1; x++)
+            data[i++] = nativeGraySample(componentValueAt(component, spec, x, y), spec)
+        return data
+      }
       const data = new Uint8Array(2 * w * h)
       const view = new DataView(data.buffer)
-      let i = 0
       for (let y = tile.y0; y < tile.y1; y++)
         for (let x = tile.x0; x < tile.x1; x++, i += 2)
           view.setUint16(i, nativeGraySample(componentValueAt(component, spec, x, y), spec))

@@ -3198,7 +3198,7 @@
       "capabilities": {
         "local-open": {
           "state": "implemented-fixture-limited",
-          "detail": "One extracted compact granule with explicit BOA offsets, native 10, 20 and 60 m bands and reversible unsigned 15- or 16-bit JP2 tiles with up to 16 contiguous parts. Excludes resampled copies, classification, masks and mosaics.",
+          "detail": "One extracted compact granule with explicit BOA offsets. Reads native spectral bands, AOT, WVP, scene classes and cloud and snow probabilities from reversible JP2 with up to 16 contiguous parts. Excludes resampled spectral copies and mosaics.",
           "evidence": ["test-optical", "browser-optical"]
         },
         "remote-open": {
@@ -3213,7 +3213,7 @@
         },
         "region-read": {
           "state": "implemented-fixture-limited",
-          "detail": "Native unsigned 16-bit windows at the band resolution.",
+          "detail": "Native 8-bit and unsigned 15- or 16-bit windows at the band resolution.",
           "evidence": ["test-optical", "browser-optical"]
         },
         "multiscale": {
@@ -3243,7 +3243,7 @@
         },
         "bands": {
           "state": "implemented-fixture-limited",
-          "detail": "One named dataset per supplied native reflectance band.",
+          "detail": "Separate grids for native reflectance and each supplied auxiliary layer.",
           "evidence": ["test-optical", "browser-optical"]
         },
         "time-dimension": {
@@ -3258,12 +3258,12 @@
         },
         "nodata": {
           "state": "implemented-fixture-limited",
-          "detail": "Zero marks missing pixels. No cloud screening.",
+          "detail": "Zero is fill in image bands and a valid probability in quality layers. No automatic cloud screening.",
           "evidence": ["test-optical", "browser-optical"]
         },
         "scale-offset": {
           "state": "metadata-only",
-          "detail": "Band coefficients describe surface reflectance. Reads preserve digital numbers.",
+          "detail": "Reports reflectance, optical thickness, water vapor and probability coefficients. Reads preserve digital numbers.",
           "evidence": ["test-optical", "browser-optical"]
         },
         "target-grid-read": {
@@ -3289,7 +3289,7 @@
       "capabilities": {
         "local-open": {
           "state": "implemented-fixture-limited",
-          "detail": "Landsat 8 or 9 Tier 1 or 2 MTL text with 30 m surface reflectance GeoTIFFs. Checks corner centers, dimensions and UTM zone. Reads optional QA_PIXEL flags. Excludes thermal bands and Level-1 calibration.",
+          "detail": "Landsat 8 or 9 Tier 1 or 2 MTL text with 30 m reflectance GeoTIFFs, optional quality flags and L2SP surface temperature and intermediate bands. Checks corner centers, dimensions and UTM zone. Excludes Level-1 calibration.",
           "evidence": ["test-optical", "browser-optical"]
         },
         "remote-open": {
@@ -3304,7 +3304,7 @@
         },
         "region-read": {
           "state": "implemented-fixture-limited",
-          "detail": "Native unsigned 16-bit windows at the band resolution.",
+          "detail": "Native uint8, uint16 and int16 windows on the 30 m grid.",
           "evidence": ["test-optical", "browser-optical"]
         },
         "multiscale": {
@@ -3334,7 +3334,7 @@
         },
         "bands": {
           "state": "implemented-fixture-limited",
-          "detail": "One dataset per native reflectance band and a separate QA_PIXEL dataset when supplied.",
+          "detail": "One dataset per reflectance, temperature, intermediate or quality band.",
           "evidence": ["test-optical", "browser-optical"]
         },
         "time-dimension": {
@@ -3349,12 +3349,12 @@
         },
         "nodata": {
           "state": "implemented-fixture-limited",
-          "detail": "Reflectance code zero is missing. QA_PIXEL retains all flag words, including zero.",
+          "detail": "Fill is zero for reflectance and temperature and -9999 for signed thermal layers. Quality flags retain all codes.",
           "evidence": ["test-optical", "browser-optical"]
         },
         "scale-offset": {
           "state": "metadata-only",
-          "detail": "Band coefficients describe surface reflectance. Reads preserve digital numbers.",
+          "detail": "Band coefficients describe reflectance and thermal products. Reads preserve digital numbers.",
           "evidence": ["test-optical", "browser-optical"]
         },
         "target-grid-read": {

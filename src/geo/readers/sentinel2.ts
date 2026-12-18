@@ -1,14 +1,14 @@
 import { invalidInput, unsupportedOperation } from '../../errors.ts'
 import { readExactly } from '../../source.ts'
+import { parseXmlDocument, type XmlElement, xmlChildren, xmlLocalName } from '../../xml.ts'
 import { xmlRootPrefix } from '../../xml-prefix.ts'
-import { parseXmlDocument, xmlChildren, xmlLocalName, type XmlElement } from '../../xml.ts'
 import {
+  type GeoColorInterpretation,
   geoRasterSchemaVersion,
   normalizeGeoSpatialReference,
-  type GeoColorInterpretation,
 } from '../contracts.ts'
 import type { GeoRasterReader } from './index.ts'
-import { metadataText, opticalDocument, type OpticalBand, productFiles } from './optical.ts'
+import { metadataText, type OpticalBand, opticalDocument, productFiles } from './optical.ts'
 import { openSentinelBand } from './sentinel2-jp2.ts'
 import { decimal } from './terrain-grid.ts'
 
@@ -81,6 +81,53 @@ const specs = new Map<string, readonly [number, number, GeoColorInterpretation]>
   ['B11', [11, 20, 'swir']],
   ['B12', [12, 20, 'swir']],
 ])
+type BandInfo = Pick<OpticalBand, 'color' | 'noData' | 'calibration' | 'categories'> & {
+  type: 'uint8' | 'uint16'
+}
+
+function auxiliaryBand(characteristics: XmlElement, kind: string): BandInfo {
+  if (kind === 'SCL') {
+    const entries = xmlChildren(
+      child(characteristics, 'Scene_Classification_List'),
+      'Scene_Classification_ID',
+    )
+    const categories = entries
+      .map((n) => ({
+        value: decimal(field(n, 'SCENE_CLASSIFICATION_INDEX')),
+        label: field(n, 'SCENE_CLASSIFICATION_TEXT'),
+      }))
+      .sort((a, b) => a.value - b.value)
+    if (
+      categories.length !== 12 ||
+      categories.some((c, i) => c.value !== i) ||
+      categories[0]?.label !== 'SC_NODATA'
+    )
+      throw invalidInput('Invalid Sentinel-2 scene classes')
+    return { type: 'uint8', color: 'mask', noData: 0, categories }
+  }
+  // The QI probability masks are percentages. Zero is a real probability.
+  if (kind === 'MSK_CLDPRB' || kind === 'MSK_SNWPRB')
+    return { type: 'uint8', color: 'other', calibration: { scale: 1, offset: 0, unit: '%' } }
+  const node = child(
+    child(characteristics, 'QUANTIFICATION_VALUES_LIST'),
+    `${kind}_QUANTIFICATION_VALUE`,
+  )
+  const q = decimal(node.text.trim())
+  const water = kind === 'WVP'
+  if (
+    node.children.length ||
+    !Number.isSafeInteger(q) ||
+    q <= 0 ||
+    node.attributes.unit !== (water ? 'cm' : 'none')
+  )
+    throw invalidInput(`Invalid Sentinel-2 ${kind} quantification`)
+  return {
+    type: 'uint16',
+    color: 'other',
+    noData: 0,
+    calibration: { scale: 1 / q, offset: 0, ...(water ? { unit: 'cm' } : {}) },
+  }
+}
 const reader: GeoRasterReader = {
   descriptor,
   async probe(context) {
@@ -141,6 +188,12 @@ const reader: GeoRasterReader = {
     }
     let folder: string | undefined
     const files = new Map<string, string>()
+    const auxiliary = new Map<string, { filename: string; kind: string; res: number }>()
+    function addAuxiliary(kind: string, res: number, filename: string) {
+      const key = `${kind}_${res}m`
+      if (auxiliary.has(key)) throw invalidInput('Duplicate Sentinel-2 auxiliary band')
+      auxiliary.set(key, { kind, res, filename })
+    }
     for (const item of xmlChildren(granule, 'IMAGE_FILE')) {
       const path = item.text.trim()
       const m =
@@ -164,6 +217,8 @@ const reader: GeoRasterReader = {
       folder = m[1]
       const id = m[6],
         spec = specs.get(id)
+      if (id === 'WVP' || id === 'AOT' || (id === 'SCL' && m[3] !== '10'))
+        addAuxiliary(id, Number(m[3]), `${path}.jp2`)
       if (!spec || Number(m[3]) !== spec[1]) continue
       if (files.has(id)) throw invalidInput('Duplicate Sentinel-2 native band')
       files.set(id, `${path}.jp2`)
@@ -175,13 +230,35 @@ const reader: GeoRasterReader = {
       throw invalidInput('Sentinel-2 tile identifier mismatch')
     const geo = child(child(root, 'Geometric_Info'), 'Tile_Geocoding')
     const spatialReference = reference(geo, tile.id, productId[2])
+    for (const qi of xmlChildren(root, 'Quality_Indicators_Info'))
+      for (const group of xmlChildren(qi, 'Pixel_Level_QI'))
+        for (const item of xmlChildren(group, 'MASK_FILENAME')) {
+          const kind = item.attributes.type
+          if (kind !== 'MSK_CLDPRB' && kind !== 'MSK_SNWPRB') continue
+          const filename = item.text.trim()
+          const res = filename.endsWith('_20m.jp2') ? 20 : 60
+          if (item.children.length || filename !== `GRANULE/${folder}/QI_DATA/${kind}_${res}m.jp2`)
+            throw invalidInput('Mismatched Sentinel-2 probability path')
+          addAuxiliary(kind, res, filename)
+        }
     const bands: OpticalBand[] = []
     let extent: string | undefined
-    for (const [id, [index, res, color]] of specs) {
-      const filename = files.get(id)
-      if (!filename) continue
-      const raw = offsets.get(index)
-      if (raw === undefined) throw invalidInput(`Missing Sentinel-2 ${id} offset`)
+    const addBand = async (id: string, res: number, filename: string, kind?: string) => {
+      const file = await resolve(filename, kind !== undefined)
+      if (!file) return
+      let details: BandInfo
+      if (kind) details = auxiliaryBand(characteristics, kind)
+      else {
+        const spec = specs.get(id)
+        const raw = spec && offsets.get(spec[0])
+        if (!spec || raw === undefined) throw invalidInput(`Missing Sentinel-2 ${id} offset`)
+        details = {
+          type: 'uint16',
+          color: spec[2],
+          noData: 0,
+          calibration: { scale: 1 / q, offset: raw / q },
+        }
+      }
       const size = child(geo, 'Size', res),
         pos = child(geo, 'Geoposition', res)
       const width = decimal(field(size, 'NCOLS')),
@@ -196,11 +273,13 @@ const reader: GeoRasterReader = {
       )
         throw invalidInput('Sentinel-2 band grids disagree')
       extent = bounds
-      const file = await resolve(filename)
+      const { type, ...properties } = details
       const image = await openSentinelBand(
         file.source,
         width,
         height,
+        type,
+        properties.noData,
         { id, filename, granuleId },
         context,
       )
@@ -210,10 +289,14 @@ const reader: GeoRasterReader = {
         resources: [context.primary, tile, file],
         spatialReference,
         transform: [res, 0, x, 0, -res, y],
-        color,
-        calibration: { scale: 1 / q, offset: raw / q },
+        ...properties,
       })
     }
+    for (const [id, [, res]] of specs) {
+      const filename = files.get(id)
+      if (filename) await addBand(id, res, filename)
+    }
+    for (const [id, { res, filename, kind }] of auxiliary) await addBand(id, res, filename, kind)
     return opticalDocument(context, descriptor, bands, {
       productId: uri,
       granuleId,

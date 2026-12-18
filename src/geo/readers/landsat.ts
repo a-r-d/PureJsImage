@@ -8,7 +8,7 @@ import { readExactly } from '../../source.ts'
 import type { GeoColorInterpretation } from '../contracts.ts'
 import { geoTiffReader } from './geotiff.ts'
 import type { GeoRasterDocument, GeoRasterReader } from './index.ts'
-import { metadataText, opticalDocument, type OpticalBand, productFiles } from './optical.ts'
+import { metadataText, type OpticalBand, opticalDocument, productFiles } from './optical.ts'
 import { decimal } from './terrain-grid.ts'
 
 const descriptor = Object.freeze({
@@ -27,7 +27,7 @@ const list = (v: unknown): v is readonly unknown[] => Array.isArray(v)
 
 // Collection 2 coefficients describe original DNs, not a display rendering
 // or downsampled overview. Keep only the native plane.
-function nativePlane(image: ScientificDataset, quality: boolean): ScientificDataset {
+function nativePlane(image: ScientificDataset, noData: number | undefined): ScientificDataset {
   const d = image.descriptor
   const info = d.metadata?.['purejsimage:tiff']
   const pages = record(info) ? info.pages : undefined
@@ -43,9 +43,9 @@ function nativePlane(image: ScientificDataset, quality: boolean): ScientificData
   const descriptor = normalizeScientificDatasetDescriptor({
     schemaVersion: 1,
     axes: d.axes,
-    sampleType: 'uint16',
+    sampleType: d.sampleType,
     components: d.components,
-    ...(quality ? {} : { noDataValue: 0 }),
+    ...(noData === undefined ? {} : { noDataValue: noData }),
     capabilities: {
       regionReads: true,
       resolutionLevels: false,
@@ -123,6 +123,29 @@ export function decodeLandsatPixelQuality(word: number) {
   }
 }
 
+/** Collection 2 QA_RADSAT flags for OLI. Band 9 occupies bit 8. */
+export function decodeLandsatRadiometricSaturation(word: number) {
+  if (!Number.isInteger(word) || word < 0 || word > 65535)
+    throw invalidInput('Expected a uint16 Landsat QA_RADSAT sample')
+  const saturatedBands: number[] = []
+  for (let band = 1; band <= 9; band++)
+    if (band !== 8 && word & (1 << (band - 1))) saturatedBands.push(band)
+  return { saturatedBands, terrainOcclusion: Boolean(word & 2048) }
+}
+
+/** Collection 2 SR_QA_AEROSOL. Level retains the original two-bit code. */
+export function decodeLandsatAerosolQuality(word: number) {
+  if (!Number.isInteger(word) || word < 0 || word > 255)
+    throw invalidInput('Expected a uint8 Landsat SR_QA_AEROSOL sample')
+  return {
+    fill: Boolean(word & 1),
+    validRetrieval: Boolean(word & 2),
+    water: Boolean(word & 4),
+    interpolated: Boolean(word & 32),
+    level: word >>> 6,
+  }
+}
+
 const colors: readonly GeoColorInterpretation[] = [
   'other',
   'blue',
@@ -131,7 +154,50 @@ const colors: readonly GeoColorInterpretation[] = [
   'nir',
   'swir',
   'swir',
-  'mask',
+]
+interface BandSpec {
+  id: string
+  key: string
+  type: 'uint16' | 'uint8' | 'int16'
+  color: GeoColorInterpretation
+  calibration?: NonNullable<OpticalBand['calibration']>
+}
+const radiance = { scale: 0.001, offset: 0, unit: 'W/(m² sr µm)' }
+const fraction = { scale: 0.0001, offset: 0 }
+const specs: readonly BandSpec[] = [
+  ...colors.map(
+    (color, i): BandSpec => ({ id: `SR_B${i + 1}`, key: `BAND_${i + 1}`, type: 'uint16', color }),
+  ),
+  { id: 'QA_PIXEL', key: 'QUALITY_L1_PIXEL', type: 'uint16', color: 'mask' },
+  { id: 'QA_RADSAT', key: 'QUALITY_L1_RADIOMETRIC_SATURATION', type: 'uint16', color: 'mask' },
+  { id: 'SR_QA_AEROSOL', key: 'QUALITY_L2_AEROSOL', type: 'uint8', color: 'mask' },
+  { id: 'ST_B10', key: 'BAND_ST_B10', type: 'uint16', color: 'other' },
+  { id: 'ST_TRAD', key: 'THERMAL_RADIANCE', type: 'int16', color: 'other', calibration: radiance },
+  { id: 'ST_URAD', key: 'UPWELL_RADIANCE', type: 'int16', color: 'other', calibration: radiance },
+  { id: 'ST_DRAD', key: 'DOWNWELL_RADIANCE', type: 'int16', color: 'other', calibration: radiance },
+  {
+    id: 'ST_ATRAN',
+    key: 'ATMOSPHERIC_TRANSMITTANCE',
+    type: 'int16',
+    color: 'other',
+    calibration: fraction,
+  },
+  { id: 'ST_EMIS', key: 'EMISSIVITY', type: 'int16', color: 'other', calibration: fraction },
+  { id: 'ST_EMSD', key: 'EMISSIVITY_STDEV', type: 'int16', color: 'other', calibration: fraction },
+  {
+    id: 'ST_CDIST',
+    key: 'CLOUD_DISTANCE',
+    type: 'int16',
+    color: 'other',
+    calibration: { scale: 0.01, offset: 0, unit: 'km' },
+  },
+  {
+    id: 'ST_QA',
+    key: 'QUALITY_L2_SURFACE_TEMPERATURE',
+    type: 'int16',
+    color: 'other',
+    calibration: { scale: 0.01, offset: 0, unit: 'K' },
+  },
 ]
 const reader: GeoRasterReader = {
   descriptor,
@@ -180,28 +246,36 @@ const reader: GeoRasterReader = {
     let epsg: number | undefined
     let registration: OpticalBand['registration']
     try {
-      for (const [index, color] of colors.entries()) {
-        const n = index + 1
-        const quality = color === 'mask'
-        const bandId = quality ? 'QA_PIXEL' : `SR_B${n}`
-        const filename = product(quality ? 'FILE_NAME_QUALITY_L1_PIXEL' : `FILE_NAME_BAND_${n}`)
+      for (const spec of specs) {
+        const { id: bandId, key, type, color } = spec
+        const reflectance = bandId.startsWith('SR_B')
+        const filename = product(`FILE_NAME_${key}`)
         if (filename === undefined) continue
         if (filename !== `${id}_${bandId}.TIF`)
           throw invalidInput('Landsat band name disagrees with product')
-        const file = await resolve(filename, quality)
+        const file = await resolve(filename, !reflectance)
         if (!file) continue
-        let calibration: OpticalBand['calibration']
-        if (!quality) {
-          const scale = decimal(
-            field('LEVEL2_SURFACE_REFLECTANCE_PARAMETERS', `REFLECTANCE_MULT_BAND_${n}`),
-          )
-          const offset = decimal(
-            field('LEVEL2_SURFACE_REFLECTANCE_PARAMETERS', `REFLECTANCE_ADD_BAND_${n}`),
-          )
-          if (!(scale > 0)) throw invalidInput('Invalid Landsat reflectance scale')
-          calibration = { scale, offset }
-        } else if (product('DATA_TYPE_QUALITY_L1_PIXEL') !== 'UINT16')
-          throw invalidInput('Expected Landsat uint16 QA_PIXEL')
+        const declared = product(`DATA_TYPE_${key}`)
+        if ((!reflectance || declared !== undefined) && declared !== type.toUpperCase())
+          throw invalidInput(`Expected Landsat ${type} ${bandId}`)
+        if (
+          bandId.startsWith('ST_') &&
+          (match[2] !== 'L2SP' ||
+            decimal(projection('GRID_CELL_SIZE_THERMAL')) !== 30 ||
+            decimal(projection('THERMAL_SAMPLES')) !== width ||
+            decimal(projection('THERMAL_LINES')) !== height)
+        )
+          throw invalidInput('Landsat thermal grid disagrees with product')
+        const noData = color === 'mask' ? undefined : type === 'int16' ? -9999 : 0
+        let calibration = spec.calibration
+        if (reflectance || bandId === 'ST_B10') {
+          const quantity = reflectance ? 'REFLECTANCE' : 'TEMPERATURE'
+          const group = `LEVEL2_SURFACE_${quantity}_PARAMETERS`
+          const scale = decimal(field(group, `${quantity}_MULT_${key}`))
+          const offset = decimal(field(group, `${quantity}_ADD_${key}`))
+          if (!(scale > 0)) throw invalidInput('Invalid Landsat calibration scale')
+          calibration = reflectance ? { scale, offset } : { scale, offset, unit: 'K' }
+        }
         const doc = await geoTiffReader.open({
           primary: file,
           ...(context.signal ? { signal: context.signal } : {}),
@@ -223,13 +297,13 @@ const reader: GeoRasterReader = {
           !level ||
           grid.width !== width ||
           grid.height !== height ||
-          sampleType !== 'uint16' ||
+          sampleType !== type ||
           channels.length !== 1 ||
           axes.length ||
           grid.pixelRegistration === 'unknown' ||
           (registration !== undefined && registration !== grid.pixelRegistration) ||
           (grid.noData.kind !== 'none' &&
-            (quality || grid.noData.kind !== 'scalar' || grid.noData.value !== 0))
+            (grid.noData.kind !== 'scalar' || grid.noData.value !== noData))
         )
           throw invalidInput('Landsat band layout disagrees with metadata')
         const code = spatialReference.code
@@ -262,7 +336,8 @@ const reader: GeoRasterReader = {
         const ds = await doc.openDataset(first.id)
         bands.push({
           id: bandId,
-          dataset: nativePlane(ds.scientificDataset, quality),
+          dataset: nativePlane(ds.scientificDataset, noData),
+          ...(noData === undefined ? {} : { noData }),
           resources: [context.primary, file],
           spatialReference,
           transform: grid.pixelToWorld,

@@ -29,8 +29,11 @@ table retains its own pinned selections.
 - [Sentinel-2 and Landsat](geo-optical.md) check the June 25, 2024 Bay Area
   acquisitions. T10SEG uses 15-bit JP2 with one part per tile. Split parts
   have a separate OpenJPEG control. Landsat 9 path 044 row 034 adds point
-  registration and QA_PIXEL words. Further checks need a real split-part
-  granule, a complete multi-swath radar acquisition and other quality bands.
+  registration, thermal measurements and quality flags. The corpus checks
+  24 Sentinel-2 layers and 19 Landsat layers, including classification,
+  cloud and snow probabilities, temperature uncertainty and aerosol quality.
+  Further checks need a real split-part granule and a complete multi-swath
+  radar acquisition.
 
 ## Reproduce the measurements
 

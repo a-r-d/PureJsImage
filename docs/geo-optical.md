@@ -56,6 +56,21 @@ See the [Copernicus product description](https://sentiwiki.copernicus.eu/web/s2-
 | 20 m | B05, B06, B07, B8A, B11, B12 |
 | 60 m | B01, B09 |
 
+The reader also opens the following layers when the metadata names them and
+the resolver supplies them. Replace `20m` with another listed resolution to
+select its grid. Check the grid before combining pixels from different bands.
+
+| Example dataset | Grids | How to interpret a sample |
+| --- | --- | --- |
+| `AOT_20m` | 10, 20, 60 m | Multiply by the declared scale for aerosol optical thickness. |
+| `WVP_20m` | 10, 20, 60 m | Multiply by the declared scale for water vapor in cm. |
+| `SCL_20m` | 20, 60 m | Look up the code in `bands[0].categories`. The product XML supplies the labels. |
+| `MSK_CLDPRB_20m`, `MSK_SNWPRB_20m` | 20, 60 m | Read cloud and snow probabilities as percentages. |
+
+The scene classes and probabilities use uint8. Zero is a valid probability.
+Check the corresponding scene class for missing coverage before using the
+probability. The product's zero fill code applies to the image layers.
+
 Opening reads companion metadata and JP2 headers. The first region read indexes
 the selected band's tile parts by their declared lengths. Subsequent reads reuse
 the index. Each selected tile needs one bounded packet body read and one native
@@ -84,8 +99,26 @@ no reflectance coefficients or numeric no-data marker. Import
 `decodeLandsatPixelQuality` from `purejsimage/geo/readers/landsat` and pass a
 single word. Check `fill` before interpreting `cloud`, `cloudShadow`, `clear`
 or `water`. The four confidence fields retain the [USGS two-bit codes](https://www.usgs.gov/landsat-missions/landsat-collection-2-quality-assessment-bands).
-The reader does not filter the reflectance plane. Other quality bands,
-thermal, Level-1 and polar grids are outside this profile.
+The same module exports `decodeLandsatRadiometricSaturation` for `QA_RADSAT`
+and `decodeLandsatAerosolQuality` for `SR_QA_AEROSOL`. The first identifies
+saturated bands and terrain occlusion. The second reports retrieval validity,
+interpolation, water, fill and the two-bit aerosol level. These optional flag
+planes do not filter reflectance.
+
+L2SP can also supply the following [thermal layers](https://www.usgs.gov/landsat-missions/landsat-collection-2-surface-temperature).
+Check each band's own fill code before using `DN * scale + offset`. A pixel
+can have a valid reflectance and a missing temperature. The reader uses the
+temperature coefficients from the MTL and the [Collection 2 intermediate scales](https://developers.google.com/earth-engine/datasets/catalog/LANDSAT_LC09_C02_T1_L2).
+The signed layers have zero offset. Level-1 products and polar grids remain
+outside this profile.
+
+| Dataset | Fill | Quantity |
+| --- | --- | --- |
+| `ST_B10` | 0 | Surface temperature in K, stored as uint16 |
+| `ST_QA` | -9999 | Temperature uncertainty in 0.01 K steps |
+| `ST_CDIST` | -9999 | Distance to cloud in 0.01 km steps |
+| `ST_ATRAN`, `ST_EMIS`, `ST_EMSD` | -9999 | Transmittance, emissivity and its standard deviation in 0.0001 steps |
+| `ST_TRAD`, `ST_URAD`, `ST_DRAD` | -9999 | Thermal, upwelling and downwelling radiance in 0.001 W/(m² sr µm) steps |
 
 ## Reproduce the independent checks
 
@@ -123,3 +156,16 @@ nearest-neighbor overview at factor two. Write zero-based row-major indices
 for SR_B4. Repeat 1, 0, 21952, 55052, 23826 and 22280 along each QA_PIXEL
 row with no no-data tag. These words exercise fill, clear water, cirrus,
 cloud and shadow with the same center coordinates as the area grid.
+
+For the additional point-grid controls, omit overviews and repeat the six
+values per row in [the shared test](../tests/helpers/optical.ts) with the
+types and fill codes above. For the 20 m JP2 controls, take the zero-based
+row-major index modulo 12 for SCL, 101 for cloud probability and 3001 for
+water vapor. Use two resolutions. The tests check byte values across a tile
+boundary and distinguish a probability of zero from the missing class.
+
+For real acquisitions use the `satellite-acquisitions` collection in the
+[test corpus](https://github.com/PureJsImage/PureJsImage-corpus). It checks
+Sentinel-2A T10SEG and Landsat 9 path 044 row 034 on June 25, 2024. The
+Sentinel-2 acquisition uses one tile part per tile. The split-part check
+above uses a generated file.

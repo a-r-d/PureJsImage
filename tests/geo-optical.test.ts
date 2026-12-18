@@ -1,11 +1,16 @@
 import { readFileSync } from 'node:fs'
-import { describe, it, expect } from 'vitest'
-import { landsatReader, decodeLandsatPixelQuality } from '../src/geo/readers/landsat.ts'
+import { describe, expect, it } from 'vitest'
+import {
+  decodeLandsatAerosolQuality,
+  decodeLandsatPixelQuality,
+  decodeLandsatRadiometricSaturation,
+  landsatReader,
+} from '../src/geo/readers/landsat.ts'
 import { sentinel2Reader } from '../src/geo/readers/sentinel2.ts'
 import { createScientificPathContext } from '../src/scientific/node.ts'
 import type { ScientificOpenContext } from '../src/scientific/reader.ts'
-import { checkOptical, checkPointProduct, missions } from './helpers/optical.ts'
 import { northwoodWindow } from './helpers/northwood.ts'
+import { checkOptical, checkPointProduct, missions } from './helpers/optical.ts'
 
 const root = 'tests/fixtures/optical/'
 const mtl = 'LC08_L2SP_044034_20250304_20250308_02_T1_MTL.txt'
@@ -64,13 +69,61 @@ describe('satellite reflectance products', () => {
     for (const value of [-1, 65536, 3.5, NaN])
       expect(() => decodeLandsatPixelQuality(value)).toThrow('uint16')
   })
+  it('keeps saturation, terrain occlusion and aerosol level independent', () => {
+    expect(decodeLandsatRadiometricSaturation(2305)).toEqual({
+      saturatedBands: [1, 9],
+      terrainOcclusion: true,
+    })
+    expect(decodeLandsatRadiometricSaturation(255)).toEqual({
+      saturatedBands: [1, 2, 3, 4, 5, 6, 7],
+      terrainOcclusion: false,
+    })
+    expect(decodeLandsatAerosolQuality(224)).toEqual({
+      fill: false,
+      validRetrieval: false,
+      water: false,
+      interpolated: true,
+      level: 3,
+    })
+    expect(decodeLandsatAerosolQuality(6)).toMatchObject({
+      validRetrieval: true,
+      water: true,
+      level: 0,
+    })
+    expect(() => decodeLandsatAerosolQuality(256)).toThrow('uint8')
+    expect(() => decodeLandsatRadiometricSaturation(-1)).toThrow('uint16')
+  })
+  it.each([
+    ['THERMAL_LINES = 48', 'THERMAL_LINES = 47'],
+    ['= "INT16"', '= "UINT16"'],
+    ['0.00341802', '0'],
+  ])('rejects incompatible thermal metadata %s', async (a, b) => {
+    const context = await createScientificPathContext(`tests/fixtures/landsat-point/${mtl}`)
+    const bytes = Buffer.from(
+      readFileSync(`tests/fixtures/landsat-point/${mtl}`, 'utf8').replace(a, b),
+    )
+    await expect(
+      landsatReader.open({
+        ...context,
+        primary: {
+          ...context.primary,
+          source: {
+            size: bytes.length,
+            async read(p, n) {
+              return bytes.subarray(p, p + n)
+            },
+          },
+        },
+      }),
+    ).rejects.toThrow('Landsat')
+  })
   it('keeps QA optional but rejects a mismatched filename', async () => {
     const input = await createScientificPathContext(`tests/fixtures/landsat-point/${mtl}`)
     const doc = await landsatReader.open({
       ...input,
       companions: {
         async resolve(request) {
-          return request.kind === 'relative-name' && request.name.endsWith('QA_PIXEL.TIF')
+          return request.kind === 'relative-name' && !request.name.endsWith('SR_B4.TIF')
             ? undefined
             : input.companions?.resolve(request)
         },
@@ -126,6 +179,9 @@ describe('satellite reflectance products', () => {
     [xml, 'band_id="11"', 'band_id="10"'],
     [xml, 'band_id="1"', 'band_id="7"'],
     [xml, '>10000<', '>0<'],
+    [xml, 'unit="cm"', 'unit="m"'],
+    [xml, '>11</SCENE_CLASSIFICATION_INDEX>', '>10</SCENE_CLASSIFICATION_INDEX>'],
+    [tile, 'QI_DATA/MSK_CLDPRB', 'QI_DATA/MSK_SNWPRB'],
     [xml, 'S2MSI2A', 'S2MSI1C'],
     [xml, 'MSIL2A_20250304', 'MSIL2A_20250305'],
     [xml, 'SAFE_COMPACT', 'SAFE'],

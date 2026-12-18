@@ -13,4 +13,9 @@
       <Geoposition resolution="60"><ULX>500000</ULX><ULY>4200000</ULY><XDIM>60</XDIM><YDIM>-60</YDIM></Geoposition>
     </Tile_Geocoding>
   </n1:Geometric_Info>
+  <n1:Quality_Indicators_Info>
+    <Pixel_Level_QI>
+      <MASK_FILENAME type="MSK_CLDPRB">GRANULE/L2A_T10SEG_A000001_20250304T000000/QI_DATA/MSK_CLDPRB_20m.jp2</MASK_FILENAME>
+    </Pixel_Level_QI>
+  </n1:Quality_Indicators_Info>
 </n1:Level-2A_Tile_ID>
