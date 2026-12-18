@@ -1,0 +1,56 @@
+browser-tests/geo-positioning.pw.ts
+  s_ed89003ae1de69::t_7d3cdf9378a0d7 1-47
+src/geo/index.ts
+  s_ed89003ae1de69::t_78249b3c3523ae 209-211,213
+  s_ed89003ae1de69::t_9baf6301c71d22 96,212
+docs/geo-architecture.md
+  s_ed89003ae1de69::t_94fb3fde2e8116 140,151-184,280-292
+src/geo/positioning.ts
+  s_ed89003ae1de69::t_94fb3fde2e8116 82-88,98,199
+  s_ed89003ae1de69::t_78249b3c3523ae 1-15,17-59,61-76,79-81,89-92,94-97,99-122,125-150,152-171,173-186,189-198,200-224,227-236
+  s_ed89003ae1de69::t_f892df82675ff3 16,60,77-78,93,123-124,151,172,187-188,225-226
+tests/geo-grid-reprojection.test.ts
+  s_ed89003ae1de69::t_7d3cdf9378a0d7 26,81,92-94,869-914
+  s_ed89003ae1de69::t_c2deeecb9f1e7d 915
+tests/geo-positioning.test.ts
+  s_ed89003ae1de69::t_7d3cdf9378a0d7 1-68
+capabilities/geo-manifest.json
+  s_ed89003ae1de69::t_94fb3fde2e8116 14-18,271,296
+  s_ed89003ae1de69::t_c88a552f2a5757 13
+docs/geo-terrain-grids.md
+  s_ed89003ae1de69::t_94fb3fde2e8116 311
+docs-astro/public/geo-capabilities.json
+  s_ed89003ae1de69::t_d2f6585e1c842b 13-18,271,296
+docs/generated/geo-compatibility.md
+  s_ed89003ae1de69::t_9745a5d5ca3819 61-62
+src/geo/grid.ts
+  s_ed89003ae1de69::t_2f50a2dee70d90 335-348,350,352-378,380,382-453,514
+src/geo/reprojection.ts
+  s_ed89003ae1de69::t_81446176ce4549 27,393,402-437,440-441,444,699-705,707,755,764,784,841
+tests/generated/geo-capability-expectations.json
+  s_ed89003ae1de69::t_b9d94f55f75980 31
+README.md
+  s_ed89003ae1de69::t_7a1f2e73a399cd 1848,1851
+benchmark/generated/package-metrics.json
+  s_ed89003ae1de69::t_134c9162b8e4db 179,1602,1605,1608
+docs-astro/src/data/documentation-data.json
+  s_ed89003ae1de69::t_098da76022bc81 234-236,239
+docs-astro/src/data/package-metrics.json
+  s_ed89003ae1de69::t_623bf229455822 179,1602,1605,1608
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "84f610a9ec3435f9c19159eb5609d21bf9e83bfc",
+  "prompts": {},
+  "sessions": {
+    "s_ed89003ae1de69": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28536-854b-71d0-a5a5-120f41ff4fa9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
