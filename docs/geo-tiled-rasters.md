@@ -200,10 +200,10 @@ returns the third and first bands in that order.
   map types, 16-bit samples, padded payloads, pre-7.4 headers and external
   registration or palette files are outside the supported profile.
 
-A mapped read fetches the bytes that intersect the requested columns in
-each band, then selects the output bands. A pixel-space read fetches only
-the chosen band. The limits are 2,147,483,647 cells per grid, 64 MiB per
-interleaved row and 1,048,576 payload reads per request.
+A single-band read fetches only the bytes that intersect the requested
+columns in that band. A multiband read fetches those columns from all
+bands, then selects the output bands. The limits are 2,147,483,647 cells
+per grid, 64 MiB per interleaved row and 1,048,576 payload reads per request.
 
 ## PCRaster local drain direction
 

@@ -166,6 +166,14 @@ const examples = [
         bands: [2, 0],
         expected: '65f68e05fedae35baaa073b4f658f1bfdaa690d589267ecfe119766bcd6e8a53',
       },
+      {
+        x: 1,
+        y: 0,
+        width: 2,
+        height: 2,
+        bands: [1],
+        expected: '7a5efba749827dee9b2f26a09dfe399d4b0a151556c4396fcb40ddcef4579329',
+      },
     ],
   },
   {
@@ -319,7 +327,9 @@ export async function verifyErs(
           tile.x !== region.x ||
           tile.y !== region.y + count / (region.width * sourceBands.length) ||
           tile.width !== region.width ||
-          tile.componentCount !== sourceBands.length
+          tile.componentCount !== sourceBands.length ||
+          tile.sourceBands.length !== sourceBands.length ||
+          tile.sourceBands.some((band, i) => band !== sourceBands[i])
         )
           throw Error('Unexpected ERS tile layout')
         for (let row = 0; row < tile.height; row++) {
@@ -353,11 +363,13 @@ export async function verifyErs(
           Math.min(32, region.height - i) * ref.width * 4,
         ])
     } else {
-      for (let i = 0; i < region.height * bands.length; i++)
-        spans.push([
-          ref.offset + ((region.y * bands.length + i) * ref.width + region.x) * size,
-          region.width * size,
-        ])
+      const storedBands = sourceBands.length === 1 ? sourceBands : bands.map((_, i) => i)
+      for (let row = region.y; row < region.y + region.height; row++)
+        for (const band of storedBands)
+          spans.push([
+            ref.offset + ((row * bands.length + band) * ref.width + region.x) * size,
+            region.width * size,
+          ])
     }
     if (JSON.stringify(reads) !== JSON.stringify(spans))
       throw Error(`Unexpected ERS window reads ${ref.name}`)

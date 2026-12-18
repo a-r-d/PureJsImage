@@ -167,6 +167,8 @@ provides the reference values for these two ERStorage layouts.
 - **Signed RGB.** `Signed8BitInteger` with `LSBFirst` stores one row of Red,
   then Green, then Blue. Select `sourceBands: [2, 0]` for Blue and Red in that
   order. Each output value is a signed byte. The labels give the band names.
+  A single-band request reads only the selected columns of that band in
+  each row. Multiband requests read those columns from all three bands.
   The reader leaves color interpretation undefined and applies no display scaling.
 - **Elevation.** `IEEE4ByteReal` with `MSBFirst` stores one float32 band.
   `HeaderOffset` counts bytes in the binary companion before the first pixel.
