@@ -18,6 +18,7 @@ import type {
 } from '../src/scientific/reader.ts'
 import { MemorySource } from '../src/source.ts'
 import type { ZarrObject, ZarrObjectStore } from '../src/zarr/core.ts'
+import { checkZarrPixels, pixelAttributes, readPixelWindow } from './helpers/geozarr-pixels.ts'
 import {
   encodeZarrJson,
   zarrV2ArrayMetadata,
@@ -270,6 +271,131 @@ const rootArrayV3 = (
       extras,
     ),
   })
+
+describe('Explicit Zarr pixel arrays', () => {
+  const header = {
+    shape: [4, 6],
+    chunkShape: [2, 3],
+    dataType: 'int16',
+    attributes: pixelAttributes,
+  }
+  const pixelReader = createGeoZarrReader({ pixelSpaceOnly: true })
+
+  it('verifies both pinned object hashes and the two asymmetric edge windows', async () => {
+    expect(await checkZarrPixels()).toEqual({
+      values: [7, 1, -1, 32767, -32768, 42],
+      marker: 0,
+      valid: [true, true, true, true, true, true],
+      edge: [-32768, 42],
+      column: [-1, 42],
+      raw: { crs: 'EPSG:4326', transform: [10, 0.5, 0, 20, 0, -0.5] },
+    })
+  })
+
+  it('keeps the default grid path strict and reads just the requested chunks by index', async () => {
+    // Zarr 3.4.2 wrote the ramp -10..13. GDAL 3.12.2 masks only [1,4].
+    const files: Record<string, Uint8Array> = { 'zarr.json': zarrV3ArrayMetadata(header) }
+    for (let row = 0; row < 2; row++)
+      for (let col = 0; col < 2; col++) {
+        const bytes = new Uint8Array(12)
+        const view = new DataView(bytes.buffer)
+        const first = -10 + row * 12 + col * 3
+        for (let i = 0; i < 6; i++) view.setInt16(i * 2, first + (i < 3 ? i : i + 3), true)
+        files[`c/${row}/${col}`] = bytes
+      }
+    const { context, resolutions } = trackingContext(files, 'zarr.json')
+    const strict = createGeoZarrReader()
+    expect((await strict.probe(context)).confidence).toBe(0)
+    await expect(strict.open(context)).rejects.toThrow('no usable GeoZarr spatial transform')
+    expect((await pixelReader.probe(context)).confidence).toBeGreaterThan(0)
+    expect(pixelReader.descriptor).toMatchObject({
+      format: 'Zarr v3 (pixel space)',
+      capabilities: { pixelSpace: true, axes: 'index' },
+    })
+    const doc = await pixelReader.open(context)
+    const pixels = doc.pixelSpace
+    if (!pixels) throw Error('Missing index array')
+    try {
+      expect(doc.format).toBe('Zarr v3 (pixel space)')
+      expect(doc.inspectStructure()).toMatchObject({
+        datasets: [],
+        conventions: [],
+        pixelArray: { dimensions: [null, null], shape: [4, 6], sampleType: 'int16' },
+        io: { chunkRequests: 0 },
+      })
+      await expect(doc.openDataset('pixels')).rejects.toThrow('unavailable')
+      await expect(pixels.openDataset('root')).rejects.toThrow('unavailable')
+      const ds = await pixels.openDataset('pixels')
+      expect(ds.descriptor.axes).toEqual([
+        { id: 'y', kind: 'index', length: 4, coordinates: { type: 'index' } },
+        { id: 'x', kind: 'index', length: 6, coordinates: { type: 'index' } },
+      ])
+      expect(ds.descriptor.spatialReference).toBeUndefined()
+      expect(ds.descriptor.metadata?.axisSource).toBe('_ARRAY_DIMENSIONS')
+      expect(await readPixelWindow(ds, 4, 1, 2, 1)).toEqual([0, 1])
+      expect(resolutions).toEqual(['c/0/1'])
+      const crop = await readPixelWindow(ds, 2, 1, 3, 2)
+      expect(crop).toEqual([-2, -1, 0, 4, 5, 6])
+      expect(crop.map((n) => n !== ds.descriptor.noDataValue)).toEqual([
+        true,
+        true,
+        false,
+        true,
+        true,
+        true,
+      ])
+      expect(new Set(resolutions)).toEqual(new Set(['c/0/0', 'c/1/0', 'c/0/1', 'c/1/1']))
+      await expect(readPixelWindow(ds, 5, 3, 2, 1)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    } finally {
+      await doc.close?.()
+    }
+    await expect(pixels.openDataset('pixels')).rejects.toThrow('unavailable')
+  })
+
+  it('enforces the same block byte limit for pixel reads', async () => {
+    const doc = await openGeoZarrObjectStore(
+      memoryStore({ 'zarr.json': zarrV3ArrayMetadata(header) }),
+      {
+        primaryName: 'zarr.json',
+        pixelSpaceOnly: true,
+        limits: { maxRegionBytes: 3 },
+      },
+    )
+    try {
+      const ds = await doc.pixelSpace?.openDataset('pixels')
+      if (!ds) throw Error('Missing index array')
+      await expect(readPixelWindow(ds, 0, 0, 2, 1)).rejects.toThrow('maxRegionBytes')
+      expect(doc.inspectStructure().io.chunkRequests).toBe(0)
+    } finally {
+      await doc.close?.()
+    }
+  })
+
+  it.each([
+    { dimensionNames: ['x', 'y'] },
+    { dataType: 'uint16' },
+    { fillValue: 3 },
+    { separator: '.' as const },
+    { attributes: { ...pixelAttributes, _ARRAY_DIMENSIONS: ['x', 'y'] } },
+    { attributes: { ...pixelAttributes, transform: [1, 2] } },
+    { attributes: { ...pixelAttributes, zarr_conventions: [conventions.spatial] } },
+    { attributes: { ...pixelAttributes, 'spatial:transform': [1, 0, 0, 0, -1, 0] } },
+    { attributes: geoAttributes(['y', 'x'], [1, 0, 0, 0, -1, 0]) },
+  ])('refuses ambiguous or convention-bearing metadata %j', async (change) => {
+    const { context } = trackingContext(
+      { 'zarr.json': zarrV3ArrayMetadata({ ...header, ...change }) },
+      'zarr.json',
+    )
+    await expect(pixelReader.probe(context)).resolves.toEqual({ confidence: 0 })
+    await expect(pixelReader.open(context)).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+  })
+  it('does not mix reader modes', async () => {
+    const { context } = trackingContext({ 'zarr.json': zarrV3ArrayMetadata(header) }, 'zarr.json')
+    await expect(
+      createGeoZarrReader({ pixelSpaceOnly: true, conventionMode: 'compatibility' }).open(context),
+    ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+  })
+})
 
 describe('GeoZarr geo reader', () => {
   it('diagnoses invalid JSON on explicit probes only when the whole object was read', async () => {

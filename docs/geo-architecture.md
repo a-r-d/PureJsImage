@@ -79,7 +79,8 @@ The geo adapter checks node spacing and places the northern row first.
 
 Look in `document.pixelSpace?.datasets` for GeoTIFF images with ground control points but no pixel
 scale, classic NetCDF variables with irregular coordinate vectors or named x and y index axes,
-or [legacy NetCDF-4 record arrays](./netcdf-cf.md#legacy-record-arrays). Call
+[legacy NetCDF-4 record arrays](./netcdf-cf.md#legacy-record-arrays) or explicitly selected
+[unregistered Zarr arrays](./geozarr-reader.md#pixel-only-reads). Call
 `document.pixelSpace.openDataset(id)` to get a scientific dataset. Use its `readPlane` method
 with pixel indices and its declared axis order. Close the parent document after the last read.
 These arrays stay out of `document.datasets`, so a world-coordinate query or reprojection cannot

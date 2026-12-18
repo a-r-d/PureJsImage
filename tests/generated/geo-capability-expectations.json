@@ -189,7 +189,7 @@
       "capabilities": {
         "local-open": {
           "state": "implemented-tested",
-          "detail": "Local directory and ZIP stores are supported.",
+          "detail": "Local directory and ZIP stores are supported. The pixel-only profile is tested with directory objects and Blobs.",
           "evidence": ["test-geozarr", "fixture-geozarr", "fixture-geo-corpus"]
         },
         "remote-open": {
@@ -229,7 +229,7 @@
         },
         "unknown-crs": {
           "state": "implemented-tested",
-          "detail": "Missing or incomplete CRS is explicit in descriptors and diagnostics.",
+          "detail": "Missing or incomplete CRS is explicit in descriptors and diagnostics. Pixel-only arrays keep the original crs and transform attributes as unverified metadata.",
           "evidence": ["test-geozarr"]
         },
         "bands": {

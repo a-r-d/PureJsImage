@@ -8,10 +8,10 @@ The [roadmap](scientific-roadmap-progress.md) tracks a separate set of 60 target
 | Domain | Baseline passes | Current passes | Unsupported |
 | --- | ---: | ---: | ---: |
 | Scientific | 421 | 497 | 0 |
-| Geospatial | 39 | 103 | 4 |
+| Geospatial | 39 | 104 | 3 |
 | Ordinary images | 63 | 63 | 0 |
 | Expected rejections | 15 | 15 | 0 |
-| **Total** | **538** | **678** | **4** |
+| **Total** | **538** | **679** | **3** |
 
 All runs had zero failures, crashes, timeouts and missing inputs. The scientific registry grew from
 106 to 135 reader entries, including ordinary image adapters. The 29 new readers and two
@@ -39,6 +39,11 @@ netCDF4 and h5py agree on two stored records, even though the unlimited
 dimension scale is empty. The reader exposes 83 native pixel arrays.
 The independent check covers all 1,154 values, their masks, the dimension
 links and the default fill markers. Physical coordinates are unknown.
+
+The [unregistered Zarr array](geozarr-reader.md#pixel-only-reads) added
+one numeric pass. Rasterio and Zarr agree on the six signed samples and
+two edge windows. The harness checks the raw map attributes separately
+and rejects a fabricated map grid. Geographic registration remains unverified.
 
 The [IRIS CAPPI reader](geo-iris.md) added one pass. The corpus oracle checks
 all 68,120 samples against Rasterio before applying Vaisala's missing-code rule.
@@ -195,6 +200,9 @@ Importing the IRIS reader alone costs 92,818 minified bytes or 26,385 gzip bytes
 Legacy record support added 4,062 minified bytes and 1,276 gzip bytes to the
 geo NetCDF-4 reader and 4,071 minified bytes and 1,322 gzip bytes to the
 combined geo entry. Other measured entries were unchanged.
+The Zarr pixel option added 2,489 minified bytes and 821 gzip bytes to the
+GeoZarr reader and 2,484 minified bytes and 698 gzip bytes to the combined
+geo entry. Other measured entries were unchanged.
 
 ## Limits and next checks
 
@@ -202,7 +210,7 @@ Consult the [capability manifest](../capabilities/manifest.json) for individual 
 Small single-file instrument readers that use the shared array parser buffer up to
 32 MiB of input and accept up to 8,388,608 array samples. Compressed members have
 separate decoded limits. MINC1 and DATX support selected reads from the source.
-The remaining four geospatial cases use a separate API. See the
+The remaining three geospatial cases use a separate API. See the
 [terrain verification notes](geo-terrain-grids.md#remaining-work) for the next groups.
 
 The separate `byte_rpc.tif` case has RPC coefficients and no affine transform.
@@ -214,9 +222,12 @@ lookup tests. These readers are for research use.
 
 ## Reproduce
 
-For the current counts use corpus revision `9a38f7a04023ab5505e5098f59145d39014dd1bf`
+For the current counts use corpus revision `35c2a332c9fe1def91154f9b1d3204021997f0a9`
 on the local `codex/scientific-corpus-expansion` branch. Its `generated/cases.jsonl`
-SHA-256 is `240c8d3cdde4e1c5c38b5042be07c5b16120c478e16dd5275486f2c47049d54b`.
+SHA-256 is `c4679635a045b43332b30ff4d04ee86276dcaa28b34325c6c2b1df646ea1b2ad`.
+The Zarr fixture retains both original object hashes. Its numeric checks
+use `pixelSpaceOnly`, with the original CRS string and transform numbers
+recorded as unverified claims.
 The historical ID `geo/netcdf/netcdf4-grouped` now checks seven selections
 in pixel space. It retains the four original `br2` samples and adds checks
 for repeated dimensions and second-record values.

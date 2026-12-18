@@ -5,8 +5,9 @@ store and chunk engine. It supports Zarr v2, Zarr v3, regular chunks, supported 
 object stores, ZIP stores, and caller-supplied object stores. The Node-only
 `purejsimage/geo/readers/geozarr/node` entry opens local directory stores.
 
-The reader requires usable GeoZarr `spatial` metadata. A CRS may be unknown, but the horizontal
+Mapped rasters require usable GeoZarr `spatial` metadata. A CRS may be unknown, but the horizontal
 dimensions and affine grid must be explicit. Strict convention validation is the default.
+For an unregistered array with legacy labels, see [pixel-only reads](#pixel-only-reads).
 
 ## Opening stores
 
@@ -33,6 +34,56 @@ format readers. A ZIP source can be the primary resource in that context.
 
 Always close the document when the store is no longer needed. Closing clears the shared Zarr caches
 and forwards closure to the owned object-store adapter.
+
+## Pixel-only reads
+
+The corpus fixture `geo/geozarr/int16-2x3` is a Zarr v3 array. It carries
+`_ARRAY_DIMENSIONS: ["y", "x"]` as a user attribute. The standard
+[`dimension_names` field](https://zarr-specs.readthedocs.io/en/latest/v3/core/index.html#dimension-names)
+is absent. GDAL 3.12.2 reports no CRS or geotransform. The reader keeps the
+original `crs` string and six `transform` numbers in
+`document.metadata.unverifiedGeoreferencing`. It does not apply them.
+
+For this layout, opt in with `createGeoZarrReader({ pixelSpaceOnly: true })`
+or pass the same option to the directory opener. For example, read the last
+column in Node.js from a materialized corpus directory.
+
+```ts
+import { openGeoZarrDirectory } from 'purejsimage/geo/readers/geozarr/node'
+
+const doc = await openGeoZarrDirectory('int16-2x3', { pixelSpaceOnly: true })
+try {
+  const array = await doc.pixelSpace?.openDataset('pixels')
+  if (!array) throw Error('Expected a pixel array')
+  for await (const block of array.readPlane({
+    displayAxes: ['x', 'y'], fixedIndices: [], x: 2, y: 0, width: 1, height: 2,
+  })) {
+    try {
+      const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
+      for (let row = 0; row < block.height; row++) {
+        console.log(view.getInt16(row * block.stride))
+      }
+    } finally {
+      block.release?.()
+    }
+  }
+} finally {
+  await doc.close?.()
+}
+```
+
+The values are −1 and 42. Both are valid. The [byte-pinned test](../tests/helpers/geozarr-pixels.ts)
+also checks all six values and the bottom edge against Zarr 3.4.2 and Rasterio 1.5.2.
+The GDAL mask treats the zero fill value as missing for this profile.
+The [four-chunk control](../tests/geo-geozarr-reader.test.ts) includes a stored zero.
+Read requests fetch only intersecting chunks and follow the same region byte limit.
+
+This mode accepts two-dimensional root arrays with little-endian int16 values,
+the bytes codec, default slash-separated chunk keys, zero fill and only the
+three attributes listed above. Both axes are indices. The map dataset list
+is empty. The reader rejects convention declarations and group options in
+this mode. The default reader never retries a failed grid read as pixels.
+Successful numeric reads establish no GeoZarr convention or draft conformance.
 
 ## Bounded discovery
 

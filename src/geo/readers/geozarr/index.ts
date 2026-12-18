@@ -1,7 +1,12 @@
 import type { AbortOptions } from '../../../abort.ts'
 import { throwIfAborted } from '../../../abort.ts'
 import type { ZipLimits } from '../../../archive/zip.ts'
-import { invalidInput, limitExceeded, unsupportedFormat } from '../../../errors.ts'
+import {
+  invalidInput,
+  limitExceeded,
+  unsupportedFormat,
+  unsupportedOperation,
+} from '../../../errors.ts'
 import type { RasterBlock, RasterSampleType } from '../../../raster.ts'
 import { rasterSampleBytes } from '../../../raster.ts'
 import type {
@@ -33,6 +38,7 @@ import type { ImageSource } from '../../../source.ts'
 import { readExactly } from '../../../source.ts'
 import {
   discoverZarrRoot,
+  parseZarrArrayMetadata,
   parseZarrNodeJson,
   readZarrJsonBytes,
   type ZarrArrayMetadata,
@@ -129,6 +135,9 @@ export interface GeoZarrObjectStore {
 
 export interface GeoZarrReaderOptions {
   readonly limits?: Partial<GeoZarrReaderLimits>
+  /** Explicit index reads for unregistered Zarr v3 arrays with legacy attributes.
+   * Rejects convention metadata and never constructs a map grid. */
+  readonly pixelSpaceOnly?: boolean
   readonly conventionMode?: GeoZarrConventionMode
   readonly conventionLimits?: Readonly<GeoZarrConventionLimits>
   /** Bounded array candidates for a group without a multiscales layout. No store listing occurs. */
@@ -200,6 +209,8 @@ export interface GeoZarrStructuralReport {
   readonly rootMetadataObject: string
   readonly conventions: readonly GeoZarrConventionRegistration[]
   readonly datasets: readonly GeoZarrDatasetInspection[]
+  /** Storage details only. The array has no validated grid or CRS. */
+  readonly pixelArray?: GeoZarrArrayInspection
   readonly store: ZarrStoreDiagnostics
   readonly io: GeoZarrIoReport
   readonly compatibilityWarnings: readonly GeoZarrDiagnostic[]
@@ -227,6 +238,19 @@ export const geoZarrReaderDescriptor: ScientificReaderDescriptor = Object.freeze
     resolutionLevels: true,
     sharding: 'v3-sharding-indexed',
     stores: Object.freeze(['http', 'directory', 'zip', 'object-store']),
+  }),
+})
+
+const pixelReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
+  ...geoZarrReaderDescriptor,
+  format: 'Zarr v3 (pixel space)',
+  extensions: Object.freeze(['zarr']),
+  capabilities: Object.freeze({
+    pixelSpace: true,
+    axes: 'index',
+    zarr: '3',
+    rangeReads: true,
+    resolutionLevels: false,
   }),
 })
 
@@ -936,15 +960,20 @@ const displayOrderIsPacked = (shape: readonly number[], horizontal: number): boo
 class GeoZarrScientificDataset implements ScientificDataset {
   readonly descriptor: NormalizedScientificDatasetDescriptor
   readonly #store: ZarrStore
-  readonly #levels: readonly OpenedLevel[]
+  readonly #levels: readonly Pick<OpenedLevel, 'array' | 'order'>[]
   readonly #axisIds: readonly string[]
   readonly #limits: Readonly<GeoZarrReaderLimits>
 
-  constructor(store: ZarrStore, state: DatasetState, limits: Readonly<GeoZarrReaderLimits>) {
+  constructor(
+    store: ZarrStore,
+    levels: readonly Pick<OpenedLevel, 'array' | 'order'>[],
+    descriptor: NormalizedScientificDatasetDescriptor,
+    limits: Readonly<GeoZarrReaderLimits>,
+  ) {
     this.#store = store
-    this.#levels = state.levels
+    this.#levels = levels
     this.#limits = limits
-    this.descriptor = scientificDescriptor(state)
+    this.descriptor = descriptor
     this.#axisIds = this.descriptor.axes.map((axis) => axis.id)
   }
 
@@ -1553,12 +1582,98 @@ const httpIo = (stats: ZarrHttpStoreStats, store: ZarrStoreDiagnostics): GeoZarr
     shardPayloadRanges: store.shardPayloadRanges,
   })
 
+// These unnamespaced attributes are not a GeoZarr registration. Preserve the
+// original claims without assuming a coefficient order, datum or pixel origin.
+function pixelAttributes(array: ZarrArrayMetadata) {
+  const { _ARRAY_DIMENSIONS: labels, crs, transform } = array.attributes
+  if (
+    Object.keys(array.attributes).length !== 3 ||
+    !Array.isArray(labels) ||
+    labels.length !== 2 ||
+    labels[0] !== 'y' ||
+    labels[1] !== 'x' ||
+    typeof crs !== 'string' ||
+    !crs.trim() ||
+    !Array.isArray(transform) ||
+    transform.length !== 6 ||
+    !transform.every(Number.isFinite) ||
+    array.dimensionNames !== undefined ||
+    array.shape.length !== 2 ||
+    array.shape.includes(0) ||
+    array.dataType !== 'int16' ||
+    array.endian !== 'little' ||
+    array.chunkKeyEncoding !== 'default' ||
+    array.separator !== '/' ||
+    array.codecs.length !== 1 ||
+    array.codecs[0]?.name !== 'bytes' ||
+    array.fill.kind !== 'defined' ||
+    array.fill.numeric !== 0
+  )
+    return undefined
+  return normalizeScientificMetadataObject({ crs, transform })
+}
+
+async function openPixelArray(
+  root: ZarrRoot,
+  options: InternalOpenOptions,
+  limits: GeoZarrReaderLimits,
+) {
+  if (
+    options.conventionMode !== undefined ||
+    options.conventionLimits !== undefined ||
+    options.candidateArrayPaths !== undefined
+  )
+    throw invalidInput('pixelSpaceOnly cannot be combined with GeoZarr convention or group options')
+  const array = root.metadata
+  if (root.format !== 3 || root.nodeType !== 'array' || !('shape' in array))
+    throw unsupportedOperation('Pixel-only reads require a Zarr v3 root array')
+  const unverifiedGeoreferencing = pixelAttributes(array)
+  if (!unverifiedGeoreferencing)
+    throw unsupportedOperation('Unsupported unregistered Zarr array or attributes')
+  const descriptor = normalizeScientificDatasetDescriptor({
+    schemaVersion: 1,
+    axes: array.shape.map((length, i) => ({
+      id: i === 0 ? 'y' : 'x',
+      length,
+      kind: 'index',
+      coordinates: { type: 'index' },
+    })),
+    sampleType: array.dataType,
+    noDataValue: 0,
+    components: [{ id: 'value', kind: 'scalar' }],
+    metadata: { zarrFormat: 3, axisSource: '_ARRAY_DIMENSIONS', unverifiedGeoreferencing },
+    capabilities: {
+      regionReads: true,
+      resolutionLevels: false,
+      planeReads: { kind: 'ordered-axis-pairs', pairs: [['x', 'y']] },
+    },
+  })
+  const id = 'pixels'
+  const identity = await createScientificDatasetIdentity({
+    reader: geoZarrReaderDescriptor,
+    datasetId: id,
+    resources: await root.store.identityResources(['zarr.json'], options.signal),
+  })
+  const dataset = identifyScientificDataset(
+    new GeoZarrScientificDataset(root.store, [{ array, order: 0 }], descriptor, limits),
+    identity,
+  )
+  return {
+    summary: Object.freeze({ id, descriptor, identity }),
+    dataset,
+    unverifiedGeoreferencing,
+    inspection: arrayInspection('', array),
+  }
+}
+
 class GeoZarrDocumentImpl implements GeoZarrDocument {
   readonly reader = Object.freeze({
     id: geoZarrReaderDescriptor.id,
     version: geoZarrReaderDescriptor.version,
   })
-  readonly format = 'GeoZarr'
+  readonly format: string
+  declare readonly pixelSpace?: NonNullable<GeoRasterDocument['pixelSpace']>
+  readonly #pixelArray?: GeoZarrArrayInspection
   readonly metadata: GeoMetadataObject
   readonly datasets: GeoRasterDocument['datasets']
   readonly #store: ZarrStore
@@ -1575,17 +1690,32 @@ class GeoZarrDocumentImpl implements GeoZarrDocument {
     limits: Readonly<GeoZarrReaderLimits>,
     storeKind: GeoZarrStoreKind,
     io?: () => GeoZarrIoReport,
+    pixel?: Awaited<ReturnType<typeof openPixelArray>>,
   ) {
     this.#root = root
     this.#store = root.store
     this.#states = states
     this.#storeKind = storeKind
     this.#io = io
+    this.format = pixel ? pixelReaderDescriptor.format : geoZarrReaderDescriptor.format
+    if (pixel) {
+      this.#pixelArray = pixel.inspection
+      this.pixelSpace = Object.freeze({
+        datasets: Object.freeze([pixel.summary]),
+        openDataset: async (id: string, options?: Readonly<AbortOptions>) => {
+          throwIfAborted(options?.signal)
+          if (this.#closed || id !== pixel.summary.id)
+            throw invalidInput('Zarr pixel array is unavailable')
+          return pixel.dataset
+        },
+      })
+    }
     this.metadata = normalizeScientificMetadataObject({
       zarrFormat: root.format,
       rootNodeType: root.nodeType,
       rootMetadataObject: root.metadataObject,
       storeKind,
+      ...(pixel ? { unverifiedGeoreferencing: pixel.unverifiedGeoreferencing } : {}),
     })
     this.datasets = Object.freeze(
       states.map((state) => {
@@ -1638,6 +1768,7 @@ class GeoZarrDocumentImpl implements GeoZarrDocument {
       rootNodeType: this.#root.nodeType,
       rootMetadataObject: this.#root.metadataObject,
       conventions,
+      ...(this.#pixelArray ? { pixelArray: this.#pixelArray } : {}),
       datasets: Object.freeze(
         this.#states.map((state) =>
           Object.freeze({
@@ -1694,11 +1825,19 @@ const openRoot = async (
 ): Promise<GeoZarrDocument> => {
   const limits = resolveLimits(options.limits)
   try {
-    const states = await buildStates(root, options, limits, options.signal)
-    if (states.length === 0) throw unsupportedFormat('Zarr store contains no GeoZarr datasets')
+    const pixel =
+      options.pixelSpaceOnly === true ? await openPixelArray(root, options, limits) : undefined
+    const states = pixel ? [] : await buildStates(root, options, limits, options.signal)
+    if (!pixel && states.length === 0)
+      throw unsupportedFormat('Zarr store contains no GeoZarr datasets')
     const scientificDatasets = new Map<string, ScientificDataset>()
     for (const state of states) {
-      const scientific = new GeoZarrScientificDataset(root.store, state, limits)
+      const scientific = new GeoZarrScientificDataset(
+        root.store,
+        state.levels,
+        scientificDescriptor(state),
+        limits,
+      )
       const metadataPaths = [
         metadataObjectFor(root.format, '', root.nodeType),
         ...(attributesObjectFor(root.format, '') === undefined
@@ -1733,6 +1872,7 @@ const openRoot = async (
       limits,
       options.storeKind,
       options.io === undefined ? undefined : () => options.io?.(root.store) ?? emptyIo(),
+      pixel,
     )
   } catch (error) {
     await root.store.close()
@@ -1896,6 +2036,7 @@ const resourceHasGeoZarrHint = (context: Readonly<ScientificOpenContext>): boole
 const probeGeoZarr = async (
   context: Readonly<ScientificOpenContext>,
   limits: Readonly<GeoZarrReaderLimits>,
+  pixelSpaceOnly: boolean,
 ): Promise<{ readonly confidence: number; readonly reason?: string }> => {
   const size = Math.min(context.primary.source.size, Math.min(limits.maxMetadataBytes, 16_384))
   const explicit = context.readerId === geoZarrReaderDescriptor.id
@@ -1908,6 +2049,7 @@ const probeGeoZarr = async (
     ...(context.signal === undefined ? {} : { signal: context.signal }),
   })
   if (isZipBytes(bytes)) {
+    if (pixelSpaceOnly) return { confidence: 0 }
     return resourceHasGeoZarrHint(context)
       ? { confidence: 0.35, reason: 'ZIP store with a GeoZarr-compatible name or media type' }
       : { confidence: 0 }
@@ -1917,6 +2059,18 @@ const probeGeoZarr = async (
   // metadata only for a complete object and an explicitly requested reader.
   if (explicit && bytes.byteLength === context.primary.source.size && !isRecord(json))
     throw invalidInput('GeoZarr metadata must be a JSON object')
+  if (pixelSpaceOnly) {
+    if (
+      bytes.byteLength !== context.primary.source.size ||
+      !isRecord(json) ||
+      json.zarr_format !== 3 ||
+      json.node_type !== 'array'
+    )
+      return { confidence: 0 }
+    return pixelAttributes(parseZarrArrayMetadata(json, ''))
+      ? { confidence: 0.9, reason: 'Unregistered Zarr v3 pixel array' }
+      : { confidence: 0 }
+  }
   if (hasKnownGeoZarrUuid(probeAttributes(json))) {
     return { confidence: 0.98, reason: 'Known GeoZarr convention UUID in root metadata' }
   }
@@ -1932,9 +2086,9 @@ export const createGeoZarrReader = (
   const limits = resolveLimits(options.limits)
   normalizeCandidatePaths(options.candidateArrayPaths)
   return Object.freeze({
-    descriptor: geoZarrReaderDescriptor,
+    descriptor: options.pixelSpaceOnly === true ? pixelReaderDescriptor : geoZarrReaderDescriptor,
     probe(context: Readonly<ScientificOpenContext>) {
-      return probeGeoZarr(context, limits)
+      return probeGeoZarr(context, limits, options.pixelSpaceOnly === true)
     },
     async open(context: Readonly<ScientificOpenContext>): Promise<GeoZarrDocument> {
       const opened = await openContextRoot(context, limits)

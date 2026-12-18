@@ -406,11 +406,11 @@
       "id": "geozarr",
       "name": "GeoZarr",
       "publicEntry": "purejsimage/geo/readers/geozarr",
-      "boundary": "Read-only GeoZarr over the shared Zarr reader and pinned conventions. Explicit probes check complete JSON objects within the probe limit.",
+      "boundary": "Read-only GeoZarr over the shared Zarr reader and pinned conventions. Explicit probes check complete JSON objects within the probe limit. The separate pixelSpaceOnly option reads unregistered little-endian int16 Zarr v3 root arrays with legacy y and x labels, a bytes codec and zero fill. It does not validate a map grid or GeoZarr conformance.",
       "capabilities": {
         "local-open": {
           "state": "implemented-tested",
-          "detail": "Local directory and ZIP stores are supported.",
+          "detail": "Local directory and ZIP stores are supported. The pixel-only profile is tested with directory objects and Blobs.",
           "evidence": ["test-geozarr", "fixture-geozarr", "fixture-geo-corpus"]
         },
         "remote-open": {
@@ -450,7 +450,7 @@
         },
         "unknown-crs": {
           "state": "implemented-tested",
-          "detail": "Missing or incomplete CRS is explicit in descriptors and diagnostics.",
+          "detail": "Missing or incomplete CRS is explicit in descriptors and diagnostics. Pixel-only arrays keep the original crs and transform attributes as unverified metadata.",
           "evidence": ["test-geozarr"]
         },
         "bands": {
