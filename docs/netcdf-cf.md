@@ -7,7 +7,9 @@ describe a regular rectilinear CF grid. The reader works with browser `File` sou
 sources, local `ImageSource` adapters, and `HttpRangeSource`. It keeps time, vertical, band-like,
 ensemble, and custom dimensions selectable. For irregular one-dimensional coordinates or named `x` and `y` dimensions without coordinate variables, use
 `document.pixelSpace`. For HDF5-backed NetCDF-4 files with regular dimension scales, use
-[`geoNetCdf4Reader`](#netcdf-4-grids). CDF-5 and curvilinear grids remain unsupported.
+[`geoNetCdf4Reader`](#netcdf-4-grids). It also opens selected
+[legacy record arrays](#legacy-record-arrays) in pixel space.
+CDF-5 and curvilinear grids remain unsupported.
 
 ```ts
 import { createScientificFileContext } from "purejsimage/scientific/browser";
@@ -169,7 +171,7 @@ The band scale is 0.25 and the offset is 240 K. The valid temperatures are
 241 K, 241.25 K and 242 K. The latitude step is negative. The other grid in
 this file, `height`, has a positive Y step.
 
-Both profiles require `_NCProperties`. Root grids use explicit
+Both grid profiles require `_NCProperties`. Root grids use explicit
 `_Netcdf4Coordinates` links to root scales with `_Netcdf4Dimid`. The reader
 selects X and Y by their names, or longitude and latitude by their names and
 angular units. Both scales must be exactly regular. It preserves file order
@@ -233,3 +235,47 @@ valid cells. The [synthetic test](../tests/geo-netcdf4-reader.test.ts) includes
 a missing cell. The real window reads stay between the first and last requested
 sample, including intervening row gaps. At open, 4 KiB metadata pages may also
 contain samples and together can cover these small files.
+
+### Legacy record arrays
+
+Unidata's [NetCDF-4.0 reference file](https://github.com/Unidata/netcdf-c/blob/2ed1b285b9c9dbac7de2c7d330e576be16dcade8/ncdump/ref_nc_test_netcdf4_4_0.nc)
+has no `_NCProperties` or coordinate variables. Open it with `geoNetCdf4Reader`
+and use `await doc.pixelSpace.openDataset('br2')`. The list of map grids is
+empty. All axes use indices. No time, distance, CRS or affine is implied.
+
+The HDF5 placeholder for the unlimited dimension `Dr` has length zero.
+Each linked record variable stores two records. The reader checks all
+references and uses the shared stored length. For `br2`, request
+`displayAxes: ['D2', 'Dr']` with `fixedIndices: []`. The rows are
+`[-24, -26]` and `[-20, -22]`. For `br22(Dr, D2, D2)`, use
+`displayAxes: ['D2#2', 'D2#1']` and `fixedIndices: [{ axisId: 'Dr', index: 1 }]`.
+The suffix gives the zero-based storage position of a repeated dimension.
+Both axes keep the name `D2`. Inspect `descriptor.metadata.netcdf4.dimensions`
+for scale paths and unlimited flags in storage order. Compare samples with
+`descriptor.noDataValue` to identify missing cells.
+
+This profile requires root datasets, one empty unlimited scale, fixed
+placeholder scales and one HDF5 object reference per axis. The unlimited
+axis must come first wherever used. Numeric arrays of rank two or three
+can store little-endian int8, int16, int32, float32 or float64 values.
+Fixed arrays use contiguous storage. Record arrays use one unfiltered
+chunk per record with a version 1 B-tree. A read can fetch a whole
+intersecting chunk. The same HDF5 block and metadata limits apply.
+The reader rejects inconsistent record lengths, custom fill values,
+packing and auxiliary coordinates. Scalars, strings and vectors are
+excluded from the pixel array list.
+
+Run `node scripts/check-netcdf4-legacy.ts ../PureJsImage-corpus` with
+`geo/netcdf/netcdf4-grouped` in the cache. Despite the historical ID,
+all variables are at the root. To reproduce the [reference checks](../tests/helpers/netcdf4-legacy.ts),
+sort the 83 numeric arrays by variable name. Use netCDF4 1.7.5.1.post1
+and h5py 3.16.0 to compare shapes, values, fill codes and each
+`DIMENSION_LIST` target. Hash these four sequences separately with SHA-256.
+
+1. Join lines like `br2 int8 /Dr=2* /D2=2` with LF and no trailing newline.
+   Use UTF-8, scale paths in storage order and `*` for unlimited dimensions.
+2. With automatic masking and scaling off, concatenate the 1,154 samples
+   in C order as big-endian bytes at their native widths.
+3. With automatic masking on, write one byte per cell, 1 for valid and 0
+   for missing. All cells are valid here. The local control includes missing cells.
+4. Write each variable's `get_fill_value()` as a big-endian float64.

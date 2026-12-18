@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { geoNetCdf4Reader as reader } from '../src/geo/readers/netcdf4.ts'
 import { hdf5MetadataChecksum } from '../src/scientific/formats/hdf5.ts'
 import { MemorySource } from '../src/source.ts'
+import { legacyPlane } from './helpers/netcdf4-legacy.ts'
 import { readSubgroupWindow } from './helpers/netcdf4-subgroups.ts'
 
 const context = (name = 'rectilinear.nc') => ({
@@ -11,6 +12,118 @@ const context = (name = 'rectilinear.nc') => ({
     name,
     source: new MemorySource(readFileSync(`tests/fixtures/scientific-containers/${name}`)),
   },
+})
+
+describe('Legacy NetCDF-4 record arrays', () => {
+  it('uses stored extents, keeps repeated scale names and reads fill codes without a map', async () => {
+    const doc = await reader.open(context('legacy.nc'))
+    try {
+      expect(doc.datasets).toHaveLength(0)
+      expect(doc.format).toBe('NetCDF-4 legacy record arrays')
+      await expect(doc.openDataset('counts')).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+      const arrays = doc.pixelSpace
+      if (!arrays) throw Error('Missing pixel arrays')
+      expect(arrays.datasets.map(({ id }) => id)).toEqual(['counts', 'matrix'])
+      const counts = await arrays.openDataset('counts')
+      expect(counts.descriptor.spatialReference).toBeUndefined()
+      expect(counts.descriptor).toMatchObject({
+        axes: [
+          { id: 'record', kind: 'index', length: 2, coordinates: { type: 'index' } },
+          { id: 'column', kind: 'index', length: 3, coordinates: { type: 'index' } },
+        ],
+        sampleType: 'int16',
+        noDataValue: -32767,
+        metadata: {
+          netcdf4: {
+            path: '/counts',
+            dimensions: [
+              { scale: '/record', unlimited: true },
+              { scale: '/column', unlimited: false },
+            ],
+          },
+        },
+      })
+      const q = {
+        displayAxes: ['column', 'record'] as const,
+        fixedIndices: [],
+        x: 1,
+        y: 0,
+        width: 2,
+        height: 2,
+      }
+      const { values } = await legacyPlane(counts, q)
+      expect(values).toEqual([101, -32767, 0, 32767])
+      const series: number[] = []
+      if (!counts.readSeries) throw Error('Missing record series')
+      for await (const block of counts.readSeries({
+        axisId: 'record',
+        fixedIndices: [{ axisId: 'column', index: 2 }],
+      }))
+        series.push(...block.data)
+      expect(series).toEqual([0x80, 1, 0x7f, 0xff])
+      expect(values.map((v) => v !== counts.descriptor.noDataValue)).toEqual([
+        true,
+        false,
+        true,
+        true,
+      ])
+      await expect(legacyPlane(counts, { ...q, y: 1 })).rejects.toMatchObject({
+        code: 'INVALID_INPUT',
+      })
+      const matrix = await arrays.openDataset('matrix')
+      expect(matrix.descriptor.axes.map((a) => [a.id, a.name])).toEqual([
+        ['record', 'record'],
+        ['row#1', 'row'],
+        ['row#2', 'row'],
+      ])
+      expect(matrix.descriptor.noDataValue).toBe(-127)
+      const selection = {
+        ...q,
+        x: 0,
+        displayAxes: ['row#1', 'row#2'] as const,
+        fixedIndices: [{ axisId: 'record', index: 1 }],
+      }
+      expect((await legacyPlane(matrix, selection)).values).toEqual([-128, -1, -127, 0])
+      await expect(
+        legacyPlane(matrix, { ...selection, fixedIndices: [{ axisId: 'record', index: 2 }] }),
+      ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    } finally {
+      await doc.close?.()
+    }
+  })
+
+  it('requires the netCDF placeholder even when the HDF5 scales and extents match', async () => {
+    const bytes = readFileSync('tests/fixtures/scientific-containers/legacy.nc')
+    bytes.write('Ordinary HDF5 scale', 0x1bc)
+    bytes.writeUInt32LE(hdf5MetadataChecksum(bytes.subarray(0xef, 0x230)), 0x230)
+    const primary = { id: 'generic', name: 'generic.nc', source: new MemorySource(bytes) }
+    await expect(reader.open({ primary })).rejects.toThrow(/netCDF placeholders/)
+  })
+
+  it.each(['missing-reference', 'wrong-size', 'wrong-unlimited', 'short-record', 'custom-fill'])(
+    'rejects %s instead of guessing a length or missing value',
+    async (fault) => {
+      const bytes = readFileSync('tests/fixtures/scientific-containers/legacy.nc')
+      // Heap entries 1 and 2 link counts to the record and column scales.
+      if (fault === 'missing-reference') bytes.writeBigUInt64LE(0n, 0x820)
+      if (fault === 'wrong-size') bytes.writeBigUInt64LE(564n, 0x838)
+      if (fault === 'wrong-unlimited') bytes.writeBigUInt64LE(564n, 0x820)
+      // Change only the counts dataspace or creation properties and repair its checksum.
+      if (fault === 'short-record') bytes.writeBigUInt64LE(1n, 0x4ce)
+      if (fault === 'custom-fill') bytes.writeInt16LE(-9999, 0x50c)
+      bytes.writeUInt32LE(hdf5MetadataChecksum(bytes.subarray(0x4bc, 0x5c4)), 0x5c4)
+      const input = {
+        primary: { id: 'invalid', name: 'legacy.nc', source: new MemorySource(bytes) },
+      }
+      await expect(reader.open(input)).rejects.toThrow(
+        fault === 'custom-fill'
+          ? /default netCDF fill/
+          : fault === 'wrong-size' || fault === 'short-record'
+            ? /dimension lengths/
+            : /dimension reference/,
+      )
+    },
+  )
 })
 
 describe('NetCDF-4 CF grids', () => {
@@ -85,6 +198,8 @@ describe('NetCDF-4 CF grids', () => {
     const doc = await reader.open(input)
     try {
       expect(doc.datasets.map((d) => d.id)).toEqual(['height', 'temp'])
+      expect(doc.format).toBe('NetCDF-4 rectilinear CF grids')
+      expect(doc.pixelSpace).toBeUndefined()
       const ds = await doc.openDataset('temp')
       const { grid, bands, axes, primaryLevelId, spatialReference } = ds.descriptor
       expect(grid).toMatchObject({

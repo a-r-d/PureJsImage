@@ -5,6 +5,7 @@ import {
   type ScientificAxisDescriptor,
 } from '../../scientific/dataset.ts'
 import {
+  arrayDocument,
   createScientificDatasetIdentity,
   identifyScientificDataset,
   type ScientificReaderDescriptor,
@@ -32,6 +33,7 @@ const descriptor: ScientificReaderDescriptor = Object.freeze({
   mediaTypes: Object.freeze(['application/x-netcdf']),
   capabilities: Object.freeze({
     datasets: 'rectilinear-grids',
+    pixelSpace: true,
     regionReads: true,
     remoteRangeReads: true,
   }),
@@ -231,12 +233,18 @@ const reader: GeoRasterReader = {
           }),
         )
       }
-      if (!entries.size)
+      if (!entries.size && !file.pixelArrays.length)
         throw unsupportedOperation('NetCDF-4 requires distinct, regular X and Y dimension scales')
+      const format = file.pixelArrays.length ? 'NetCDF-4 legacy record arrays' : descriptor.format
       return Object.freeze({
         reader: Object.freeze({ id: descriptor.id, version: descriptor.version }),
-        format: descriptor.format,
+        format,
         metadata: normalizeScientificMetadataObject({ container: 'HDF5' }),
+        ...(file.pixelArrays.length
+          ? {
+              pixelSpace: await arrayDocument(context, { ...descriptor, format }, file.pixelArrays),
+            }
+          : {}),
         datasets: Object.freeze(
           Array.from(entries, ([id, ds]) =>
             Object.freeze({

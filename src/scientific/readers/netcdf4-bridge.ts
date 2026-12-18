@@ -6,6 +6,7 @@ import { type Hdf5File, openHdf5File } from '../formats/hdf5-file.ts'
 import { Hdf5ScientificDataset } from '../formats/hdf5-raster.ts'
 import { attributeMap } from '../formats/hdf5-reader.ts'
 import { netcdf4CoordinateAxis, netcdf4VariableLayouts } from '../formats/netcdf4-cf.ts'
+import { legacyNetcdf4Arrays } from '../formats/netcdf4-legacy.ts'
 import type { ScientificOpenContext } from '../reader.ts'
 import { netcdf4Reader } from './netcdf4.ts'
 
@@ -142,6 +143,11 @@ export async function openNetcdf4NativeVariables(context: Readonly<ScientificOpe
   const options = context.signal ? { signal: context.signal } : {}
   const file = await openHdf5File(primary.source, options)
   try {
+    const root = await attributeMap(file, '/', ['_NCProperties'], options)
+    if (!root.has('_NCProperties')) {
+      const pixelArrays = await legacyNetcdf4Arrays(file, options)
+      return { variables: [], pixelArrays, close: () => file.close() }
+    }
     const layouts = await netcdf4VariableLayouts(file, primary.id, 65536, options)
     const linked = await linkedCoordinates(file, layouts, primary.id, options)
     const variables = []
@@ -251,7 +257,7 @@ export async function openNetcdf4NativeVariables(context: Readonly<ScientificOpe
         coordinates: stringValue(attrs, 'coordinates'),
       })
     }
-    return { variables, close: () => file.close() }
+    return { variables, pixelArrays: [], close: () => file.close() }
   } catch (error) {
     file.close()
     throw error

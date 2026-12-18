@@ -735,7 +735,7 @@
       "capabilities": {
         "local-open": {
           "state": "implemented-tested",
-          "detail": "Opens root grids by name and supported subgroup grids by absolute path in memory or from a Blob.",
+          "detail": "Opens root grids by name, supported subgroup grids by absolute path and legacy rank-two or rank-three arrays by name through pixelSpace.",
           "evidence": ["test-netcdf4"]
         },
         "remote-open": {
@@ -775,7 +775,7 @@
         },
         "unknown-crs": {
           "state": "implemented-fixture-limited",
-          "detail": "The reader keeps coordinates without assigning a datum when CRS evidence is incomplete.",
+          "detail": "The reader keeps coordinates without assigning a datum when CRS evidence is incomplete. Legacy arrays expose index axes without a CRS or transform.",
           "evidence": ["test-netcdf4"]
         },
         "bands": {
@@ -795,7 +795,7 @@
         },
         "nodata": {
           "state": "implemented-tested",
-          "detail": "One scalar fill marker can be reported. Raw samples keep the original marker.",
+          "detail": "Raw samples retain the scalar fill marker. Legacy arrays require the default netCDF fill value and expose it through noDataValue.",
           "evidence": ["test-netcdf4"]
         },
         "scale-offset": {

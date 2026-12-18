@@ -66,7 +66,9 @@ Classic NetCDF is another portable adapter over the scientific dataset engine. T
 and selected data regions, and publishes one dataset per regular rectilinear CF raster variable.
 It preserves labeled non-spatial dimensions and native values. The separate NetCDF-4 reader
 uses the `scientific/readers/netcdf4-bridge.ts` adapter to reuse HDF5 storage and CF dimension
-discovery. It exposes regular root grids and selected subgroup grids and preserves native band values. The
+discovery. It exposes regular root grids and selected subgroup grids and preserves native band values.
+For legacy record arrays with only placeholder scales, it checks the linked extents
+and exposes index coordinates through `pixelSpace`. The
 [NetCDF and CF guide](./netcdf-cf.md) records the supported metadata and grid rules.
 
 The [BAG reader](./geo-tiled-rasters.md#bathymetric-attributed-grid) uses
@@ -76,7 +78,8 @@ The geo adapter checks node spacing and places the northern row first.
 ### Native arrays without an affine grid
 
 Look in `document.pixelSpace?.datasets` for GeoTIFF images with ground control points but no pixel
-scale, or classic NetCDF variables with irregular coordinate vectors or named x and y index axes. Call
+scale, classic NetCDF variables with irregular coordinate vectors or named x and y index axes,
+or [legacy NetCDF-4 record arrays](./netcdf-cf.md#legacy-record-arrays). Call
 `document.pixelSpace.openDataset(id)` to get a scientific dataset. Use its `readPlane` method
 with pixel indices and its declared axis order. Close the parent document after the last read.
 These arrays stay out of `document.datasets`, so a world-coordinate query or reprojection cannot
@@ -349,7 +352,8 @@ in this guide. OME-Zarr keeps its existing microscopy semantics under
   reader plus its metadata-only grid-mapping registry.
 - `purejsimage/geo/readers/netcdf4` exports `geoNetCdf4Reader` for root grids with
   explicit CF dimension IDs and [subgroup grids](./netcdf-cf.md#subgroup-coordinates)
-  with shared HDF5 dimension references.
+  with shared HDF5 dimension references. Selected legacy files with an empty record
+  scale open in pixel space.
 - `purejsimage/geo/conventions/geozarr` exports the read-only, version-aware GeoZarr convention
   metadata layer.
 

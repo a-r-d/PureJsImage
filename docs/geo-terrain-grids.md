@@ -259,7 +259,6 @@ The [unit tests](../tests/geo-terrain-grids.test.ts) and
 
 ## Remaining work
 
-Five geospatial datasets remain unsupported. One GeoTIFF requires RPC
+Four geospatial datasets remain unsupported. One GeoTIFF requires RPC
 handling. The remaining NITF file uses version 2.0
 with C1 compression. GeoZarr and GSC each have one open case.
-The older grouped NetCDF-4 file lacks `_NCProperties`.

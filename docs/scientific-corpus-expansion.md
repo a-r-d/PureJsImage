@@ -8,10 +8,10 @@ The [roadmap](scientific-roadmap-progress.md) tracks a separate set of 60 target
 | Domain | Baseline passes | Current passes | Unsupported |
 | --- | ---: | ---: | ---: |
 | Scientific | 421 | 497 | 0 |
-| Geospatial | 39 | 102 | 5 |
+| Geospatial | 39 | 103 | 4 |
 | Ordinary images | 63 | 63 | 0 |
 | Expected rejections | 15 | 15 | 0 |
-| **Total** | **538** | **677** | **5** |
+| **Total** | **538** | **678** | **4** |
 
 All runs had zero failures, crashes, timeouts and missing inputs. The scientific registry grew from
 106 to 135 reader entries, including ordinary image adapters. The 29 new readers and two
@@ -33,6 +33,12 @@ Two [NetCDF-4 subgroup grids](netcdf-cf.md#subgroup-coordinates) added two more 
 netCDF4 and h5py agreed on all 330 temperatures, the fill masks and all 52
 coordinate values. The reader keeps native row order and reports a conflicting
 latitude label in the sibling group example.
+
+The [legacy NetCDF-4 case](netcdf-cf.md#legacy-record-arrays) added one pass.
+netCDF4 and h5py agree on two stored records, even though the unlimited
+dimension scale is empty. The reader exposes 83 native pixel arrays.
+The independent check covers all 1,154 values, their masks, the dimension
+links and the default fill markers. Physical coordinates are unknown.
 
 The [IRIS CAPPI reader](geo-iris.md) added one pass. The corpus oracle checks
 all 68,120 samples against Rasterio before applying Vaisala's missing-code rule.
@@ -186,6 +192,9 @@ attribute handling added 747 minified bytes and 304 gzip bytes to the combined
 scientific entry. The scientific NetCDF-4 reader grew by 764 and 320 bytes.
 IRIS added 5,004 minified bytes and 1,570 gzip bytes to the combined geo entry.
 Importing the IRIS reader alone costs 92,818 minified bytes or 26,385 gzip bytes.
+Legacy record support added 4,062 minified bytes and 1,276 gzip bytes to the
+geo NetCDF-4 reader and 4,071 minified bytes and 1,322 gzip bytes to the
+combined geo entry. Other measured entries were unchanged.
 
 ## Limits and next checks
 
@@ -193,7 +202,7 @@ Consult the [capability manifest](../capabilities/manifest.json) for individual 
 Small single-file instrument readers that use the shared array parser buffer up to
 32 MiB of input and accept up to 8,388,608 array samples. Compressed members have
 separate decoded limits. MINC1 and DATX support selected reads from the source.
-The remaining five geospatial cases use a separate API. See the
+The remaining four geospatial cases use a separate API. See the
 [terrain verification notes](geo-terrain-grids.md#remaining-work) for the next groups.
 
 The separate `byte_rpc.tif` case has RPC coefficients and no affine transform.
@@ -205,9 +214,12 @@ lookup tests. These readers are for research use.
 
 ## Reproduce
 
-For the current counts use corpus revision `7d75d4e9fe8d35892ca5717f446f7424f2f81bf7`
+For the current counts use corpus revision `9a38f7a04023ab5505e5098f59145d39014dd1bf`
 on the local `codex/scientific-corpus-expansion` branch. Its `generated/cases.jsonl`
-SHA-256 is `42bbda83673c574cc2748a5782a7404fda4802908d2b054d722782bd81d82831`.
+SHA-256 is `240c8d3cdde4e1c5c38b5042be07c5b16120c478e16dd5275486f2c47049d54b`.
+The historical ID `geo/netcdf/netcdf4-grouped` now checks seven selections
+in pixel space. It retains the four original `br2` samples and adds checks
+for repeated dimensions and second-record values.
 The revision selects the pixel-space API for the three classic NetCDF files
 and checks index axes and the time vector. Input hashes, selections and sample
 expectations are unchanged. The earlier corpus requests a map grid for those
