@@ -848,6 +848,30 @@
       }
     },
     {
+      "id": "iris",
+      "name": "Vaisala IRIS CAPPI",
+      "publicEntry": "purejsimage/geo/readers/iris",
+      "states": {
+        "local-open": "tested",
+        "remote-open": "limited",
+        "range-access": "tested",
+        "region-read": "tested",
+        "multiscale": "none",
+        "rotated-affine": "none",
+        "pixel-is-area": "none",
+        "pixel-is-point": "none",
+        "unknown-crs": "tested",
+        "bands": "none",
+        "time-dimension": "none",
+        "vertical-dimension": "none",
+        "nodata": "tested",
+        "scale-offset": "none",
+        "target-grid-read": "none",
+        "reprojection": "none",
+        "writer": "out-of-scope"
+      }
+    },
+    {
       "id": "usgsdem",
       "name": "USGS DEM",
       "publicEntry": "purejsimage/geo/readers/usgsdem",

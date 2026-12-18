@@ -25,6 +25,7 @@ import { gtxReader } from '../src/geo/readers/gtx.ts'
 import { gxfReader } from '../src/geo/readers/gxf.ts'
 import { hfaReader } from '../src/geo/readers/hfa.ts'
 import * as geoReaderApi from '../src/geo/readers/index.ts'
+import { irisReader } from '../src/geo/readers/iris.ts'
 import { isgReader } from '../src/geo/readers/isg.ts'
 import { jdemReader } from '../src/geo/readers/jdem.ts'
 import { lanReader } from '../src/geo/readers/lan.ts'
@@ -215,6 +216,7 @@ describe('geo architecture boundaries', () => {
       lcpReader,
       nwtGrcReader,
       nwtGrdReader,
+      irisReader,
       usgsDemReader,
       dtedReader,
     ])

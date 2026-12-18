@@ -13,6 +13,7 @@ import { gtxReader } from './gtx.ts'
 import { gxfReader } from './gxf.ts'
 import { hfaReader } from './hfa.ts'
 import type { GeoRasterReader } from './index.ts'
+import { irisReader } from './iris.ts'
 import { isgReader } from './isg.ts'
 import { jdemReader } from './jdem.ts'
 import { lanReader } from './lan.ts'
@@ -66,6 +67,7 @@ export const geoReaders: readonly GeoRasterReader[] = Object.freeze([
   lcpReader,
   nwtGrcReader,
   nwtGrdReader,
+  irisReader,
   usgsDemReader,
   dtedReader,
 ])

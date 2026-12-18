@@ -8,10 +8,10 @@ The [roadmap](scientific-roadmap-progress.md) tracks a separate set of 60 target
 | Domain | Baseline passes | Current passes | Unsupported |
 | --- | ---: | ---: | ---: |
 | Scientific | 421 | 497 | 0 |
-| Geospatial | 39 | 101 | 6 |
+| Geospatial | 39 | 102 | 5 |
 | Ordinary images | 63 | 63 | 0 |
 | Expected rejections | 15 | 15 | 0 |
-| **Total** | **538** | **676** | **6** |
+| **Total** | **538** | **677** | **5** |
 
 All runs had zero failures, crashes, timeouts and missing inputs. The scientific registry grew from
 106 to 135 reader entries, including ordinary image adapters. The 29 new readers and two
@@ -33,6 +33,10 @@ Two [NetCDF-4 subgroup grids](netcdf-cf.md#subgroup-coordinates) added two more 
 netCDF4 and h5py agreed on all 330 temperatures, the fill masks and all 52
 coordinate values. The reader keeps native row order and reports a conflicting
 latitude label in the sibling group example.
+
+The [IRIS CAPPI reader](geo-iris.md) added one pass. The corpus oracle checks
+all 68,120 samples against Rasterio before applying Vaisala's missing-code rule.
+Three windows cover missing cells and the weakest and strongest returns.
 
 The [datum grids](geo-terrain-grids.md#read-datum-grid-values) added four passes
 across GTX, BYN and both NTv2 byte orders. All 1,415 samples and mask values
@@ -180,6 +184,8 @@ NetCDF-4 subgroup support added 3,746 minified bytes and 1,311 gzip bytes to the
 geo NetCDF-4 reader and 3,730 and 1,301 to the combined geo entry. Shared HDF5
 attribute handling added 747 minified bytes and 304 gzip bytes to the combined
 scientific entry. The scientific NetCDF-4 reader grew by 764 and 320 bytes.
+IRIS added 5,004 minified bytes and 1,570 gzip bytes to the combined geo entry.
+Importing the IRIS reader alone costs 92,818 minified bytes or 26,385 gzip bytes.
 
 ## Limits and next checks
 
@@ -187,7 +193,7 @@ Consult the [capability manifest](../capabilities/manifest.json) for individual 
 Small single-file instrument readers that use the shared array parser buffer up to
 32 MiB of input and accept up to 8,388,608 array samples. Compressed members have
 separate decoded limits. MINC1 and DATX support selected reads from the source.
-The remaining six geospatial cases use a separate API. See the
+The remaining five geospatial cases use a separate API. See the
 [terrain verification notes](geo-terrain-grids.md#remaining-work) for the next groups.
 
 The separate `byte_rpc.tif` case has RPC coefficients and no affine transform.

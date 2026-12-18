@@ -83,6 +83,7 @@
       "purejsimage/geo/readers/lcp": ["./src/geo/readers/lcp.ts"],
       "purejsimage/geo/readers/nwt-grc": ["./src/geo/readers/nwt-grc.ts"],
       "purejsimage/geo/readers/nwt-grd": ["./src/geo/readers/nwt-grd.ts"],
+      "purejsimage/geo/readers/iris": ["./src/geo/readers/iris.ts"],
       "purejsimage/geo/readers/usgsdem": ["./src/geo/readers/usgsdem.ts"],
       "purejsimage/geo/readers/dted": ["./src/geo/readers/dted.ts"],
       "purejsimage/geo/conventions/geozarr": ["./src/geo/conventions/geozarr/index.ts"],

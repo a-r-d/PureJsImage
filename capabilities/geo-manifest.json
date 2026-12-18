@@ -167,6 +167,18 @@
       "note": "Checks raw codes, scaling, masks, display bands, float32 bin positions, registration, UTM parameters, bounded reads and unsupported headers."
     },
     {
+      "id": "test-iris",
+      "path": "tests/geo-iris.test.ts",
+      "kind": "test",
+      "note": "Generated IRIS CAPPI planes check all 256 codes, orientation, Mercator coordinates, rejection of invalid headers and exact row ranges."
+    },
+    {
+      "id": "oracle-iris",
+      "path": "scripts/check-iris.ts",
+      "kind": "oracle",
+      "note": "Checks the pinned IRIS raster against Rasterio and the Vaisala product missing codes."
+    },
+    {
       "id": "test-usgsdem",
       "path": "tests/geo-usgsdem.test.ts",
       "kind": "test",
@@ -3176,6 +3188,99 @@
         "writer": {
           "state": "intentionally-out-of-scope",
           "detail": "The Northwood GRD reader is read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "iris",
+      "name": "Vaisala IRIS CAPPI",
+      "publicEntry": "purejsimage/geo/readers/iris",
+      "boundary": "Little-endian IRIS product v8 with configuration v6. Reads one unextended CAPPI byte reflectivity plane on a northern spherical Mercator grid. Pixel registration is unknown.",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "Little-endian IRIS product v8 with configuration v6. Reads one unextended CAPPI byte reflectivity plane on a northern spherical Mercator grid. Pixel registration is unknown.",
+          "evidence": ["test-iris", "oracle-iris"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can supply a range source. Verification uses local bytes.",
+          "evidence": ["test-iris"]
+        },
+        "range-access": {
+          "state": "implemented-tested",
+          "detail": "Reads the 640-byte header and one requested span per row.",
+          "evidence": ["test-iris", "oracle-iris"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "Returns north-first float32 reflectivity in dBZ.",
+          "evidence": ["test-iris", "oracle-iris"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "unavailable",
+          "detail": "No area registration is declared.",
+          "evidence": []
+        },
+        "pixel-is-point": {
+          "state": "unavailable",
+          "detail": "No point registration is declared.",
+          "evidence": []
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "Keeps the projected metre grid and identifies the sphere without assigning a datum or EPSG code.",
+          "evidence": ["test-iris", "oracle-iris"]
+        },
+        "bands": {
+          "state": "unavailable",
+          "detail": "Only one reflectivity band is supported.",
+          "evidence": []
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "implemented-tested",
+          "detail": "Codes 0 and 255 map to -9999. Code 254 marks a valid lower bound of 95 dBZ.",
+          "evidence": ["test-iris", "oracle-iris"]
+        },
+        "scale-offset": {
+          "state": "unavailable",
+          "detail": "Reflectivity is already in dBZ. No further band scale is needed.",
+          "evidence": []
+        },
+        "target-grid-read": {
+          "state": "unavailable",
+          "detail": "Target-grid sampling requires known pixel registration.",
+          "evidence": []
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "The datum is unresolved.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The IRIS reader is read-only.",
           "evidence": ["policy-geo"]
         }
       }

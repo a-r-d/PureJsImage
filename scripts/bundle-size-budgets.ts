@@ -111,7 +111,8 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // 2026-12-18: owner approved reader growth for new formats including ER Mapper.
   // Owner approved further geo reader growth for PCRaster, landscape, Northwood and USGS DEM grids.
   // The approved NetCDF-4 subgroup support includes bounded HDF5 dimension references.
-  'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 932_000 },
+  // Owner approved further format support including IRIS CAPPI radar grids.
+  'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 938_000 },
   'scientific-reader-gsf': { baselineMinifiedBytes: 37_864, maxMinifiedBytes: 50_000 },
   'scientific-reader-envi': { baselineMinifiedBytes: 56_958, maxMinifiedBytes: 75_000 },
   // 2026-12-12: owner approved the single FITS reader with compressed images and tables.

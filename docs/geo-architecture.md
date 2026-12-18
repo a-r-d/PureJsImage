@@ -332,9 +332,12 @@ in this guide. OME-Zarr keeps its existing microscopy semantics under
 - `purejsimage/geo/readers` exports the geo reader type boundary.
 - `purejsimage/geo/readers/all` exports the explicit `geoReaders` set containing GeoTIFF, GeoZarr,
   world-file image, ENVI, Esri ASCII Grid, SRTM HGT, classic NetCDF, NetCDF-4,
+  [Vaisala IRIS CAPPI](./geo-iris.md),
   [RMF, ERDAS IMAGINE, BAG, NITF, PCIDSK, BSB, ERDAS LAN, PCRaster, FARSITE LCP, Northwood GRC and GRD](./geo-tiled-rasters.md) and the
   [fourteen terrain and datum grid readers](./geo-terrain-grids.md).
 - `purejsimage/geo/readers/geotiff` exports the GeoTIFF adapter and structural report contracts.
+- `purejsimage/geo/readers/iris` exports `irisReader` for selected single-level
+  spherical Mercator radar products with unknown pixel registration.
 - `purejsimage/geo/readers/geozarr` exports the portable GeoZarr reader, caller-supplied object-store
   opening, and HTTP opening.
 - `purejsimage/geo/readers/geozarr/node` exports the Node-only local-directory opener.

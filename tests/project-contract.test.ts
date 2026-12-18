@@ -1496,6 +1496,7 @@ describe('package contract', () => {
       './geo/readers/lcp',
       './geo/readers/nwt-grc',
       './geo/readers/nwt-grd',
+      './geo/readers/iris',
       './geo/readers/usgsdem',
       './geo/readers/dted',
       './geo/conventions/geozarr',
