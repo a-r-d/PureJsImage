@@ -6,6 +6,7 @@ import { geoReaders } from '../src/geo/readers/all.ts'
 import { MemorySource } from '../src/source.ts'
 import { ehdrReferences, verifyEhdr } from '../tests/helpers/ehdr-oracle.ts'
 import { ersReferences, verifyErs } from '../tests/helpers/ers-oracle.ts'
+import { demReference, verifyDem } from '../tests/helpers/usgsdem-oracle.ts'
 
 // PureJsImage-corpus daef2a77, Rasterio 1.5.2 and GDAL 3.12.2.
 // Each expected digest covers the native little-endian plane followed by the
@@ -347,6 +348,8 @@ async function companionFiles(inputs: Readonly<Record<string, string>>) {
 }
 for (const ref of ehdrReferences) cells += await verifyEhdr(ref, await companionFiles(ref.inputs))
 for (const ref of ersReferences) cells += await verifyErs(ref, await companionFiles(ref.inputs))
+const hash = demReference.input
+cells += await verifyDem(new Blob([await readFile(resolve(root, hash.slice(0, 2), hash))]))
 console.log(
-  `Verified ${references.length + ehdrReferences.length + ersReferences.length} grids and ${cells} samples against Rasterio.`,
+  `Verified ${references.length + ehdrReferences.length + ersReferences.length + 1} grids and ${cells} samples against Rasterio.`,
 )

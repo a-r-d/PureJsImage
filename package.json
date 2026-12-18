@@ -1109,6 +1109,11 @@
       "import": "./dist/geo/readers/nwt-grd.js",
       "default": "./dist/geo/readers/nwt-grd.js"
     },
+    "./geo/readers/usgsdem": {
+      "types": "./dist/geo/readers/usgsdem.d.ts",
+      "import": "./dist/geo/readers/usgsdem.js",
+      "default": "./dist/geo/readers/usgsdem.js"
+    },
     "./geo/readers/dted": {
       "types": "./dist/geo/readers/dted.d.ts",
       "import": "./dist/geo/readers/dted.js",

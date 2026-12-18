@@ -5,6 +5,8 @@ import { bilBytes, cornerLabel } from '../tests/helpers/ehdr.ts'
 import { ehdrReferences } from '../tests/helpers/ehdr-oracle.ts'
 import { ersReferences } from '../tests/helpers/ers-oracle.ts'
 import { terrainExamples } from '../tests/helpers/terrain-grids.ts'
+import { demBytes } from '../tests/helpers/usgsdem.ts'
+import { demReference } from '../tests/helpers/usgsdem-oracle.ts'
 import { loadBundles } from './load-bundles.ts'
 
 declare const sources: typeof import('../src/source.ts')
@@ -12,6 +14,8 @@ declare const terrain: typeof import('../src/geo/readers/all.ts')
 declare const ehdr: typeof import('../src/geo/readers/ehdr.ts')
 declare const verify: typeof import('../tests/helpers/ehdr-oracle.ts')
 declare const ers: typeof import('../tests/helpers/ers-oracle.ts')
+declare const dem: typeof import('../src/geo/readers/usgsdem.ts')
+declare const demOracle: typeof import('../tests/helpers/usgsdem-oracle.ts')
 
 test('EHdr opens a BIL Blob and its separate corner label', async ({ page }) => {
   await loadBundles(page, { sources: 'src/source.ts', ehdr: 'src/geo/readers/ehdr.ts' })
@@ -68,6 +72,44 @@ function readCompanions(corpus: string, hashes: Readonly<Record<string, string>>
 }
 
 const corpus = process.env.PUREJSIMAGE_CORPUS
+test('USGS DEM crops irregular point profiles from a Blob', async ({ page }) => {
+  await loadBundles(page, {
+    sources: 'src/source.ts',
+    dem: 'src/geo/readers/usgsdem.ts',
+    demOracle: 'tests/helpers/usgsdem-oracle.ts',
+  })
+  const result = await page.evaluate(
+    async (data) => {
+      const source = new sources.BlobSource(new Blob([Uint8Array.from(data)]))
+      const doc = await dem.usgsDemReader.open({
+        primary: { id: 'terrain', name: 'test.dem', source },
+      })
+      const ds = await doc.openDataset('grid')
+      return Array.from(await demOracle.demWindow(ds, { x: 0, y: 3, width: 3, height: 3 }))
+    },
+    Array.from(demBytes('\r\n', 21)),
+  )
+  expect(result).toEqual([23, 8, 0, 16, -32767, -8, -32767, -32767, -32767])
+})
+if (corpus)
+  test('USGS DEM verifies GDAL elevations, masks, registration and profile spans', async ({
+    page,
+  }) => {
+    const hash = demReference.input
+    await page.goto('/')
+    await page.route('**/pinned.dem', (route) =>
+      route.fulfill({
+        path: resolve(corpus, '.cache/blobs/sha256', hash.slice(0, 2), hash),
+        contentType: 'application/octet-stream',
+      }),
+    )
+    await loadBundles(page, { demOracle: 'tests/helpers/usgsdem-oracle.ts' })
+    const count = await page.evaluate(async () =>
+      demOracle.verifyDem(await (await fetch('/pinned.dem')).blob()),
+    )
+    expect(count).toBe(3072)
+  })
+
 test('ERS preserves signed RGB, DEM masks and corner coordinates in separate Blobs', async ({
   page,
 }) => {

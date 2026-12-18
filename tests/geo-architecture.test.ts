@@ -42,6 +42,7 @@ import { rmfReader } from '../src/geo/readers/rmf.ts'
 import * as hgtReaderApi from '../src/geo/readers/srtm-hgt.ts'
 import { surferReader } from '../src/geo/readers/surfer.ts'
 import { terragenReader } from '../src/geo/readers/terragen.ts'
+import { usgsDemReader } from '../src/geo/readers/usgsdem.ts'
 import * as worldFileReaderApi from '../src/geo/readers/world-file.ts'
 import type { ScientificDataset } from '../src/scientific/dataset.ts'
 
@@ -214,6 +215,7 @@ describe('geo architecture boundaries', () => {
       lcpReader,
       nwtGrcReader,
       nwtGrdReader,
+      usgsDemReader,
       dtedReader,
     ])
     expect(Object.keys(geoTiffReaderApi).sort()).toEqual([

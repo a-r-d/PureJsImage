@@ -92,7 +92,7 @@
       "id": "oracle-terrain-grids",
       "path": "scripts/check-terrain-grids.ts",
       "kind": "oracle",
-      "note": "Twenty pinned GDAL grids checked against Rasterio for native samples, masks, transforms and source windows where applicable."
+      "note": "Twenty-one pinned GDAL grids checked against Rasterio for native samples, masks, transforms and source windows where applicable."
     },
     {
       "id": "test-netcdf4",
@@ -153,6 +153,12 @@
       "path": "tests/geo-nwt-grd.test.ts",
       "kind": "test",
       "note": "Checks raw codes, scaling, masks, display bands, float32 bin positions, registration, UTM parameters, bounded reads and unsupported headers."
+    },
+    {
+      "id": "test-usgsdem",
+      "path": "tests/geo-usgsdem.test.ts",
+      "kind": "test",
+      "note": "Generated USGS DEM profiles check registration, irregular coverage, voids, native extremes, fixed record lengths, malformed fields and bounded reads."
     },
     {
       "id": "test-lan",
@@ -3158,6 +3164,99 @@
         "writer": {
           "state": "intentionally-out-of-scope",
           "detail": "The Northwood GRD reader is read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "usgsdem",
+      "name": "USGS DEM",
+      "publicEntry": "purejsimage/geo/readers/usgsdem",
+      "boundary": "Level 1 rectangular northern UTM point grids in whole metres. Each column occupies one 1024-byte record with an optional LF or CRLF. No rotations, local elevation offsets, continuation records or accuracy records.",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "Level 1 rectangular northern UTM point grids in whole metres. Each column occupies one 1024-byte record with an optional LF or CRLF. No rotations, local elevation offsets, continuation records or accuracy records.",
+          "evidence": ["test-usgsdem", "oracle-terrain-grids"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can supply a range source. Verification uses local bytes.",
+          "evidence": ["test-usgsdem"]
+        },
+        "range-access": {
+          "state": "implemented-tested",
+          "detail": "Reads the header, then at most 64 requested column records per source read.",
+          "evidence": ["test-usgsdem", "oracle-terrain-grids"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "Returns signed int16 elevations in north-to-south rows.",
+          "evidence": ["test-usgsdem", "oracle-terrain-grids"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "unavailable",
+          "detail": "Samples are points.",
+          "evidence": []
+        },
+        "pixel-is-point": {
+          "state": "implemented-tested",
+          "detail": "Maps each sample to its posting, including the aligned northern origin.",
+          "evidence": ["test-usgsdem", "oracle-terrain-grids"]
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "Retains the point transform when the horizontal datum or zone lacks a supported EPSG mapping.",
+          "evidence": ["test-usgsdem", "oracle-terrain-grids"]
+        },
+        "bands": {
+          "state": "unavailable",
+          "detail": "One elevation band is available.",
+          "evidence": []
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "implemented-tested",
+          "detail": "The value -32767 marks void samples and cells outside each column profile.",
+          "evidence": ["test-usgsdem", "oracle-terrain-grids"]
+        },
+        "scale-offset": {
+          "state": "unavailable",
+          "detail": "No additional scaling is applied.",
+          "evidence": []
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-usgsdem"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "No USGS DEM-specific reprojection is claimed.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The USGS DEM reader is read-only.",
           "evidence": ["policy-geo"]
         }
       }

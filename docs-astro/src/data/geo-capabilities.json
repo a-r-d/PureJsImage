@@ -848,6 +848,30 @@
       }
     },
     {
+      "id": "usgsdem",
+      "name": "USGS DEM",
+      "publicEntry": "purejsimage/geo/readers/usgsdem",
+      "states": {
+        "local-open": "tested",
+        "remote-open": "limited",
+        "range-access": "tested",
+        "region-read": "tested",
+        "multiscale": "none",
+        "rotated-affine": "none",
+        "pixel-is-area": "none",
+        "pixel-is-point": "tested",
+        "unknown-crs": "tested",
+        "bands": "none",
+        "time-dimension": "none",
+        "vertical-dimension": "none",
+        "nodata": "tested",
+        "scale-offset": "none",
+        "target-grid-read": "limited",
+        "reprojection": "none",
+        "writer": "out-of-scope"
+      }
+    },
+    {
       "id": "dted",
       "name": "DTED Level 0",
       "publicEntry": "purejsimage/geo/readers/dted",

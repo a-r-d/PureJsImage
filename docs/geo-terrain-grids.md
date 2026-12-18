@@ -39,7 +39,7 @@ export async function readCorner(file: File) {
 
 Append the entry name to `purejsimage/geo/readers/`. The explicit `all` entry exports
 these readers in `geoReaders`. Supply the original file name for detection, especially
-for `.gxf`, `.isg`, `.byn`, `.gtx` and `.mem`. The two `.ter` formats have different signatures.
+for `.gxf`, `.isg`, `.byn`, `.gtx`, `.dem` and `.mem`. The two `.ter` formats have different signatures.
 
 | Entry | Export | Tested profile | Files |
 | --- | --- | --- | ---: |
@@ -54,6 +54,7 @@ for `.gxf`, `.isg`, `.byn`, `.gtx` and `.mem`. The two `.ter` formats have diffe
 | `gtx` | `gtxReader` | One big-endian float32 grid of vertical offsets. Source longitudes retain their original range. | 1 |
 | `ntv2` | `ntv2Reader` | One subgrid in arcseconds with four interleaved float32 components, 16-byte records and a final END record. Both byte orders. | 2 |
 | `dted` | `dtedReader` | Level 0, 121 by 121 posts on WGS 72 or WGS 84. The reader checks profile numbers and checksums. Missing columns and void posts use -32767. | 2 |
+| `usgsdem` | `usgsDemReader` | Level 1 northern UTM grids. Each column holds up to 146 signed elevations in metres. | 1 |
 | `ehdr` | `ehdrReader` | One float32 BIL band in either byte order. Requires the matching HDR label. | 2 |
 | `ers` | `ersReader` | ER Mapper signed 8-bit Red, Green and Blue bands or one big-endian float32 band. Open the ERS header with its binary companion. | 2 |
 
@@ -61,7 +62,7 @@ GXF follows the [base-90 encoding on pages 8 and 9](https://pubs.usgs.gov/of/199
 The compressed dummy code produces the float32 representation of -10¹². As in the
 GDAL reference, this value has no separate validity mask. Custom dummy codes are unsupported.
 
-DTED, Terragen, Leveller, BYN, GTX and NTv2 map integer indices to sample points. The other
+USGS DEM, DTED, Terragen, Leveller, BYN, GTX and NTv2 map integer indices to sample points. The other
 transforms map pixel corners. Terragen and Leveller use a positive Y step. DTED and
 JDEM resolve a full geographic CRS. ER Mapper recognizes one projected CRS.
 The ISG example names an ellipsoid.
@@ -154,6 +155,37 @@ The reader accepts ERStorage 5.0 or 6.0 raster labels up to 64 KiB and
 external `DataFile` links, algorithms, rotations, nonzero registration cells,
 missing geometry and other coordinate spaces are unsupported.
 
+## Read a USGS DEM
+
+Open a `.dem` file with `usgsDemReader` and select band 0 of `grid`. The
+[USGS type B records](https://pubs.usgs.gov/dug/0005/dug0005.pdf#page=41)
+store elevations from south to north. The reader returns north to south
+rows of signed 16-bit metres. Exclude -32767 from statistics. It marks
+both explicit voids and points outside a column's elevation profile.
+
+The grid extends north and south to multiples of the posting interval.
+Each column starts at the nearest post measured from the southern grid
+point. Exact ties go north. Decimal fractions close to a half step can
+round either way at floating-point precision, as in GDAL. In
+`record_1025_ending_with_linefeed.dem`, point (0, 0) is at easting
+440720.5859375 and northing 3751200 in NAD27 UTM zone 11N. Move
+1.171875 metres east per column and 600 metres south per row. Each of
+the 1,024 profiles has two elevations. All 1,024 cells in row 2 are missing.
+The reader resolves northern WGS 84 zones and the tested NAD27 and NAD83
+zone ranges. A missing or unknown datum leaves the CRS unresolved.
+The metadata retains the vertical datum code. No height conversion is applied.
+
+The reader accepts rectangular, unrotated level 1 grids with one profile
+per column, whole-metre elevations and zero local datum offset. It requires
+one 1,024-byte record per profile, with no separator or a consistent LF
+or CRLF. Continuation records, accuracy records, geographic coordinates,
+feet and rotated profiles are unsupported. The grid can have up to 4,096
+rows and 2,147,483,647 cells.
+
+Opening reads just the header and its separator. A crop reads the requested
+columns in groups of up to 64 records (65,664 bytes). It parses only the
+requested rows. A short crop still reads each selected column's full record.
+
 ## Access and memory limits
 
 Binary Surfer, Terragen, Leveller, BYN, GTX, NTv2 and EHdr read just the selected row spans after parsing
@@ -170,7 +202,7 @@ The text readers load up to 16 MiB of input and buffer up to 4,194,304 cells.
 The largest float64 plane takes 32 MiB in addition to text and parser storage.
 A small crop still incurs this opening cost.
 
-## Verify the 20 reference grids
+## Verify the 21 reference grids
 
 Use [the same corpus revision as the compatibility run](scientific-corpus-expansion.md#reproduce).
 With dependencies installed in adjacent checkouts, fetch only the files for these readers.
@@ -178,7 +210,7 @@ With dependencies installed in adjacent checkouts, fetch only the files for thes
 ```sh
 cd ../PureJsImage-corpus
 npm run --silent corpus -- list --domain geo |
-  awk '$2 ~ /^(surfer|grass-ascii|gxf|isg|leveller|terragen|jdem|dted|gtx|byn|ntv2|ehdr|ers)$/ { print $1 }' |
+  awk '$2 ~ /^(surfer|grass-ascii|gxf|isg|leveller|terragen|jdem|dted|usgsdem|gtx|byn|ntv2|ehdr|ers)$/ { print $1 }' |
   while read -r id; do npm run corpus -- sync --case "$id" || exit 1; done
 cd ../PureJsImage
 node scripts/check-terrain-grids.ts ../PureJsImage-corpus
@@ -186,7 +218,7 @@ PUREJSIMAGE_CORPUS=../PureJsImage-corpus npm run browser:test -- browser-tests/g
 ```
 
 The [checker](../scripts/check-terrain-grids.ts) verifies each input SHA-256 before
-opening it. The 20 grids contain 41,007 samples across 28 bands. To reproduce the independent digests,
+opening it. The 21 grids contain 44,079 samples across 29 bands. To reproduce the independent digests,
 open each input under its original name with Rasterio 1.5.2 and GDAL 3.12.2.
 Read each band separately with `read(i)` without scaling. Serialize it in row-major order
 with the band's native sample type and little-endian byte order. Append the bytes of
@@ -213,13 +245,22 @@ bytes. Compare the two extreme cell centers as for EHdr. The real signed
 file has only nonnegative values. The [offline examples](../tests/helpers/ers.ts)
 include -128, -1 and 127 and a separate elevation file with two invalid cells.
 
+For [USGS DEM](../tests/helpers/usgsdem-oracle.ts), use the
+[GDAL USGSDEM driver](https://gdal.org/en/stable/drivers/raster/usgsdem.html).
+For each listed window hash the little-endian int16 values followed by
+the mask bytes from `read_masks(1, window=window)`. Compare the point origin
+with `xy(0, 0)`. To check partial columns and rounding, write the
+[generated profiles](../tests/helpers/usgsdem.ts) from `demBytes('\n', phase)`
+to a `.dem` file with offsets of 0, 9, 15 and 21 metres. At 9 metres the
+extra row is at the north end. At 15 and 21 metres it is at the south end.
+
 The [unit tests](../tests/geo-terrain-grids.test.ts) and
 [browser tests](../browser-tests/geo-terrain-grids.pw.ts) use generated grids and run offline.
 
 ## Remaining work
 
-After ER Mapper, EHdr and the [map and imagery readers](geo-tiled-rasters.md), 11 geospatial
-datasets remain unsupported. The remaining NITF file uses version 2.0 with C1
-compression. Three GeoTIFF cases need RPC or complex sample handling. Three NetCDF-4 files
+Ten geospatial datasets remain unsupported. Two GeoTIFF files store complex
+samples. Another requires RPC handling. The remaining NITF file uses version 2.0
+with C1 compression. GeoZarr, GSC and IRIS each have one open case. Three NetCDF-4 files
 still need work. Two have data in subgroups without the dimension ID links used
 by the reader. The older grouped file lacks `_NCProperties`.

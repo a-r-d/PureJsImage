@@ -386,6 +386,7 @@ try {
     'dist/geo/readers/lcp.js',
     'dist/geo/readers/nwt-grc.js',
     'dist/geo/readers/nwt-grd.js',
+    'dist/geo/readers/usgsdem.js',
     'dist/geo/readers/dted.js',
     'dist/geo/conventions/geozarr/index.js',
     'dist/operations/index.js',
@@ -577,6 +578,7 @@ import { pcrasterReader } from 'purejsimage/geo/readers/pcraster'
 import { lcpReader } from 'purejsimage/geo/readers/lcp'
 import { nwtGrcReader } from 'purejsimage/geo/readers/nwt-grc'
 import { nwtGrdReader } from 'purejsimage/geo/readers/nwt-grd'
+import { usgsDemReader } from 'purejsimage/geo/readers/usgsdem'
 import { dtedReader } from 'purejsimage/geo/readers/dted'
 import type { CfGridMappingDefinition, GeoNetCdfReaderLimits } from 'purejsimage/geo/readers/netcdf'
 import { geoZarrConventionRegistry, parseGeoZarrConventionMetadata } from 'purejsimage/geo/conventions/geozarr'
@@ -819,7 +821,7 @@ export const geoZarrReaderId = geoZarrReader.descriptor.id
 export const geoNetCdfReaderId = geoNetCdfReader.descriptor.id
 export const geoNetCdf4ReaderId = geoNetCdf4Reader.descriptor.id
 export { openGeoZarrDirectory, openGeoZarrHttp, openGeoZarrObjectStore }
-export { surferReader, grassAsciiReader, gxfReader, isgReader, levellerReader, terragenReader, jdemReader, rmfReader, hfaReader, bagReader, nitfReader, pcidskReader, bsbReader, renderBsbRgba, ehdrReader, ersReader, lanReader, pcrasterReader, lcpReader, nwtGrcReader, nwtGrdReader, dtedReader, bynReader, gtxReader, ntv2Reader }
+export { surferReader, grassAsciiReader, gxfReader, isgReader, levellerReader, terragenReader, jdemReader, rmfReader, hfaReader, bagReader, nitfReader, pcidskReader, bsbReader, renderBsbRgba, ehdrReader, ersReader, lanReader, pcrasterReader, lcpReader, nwtGrcReader, nwtGrdReader, usgsDemReader, dtedReader, bynReader, gtxReader, ntv2Reader }
 export { esriAsciiGridReader, geoEnviReader, openWorldFileHttp, openWorldFilePath, srtmHgtReader, worldFileReader }
 export type { GeoZarrDocument, GeoZarrStructuralReport }
 export type GeoNetCdfConsumerContracts = {

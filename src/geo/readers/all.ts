@@ -30,6 +30,7 @@ import { rmfReader } from './rmf.ts'
 import { srtmHgtReader } from './srtm-hgt.ts'
 import { surferReader } from './surfer.ts'
 import { terragenReader } from './terragen.ts'
+import { usgsDemReader } from './usgsdem.ts'
 import { worldFileReader } from './world-file.ts'
 
 /** Explicit geo reader set. Importing the base geo namespace does not register readers. */
@@ -65,5 +66,6 @@ export const geoReaders: readonly GeoRasterReader[] = Object.freeze([
   lcpReader,
   nwtGrcReader,
   nwtGrdReader,
+  usgsDemReader,
   dtedReader,
 ])

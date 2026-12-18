@@ -55,10 +55,11 @@ scientific ENVI decoder for BSQ, BIL, and BIP. ASCII Grid states that text reads
 uses bounded row reads from its big-endian elevation source. The
 [contained geo formats guide](./geo-contained-formats.md) documents their evidence and access limits.
 
-The [terrain readers](./geo-terrain-grids.md) use the scientific dataset primitive
+Most [terrain readers](./geo-terrain-grids.md) use the scientific dataset primitive
 `createContiguousArrayDataset` in `scientific/readers/interchange-shared.ts`. It handles
 strides, byte order and bounded row reads for both domains. The geo adapter supplies
-the affine, registration and band metadata.
+the affine, registration and band metadata. USGS DEM reads columns directly
+and places each elevation at its point on the requested grid.
 
 Classic NetCDF is another portable adapter over the scientific dataset engine. The
 `purejsimage/geo/readers/netcdf` entry parses CDF-1 and CDF-2 headers, reads only bounded coordinate
@@ -290,7 +291,7 @@ in this guide. OME-Zarr keeps its existing microscopy semantics under
 - `purejsimage/geo/readers/all` exports the explicit `geoReaders` set containing GeoTIFF, GeoZarr,
   world-file image, ENVI, Esri ASCII Grid, SRTM HGT, classic NetCDF, NetCDF-4,
   [RMF, ERDAS IMAGINE, BAG, NITF, PCIDSK, BSB, ERDAS LAN, PCRaster, FARSITE LCP, Northwood GRC and GRD](./geo-tiled-rasters.md) and the
-  [thirteen terrain and datum grid readers](./geo-terrain-grids.md).
+  [fourteen terrain and datum grid readers](./geo-terrain-grids.md).
 - `purejsimage/geo/readers/geotiff` exports the GeoTIFF adapter and structural report contracts.
 - `purejsimage/geo/readers/geozarr` exports the portable GeoZarr reader, caller-supplied object-store
   opening, and HTTP opening.

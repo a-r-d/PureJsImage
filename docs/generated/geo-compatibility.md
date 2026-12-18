@@ -41,6 +41,7 @@ are not treated as complete support.
 | FARSITE LCP | Tested [evidence](#test-lcp) | Fixture-limited [evidence](#test-lcp) | Tested [evidence](#test-lcp) | Tested [evidence](#test-lcp) | Unavailable | Unavailable | Tested [evidence](#test-lcp) | Unavailable | Tested [evidence](#test-lcp) | Tested [evidence](#test-lcp) | Unavailable | Unavailable | Unavailable | Tested [evidence](#test-lcp) | Fixture-limited [evidence](#test-grid) | Unavailable | Out of scope [evidence](#policy-geo) |
 | Northwood GRC | Tested [evidence](#test-nwt-grc) | Fixture-limited [evidence](#test-nwt-grc) | Tested [evidence](#test-nwt-grc) | Tested [evidence](#test-nwt-grc) | Unavailable | Unavailable | Tested [evidence](#test-nwt-grc) | Unavailable | Tested [evidence](#test-nwt-grc) | Tested [evidence](#test-nwt-grc) | Unavailable | Unavailable | Tested [evidence](#test-nwt-grc) | Unavailable | Fixture-limited [evidence](#test-grid) | Unavailable | Out of scope [evidence](#policy-geo) |
 | Northwood GRD | Tested [evidence](#test-nwt-grd) | Fixture-limited [evidence](#test-nwt-grd) | Tested [evidence](#test-nwt-grd) | Tested [evidence](#test-nwt-grd) | Unavailable | Unavailable | Tested [evidence](#test-nwt-grd) | Unavailable | Tested [evidence](#test-nwt-grd) | Tested [evidence](#test-nwt-grd) | Unavailable | Unavailable | Tested [evidence](#test-nwt-grd) | Tested [evidence](#test-nwt-grd) | Fixture-limited [evidence](#test-grid) | Unavailable | Out of scope [evidence](#policy-geo) |
+| USGS DEM | Tested [evidence](#test-usgsdem) | Fixture-limited [evidence](#test-usgsdem) | Tested [evidence](#test-usgsdem) | Tested [evidence](#test-usgsdem) | Unavailable | Unavailable | Unavailable | Tested [evidence](#test-usgsdem) | Tested [evidence](#test-usgsdem) | Unavailable | Unavailable | Unavailable | Tested [evidence](#test-usgsdem) | Unavailable | Fixture-limited [evidence](#test-grid) | Unavailable | Out of scope [evidence](#policy-geo) |
 | DTED Level 0 | Tested [evidence](#test-terrain-grids) | Fixture-limited [evidence](#test-terrain-grids) | Unavailable | Tested [evidence](#test-terrain-grids) | Unavailable | Unavailable | Unavailable | Tested [evidence](#test-terrain-grids) | Unavailable | Unavailable | Unavailable | Unavailable | Tested [evidence](#test-terrain-grids) | Unavailable | Fixture-limited [evidence](#test-grid) | Fixture-limited [evidence](#test-grid) | Out of scope [evidence](#policy-geo) |
 
 ## State definitions
@@ -81,7 +82,7 @@ are not treated as complete support.
 <a id="test-terrain-grids"></a>
 - **test-terrain-grids:** [tests/geo-terrain-grids.test.ts](../../tests/geo-terrain-grids.test.ts) (test). Generated grids check registration, crops, calibration, missing values, bounded reads and invalid input.
 <a id="oracle-terrain-grids"></a>
-- **oracle-terrain-grids:** [scripts/check-terrain-grids.ts](../../scripts/check-terrain-grids.ts) (oracle). Twenty pinned GDAL grids checked against Rasterio for native samples, masks, transforms and source windows where applicable.
+- **oracle-terrain-grids:** [scripts/check-terrain-grids.ts](../../scripts/check-terrain-grids.ts) (oracle). Twenty-one pinned GDAL grids checked against Rasterio for native samples, masks, transforms and source windows where applicable.
 <a id="test-netcdf4"></a>
 - **test-netcdf4:** [tests/geo-netcdf4-reader.test.ts](../../tests/geo-netcdf4-reader.test.ts) (test). An independent netCDF C fixture checks native packed values, fill, time selection and descending latitude.
 <a id="oracle-tiled"></a>
@@ -102,6 +103,8 @@ are not treated as complete support.
 - **test-nwt-grc:** [tests/geo-nwt-grc.test.ts](../../tests/geo-nwt-grc.test.ts) (test). Checks indexed windows, labels, RGBA colors, missing class zero, cell centers, bounded source reads and unsupported layouts.
 <a id="test-nwt-grd"></a>
 - **test-nwt-grd:** [tests/geo-nwt-grd.test.ts](../../tests/geo-nwt-grd.test.ts) (test). Checks raw codes, scaling, masks, display bands, float32 bin positions, registration, UTM parameters, bounded reads and unsupported headers.
+<a id="test-usgsdem"></a>
+- **test-usgsdem:** [tests/geo-usgsdem.test.ts](../../tests/geo-usgsdem.test.ts) (test). Generated USGS DEM profiles check registration, irregular coverage, voids, native extremes, fixed record lengths, malformed fields and bounded reads.
 <a id="test-lan"></a>
 - **test-lan:** [tests/geo-lan.test.ts](../../tests/geo-lan.test.ts) (test). LAN header byte orders, packed nibbles, band order, native masks, unregistered arrays and exact window reads.
 <a id="test-pcidsk"></a>

@@ -8,10 +8,10 @@ The [roadmap](scientific-roadmap-progress.md) tracks a separate set of 60 target
 | Domain | Baseline passes | Current passes | Unsupported |
 | --- | ---: | ---: | ---: |
 | Scientific | 421 | 497 | 0 |
-| Geospatial | 39 | 96 | 11 |
+| Geospatial | 39 | 97 | 10 |
 | Ordinary images | 63 | 63 | 0 |
 | Expected rejections | 15 | 15 | 0 |
-| **Total** | **538** | **671** | **11** |
+| **Total** | **538** | **672** | **10** |
 
 All runs had zero failures, crashes, timeouts and missing inputs. The scientific registry grew from
 106 to 135 reader entries, including ordinary image adapters. The 29 new readers and two
@@ -90,6 +90,11 @@ codes, RGB display bands and WGS 84 UTM zone 12S registration also matched.
 Across 93 generated ramps all 6,094,848 float32 values matched GDAL.
 At exact rounding ties, 256 of 18,284,544 RGB channel values differed by one.
 
+The [USGS DEM](geo-terrain-grids.md#read-a-usgs-dem) matched GDAL for
+2,048 signed elevations in metres, 1,024 missing points and the NAD27
+UTM zone 11N point transform. Six windows include the full grid, both
+corners and a crop across a 64-column read boundary.
+
 ## What was measured
 
 Each of the 76 cases has one independent reference selection. The corpus records
@@ -156,6 +161,7 @@ PCRaster added 1,738 minified bytes and 546 gzip bytes to the combined geo entry
 FARSITE LCP added 2,039 minified bytes and 761 gzip bytes to that entry.
 Northwood GRC added 2,518 minified bytes and 849 gzip bytes.
 Northwood GRD added 4,717 minified bytes and 1,481 gzip bytes.
+USGS DEM added 5,849 minified bytes and 1,761 gzip bytes to the combined geo entry.
 
 ## Limits and next checks
 
@@ -163,8 +169,20 @@ Consult the [capability manifest](../capabilities/manifest.json) for individual 
 Small single-file instrument readers that use the shared array parser buffer up to
 32 MiB of input and accept up to 8,388,608 array samples. Compressed members have
 separate decoded limits. MINC1 and DATX support selected reads from the source.
-The remaining 11 geospatial cases use a separate API. See the
+The remaining 10 geospatial cases use a separate API. See the
 [terrain verification notes](geo-terrain-grids.md#remaining-work) for the next groups.
+
+Two GeoTIFF files stop at the same TIFF `SampleFormat` check. Both have
+one uncompressed strip and 400 complex samples in EPSG:26711. In
+`cint16.tif` tag 339 is 5 and each pair contains two signed 16-bit
+integers. In `cfloat32.tif` tag 339 is 6 and each pair contains two
+32-bit floats. Reading the strip bytes as little-endian pairs confirms
+the Rasterio values. Both files have zero imaginary parts throughout.
+The corpus currently records both as float32 pairs and selects only
+source band 0. A native comparison needs both components in order,
+the integer type for the first file and tests with nonzero imaginary
+parts. The separate `byte_rpc.tif` case has RPC coefficients and no
+affine transform.
 
 For stronger coverage, add a nonzero ARINA acquisition with explicit scan geometry,
 compare LEXT invalid-pixel masks and corrected distances, and test MINC1 intensity
