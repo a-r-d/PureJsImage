@@ -262,11 +262,13 @@ lookup tests. These readers are for research use.
 
 ## Reproduce
 
-For the current counts use corpus revision `cf9af4d3e041e9c7206f74d63facf34d0a810d9e`
-on the local `codex/scientific-corpus-expansion` branch. Its `generated/cases.jsonl`
-SHA-256 is `53ff19ff6d03a9c3bc780f0e450e97bac1b952c18a39c5545282798a689b6965`.
+For the current counts use corpus revision
+[`cf9af4d3e041e9c7206f74d63facf34d0a810d9e`](https://github.com/PureJsImage/PureJsImage-corpus/tree/cf9af4d3e041e9c7206f74d63facf34d0a810d9e).
+Its `generated/cases.jsonl` has 701 cases and SHA-256
+`53ff19ff6d03a9c3bc780f0e450e97bac1b952c18a39c5545282798a689b6965`.
 
-The original 682-case comparison used corpus revision `f1a89f52b33cc83a04aaefe6f0aa9ece7279c028`
+The original 682-case comparison used corpus revision
+[`f1a89f52b33cc83a04aaefe6f0aa9ece7279c028`](https://github.com/PureJsImage/PureJsImage-corpus/tree/f1a89f52b33cc83a04aaefe6f0aa9ece7279c028)
 after the initial expansion. Its catalog SHA-256 was
 `968a438f30f30b649121077d927e9c4319fa365ec17bb8169948ee22400495a9`.
 The RPC case retains the pinned input and original selection at (6, 7).
