@@ -1,0 +1,24 @@
+docs/geo-tiled-rasters.md
+  s_ed89003ae1de69::t_450e31cc525f7c 203-204
+  s_ed89003ae1de69::t_3a59efff942635 205-206
+tests/helpers/ers-oracle.ts
+  s_ed89003ae1de69::t_ffbcfce6a28a6b 169-176,330-332,366-372
+docs/geo-terrain-grids.md
+  s_ed89003ae1de69::t_d10a57e9834daf 170-171
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1c1cc996695abd20b1e21c871739fec2181334af",
+  "prompts": {},
+  "sessions": {
+    "s_ed89003ae1de69": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28536-854b-71d0-a5a5-120f41ff4fa9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
