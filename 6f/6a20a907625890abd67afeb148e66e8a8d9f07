@@ -1,0 +1,19 @@
+browser-tests/astronomy.pw.ts
+  s_5dbd95f3a22c33::t_1222cc86776c47 180,190-191
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6f6a20a907625890abd67afeb148e66e8a8d9f07",
+  "prompts": {},
+  "sessions": {
+    "s_5dbd95f3a22c33": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "00e13834-4bd2-4dd6-b36d-3d3a3b2748ff",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
