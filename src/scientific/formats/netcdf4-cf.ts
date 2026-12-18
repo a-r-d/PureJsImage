@@ -323,3 +323,5 @@ export const netcdf4CFVariables = async (
     dataset: cfDataset(dataset, axes, unit, packing),
   }))
 }
+
+export { numbers as netcdf4AttributeNumbers }

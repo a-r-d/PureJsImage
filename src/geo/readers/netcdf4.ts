@@ -8,14 +8,17 @@ import {
   arrayDocument,
   createScientificDatasetIdentity,
   identifyScientificDataset,
+  type ScientificOpenContext,
   type ScientificReaderDescriptor,
 } from '../../scientific/reader.ts'
 import {
   openNetcdf4NativeVariables,
+  readNetcdf4Temperature,
   probeNetcdf4,
 } from '../../scientific/readers/netcdf4-bridge.ts'
 import {
   type GeoAxisKind,
+  type GeoPixelRegion,
   type GeoRasterDataset,
   geoRasterSchemaVersion,
   normalizeGeoSpatialReference,
@@ -23,7 +26,7 @@ import {
 import { geoCoordinateSystemTypeFromWkt } from '../crs.ts'
 import type { GeoRasterReader } from './index.ts'
 import { cfGridMappings } from './netcdf.ts'
-import { createGeoDatasetFromScientific } from './shared.ts'
+import { createGeoDatasetFromScientific, satelliteWindow } from './shared.ts'
 
 const descriptor: ScientificReaderDescriptor = Object.freeze({
   id: 'purejsimage/geo/netcdf4',
@@ -270,3 +273,13 @@ const reader: GeoRasterReader = {
   },
 }
 export const geoNetCdf4Reader = Object.freeze(reader)
+
+/** Read a native row/column window. GOES C13 is top-of-atmosphere brightness
+ * temperature. Other supported profiles measure land surface temperature.
+ * The validity mask excludes fill and out-of-range codes, without quality filtering. */
+export async function readSatelliteTemperature(
+  context: Readonly<ScientificOpenContext>,
+  region: GeoPixelRegion,
+) {
+  return readNetcdf4Temperature(context, satelliteWindow(region))
+}

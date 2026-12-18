@@ -8,7 +8,7 @@
         "local-open": {
           "state": "implemented-tested",
           "detail": "Opens byte-backed and local sources.",
-          "evidence": ["test-geotiff", "fixture-geo-corpus"]
+          "evidence": ["test-geotiff", "fixture-geo-corpus", "test-mission-windows"]
         },
         "remote-open": {
           "state": "implemented-tested",
@@ -742,7 +742,7 @@
         "local-open": {
           "state": "implemented-tested",
           "detail": "Opens root grids by name, supported subgroup grids by absolute path and legacy rank-two or rank-three arrays by name through pixelSpace.",
-          "evidence": ["test-netcdf4"]
+          "evidence": ["test-netcdf4", "test-mission-windows"]
         },
         "remote-open": {
           "state": "implemented-fixture-limited",

@@ -1,4 +1,4 @@
-import { invalidInput } from '../../errors.ts'
+import { invalidInput, limitExceeded } from '../../errors.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
   ScientificDataset,
@@ -20,6 +20,7 @@ import type {
   GeoMetadataObject,
   GeoNoData,
   GeoPixelRegistration,
+  GeoPixelRegion,
   GeoRasterDataset,
   GeoRasterDescriptor,
   GeoRasterLevel,
@@ -28,7 +29,7 @@ import type {
   GeoSourceFormat,
   GeoSpatialReference,
 } from '../contracts.ts'
-import { normalizeGeoRasterDescriptor } from '../contracts.ts'
+import { normalizeGeoPixelRegion, normalizeGeoRasterDescriptor } from '../contracts.ts'
 import { adaptScientificDatasetToGeo, singleBandView } from '../scientific-adapter.ts'
 
 export interface GeoScientificDatasetOptions {
@@ -263,4 +264,15 @@ export const createGeoDatasetFromScientific = (
     scientific.descriptor.components.length,
   )
   return new NormalizedGeoDataset(adapted.dataset, descriptor, options.singleBand)
+}
+
+// Validate before any metadata reads. Each product checks the actual array bounds on open.
+export function satelliteWindow(region: GeoPixelRegion) {
+  const window = normalizeGeoPixelRegion(region, {
+    width: Number.MAX_SAFE_INTEGER,
+    height: Number.MAX_SAFE_INTEGER,
+  })
+  if (window.width * window.height > 1048576)
+    throw limitExceeded('Satellite window exceeds 1,048,576 pixels')
+  return window
 }

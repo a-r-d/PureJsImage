@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.26.0",
-    "unpackedPackageBytes": 14263971,
+    "unpackedPackageBytes": 14303571,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1599,28 +1599,28 @@
         "packageExports": ["purejsimage/geo"],
         "sourceEntries": ["./src/geo/index.ts"]
       },
-      "gzipBytes": 41434,
+      "gzipBytes": 41512,
       "id": "geo",
       "implementation": "package-core",
-      "minifiedJsBytes": 149370,
+      "minifiedJsBytes": 149544,
       "name": "Geo raster platform",
       "recordedBaselineMinifiedBytes": 138715,
-      "brotliBytes": 35435
+      "brotliBytes": 35469
     },
     {
       "category": "purejsimage-entry",
-      "configuredCeilingMinifiedBytes": 970000,
+      "configuredCeilingMinifiedBytes": 975000,
       "entry": {
         "packageExports": ["purejsimage/geo/readers/all"],
         "sourceEntries": ["./src/geo/readers/all.ts"]
       },
-      "gzipBytes": 299705,
+      "gzipBytes": 299904,
       "id": "geo-readers-all",
       "implementation": "package-core",
-      "minifiedJsBytes": 969699,
+      "minifiedJsBytes": 970211,
       "name": "Geo readers: all",
       "recordedBaselineMinifiedBytes": 626956,
-      "brotliBytes": 241969
+      "brotliBytes": 242236
     },
     {
       "category": "purejsimage-entry",
@@ -3159,13 +3159,13 @@
         "packageExports": ["purejsimage/scientific/readers/sentinel1"],
         "sourceEntries": ["./src/scientific/readers/sentinel1.ts"]
       },
-      "gzipBytes": 110332,
+      "gzipBytes": 112803,
       "id": "scientific-reader-sentinel1",
       "implementation": "package-core",
-      "minifiedJsBytes": 343305,
+      "minifiedJsBytes": 349743,
       "name": "Scientific reader: Sentinel-1 SAFE",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 92680
+      "brotliBytes": 94810
     },
     {
       "category": "purejsimage-entry",
@@ -3759,13 +3759,13 @@
         "packageExports": ["purejsimage/scientific/readers/all"],
         "sourceEntries": ["./src/scientific/readers/all.ts"]
       },
-      "gzipBytes": 594934,
+      "gzipBytes": 597299,
       "id": "scientific-readers-all",
       "implementation": "package-core",
-      "minifiedJsBytes": 1888657,
+      "minifiedJsBytes": 1895131,
       "name": "Scientific readers: all",
       "recordedBaselineMinifiedBytes": 844813,
-      "brotliBytes": 468256
+      "brotliBytes": 470579
     },
     {
       "category": "purejsimage-entry",

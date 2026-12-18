@@ -1,6 +1,6 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, unsupportedFormat } from '../../errors.ts'
+import { invalidInput, unsupportedFormat, unsupportedOperation } from '../../errors.ts'
 import type { GeoTiffKey, GeoTiffProfile } from '../../geotiff.ts'
 import type { ScientificDataset } from '../../scientific/dataset.ts'
 import {
@@ -24,6 +24,7 @@ import type {
   GeoDiagnostic,
   GeoDiagnosticCode,
   GeoMetadataObject,
+  GeoPixelRegion,
   GeoRasterDataset,
   GeoRasterDescriptor,
   GeoRasterLevel,
@@ -32,10 +33,15 @@ import type {
   GeoSpatialReference,
   GeoUnitDescriptor,
 } from '../contracts.ts'
-import { createGeoDiagnostic, normalizeGeoRasterDescriptor } from '../contracts.ts'
+import {
+  createGeoDiagnostic,
+  normalizeGeoPixelRegion,
+  normalizeGeoRasterDescriptor,
+} from '../contracts.ts'
 import { geoCrsStateFromEvidence } from '../crs.ts'
 import { adaptScientificDatasetToGeo } from '../scientific-adapter.ts'
 import type { GeoRasterDocument, GeoRasterReader } from './index.ts'
+import { satelliteWindow } from './shared.ts'
 
 export interface GeoTiffReaderOptions extends Pick<TiffReaderOptions, 'limits'> {
   /** Aggregate admitted GeoTIFF and optional TIFF metadata. Defaults to 64 KiB. */
@@ -823,3 +829,112 @@ export const createGeoTiffReader = (
 }
 
 export const geoTiffReader: GeoTiffReader = createGeoTiffReader()
+
+/** Read the 250 m MOD13Q1.061 NDVI or EVI COG distribution. The TIFF
+ * metadata gives the divisor. The physical index is DN times 0.0001. */
+export async function readModisVegetation(
+  context: Readonly<ScientificOpenContext>,
+  region: GeoPixelRegion,
+) {
+  const window = satelliteWindow(region)
+  const { x, y, width, height } = window
+  const size = width * height
+  const doc = await createGeoTiffReader({
+    maxMetadataBytes: 2097152,
+    maxMetadataTagBytes: 1048576,
+  }).open(context)
+  try {
+    const first = doc.datasets[0]
+    if (!first || doc.datasets.length !== 1) throw unsupportedOperation('Expected one MOD13Q1 grid')
+    const { grid, bands, sampleType, primaryLevelId, spatialReference } = first.descriptor
+    const band = bands[0]
+    const evidence = first.descriptor.formatEvidence?.geotiff
+    const entries: unknown =
+      evidence && typeof evidence === 'object' && 'gdalMetadata' in evidence
+        ? evidence.gdalMetadata
+        : undefined
+    const doi =
+      Array.isArray(entries) &&
+      entries.some(
+        (e: unknown) =>
+          e &&
+          typeof e === 'object' &&
+          'name' in e &&
+          e.name === 'identifier_product_doi' &&
+          'value' in e &&
+          e.value === '10.5067/MODIS/MOD13Q1.061',
+      )
+    if (
+      !doi ||
+      !band ||
+      bands.length !== 1 ||
+      grid.width !== 4800 ||
+      grid.height !== 4800 ||
+      grid.pixelRegistration !== 'pixel-is-area' ||
+      sampleType !== 'int16' ||
+      band.noData !== -3000 ||
+      (band.unit !== 'NDVI' && band.unit !== 'EVI') ||
+      band.name !== `250m 16 days ${band.unit}` ||
+      band.scale !== 10000 ||
+      band.offset !== 0
+    )
+      throw unsupportedOperation('Expected a MOD13Q1.061 250 m NDVI or EVI COG')
+    normalizeGeoPixelRegion(window, grid)
+    const dataset = await doc.openDataset(first.id)
+    const view = dataset.createView({
+      levelId: primaryLevelId,
+      spatialDimensions: ['x', 'y'],
+      nonSpatial: [],
+      sourceBands: [0],
+    })
+    const raw = new Int16Array(size),
+      valid = new Uint8Array(size),
+      values = new Float32Array(size)
+    let count = 0
+    for await (const tile of view.readPixelRegion({
+      region: window,
+      ...(context.signal ? { signal: context.signal } : {}),
+    })) {
+      try {
+        if (!(tile.data instanceof Int16Array) || tile.componentCount !== 1)
+          throw invalidInput('Unexpected vegetation tile')
+        for (let row = 0; row < tile.height; row++) {
+          const start = (tile.y - y + row) * width + tile.x - x
+          raw.set(
+            tile.data.subarray(
+              row * tile.rowStrideElements,
+              row * tile.rowStrideElements + tile.width,
+            ),
+            start,
+          )
+        }
+        count += tile.width * tile.height
+      } finally {
+        tile.release()
+      }
+    }
+    if (count !== size) throw invalidInput('Incomplete vegetation window')
+    for (let i = 0; i < size; i++) {
+      const dn = raw[i] ?? NaN
+      const ok = dn >= -2000 && dn <= 10000
+      valid[i] = ok ? 1 : 0
+      values[i] = ok ? dn / 10000 : NaN
+    }
+    return {
+      product: band.unit,
+      sourceWidth: grid.width,
+      sourceHeight: grid.height,
+      unit: 'ratio' as const,
+      rawNoData: band.noData,
+      raw,
+      valid,
+      values,
+      scale: 0.0001,
+      offset: 0,
+      grid,
+      spatialReference,
+    }
+  } finally {
+    await doc.close?.()
+  }
+}

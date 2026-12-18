@@ -263,3 +263,5 @@ export async function openNetcdf4NativeVariables(context: Readonly<ScientificOpe
     throw error
   }
 }
+
+export { readNetcdf4Temperature } from '../formats/netcdf4-temperature.ts'

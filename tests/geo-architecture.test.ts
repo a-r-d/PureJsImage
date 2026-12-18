@@ -228,6 +228,7 @@ describe('geo architecture boundaries', () => {
       'createGeoTiffReader',
       'geoTiffReader',
       'geoTiffReaderDescriptor',
+      'readModisVegetation',
     ])
     expect(Object.keys(geoZarrReaderApi).sort()).toEqual([
       'createGeoZarrReader',

@@ -206,14 +206,14 @@
   },
   "sizes": {
     "allGeoReaders": {
-      "brotliBytes": 241969,
-      "gzipBytes": 299705,
-      "minifiedBytes": 969699
+      "brotliBytes": 242236,
+      "gzipBytes": 299904,
+      "minifiedBytes": 970211
     },
     "allReaders": {
-      "brotliBytes": 468256,
-      "gzipBytes": 594934,
-      "minifiedBytes": 1888657
+      "brotliBytes": 470579,
+      "gzipBytes": 597299,
+      "minifiedBytes": 1895131
     },
     "allStableCodecs": {
       "brotliBytes": 522257,
@@ -231,12 +231,12 @@
       "minifiedBytes": 28520
     },
     "geoPlatform": {
-      "brotliBytes": 35435,
-      "gzipBytes": 41434,
-      "minifiedBytes": 149370
+      "brotliBytes": 35469,
+      "gzipBytes": 41512,
+      "minifiedBytes": 149544
     },
     "installedPackage": {
-      "bytes": 14263971,
+      "bytes": 14303571,
       "productionPackageCount": 1
     },
     "packageVersion": "0.26.0",
@@ -2425,7 +2425,7 @@
       "oracle": "",
       "packageExport": "purejsimage/scientific/readers/sentinel1",
       "resourceModel": "companion-set",
-      "supportBoundary": "Open extracted Level-1 SAFE products with one measurement per polarization. Read GRD uint16 digital numbers or stripmap SLC signed int16 real and imaginary pairs from uncompressed TIFF strips. Keep slant and ground range distinct. A standalone IW XML and its matching LZW complex float32 TIFF expose stored samples, burst start times and annotated valid sample ranges. No IW manifest assembly, ZIP, burst stitching, geocoding or backscatter calibration."
+      "supportBoundary": "Open extracted Level-1 SAFE products. Read GRD uint16 digital numbers or stripmap SLC signed int16 real and imaginary pairs from uncompressed TIFF strips. Keep slant and ground range distinct. A standalone IW XML and its matching LZW complex float32 TIFF expose stored samples, burst start times and annotated valid sample ranges. Original IW SLC SAFE requires all three swaths per polarization, signed int16 complex strips and calibration tables. Explicit per-swath debursting returns raw I/Q, validity and linear sigma0, beta0 and gamma0. No ZIP, noise correction, swath mosaic or geocoding."
     },
     {
       "benchmarkCoverage": {

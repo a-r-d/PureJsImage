@@ -52,3 +52,30 @@ test('debursts original signed measurements on an IW sub-swath', async ({ page }
   expect(result.lines).toEqual([1, 2, 4])
   expect(result.power[0]).toBe(Math.fround(100 / 3.5 ** 2))
 })
+
+declare const nc: typeof import('../src/geo/readers/netcdf4.ts')
+declare const cog: typeof import('../src/geo/readers/geotiff.ts')
+test('reads packed thermal values and MODIS indices from local files', async ({ page }) => {
+  const { readFileSync } = await import('node:fs')
+  await loadBundles(page, {
+    remote: 'src/geo/browser.ts',
+    nc: 'src/geo/readers/netcdf4.ts',
+    cog: 'src/geo/readers/geotiff.ts',
+  })
+  const files = ['abi.nc', 'viirs.nc', 'slstr.nc', 'control.tif'].map((f) => [
+    ...readFileSync(`tests/fixtures/earth-observation/${f}`),
+  ])
+  const output = await page.evaluate(async (arrays) => {
+    const results = []
+    for (const [i, bytes] of arrays.entries()) {
+      const primary = { id: 'file', source: new remote.MemorySource(Uint8Array.from(bytes)) }
+      const r =
+        i === 3
+          ? await cog.readModisVegetation({ primary }, { x: 512, y: 511, width: 2, height: 1 })
+          : await nc.readSatelliteTemperature({ primary }, { x: 1, y: 1, width: 5, height: 2 })
+      results.push(r.values[1])
+    }
+    return results
+  }, files)
+  expect(output).toEqual([200.125, 537.5, 200, Math.fround(0.1279)])
+})

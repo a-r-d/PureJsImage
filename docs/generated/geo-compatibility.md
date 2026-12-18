@@ -58,6 +58,8 @@ are not treated as complete support.
 
 ## Evidence index
 
+<a id="test-mission-windows"></a>
+- **test-mission-windows:** [tests/geo-missions.test.ts](../../tests/geo-missions.test.ts) (test). MOD13Q1 vegetation and Sentinel-3 SLSTR, VIIRS and GOES-16 thermal windows with packed validity checks.
 <a id="test-geotiff"></a>
 - **test-geotiff:** [tests/geo-geotiff-reader.test.ts](../../tests/geo-geotiff-reader.test.ts) (test). GeoTIFF normalization, overviews, bounded range reads, cancellation, and diagnostics.
 <a id="test-rpc-geotiff"></a>
