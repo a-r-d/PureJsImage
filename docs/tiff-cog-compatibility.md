@@ -30,11 +30,11 @@ unsupported” and “not implemented” both fail with an explicit compression 
 | 33005 | Aperio JPEG 2000 MCT | Implemented but weakly COG-tested | Display only | Aperio codestream tiles. |
 | 34676 | SGILog | Implemented but weakly COG-tested | Display only | LogL and LogLuv layouts only. |
 | 34677 | SGILog24 | Implemented but weakly COG-tested | Display only | LogLuv layouts only. |
-| 34712 | JPEG 2000 | Not implemented | Unsupported | The general TIFF assignment is not implemented; only the tested Aperio assignments are. |
-| 34887 | LERC | Implemented but weakly COG-tested | Display and native raster | LERC2 and LERC plus Deflate; LERC plus Zstandard is unsupported. |
-| 50000 | Zstandard | Implemented but weakly COG-tested | Display and native raster | First-party bounded Zstandard decoder. |
+| 34712 | JPEG 2000 | Fully tested | Display and native raster | Reversible raw codestreams, unsigned 8/16-bit BlackIsZero grayscale. |
+| 34887 | LERC | Fully tested | Display and native raster | LERC2 alone or wrapped in Deflate or Zstandard. |
+| 50000 | Zstandard | Fully tested | Display and native raster | First-party bounded Zstandard decoder. |
 | 50001 | WebP | Implemented but weakly COG-tested | Display with explicit codec composition | Requires explicit TIFF/WebP codec composition. |
-| 50002 | JPEG XL | Not implemented | Unsupported | No TIFF JPEG XL segment integration. |
+| 50002 | JPEG XL | Fully tested | Display and native raster | Requires explicit openJpegXlSequence. Static unfiltered Modular unsigned 8/16-bit BlackIsZero grayscale. |
 
 Native scientific TIFF reads require the “Display and native raster” surface. Old-style JPEG,
 CCITT, Aperio JPEG 2000, and SGILog remain display-decoder capabilities and are not silently
@@ -42,6 +42,29 @@ converted into native scientific raster samples. JPEG compression 7 native raste
 three-band YCbCr-converted RGB and four-band photometric RGB ExtraSamples=0 layouts; four-band
 sources are not routed through the RGB display decoder. WebP requires explicit TIFF/WebP codec
 composition.
+
+## Grayscale compressed maps
+
+For compression 34712 use a reversible raw JPEG 2000 codestream. For 50002 import
+`openJpegXlSequence` from `purejsimage/jpegxl`. Pass it in
+`openTiffDocument(source, { openJpegXlSequence })`, `createTiffCodec({ openJpegXlSequence })`
+or `createGeoTiffReader({ limits: { openJpegXlSequence } })`. The JPEG XL path reads one
+unfiltered Modular frame with no color transform. Both paths require a single unsigned
+8-bit or 16-bit BlackIsZero band with ordinary fill order and no predictor. Each segment
+is limited to 16,777,216 pixels and charged 16 bytes per pixel against the decoded byte
+limit before opening its codestream. LERC2 accepts an additional Zstandard wrapper
+(LercParameters value 2) with a separate bound on the decompressed blob.
+
+The small maps in `tests/fixtures/geo-compression` test segment selection independently
+of COG layout. To reproduce them, make a 35 by 21 unsigned 16-bit grid with values
+`17 + 257*x + 1297*y + x*y` at zero-based indices. Set EPSG:32610, upper left corner
+(100, 200), and pixel steps (2, -3). Write little-endian 16 by 16 tiles with GDAL
+3.12.2 GTiff LERC_ZSTD, or tifffile 2026.12.12 with imagecodecs 2026.11.11 using
+Zstandard, reversible J2K or lossless JPEG XL. For the last two repeat with eight-row
+strips using the low eight bits or big-endian uint16 and raw codestreams.
+Write the negative control with irreversible J2K. Compare tifffile's lossless decoded arrays with the formula and check both Zstandard variants
+with GDAL. Node checks every sample and the requested byte ranges. Browser tests
+read a 5 by 7 window crossing segment boundaries at the bottom right.
 
 ## Deterministic COG corpus
 

@@ -1919,6 +1919,8 @@
         "tests/codec-equivalence.test.ts",
         "browser-tests/color-pipeline.pw.ts",
         "tests/tiff-lerc.test.ts",
+        "tests/geo-compression.test.ts",
+        "browser-tests/geo-compression.pw.ts",
         "tests/zstd.test.ts",
         "tests/source-contract.test.ts",
         "tests/external-tiff-profile.test.ts",
@@ -2243,7 +2245,11 @@
         },
         {
           "status": "supported",
-          "text": "LERC and LERC plus Deflate (`Compression=34887`) with bounded first-party LERC2 decoding including single-component v4 typed ranges"
+          "text": "Bounded LERC2 (`Compression=34887`) alone or wrapped in Deflate or Zstandard, including single-component v4 typed ranges"
+        },
+        {
+          "status": "supported",
+          "text": "Unsigned 8/16-bit BlackIsZero strips and tiles with reversible raw JPEG 2000 (`34712`) or explicitly supplied single-frame Modular JPEG XL (`50002`)"
         },
         {
           "status": "supported",

@@ -78,6 +78,7 @@ import { decodeLogLuvSegment, type LogLuvEncoding } from './tiff-logluv.ts'
 import { isTiff } from './tiff-signature.ts'
 
 interface TiffLimits extends ImageLimits {
+  readonly openJpegXlSequence?: TiffDocumentOptions['openJpegXlSequence']
   readonly maxSegmentCount: number
   readonly maxSegmentTableBytes: number
   readonly maxEncodedSegmentBytes: number
@@ -102,6 +103,7 @@ const positiveTiffLimit = (
 const resolveTiffLimits = (options: Readonly<TiffDocumentOptions>): Readonly<TiffLimits> =>
   Object.freeze({
     ...resolveLimits(options),
+    openJpegXlSequence: options.openJpegXlSequence,
     maxSegmentCount: positiveTiffLimit(
       'maxSegmentCount',
       options.maxSegmentCount ?? defaultTiffStructuralLimits.maxSegmentCount,
@@ -126,6 +128,8 @@ const compressionCcittGroup4 = 4
 const compressionLzw = 5
 const compressionOldJpeg = 6
 const compressionLerc = 34887
+const compressionJpeg2000 = 34712
+const compressionJpegXl = 50002
 const compressionJpeg = 7
 const compressionDeflate = 8
 const compressionAdobeDeflate = 32946
@@ -203,7 +207,7 @@ interface TiffDescription {
   readonly sampleBitOffsets: Uint32Array
   readonly rowBytes: Uint32Array
   readonly compression: number
-  readonly lercAdditionalCompression: 0 | 1
+  readonly lercAdditionalCompression: 0 | 1 | 2
   readonly group3TwoDimensional: boolean
   readonly photometric: number
   readonly fillOrder: number
@@ -1146,18 +1150,14 @@ const describeTiffIfd = async (
     throw invalidInput('TIFF LercParameters must declare a supported LERC2 version')
   }
   const rawLercAdditionalCompression = rawLercParameters?.[1] ?? 0
-  if (!Number.isSafeInteger(rawLercAdditionalCompression) || rawLercAdditionalCompression < 0) {
+  if (
+    rawLercAdditionalCompression !== 0 &&
+    rawLercAdditionalCompression !== 1 &&
+    rawLercAdditionalCompression !== 2
+  ) {
     throw invalidInput('TIFF LERC additional compression is invalid')
   }
-  if (rawLercAdditionalCompression === 2) {
-    throw unsupportedOperation(
-      `TIFF compression ${compressionLerc} (${tiffCompressionName(compressionLerc)}) with additional Zstandard compression is unsupported`,
-    )
-  }
-  if (rawLercAdditionalCompression > 2) {
-    throw invalidInput('TIFF LERC additional compression is invalid')
-  }
-  const lercAdditionalCompression: 0 | 1 = rawLercAdditionalCompression === 1 ? 1 : 0
+  const lercAdditionalCompression = rawLercAdditionalCompression
   const compressionCapability = tiffCompressionCapability(compression)
   if (
     compressionCapability === undefined ||
@@ -1173,6 +1173,8 @@ const describeTiffIfd = async (
     compression === compressionZstandard ||
     compression === compressionPackBits ||
     compression === compressionLerc ||
+    compression === compressionJpeg2000 ||
+    compression === compressionJpegXl ||
     compression === compressionJpeg
   if (mode === 'raster' && !byteRasterCompression) {
     throw unsupportedCompression(compression, 'native raster decoding')
@@ -1487,6 +1489,20 @@ const describeTiffIfd = async (
   ) {
     throw unsupportedOperation(
       'TIFF WebP decoding requires chunky 8-bit RGB or unassociated RGBA samples',
+    )
+  }
+  if (
+    (compression === compressionJpeg2000 || compression === compressionJpegXl) &&
+    (samplesPerPixel !== 1 ||
+      photometric !== photometricBlackIsZero ||
+      baseSampleFormat !== sampleFormatUnsigned ||
+      (baseBitDepth !== 8 && baseBitDepth !== 16) ||
+      planarConfiguration !== 1 ||
+      predictor !== 1 ||
+      fillOrder !== 1)
+  ) {
+    throw unsupportedOperation(
+      `TIFF ${tiffCompressionName(compression)} requires unsigned 8/16-bit BlackIsZero grayscale without a predictor`,
     )
   }
   const jpeg2000Compression =
@@ -2207,8 +2223,10 @@ const decodeLercSegment = async (
   const blob =
     description.lercAdditionalCompression === 1
       ? await decodeDeflateBounded(encoded, maximumLercBytes, 'TIFF LERC Deflate')
-      : encoded
-  const decoded = decodeLerc2(blob)
+      : description.lercAdditionalCompression === 2
+        ? decodeZstd(encoded, { maxOutputBytes: maximumLercBytes })
+        : encoded
+  const decoded = decodeLerc2(blob, expectedBytes)
   const dataType = lercDataTypeForSegment(description, physicalSegment)
   const expectedDepth = description.planarConfiguration === 1 ? description.samplesPerPixel : 1
   const alphaFromMask =
@@ -2786,6 +2804,22 @@ const decodeSegment = async (
       ? rowBytes * Math.ceil(description.segmentHeight / description.ycbcr.verticalSubsampling)
       : expectedBytes
     decoded = decodeLzw(encoded, expectedBytes, maximumBytes)
+  } else if (
+    description.compression === compressionJpeg2000 ||
+    description.compression === compressionJpegXl
+  ) {
+    const { decodeTiffGraySegment } = await import('./tiff-gray-segment.ts')
+    decoded = await decodeTiffGraySegment(
+      encoded,
+      description.compression === compressionJpegXl,
+      description.segmentWidth,
+      rows,
+      description.bitsPerSample[0] ?? 0,
+      limits,
+      limits.openJpegXlSequence,
+    )
+    if (!description.littleEndian && description.bitsPerSample[0] === 16)
+      swapSampleBytes(decoded, 2)
   } else if (description.compression === compressionLerc) {
     decoded = await decodeLercSegment(encoded, description, physicalSegment, expectedBytes, rows)
   } else if (description.compression === compressionZstandard) {
@@ -5049,9 +5083,10 @@ export const createTiffDecoder = async (
   limits: ImageLimits,
   decoderOptions: Readonly<DecoderOptions> = {},
   webpCodec?: ImageCodec,
+  openJpegXlSequence?: TiffDocumentOptions['openJpegXlSequence'],
 ): Promise<ImageDecoder> => {
   const boundSource = bindImageSourceSignal(source, decoderOptions.signal)
-  const tiffLimits = withDefaultTiffLimits(limits)
+  const tiffLimits = { ...withDefaultTiffLimits(limits), openJpegXlSequence }
   const description = await describeTiff(boundSource, tiffLimits, decoderOptions)
   const applyColorTransform = description.colorTransform && decoderOptions.preserveIcc !== true
   const decoderDescription: TiffDescription =

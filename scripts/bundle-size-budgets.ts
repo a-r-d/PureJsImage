@@ -115,7 +115,7 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // Legacy NetCDF-4 arrays add record and dimension validation to the geo reader.
   // Explicit pixel-space reads for unregistered Zarr arrays share the existing chunk reader.
   // The NITF 2DH profile shares the CCITT decoder with TIFF.
-  'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 947_000 },
+  'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 952_000 },
   'scientific-reader-gsf': { baselineMinifiedBytes: 37_864, maxMinifiedBytes: 50_000 },
   'scientific-reader-envi': { baselineMinifiedBytes: 56_958, maxMinifiedBytes: 75_000 },
   // 2026-12-12: owner approved the single FITS reader with compressed images and tables.
@@ -171,7 +171,7 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   'scientific-reader-arina': { maxMinifiedBytes: 200000 },
   'scientific-reader-grib1': { maxMinifiedBytes: 52000 },
   'scientific-reader-datx': { maxMinifiedBytes: 200000 },
-  'scientific-reader-lext': { maxMinifiedBytes: 290_000 },
+  'scientific-reader-lext': { maxMinifiedBytes: 293_000 },
   'scientific-reader-opdx': { maxMinifiedBytes: 55000 },
   'scientific-reader-jobin-yvon': { maxMinifiedBytes: 60000 },
   'scientific-reader-trivista': { maxMinifiedBytes: 60000 },

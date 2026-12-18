@@ -1461,8 +1461,8 @@ describe('TIFF codec', () => {
       extraEntries: [{ tag: 50674, type: 4, values: [4, 2] }],
     })
     await expect(decodeDirect(zstandard)).rejects.toMatchObject({
-      code: 'UNSUPPORTED_OPERATION',
-      message: 'TIFF compression 34887 (LERC) with additional Zstandard compression is unsupported',
+      code: 'INVALID_INPUT',
+      message: 'Invalid Zstandard frame magic',
     })
 
     const missingParameters = tiffFixture({

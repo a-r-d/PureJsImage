@@ -152,6 +152,8 @@
         "tests/codec-equivalence.test.ts",
         "browser-tests/color-pipeline.pw.ts",
         "tests/tiff-lerc.test.ts",
+        "tests/geo-compression.test.ts",
+        "browser-tests/geo-compression.pw.ts",
         "tests/zstd.test.ts",
         "tests/source-contract.test.ts",
         "tests/external-tiff-profile.test.ts",

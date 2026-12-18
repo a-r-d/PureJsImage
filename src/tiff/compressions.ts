@@ -133,22 +133,21 @@ export const tiffCompressionCapabilities: readonly TiffCompressionCapability[] =
   {
     id: 34712,
     name: 'JPEG 2000',
-    status: 'not-implemented',
-    decodeSupport: 'unsupported',
-    notes:
-      'The general TIFF assignment is not implemented; only the tested Aperio assignments are.',
+    status: 'fully-tested',
+    decodeSupport: 'display-and-raster',
+    notes: 'Reversible raw codestreams, unsigned 8/16-bit BlackIsZero grayscale.',
   },
   {
     id: 34887,
     name: 'LERC',
-    status: 'implemented-but-weakly-tested',
+    status: 'fully-tested',
     decodeSupport: 'display-and-raster',
-    notes: 'LERC2 and LERC plus Deflate; LERC plus Zstandard is unsupported.',
+    notes: 'LERC2 alone or wrapped in Deflate or Zstandard.',
   },
   {
     id: 50000,
     name: 'Zstandard',
-    status: 'implemented-but-weakly-tested',
+    status: 'fully-tested',
     decodeSupport: 'display-and-raster',
     notes: 'First-party bounded Zstandard decoder.',
   },
@@ -162,9 +161,10 @@ export const tiffCompressionCapabilities: readonly TiffCompressionCapability[] =
   {
     id: 50002,
     name: 'JPEG XL',
-    status: 'not-implemented',
-    decodeSupport: 'unsupported',
-    notes: 'No TIFF JPEG XL segment integration.',
+    status: 'fully-tested',
+    decodeSupport: 'display-and-raster',
+    notes:
+      'Requires explicit openJpegXlSequence. Static unfiltered Modular unsigned 8/16-bit BlackIsZero grayscale.',
   },
 ])
 

@@ -28,6 +28,7 @@ export const encodeTiffDocument = async (
 }
 
 export interface TiffCodecOptions {
+  readonly openJpegXlSequence?: TiffDocumentOptions['openJpegXlSequence']
   readonly embeddedCodecs?: readonly ImageCodec[]
 }
 
@@ -49,7 +50,13 @@ export const createTiffCodec = (options: Readonly<TiffCodecOptions> = {}): Image
     },
     async createDecoder(source, limits, decoderOptions) {
       const { createTiffDecoder } = await import('./tiff-read.ts')
-      return createTiffDecoder(source, limits, decoderOptions, webpCodec)
+      return createTiffDecoder(
+        source,
+        limits,
+        decoderOptions,
+        webpCodec,
+        options.openJpegXlSequence,
+      )
     },
     async createEncoder(sink, request) {
       const { TiffEncoder } = await import('./tiff-encode.ts')
