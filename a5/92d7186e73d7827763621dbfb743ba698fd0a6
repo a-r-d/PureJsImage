@@ -1,0 +1,90 @@
+src/geo/readers/netcdf4.ts
+  s_ed89003ae1de69::t_25573748ff2246 1-25,27-37,40,42-53,56-107,110-120,123-232,234,236
+  s_ed89003ae1de69::t_5eecb0a75fd11a 26,38-39,54-55,233,235
+  s_ed89003ae1de69::t_a903c3d6e38612 41,108-109,121-122
+  s_ed89003ae1de69::t_46152e01b558f4 237-239
+docs/geo-architecture.md
+  s_ed89003ae1de69::t_b96089058d55c3 66-69,74,287,299-300
+docs/geo-terrain-grids.md
+  s_ed89003ae1de69::t_9148af44b60d5c 104-107
+docs-astro/public/geo-capabilities.json
+  s_ed89003ae1de69::t_ad69412cdf8515 96-101,849-937,941
+  s_ed89003ae1de69::t_a12767c2b6b1d4 938-940
+src/scientific/readers/netcdf4-bridge.ts
+  s_ed89003ae1de69::t_44d46213b42e40 12-13
+  s_ed89003ae1de69::t_d1ef25df53cd4f 1-2,11,16-20,22,30,77,99,102-105
+  s_ed89003ae1de69::t_25573748ff2246 3-10,14-15,21,23-29,31-76,78-98,100-101
+docs-astro/src/data/format-overview.json
+  s_ed89003ae1de69::t_ad69412cdf8515 327
+src/geo/readers/all.ts
+  s_ed89003ae1de69::t_05119c3860ca47 13,28
+tests/fixtures/scientific-containers/README.md
+  s_ed89003ae1de69::t_b96089058d55c3 77
+browser-tests/geo-pixel-space.pw.ts
+  s_ed89003ae1de69::t_3cb0b25c93001d 1,7,12-53
+  s_ed89003ae1de69::t_a44f3838287a16 54
+  s_ed89003ae1de69::t_126c81238a859d 55
+tests/project-contract.test.ts
+  s_ed89003ae1de69::t_05119c3860ca47 1475
+README.md
+  s_ed89003ae1de69::t_b96089058d55c3 1718-1720,1727
+  s_ed89003ae1de69::t_ad69412cdf8515 19,81,95,1743
+  s_ed89003ae1de69::t_781412eb7219fb 1827,1829
+  s_ed89003ae1de69::t_96097d6b7443a5 1846
+docs/netcdf-cf.md
+  s_ed89003ae1de69::t_b96089058d55c3 1,9-10,20,40
+  s_ed89003ae1de69::t_19ac45758386db 124-185
+docs-astro/src/data/documentation-data.json
+  s_ed89003ae1de69::t_781412eb7219fb 209-211,214-216,239
+tests/geo-netcdf4-reader.test.ts
+  s_ed89003ae1de69::t_da74aeae891afc 5,12-13,68,77,137
+  s_ed89003ae1de69::t_b96089058d55c3 1-4,6-11,14-67,69-76,78,106,113,118-136
+  s_ed89003ae1de69::t_b60f4d8ca75bfb 79-105,107-112,114-117
+capabilities/geo-manifest.json
+  s_ed89003ae1de69::t_d1f78c4e46499a 96-101,849-937,941
+  s_ed89003ae1de69::t_c813eef8540b83 938-940
+docs/generated/geo-compatibility.md
+  s_ed89003ae1de69::t_ad69412cdf8515 20,69-70
+tsconfig.json
+  s_ed89003ae1de69::t_05119c3860ca47 62
+docs/scientific-corpus-expansion.md
+  s_ed89003ae1de69::t_9148af44b60d5c 3,11,14,24-31,76,80-82,90,100-108,121
+src/scientific/formats/netcdf4-cf.ts
+  s_ed89003ae1de69::t_25573748ff2246 3,16,317-319
+  s_ed89003ae1de69::t_b988cc1f109a10 238,305,308-316,320
+  s_ed89003ae1de69::t_316a38f664fda0 321
+tests/generated/geo-capability-expectations.json
+  s_ed89003ae1de69::t_ad69412cdf8515 733-819
+  s_ed89003ae1de69::t_09dea077f29eb2 729-732
+docs-astro/src/data/geo-capabilities.json
+  s_ed89003ae1de69::t_ad69412cdf8515 275-297
+  s_ed89003ae1de69::t_1a53b025f2568c 274
+package.json
+  s_ed89003ae1de69::t_05119c3860ca47 992-996
+scripts/check-package-types.ts
+  s_ed89003ae1de69::t_05119c3860ca47 365,540,788
+tests/geo-architecture.test.ts
+  s_ed89003ae1de69::t_05119c3860ca47 25,78,176
+scripts/bundle-size-budgets.ts
+  s_ed89003ae1de69::t_a903c3d6e38612 108-110
+benchmark/generated/package-metrics.json
+  s_ed89003ae1de69::t_27756d13f82210 179,1612,1617,1620,1623,2307,2310,2313,3762,3765,3768
+docs-astro/src/data/package-metrics.json
+  s_ed89003ae1de69::t_428bfe0d434401 179,1612,1617,1620,1623,2307,2310,2313,3762,3765,3768
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a592d7186e73d7827763621dbfb743ba698fd0a6",
+  "prompts": {},
+  "sessions": {
+    "s_ed89003ae1de69": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28536-854b-71d0-a5a5-120f41ff4fa9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
