@@ -2263,7 +2263,11 @@
       "resourceModel": "companion-set",
       "datasetKinds": ["image"],
       "directRangeReads": true,
-      "evidence": ["tests/scientific-sentinel1.test.ts", "browser-tests/scientific.pw.ts"],
+      "evidence": [
+        "tests/scientific-sentinel1.test.ts",
+        "browser-tests/scientific.pw.ts",
+        "browser-tests/geo-slc.pw.ts"
+      ],
       "fixtures": [
         "tests/fixtures/scientific-containers/synthetic.SAFE/manifest.safe",
         "tests/fixtures/scientific-containers/synthetic.SAFE/annotation/s1a-iw-grd-vv.xml",

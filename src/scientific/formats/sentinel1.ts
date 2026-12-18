@@ -80,9 +80,9 @@ export const readSafeManifest = async (primary: ScientificResource, options: Abo
   const root = await readXml(primary, 1048576, options)
   if (
     xmlLocalName(root.name) !== 'XFDU' ||
-    !root.attributes.version?.includes('/sentinel-1/sar/level-1/grd/')
+    !/\/sentinel-1\/sar\/level-1\/(?:grd|slc)\//u.test(root.attributes.version ?? '')
   )
-    throw unsupportedOperation('Expected a Sentinel-1 Level-1 GRD SAFE manifest')
+    throw unsupportedOperation('Expected a Sentinel-1 Level-1 GRD or SLC SAFE manifest')
   const metadata = records(child(root, 'metadataSection'), 'metadataObject')
   const objects = records(child(root, 'dataObjectSection'), 'dataObject')
   const general = metadata.get('generalProductInformation')
@@ -97,8 +97,12 @@ export const readSafeManifest = async (primary: ScientificResource, options: Abo
   const startTime = field(acquisition, 'startTime')
   const stopTime = field(acquisition, 'stopTime')
   const info = child(contents(general), 'standAloneProductInformation')
-  if (field(info, 'productType') !== 'GRD')
-    throw unsupportedOperation('Sentinel-1 requires a GRD product')
+  const productType = field(info, 'productType')
+  if (
+    (productType !== 'GRD' && productType !== 'SLC') ||
+    !root.attributes.version?.includes(`/sentinel-1/sar/level-1/${productType.toLowerCase()}/`)
+  )
+    throw unsupportedOperation('Inconsistent Sentinel-1 product type')
   const take = positive(info, 'missionDataTakeID', true)
   const polarizations = xmlChildren(info, 'transmitterReceiverPolarisation').map((p) =>
     p.text.trim(),
@@ -148,11 +152,15 @@ export const readSafeManifest = async (primary: ScientificResource, options: Abo
     (item) => item.attributes.repID === measurementSchema,
   ).length
   if (pairs.length !== polarizations.length || count !== pairs.length)
-    throw unsupportedOperation('Sentinel-1 requires one GRD measurement per polarization')
-  return { take, polarizations, pairs, missionId, startTime, stopTime }
+    throw unsupportedOperation('Sentinel-1 requires one measurement per polarization')
+  return { productType, take, polarizations, pairs, missionId, startTime, stopTime } as const
 }
 
-export const readGrdAnnotation = async (resource: ScientificResource, options: AbortOptions) => {
+export const readMeasurementAnnotation = async (
+  resource: ScientificResource,
+  productType: 'GRD' | 'SLC',
+  options: AbortOptions,
+) => {
   const root = await readXml(resource, 8 * 1024 * 1024, options)
   if (xmlLocalName(root.name) !== 'product')
     throw invalidInput('Expected a Sentinel-1 annotation product')
@@ -160,21 +168,27 @@ export const readGrdAnnotation = async (resource: ScientificResource, options: A
   const info = child(child(root, 'generalAnnotation'), 'productInformation')
   const pixels = child(child(root, 'imageAnnotation'), 'imageInformation')
   const missionId = field(ads, 'missionId')
+  const mode = field(ads, 'mode'),
+    swath = field(ads, 'swath')
+  const complex = productType === 'SLC'
+  if (complex && (mode !== 'SM' || !/^S[1-6]$/u.test(swath)))
+    throw unsupportedOperation('Sentinel-1 SLC requires one stripmap swath')
   if (
     !/^S1[A-Z]$/u.test(missionId) ||
-    field(ads, 'productType') !== 'GRD' ||
-    field(info, 'projection') !== 'Ground Range' ||
-    field(pixels, 'pixelValue') !== 'Detected' ||
-    field(pixels, 'outputPixels') !== '16 bit Unsigned Integer'
+    field(ads, 'productType') !== productType ||
+    field(info, 'projection') !== (complex ? 'Slant Range' : 'Ground Range') ||
+    field(pixels, 'pixelValue') !== (complex ? 'Complex' : 'Detected') ||
+    field(pixels, 'outputPixels') !==
+      (complex ? '16 bit Signed Integer' : '16 bit Unsigned Integer')
   )
-    throw unsupportedOperation('Expected detected Sentinel-1 GRD uint16 measurements')
+    throw unsupportedOperation(`Invalid Sentinel-1 ${productType} measurement description`)
   const incidenceAngle = positive(pixels, 'incidenceAngleMidSwath')
   if (incidenceAngle > 90) throw invalidInput('Invalid Sentinel-1 incidence angle')
   return {
     missionId,
-    productType: 'GRD',
-    mode: field(ads, 'mode'),
-    swath: field(ads, 'swath'),
+    productType,
+    mode,
+    swath,
     polarization: field(ads, 'polarisation'),
     startTime: field(ads, 'startTime'),
     stopTime: field(ads, 'stopTime'),

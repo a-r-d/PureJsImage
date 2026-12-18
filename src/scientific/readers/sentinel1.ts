@@ -7,7 +7,7 @@ import {
   type ScientificAxisDescriptor,
   type ScientificDataset,
 } from '../dataset.ts'
-import { readGrdAnnotation, readSafeManifest } from '../formats/sentinel1.ts'
+import { readMeasurementAnnotation, readSafeManifest } from '../formats/sentinel1.ts'
 import {
   normalizeScientificRelativeName,
   type ScientificOpenContext,
@@ -41,18 +41,19 @@ const measurements = createTiffReader({
   },
 })
 
-type Annotation = Awaited<ReturnType<typeof readGrdAnnotation>>
+type Annotation = Awaited<ReturnType<typeof readMeasurementAnnotation>>
 
 const distance = (
   axis: 'x' | 'y',
   length: number,
   step: number,
   resourceId: string,
+  slant = false,
 ): ScientificAxisDescriptor => {
   const field = axis === 'x' ? 'rangePixelSpacing' : 'azimuthPixelSpacing'
   return {
     id: axis,
-    name: axis === 'x' ? 'Ground range' : 'Azimuth',
+    name: axis === 'x' ? (slant ? 'Slant range' : 'Ground range') : 'Azimuth',
     length,
     kind: 'space',
     unit: 'm',
@@ -75,6 +76,7 @@ const openMeasurement = async (
   names: { measurement: string; annotation: string },
 ) => {
   const doc = await measurements.open({ ...context, primary: measurement })
+  const complex = header.productType === 'SLC'
   const summary = doc.datasets[0]
   const page = getTiffScientificDocumentBridge(doc)?.datasets[0]?.pages[0]?.levels[0]?.directory
   if (
@@ -84,10 +86,16 @@ const openMeasurement = async (
     summary.descriptor.axes.length !== 2 ||
     page.photometric !== 1 ||
     page.samplesPerPixel !== 1 ||
-    page.bitsPerSample[0] !== 16 ||
-    summary.descriptor.sampleType !== 'uint16'
+    page.bitsPerSample[0] !== (complex ? 32 : 16) ||
+    (complex && page.sampleFormats[0] !== 5) ||
+    summary.descriptor.components.length !== (complex ? 2 : 1) ||
+    summary.descriptor.sampleType !== (complex ? 'int16' : 'uint16')
   )
-    throw unsupportedOperation('Sentinel-1 GRD requires a single grayscale uint16 TIFF measurement')
+    throw unsupportedOperation(
+      complex
+        ? 'Sentinel-1 SLC requires a single complex int16 TIFF measurement'
+        : 'Sentinel-1 GRD requires a single grayscale uint16 TIFF measurement',
+    )
   const orientation = await page.getTag(274, {
     maxBytes: 8,
     ...(context.signal ? { signal: context.signal } : {}),
@@ -98,7 +106,7 @@ const openMeasurement = async (
       orientation.values.length !== 1 ||
       orientation.values[0] !== 1)
   )
-    throw unsupportedOperation('Sentinel-1 GRD requires a top-left TIFF orientation')
+    throw unsupportedOperation('Sentinel-1 requires a top-left TIFF orientation')
   if (page.width !== header.width || page.height !== header.height)
     throw invalidInput('Sentinel-1 measurement dimensions differ from the annotation')
   const image = await doc.openDataset(summary.id)
@@ -108,17 +116,19 @@ const openMeasurement = async (
   const descriptor = normalizeScientificDatasetDescriptor({
     schemaVersion: 1,
     axes: [
-      distance('x', header.width, header.rangePixelSpacing, annotation.id),
+      distance('x', header.width, header.rangePixelSpacing, annotation.id, complex),
       distance('y', header.height, header.azimuthPixelSpacing, annotation.id),
     ],
-    sampleType: 'uint16',
-    components: [{ id: 'dn', kind: 'intensity', name: 'Raw digital number', unit: 'DN' }],
+    sampleType: complex ? 'int16' : 'uint16',
+    components: complex
+      ? image.descriptor.components
+      : [{ id: 'dn', kind: 'intensity', name: 'Raw digital number', unit: 'DN' }],
     ...(spatialReference ? { spatialReference } : {}),
     ...(noDataValue === undefined ? {} : { noDataValue }),
     metadata: {
       ...header,
       ...names,
-      valueDomain: 'raw digital numbers',
+      valueDomain: complex ? 'raw complex samples' : 'raw digital numbers',
       calibrationApplied: false,
     },
     capabilities: {
@@ -135,7 +145,7 @@ const openMeasurement = async (
   }
   return {
     id: header.polarization,
-    name: `${header.polarization} raw digital numbers`,
+    name: `${header.polarization} ${complex ? 'raw complex samples' : 'raw digital numbers'}`,
     dataset,
     resources: [context.primary, annotation, measurement],
   }
@@ -156,15 +166,13 @@ export const sentinel1Reader: ScientificReader = Object.freeze({
     const bytes = await readExactly(source, 0, Math.min(source.size, 1536), context)
     const text = xmlRootPrefix(new TextDecoder().decode(bytes))
     const root = /^<(?:[\w.-]+:)?XFDU\s[^<>]*>/u.exec(text)
-    const version = /\sversion\s*=\s*["'][^"']*\/sentinel-1\/sar\/level-1\/grd\//u
+    const version = /\sversion\s*=\s*["'][^"']*\/sentinel-1\/sar\/level-1\/(?:grd|slc)\//u
     return { confidence: root && version.test(root[0]) ? 1 : 0 }
   },
   async open(context: Readonly<ScientificOpenContext>) {
     const { primary, companions } = context
-    const { pairs, take, polarizations, missionId, startTime, stopTime } = await readSafeManifest(
-      primary,
-      context,
-    )
+    const { productType, pairs, take, polarizations, missionId, startTime, stopTime } =
+      await readSafeManifest(primary, context)
     if (!companions)
       throw invalidInput('Sentinel-1 SAFE requires the annotation and measurement files')
     const name = primary.name ?? ''
@@ -185,7 +193,7 @@ export const sentinel1Reader: ScientificReader = Object.freeze({
     let first: Annotation | undefined
     for (const pair of pairs) {
       const annotation = await resolve(pair.annotation)
-      const header = await readGrdAnnotation(annotation, context)
+      const header = await readMeasurementAnnotation(annotation, productType, context)
       const { polarization } = header
       if (
         header.missionDataTakeId !== take ||
@@ -199,11 +207,13 @@ export const sentinel1Reader: ScientificReader = Object.freeze({
           'Sentinel-1 annotation does not match the declared acquisition or polarization',
         )
       const stem = pair.annotation.slice('annotation/'.length, -4)
-      const expected = /^(s1[a-z])-[^-]+-grd-(hh|hv|vh|vv)(?:-|$)/iu.exec(stem)
+      const expected = /^(s1[a-z])-([^-]+)-(grd|slc)-(hh|hv|vh|vv)(?:-|$)/iu.exec(stem)
       if (
-        expected &&
-        (expected[1]?.toUpperCase() !== header.missionId ||
-          expected[2]?.toUpperCase() !== polarization)
+        (productType === 'SLC' && expected?.[2]?.toUpperCase() !== header.swath) ||
+        (expected &&
+          (expected[1]?.toUpperCase() !== header.missionId ||
+            expected[3]?.toUpperCase() !== productType ||
+            expected[4]?.toUpperCase() !== polarization))
       )
         throw invalidInput('Sentinel-1 filename disagrees with the annotation')
       if (
@@ -231,13 +241,13 @@ export const sentinel1Reader: ScientificReader = Object.freeze({
       return entry
     })
     return arrayDocument(context, sentinel1ReaderDescriptor, ordered, {
-      productType: 'GRD',
+      productType,
       missionId,
       startTime,
       stopTime,
       missionDataTakeId: take,
       polarizations,
-      valueDomain: 'raw digital numbers',
+      valueDomain: productType === 'SLC' ? 'raw complex samples' : 'raw digital numbers',
       calibrationApplied: false,
     })
   },

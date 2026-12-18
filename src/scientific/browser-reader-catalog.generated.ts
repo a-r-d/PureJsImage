@@ -1985,7 +1985,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "image"
     ],
     "directRangeReads": true,
-    "boundary": "Open manifest.safe with the named XML annotation and uint16 TIFF for each polarization of a Level-1 GRD product. Read full-resolution raw digital numbers by region. Preserve acquisition times, orbit, incidence angle and sample spacing. Exclude ZIP files, SLC, split swaths, geocoding, noise correction and backscatter calibration."
+    "boundary": "Open extracted Level-1 SAFE products with one measurement per polarization. Read GRD uint16 digital numbers or stripmap SLC signed int16 real and imaginary pairs from uncompressed TIFF strips. Keep slant and ground range distinct. Excludes SLC bursts, split swaths, ZIP, geocoding and backscatter calibration."
   },
   {
     "id": "purejsimage/ventana",

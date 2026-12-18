@@ -211,9 +211,9 @@
       "minifiedBytes": 948246
     },
     "allReaders": {
-      "brotliBytes": 466592,
-      "gzipBytes": 593200,
-      "minifiedBytes": 1883995
+      "brotliBytes": 466866,
+      "gzipBytes": 593497,
+      "minifiedBytes": 1884702
     },
     "allStableCodecs": {
       "brotliBytes": 521946,
@@ -236,7 +236,7 @@
       "minifiedBytes": 142506
     },
     "installedPackage": {
-      "bytes": 14193664,
+      "bytes": 14195110,
       "productionPackageCount": 1
     },
     "packageVersion": "0.26.0",
@@ -2425,7 +2425,7 @@
       "oracle": "",
       "packageExport": "purejsimage/scientific/readers/sentinel1",
       "resourceModel": "companion-set",
-      "supportBoundary": "Open manifest.safe with the named XML annotation and uint16 TIFF for each polarization of a Level-1 GRD product. Read full-resolution raw digital numbers by region. Preserve acquisition times, orbit, incidence angle and sample spacing. Exclude ZIP files, SLC, split swaths, geocoding, noise correction and backscatter calibration."
+      "supportBoundary": "Open extracted Level-1 SAFE products with one measurement per polarization. Read GRD uint16 digital numbers or stripmap SLC signed int16 real and imaginary pairs from uncompressed TIFF strips. Keep slant and ground range distinct. Excludes SLC bursts, split swaths, ZIP, geocoding and backscatter calibration."
     },
     {
       "benchmarkCoverage": {

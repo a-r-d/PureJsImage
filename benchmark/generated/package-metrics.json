@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.26.0",
-    "unpackedPackageBytes": 14193664,
+    "unpackedPackageBytes": 14195110,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -3159,13 +3159,13 @@
         "packageExports": ["purejsimage/scientific/readers/sentinel1"],
         "sourceEntries": ["./src/scientific/readers/sentinel1.ts"]
       },
-      "gzipBytes": 108654,
+      "gzipBytes": 108963,
       "id": "scientific-reader-sentinel1",
       "implementation": "package-core",
-      "minifiedJsBytes": 338787,
+      "minifiedJsBytes": 339494,
       "name": "Scientific reader: Sentinel-1 SAFE",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 91198
+      "brotliBytes": 91505
     },
     {
       "category": "purejsimage-entry",
@@ -3759,13 +3759,13 @@
         "packageExports": ["purejsimage/scientific/readers/all"],
         "sourceEntries": ["./src/scientific/readers/all.ts"]
       },
-      "gzipBytes": 593200,
+      "gzipBytes": 593497,
       "id": "scientific-readers-all",
       "implementation": "package-core",
-      "minifiedJsBytes": 1883995,
+      "minifiedJsBytes": 1884702,
       "name": "Scientific readers: all",
       "recordedBaselineMinifiedBytes": 844813,
-      "brotliBytes": 466592
+      "brotliBytes": 466866
     },
     {
       "category": "purejsimage-entry",

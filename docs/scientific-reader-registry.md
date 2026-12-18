@@ -353,8 +353,19 @@ For a generic Zarr array, choose the folder with `zarr.json` or `.zarray`.
 Select two display axes and fix the other indices. WebKit may leave hidden
 files out of a folder selection. If the primary file list shows only chunks,
 use **Add hidden Zarr v2 files** to supply `.zarray` and any `.zattrs` together
-from the same folder. For Sentinel-1 GRD, select the extracted SAFE folder and
+from the same folder. For Sentinel-1 GRD or stripmap SLC, select the extracted SAFE folder and
 open `manifest.safe`. Each polarization has its own raw measurement image.
+GRD reports detected unsigned digital numbers. Stripmap SLC returns signed int16
+real and imaginary components in that order. Its X axis measures slant range.
+Both axes use distances relative to the first sample. These spacings do not locate
+the image on Earth. The reader does not combine bursts or calibrate backscatter.
+
+The [stripmap test](../tests/helpers/stripmap.ts) creates two synthetic measurements
+in each byte order. Save the map entries as relative files in a SAFE folder and open
+`manifest.safe` with Rasterio 1.5.2 and GDAL 3.12.2. Compare the complex samples in
+window `((1,3),(1,4))` by the band's `POLARIZATION` tag. GDAL lists VH first and
+the scientific reader follows the manifest's VV, VH order. The empty calibration
+object lets GDAL open the raw bands. It supplies no radiometric reference.
 
 Opening a Prophesee EVT3 recording scans its event words and builds a restart
 index. Choose all, ON or OFF events, then count an inclusive interval in sensor

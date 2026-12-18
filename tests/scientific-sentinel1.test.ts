@@ -8,6 +8,8 @@ import {
 import { sentinel1Reader } from '../src/scientific/readers/sentinel1.ts'
 import { type ImageSource, MemorySource } from '../src/source.ts'
 import { directoryFile, directoryPlane } from './helpers/scientific-directory.ts'
+import { checkSlc, expectedSlc, slcContext, stripmap } from './helpers/stripmap.ts'
+import { complexTiff } from './helpers/complex-geotiff.ts'
 
 const root = 'synthetic.SAFE/'
 const read = (file: string) => readFileSync(`tests/fixtures/scientific-containers/${root}${file}`)
@@ -180,9 +182,11 @@ describe('Sentinel-1 SAFE GRD', () => {
     expect([data.readUInt16BE(), data.readUInt16BE(2)]).toEqual([4095, 65001])
     expect(reads.reduce((a, b) => a + b, 0)).toBeLessThan(1048576)
   })
-  it('rejects SLC, other missions, entity declarations and unsafe object names before resolving files', async () => {
+  it('rejects other missions, entity declarations and unsafe object names before resolving files', async () => {
+    const mismatch = store(manifest.replace('/grd/', '/slc/'))
+    await expect(sentinel1Reader.open(mismatch.context)).rejects.toThrow('product type')
+    expect(mismatch.paths).toEqual([])
     for (const xml of [
-      manifest.replace('/grd/', '/slc/'),
       manifest.replaceAll('sentinel-1/sar', 'sentinel-2/sar'),
       manifest.replace('version="esa/safe', 'title="esa/safe'),
       manifest.replace('xfdu:XFDU', 'xfdu:XF<!-- comment -->DU'),
@@ -284,5 +288,38 @@ describe('Sentinel-1 SAFE GRD', () => {
       sentinel1Reader.open({ ...context, signal: AbortSignal.abort(new Error('cancelled')) }),
     ).rejects.toThrow('cancelled')
     expect(paths).toEqual([])
+  })
+})
+
+describe('Sentinel-1 stripmap SLC', () => {
+  const product = (little = true) => stripmap(manifest, read(vv).toString(), little)
+  it.each([true, false])(
+    'keeps signed I/Q pairs and slant spacing (little endian %s)',
+    async (little) => {
+      expect(await checkSlc(product(little))).toEqual(expectedSlc)
+    },
+  )
+  it('rejects detected and floating measurements and incompatible annotation fields', async () => {
+    for (const bytes of [read(imageVV), complexTiff('float32', true)]) {
+      const files = product()
+      files.set('measurement/s1a-s2-slc-vv.tiff', bytes)
+      await expect(sentinel1Reader.open(slcContext(files))).rejects.toThrow('complex int16')
+    }
+    for (const [before, after] of [
+      ['>SM<', '>IW<'],
+      ['>S2<', '>S3<'],
+      ['Signed', 'Unsigned'],
+      ['Complex', 'Detected'],
+      ['Slant Range', 'Ground Range'],
+      ['>SLC<', '>GRD<'],
+    ] as const) {
+      const files = product(),
+        name = 'annotation/s1a-s2-slc-vv.xml'
+      files.set(
+        name,
+        new TextEncoder().encode(new TextDecoder().decode(files.get(name)).replace(before, after)),
+      )
+      await expect(sentinel1Reader.open(slcContext(files))).rejects.toThrow('Sentinel-1')
+    }
   })
 })
