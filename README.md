@@ -1845,10 +1845,10 @@ Generated from the repository manifests and recorded package metrics (package ve
 | All stable codecs | 1766.2 KiB | 635.5 KiB | 510.0 KiB |
 | Scientific platform | 247.7 KiB | 80.6 KiB | 68.7 KiB |
 | All scientific readers | 1850.7 KiB | 583.3 KiB | 459.5 KiB |
-| Geo raster platform | 146.0 KiB | 40.5 KiB | 34.6 KiB |
+| Geo raster platform | 151.6 KiB | 42.8 KiB | 36.6 KiB |
 | All Geo readers | 947.5 KiB | 292.9 KiB | 236.6 KiB |
 
-The extracted npm package is 13.6 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
+The extracted npm package is 13.7 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->
 
 <!-- package-metrics:bundle:start -->

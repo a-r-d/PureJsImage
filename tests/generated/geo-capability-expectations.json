@@ -28,6 +28,7 @@
             "test-complex-geotiff",
             "oracle-complex-geotiff",
             "test-rpc-geotiff",
+            "test-positioning",
             "oracle-rpc-geotiff"
           ]
         },

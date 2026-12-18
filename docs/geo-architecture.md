@@ -137,7 +137,7 @@ For the [GDAL sample](https://github.com/OSGeo/gdal/blob/37d8fb785f6ca88b7846046
 open `document.pixelSpace.openDataset('series-0')` to read native byte
 values. The 3 × 2 window starting at (17, 18) contains rows `123 107 123`
 and `115 99 107`. All 400 pixels are valid. No affine grid, bounds or CRS
-are available. The reader does not evaluate RPCs or reproject the image.
+are available. Use the explicit camera model below to locate individual pixels.
 
 Inspect `(await document.inspectStructure()).geospatialMetadata[0]?.rpcTag`.
 The array preserves all 92 doubles of TIFF tag 50844. The first 12 values
@@ -147,6 +147,40 @@ The two unknown error estimates remain −1. The reader checks the tag type,
 count, finite values, positive scales and nonzero denominator polynomials.
 These checks do not establish positioning accuracy. A separate, valid
 affine transform still supplies its own map grid.
+
+These APIs are available on the local development branch. Use a measured
+ellipsoidal height in metres. The first pixel center is (0.5, 0.5). For the
+first [s2p stereo image](https://github.com/centreborelli/s2p/tree/75ea354dc7de658bf696eabf11944e92c65412c5/tests/data/input_pair)
+the first call below returns about 55.64875976° E, 21.23129271° S.
+
+```ts
+import { createGeoRpcTransform, createGeoGcpTransform } from 'purejsimage/geo'
+
+const profile = (await document.inspectStructure()).geospatialMetadata[0]
+if (profile?.rpcTag) {
+  const camera = createGeoRpcTransform(profile.rpcTag)
+  const [lon, lat] = camera.pixelToGround(20.5, 10.5, 100)
+  console.log(lon, lat, camera.groundToPixel(lon, lat, 100))
+}
+if (profile?.tiepoints && profile.tiepoints.length >= 6 && !profile.affine) {
+  const fit = createGeoGcpTransform(profile.tiepoints, 2)
+  console.log(fit.maxPixelResidual, fit.maxWorldResidual)
+  const [x, y] = fit.pixelToWorld(325.4, 987.2)
+  console.log(x, y, fit.worldToPixel(x, y))
+}
+```
+
+The RPC00B inverse stops after 30 iterations and rejects singular models
+or an unresolved position. It does not fetch elevations or orthorectify
+an image. Evaluate positions within the footprint and height range of the
+original acquisition.
+
+Control points use their stored raster and model coordinates. The 2D
+polynomial order defaults to 1. Orders 1, 2 and 3 require at least 3, 6
+and 10 independent points respectively. Each direction is a separate
+least-squares approximation. Check residuals in pixels and native model
+units before using a fit, especially near the edges. The caller chooses
+the model CRS. Heights and datum conversions are outside this fit.
 
 Run `node scripts/check-rpc-geotiff.ts ../PureJsImage-corpus` against
 the [materialized fixture cache](scientific-corpus-expansion.md#reproduce).
@@ -243,9 +277,19 @@ string without numeric conversion. Result provenance also records the source and
 identities, transform and implementation identities, accuracy, warnings, resampling method, and
 valid-weight rule.
 
-Longitude wrapping remains explicit. Geographic latitude bounds are validated. A source or target
-grid that crosses the antimeridian returns an unsupported-operation error that requires the caller
-to split the request. The base package does not silently normalize or split that region.
+For a crossing request, set continuous target bounds such as 179 to 181 degrees
+and supply `geographicBounds` with west 179, east −179 and `crossesAntimeridian: true`.
+Use the same north and south values in both bounds. The grid must be unrotated with
+increasing longitude in degrees and the same geographic CRS on both sides.
+`overlappingGeoGridExtents` returns the individual intersections. The singular
+helper rejects disjoint intersections.
+
+`readReprojectedGeoRegion` joins the two native windows on a global raster.
+Bilinear reads include neighbors across the edge. Output limits apply to the
+whole request. On a regional grid the reader can shift one interval by a whole
+turn. Split requests with separate regional intersections, projected or rotated
+grids or a custom coordinate transformer. Without explicit wrapping, the usual
+affine bounds apply.
 
 Band math, normalized difference, linear combination, raster subtraction, hillshade, slope, aspect,
 region statistics, histogram, and line profile plans are available from `purejsimage/geo`. Their

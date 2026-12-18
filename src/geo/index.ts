@@ -93,6 +93,7 @@ export {
   geoTargetGridsEqual,
   normalizeGeoTargetGrid,
   overlappingGeoGridExtent,
+  overlappingGeoGridExtents,
   proposeGeoTargetGrid,
   resolveGeoGridLimits,
 } from './grid.ts'
@@ -205,3 +206,8 @@ export type {
   SatelliteRegionRequest,
 } from './satellite.ts'
 export { analyzeSatelliteRegion, renderSatelliteLayer } from './satellite.ts'
+export {
+  createGeoRpcTransform,
+  createGeoGcpTransform,
+  type GeoControlPoint,
+} from './positioning.ts'

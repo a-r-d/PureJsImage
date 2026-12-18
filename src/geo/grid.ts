@@ -332,29 +332,126 @@ export const classifyGeoGridRelationship = (
     : 'different-crs'
 }
 
-export const overlappingGeoGridExtent = (
-  leftValue: Readonly<GeoTargetGrid>,
-  rightValue: Readonly<GeoTargetGrid>,
-): GeoBounds | undefined => {
-  const left = normalizeGeoTargetGrid(leftValue)
-  const right = normalizeGeoTargetGrid(rightValue)
-  if (!geoSpatialReferencesEqual(left.crs, right.crs)) {
+// A crossing grid keeps a continuous affine (for example 170..190 degrees).
+// Wrap only when the caller has explicitly supplied geographic bounds.
+function longitudeIntervals(grid: GeoTargetGrid): readonly (readonly [number, number])[] {
+  const { minX, maxX, minY, maxY } = grid.bounds
+  const w = grid.geographicBounds
+  if (
+    grid.crs.coordinateSystemType !== 'geographic' ||
+    grid.pixelToWorld[1] !== 0 ||
+    grid.pixelToWorld[3] !== 0 ||
+    grid.pixelToWorld[0] <= 0 ||
+    maxX - minX > 360 + 1e-9 ||
+    minX < -360 ||
+    maxX > 540
+  )
+    throw unsupportedOperation(
+      'Please split rotated, projected or multi-turn grids before wrapping',
+    )
+  const west = minX >= 180 ? minX - 360 : minX < -180 ? minX + 360 : minX
+  const east = west + (maxX - minX)
+  if (
+    w?.crossesAntimeridian &&
+    (Math.abs(w.west - west) > 1e-9 ||
+      Math.abs(w.east + 360 - east) > 1e-9 ||
+      Math.abs(w.north - maxY) > 1e-9 ||
+      Math.abs(w.south - minY) > 1e-9)
+  )
+    throw invalidInput('Antimeridian bounds disagree with the continuous grid')
+  if (maxX - minX >= 360 - 1e-9) return [[-180, 180]]
+  return east > 180
+    ? [
+        [west, 180],
+        [-180, east - 360],
+      ]
+    : [[west, east]]
+}
+
+/** Intersections in canonical longitude intervals for explicitly wrapped grids. */
+export function overlappingGeoGridExtents(
+  leftValue: GeoTargetGrid,
+  rightValue: GeoTargetGrid,
+): readonly GeoBounds[] {
+  const left = normalizeGeoTargetGrid(leftValue),
+    right = normalizeGeoTargetGrid(rightValue)
+  if (!geoSpatialReferencesEqual(left.crs, right.crs))
     throw unsupportedOperation(
       'Grid overlap requires the same CRS or an explicit transformed bound',
     )
-  }
-  if (left.geographicBounds?.crossesAntimeridian || right.geographicBounds?.crossesAntimeridian) {
-    throw unsupportedOperation(
-      'Antimeridian-crossing grid overlap requires an explicit split request',
+  const wrapped =
+    left.geographicBounds?.crossesAntimeridian || right.geographicBounds?.crossesAntimeridian
+  const intervals = (grid: GeoTargetGrid) =>
+    wrapped ? longitudeIntervals(grid) : [[grid.bounds.minX, grid.bounds.maxX] as const]
+  const a = intervals(left),
+    b = intervals(right)
+  const minY = Math.max(left.bounds.minY, right.bounds.minY),
+    maxY = Math.min(left.bounds.maxY, right.bounds.maxY)
+  const result: GeoBounds[] = []
+  if (minY <= maxY)
+    for (const [x1, x2] of a)
+      for (const [x3, x4] of b) {
+        const minX = Math.max(x1, x3),
+          maxX = Math.min(x2, x4)
+        if (minX <= maxX) result.push(Object.freeze({ minX, minY, maxX, maxY }))
+      }
+  return Object.freeze(result)
+}
+
+export function overlappingGeoGridExtent(
+  left: GeoTargetGrid,
+  right: GeoTargetGrid,
+): GeoBounds | undefined {
+  const parts = overlappingGeoGridExtents(left, right)
+  if (parts.length > 1)
+    throw unsupportedOperation('Disjoint overlap requires overlappingGeoGridExtents')
+  return parts[0]
+}
+
+/** Internal sampling grid. Preserve the real grid in output provenance. */
+export function longitudeSamplingGrid(source: GeoTargetGrid, target: GeoTargetGrid) {
+  if (
+    !source.geographicBounds?.crossesAntimeridian &&
+    !target.geographicBounds?.crossesAntimeridian
+  )
+    return { grid: source, column: 0 }
+  if (!geoSpatialReferencesEqual(source.crs, target.crs))
+    throw unsupportedOperation('Please split antimeridian reads with a CRS change')
+  longitudeIntervals(source)
+  longitudeIntervals(target)
+  const [dx, b, origin, d, e, f] = source.pixelToWorld
+  const periodic = Math.abs(source.width * dx - 360) <= 1e-9
+  // For periodic grids add a halo at each end so bilinear samples can straddle the seam.
+  const column = periodic ? Math.floor((target.bounds.minX - origin) / dx) - 1 : 0
+  let shift = column * dx
+  if (!periodic) {
+    const turns = Math.round(
+      (target.bounds.minX - source.bounds.minX + (target.bounds.maxX - source.bounds.maxX)) / 720,
     )
+    shift = 360 * turns
+    if (
+      source.bounds.maxX + shift - 360 > target.bounds.minX ||
+      source.bounds.minX + shift + 360 < target.bounds.maxX
+    )
+      throw unsupportedOperation(
+        'Please split a partial grid covering two disjoint source intervals',
+      )
   }
-  const result = Object.freeze({
-    minX: Math.max(left.bounds.minX, right.bounds.minX),
-    minY: Math.max(left.bounds.minY, right.bounds.minY),
-    maxX: Math.min(left.bounds.maxX, right.bounds.maxX),
-    maxY: Math.min(left.bounds.maxY, right.bounds.maxY),
-  })
-  return result.minX <= result.maxX && result.minY <= result.maxY ? result : undefined
+  const width = source.width + (periodic ? 3 : 0)
+  const pixelToWorld: GeoAffineTransform = [dx, b, origin + shift, d, e, f]
+  const worldToPixel = invertGeoAffine(pixelToWorld)
+  if (!worldToPixel) throw invalidInput('Invalid shifted grid')
+  const { geographicBounds: _, ...base } = source
+  return {
+    grid: normalizeGeoTargetGrid({
+      ...base,
+      width,
+      pixelToWorld,
+      worldToPixel,
+      bounds: calculateGeoWorldBounds(pixelToWorld, width, source.height, source.pixelRegistration),
+    }),
+    column,
+  }
 }
 
 const integerRatio = (value: number, tolerance: number): boolean => {
@@ -414,7 +511,7 @@ export const areGeoPyramidLevelsCompatible = (
   return (
     normalizedCandidate.width <= normalizedBase.width &&
     normalizedCandidate.height <= normalizedBase.height &&
-    overlappingGeoGridExtent(normalizedBase, normalizedCandidate) !== undefined
+    overlappingGeoGridExtents(normalizedBase, normalizedCandidate).length > 0
   )
 }
 

@@ -11,6 +11,12 @@
   },
   "evidence": [
     {
+      "id": "test-positioning",
+      "path": "tests/geo-positioning.test.ts",
+      "kind": "test",
+      "note": "RPC00B position and inverse, GCP polynomial fits, singularity checks and height dependence."
+    },
+    {
       "id": "test-mission-windows",
       "path": "tests/geo-missions.test.ts",
       "kind": "test",
@@ -262,7 +268,7 @@
       "id": "geotiff",
       "name": "GeoTIFF",
       "publicEntry": "purejsimage/geo/readers/geotiff",
-      "boundary": "Classic TIFF and BigTIFF georeferencing over the shared TIFF decoder. The separate readModisVegetation function reads MOD13Q1.061 NDVI and EVI COGs. Inspect ground control points without a pixel scale or the original RPC tag and read native pixel planes. No GCP warp or RPC coordinate transformation. One complex band in a single Classic TIFF directory exposes real and imaginary int16 or float32 components in storage order. Accepts uncompressed strips in both byte orders and little-endian LZW strips for float32 pairs. Requires top-left BlackIsZero chunky strips without masks, nodata, GDAL metadata, prediction or extra samples.",
+      "boundary": "Classic TIFF and BigTIFF georeferencing over the shared TIFF decoder. The separate readModisVegetation function reads MOD13Q1.061 NDVI and EVI COGs. Inspect ground control points without a pixel scale or the original RPC tag and read native pixel planes. Use explicit RPC00B and order 1 to 3 control point transformations from purejsimage/geo. No automatic orthorectification. One complex band in a single Classic TIFF directory exposes real and imaginary int16 or float32 components in storage order. Accepts uncompressed strips in both byte orders and little-endian LZW strips for float32 pairs. Requires top-left BlackIsZero chunky strips without masks, nodata, GDAL metadata, prediction or extra samples.",
       "capabilities": {
         "local-open": {
           "state": "implemented-tested",
@@ -287,6 +293,7 @@
             "test-complex-geotiff",
             "oracle-complex-geotiff",
             "test-rpc-geotiff",
+            "test-positioning",
             "oracle-rpc-geotiff"
           ]
         },

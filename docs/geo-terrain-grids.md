@@ -308,6 +308,6 @@ the first and last rows, mask and registration against that evidence.
 
 The [NITF 2.0 case](geo-tiled-rasters.md#nitf-20-bilevel-images) passes in pixel space.
 The [RPC-only GeoTIFF](geo-architecture.md#geotiff-rpc-metadata) passes
-pixel and metadata checks. RPC positioning remains unsupported.
+pixel and metadata checks. Use the explicit RPC transform for positioning at a known height.
 The [Zarr case](geozarr-reader.md#pixel-only-reads) passes its numeric checks.
 Its map attributes remain unverified.
