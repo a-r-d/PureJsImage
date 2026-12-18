@@ -2459,6 +2459,97 @@
       }
     },
     {
+      "id": "lan",
+      "publicEntry": "purejsimage/geo/readers/lan",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "ERDAS HEAD74 images with one to seven bands in line order. Reads unsigned bytes and even-width packed 4-bit rows in either header byte order. Missing cell sizes expose pixel arrays.",
+          "evidence": ["test-lan", "oracle-tiled"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can supply a range source. Verification uses local bytes.",
+          "evidence": ["test-lan"]
+        },
+        "range-access": {
+          "state": "implemented-tested",
+          "detail": "Reads only the requested byte spans in each row, including the two boundary nibbles where needed.",
+          "evidence": ["test-lan", "oracle-tiled"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "Returns uint8 values without stretching 4-bit samples. Crops may begin or end on either nibble.",
+          "evidence": ["test-lan", "oracle-tiled"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "implemented-tested",
+          "detail": "Converts the first cell center to the upper-left outer corner for map type zero.",
+          "evidence": ["test-lan", "oracle-tiled"]
+        },
+        "pixel-is-point": {
+          "state": "unavailable",
+          "detail": "No point registration is assigned.",
+          "evidence": []
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "Preserves the map type and leaves the CRS unresolved. Missing cell sizes give pixel coordinates only.",
+          "evidence": ["test-lan", "oracle-tiled"]
+        },
+        "bands": {
+          "state": "implemented-tested",
+          "detail": "Select and reorder up to seven bands. Multiband coverage uses generated files checked with Rasterio.",
+          "evidence": ["test-lan", "oracle-tiled"]
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "unavailable",
+          "detail": "Only files without explicit missing-value metadata are supported.",
+          "evidence": []
+        },
+        "scale-offset": {
+          "state": "unavailable",
+          "detail": "No additional scaling is applied.",
+          "evidence": []
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-lan"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "The source CRS is unknown.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The ERDAS LAN reader is read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
       "id": "dted",
       "publicEntry": "purejsimage/geo/readers/dted",
       "capabilities": {

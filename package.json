@@ -1084,6 +1084,11 @@
       "import": "./dist/geo/readers/ers.js",
       "default": "./dist/geo/readers/ers.js"
     },
+    "./geo/readers/lan": {
+      "types": "./dist/geo/readers/lan.d.ts",
+      "import": "./dist/geo/readers/lan.js",
+      "default": "./dist/geo/readers/lan.js"
+    },
     "./geo/readers/dted": {
       "types": "./dist/geo/readers/dted.d.ts",
       "import": "./dist/geo/readers/dted.js",

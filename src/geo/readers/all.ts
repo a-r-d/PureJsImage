@@ -15,6 +15,7 @@ import { hfaReader } from './hfa.ts'
 import type { GeoRasterReader } from './index.ts'
 import { isgReader } from './isg.ts'
 import { jdemReader } from './jdem.ts'
+import { lanReader } from './lan.ts'
 import { levellerReader } from './leveller.ts'
 import { geoNetCdfReader } from './netcdf.ts'
 import { geoNetCdf4Reader } from './netcdf4.ts'
@@ -55,5 +56,6 @@ export const geoReaders: readonly GeoRasterReader[] = Object.freeze([
   bsbReader,
   ehdrReader,
   ersReader,
+  lanReader,
   dtedReader,
 ])

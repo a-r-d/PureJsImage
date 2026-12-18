@@ -21,7 +21,7 @@ import { createGeoDatasetFromScientific } from './shared.ts'
 
 type Datum = 'WGS 84' | 'WGS 72' | 'Tokyo'
 const datumCodes = { 'WGS 84': 4326, 'WGS 72': 4322, Tokyo: 4301 }
-function gridReference(
+export function gridReference(
   sourceId: string,
   format: string,
   datum?: Datum | 'geographic',

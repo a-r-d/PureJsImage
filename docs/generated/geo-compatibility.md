@@ -36,6 +36,7 @@ are not treated as complete support.
 | BSB | Tested [evidence](#test-bsb) | Fixture-limited [evidence](#test-bsb) | Tested [evidence](#test-bsb) | Tested [evidence](#test-bsb) | Unavailable | Tested [evidence](#test-bsb) | Tested [evidence](#test-bsb) | Unavailable | Tested [evidence](#test-bsb) | Tested [evidence](#test-bsb) | Unavailable | Unavailable | Unavailable | Unavailable | Fixture-limited [evidence](#test-grid) | Unavailable | Out of scope [evidence](#policy-geo) |
 | EHdr | Tested [evidence](#test-ehdr) | Fixture-limited [evidence](#test-ehdr) | Tested [evidence](#test-ehdr) | Tested [evidence](#test-ehdr) | Unavailable | Unavailable | Tested [evidence](#test-ehdr) | Unavailable | Tested [evidence](#test-ehdr) | Tested [evidence](#test-ehdr) | Unavailable | Unavailable | Tested [evidence](#test-ehdr) | Unavailable | Fixture-limited [evidence](#test-grid) | Unavailable | Out of scope [evidence](#policy-geo) |
 | ER Mapper | Tested [evidence](#test-ers) | Fixture-limited [evidence](#test-ers) | Tested [evidence](#test-ers) | Tested [evidence](#test-ers) | Unavailable | Unavailable | Tested [evidence](#test-ers) | Unavailable | Tested [evidence](#test-ers) | Tested [evidence](#test-ers) | Unavailable | Unavailable | Tested [evidence](#test-ers) | Unavailable | Fixture-limited [evidence](#test-grid) | Unavailable | Out of scope [evidence](#policy-geo) |
+| ERDAS LAN | Tested [evidence](#test-lan) | Fixture-limited [evidence](#test-lan) | Tested [evidence](#test-lan) | Tested [evidence](#test-lan) | Unavailable | Unavailable | Tested [evidence](#test-lan) | Unavailable | Tested [evidence](#test-lan) | Tested [evidence](#test-lan) | Unavailable | Unavailable | Unavailable | Unavailable | Fixture-limited [evidence](#test-grid) | Unavailable | Out of scope [evidence](#policy-geo) |
 | DTED Level 0 | Tested [evidence](#test-terrain-grids) | Fixture-limited [evidence](#test-terrain-grids) | Unavailable | Tested [evidence](#test-terrain-grids) | Unavailable | Unavailable | Unavailable | Tested [evidence](#test-terrain-grids) | Unavailable | Unavailable | Unavailable | Unavailable | Tested [evidence](#test-terrain-grids) | Unavailable | Fixture-limited [evidence](#test-grid) | Fixture-limited [evidence](#test-grid) | Out of scope [evidence](#policy-geo) |
 
 ## State definitions
@@ -89,6 +90,8 @@ are not treated as complete support.
 - **test-bag:** [tests/geo-bag.test.ts](../../tests/geo-bag.test.ts) (test). Cross-chunk crops, independent missing values, byte order, point coordinates and conflicting extents.
 <a id="test-nitf"></a>
 - **test-nitf:** [tests/geo-nitf.test.ts](../../tests/geo-nitf.test.ts) (test). NITF 2.1 block layout, selective band reads, image directory, geographic coordinates and Rasterio digests for compressed images.
+<a id="test-lan"></a>
+- **test-lan:** [tests/geo-lan.test.ts](../../tests/geo-lan.test.ts) (test). LAN header byte orders, packed nibbles, band order, native masks, unregistered arrays and exact window reads.
 <a id="test-pcidsk"></a>
 - **test-pcidsk:** [tests/geo-pcidsk.test.ts](../../tests/geo-pcidsk.test.ts) (test). PCIDSK page chains, byte planes, reordered bands, partial tiles, coordinate transforms and range reads.
 <a id="test-bsb"></a>

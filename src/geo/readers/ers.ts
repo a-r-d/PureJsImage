@@ -1,9 +1,7 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded } from '../../errors.ts'
 import {
-  normalizeScientificDatasetDescriptor,
   normalizeScientificMetadataObject,
-  normalizeScientificPlaneReadRequest,
   type ScientificDataset,
   type ScientificMetadataObject,
 } from '../../scientific/dataset.ts'
@@ -11,6 +9,7 @@ import { arrayDocument, normalizeScientificRelativeName } from '../../scientific
 import { createContiguousArrayDataset } from '../../scientific/readers/interchange-shared.ts'
 import { type ImageSource, readExactly } from '../../source.ts'
 import { geoRasterSchemaVersion, normalizeGeoSpatialReference } from '../contracts.ts'
+import { byteBilDataset } from './byte-bil.ts'
 import { parseErsHeader } from './ers-header.ts'
 import type { GeoRasterReader } from './index.ts'
 import { createGeoDatasetFromScientific } from './shared.ts'
@@ -30,59 +29,24 @@ function datasetFor(
   metadata: ScientificMetadataObject,
 ): ScientificDataset {
   const { width, height, bands, offset, noData } = header
+  if (header.rgb)
+    return byteBilDataset(source, { width, height, bands, offset, storage: 'int8' }, metadata)
   const axes = [
     { id: 'x', kind: 'space', length: width, coordinates: { type: 'index' } },
     { id: 'y', kind: 'space', length: height, coordinates: { type: 'index' } },
   ] as const
   const components = bands.map((id) => ({ id, kind: 'scalar' as const }))
-  if (!header.rgb)
-    return createContiguousArrayDataset({
-      source,
-      dataOffset: offset,
-      sourceSampleType: 'float32',
-      sourceLittleEndian: false,
-      axes,
-      components,
-      metadata,
-      ...(noData === undefined ? {} : { noDataValue: noData }),
-      limits: { maxRegionBytes: 67108864, maxReadOperations: 1048576, rowsPerBlock: 32 },
-    })
-  const rgb = normalizeScientificDatasetDescriptor({
-    schemaVersion: 1,
+  return createContiguousArrayDataset({
+    source,
+    dataOffset: offset,
+    sourceSampleType: 'float32',
+    sourceLittleEndian: false,
     axes,
     components,
-    sampleType: 'int8',
     metadata,
-    capabilities: {
-      regionReads: true,
-      resolutionLevels: false,
-      planeReads: { kind: 'ordered-axis-pairs', pairs: [['x', 'y']] },
-    },
+    ...(noData === undefined ? {} : { noDataValue: noData }),
+    limits: { maxRegionBytes: 67108864, maxReadOperations: 1048576, rowsPerBlock: 32 },
   })
-  const format = Object.freeze({ sampleType: 'int8', channels: 3, planar: false })
-  return {
-    descriptor: rgb,
-    async *readPlane(request) {
-      const selected = normalizeScientificPlaneReadRequest(rgb, request)
-      const { x, y, width: w, height: h } = selected
-      throwIfAborted(selected.signal)
-      const stride = w * 3
-      if (stride > 67108864 || h * 3 > 1048576)
-        throw limitExceeded('ERS window exceeds row or read limit')
-      const options = selected.signal ? { signal: selected.signal } : {}
-      // BIL stores three runs per row. Preserve the two's complement bytes
-      // when interleaving the requested columns for the numeric tile adapter.
-      for (let row = y; row < y + h; row++) {
-        const data = new Uint8Array(stride)
-        for (let band = 0; band < 3; band++) {
-          throwIfAborted(selected.signal)
-          const bytes = await readExactly(source, offset + (row * 3 + band) * width + x, w, options)
-          for (let i = 0, j = band; i < w; i++, j += 3) data[j] = bytes[i] ?? 0
-        }
-        yield { x, y: row, width: w, height: 1, stride, format, data }
-      }
-    },
-  }
 }
 
 function reference(sourceId: string, projected: boolean, metadata: ScientificMetadataObject) {

@@ -1,6 +1,40 @@
 // Rasterio 1.5.2 with GDAL 3.12.2. See docs/geo-tiled-rasters.md.
 export const tiledReferences = [
   {
+    name: 'fakelan.lan',
+    reader: 'lan',
+    bits: 8,
+    input: 'cf94de2fb8437750a96acdf593f12e55287d93137434529361043da73b981a6b',
+    expected: ['a2d1aed7ea54f64fafe25ec0ad1e4f5866b3bc0daa7e2820013016977c3014ac'],
+    width: 2,
+    height: 2,
+    type: 'uint8',
+    noData: null,
+    transform: [1, 0, 1, 0, -1, 49],
+    windows: [
+      { x: 1, y: 0, width: 1, height: 2, values: [2, 4] },
+      { x: 0, y: 1, width: 2, height: 1, values: [3, 4] },
+      { x: 1, y: 1, width: 1, height: 1, values: [4] },
+    ],
+  },
+  {
+    name: 'fakelan4bit.lan',
+    reader: 'lan',
+    bits: 4,
+    input: '2e98ad2000852b117e6e04291c66462512858535aa8b932893bff9065eef504b',
+    expected: ['a2d1aed7ea54f64fafe25ec0ad1e4f5866b3bc0daa7e2820013016977c3014ac'],
+    width: 2,
+    height: 2,
+    type: 'uint8',
+    noData: null,
+    transform: [1, 0, 1, 0, -1, 49],
+    windows: [
+      { x: 1, y: 0, width: 1, height: 2, values: [2, 4] },
+      { x: 0, y: 1, width: 2, height: 1, values: [3, 4] },
+      { x: 1, y: 1, width: 1, height: 1, values: [4] },
+    ],
+  },
+  {
     name: '1bit.rsw',
     reader: 'rmf',
     input: '19c37cd6d7f97aee242c96e57be421e9033148a2ec0b60008893b60be059a70b',

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { chartBytes } from '../tests/helpers/bsb.ts'
+import { lanBytes } from '../tests/helpers/lan.ts'
 import { nitfReferences } from '../tests/helpers/nitf-references.ts'
 import { pciBytes } from '../tests/helpers/pcidsk.ts'
 import { rmfBytes } from '../tests/helpers/rmf.ts'
@@ -10,12 +11,70 @@ import { loadBundles } from './load-bundles.ts'
 
 declare const verify: typeof import('../tests/helpers/tiled-oracle.ts')
 declare const bsb: typeof import('../src/geo/readers/bsb.ts')
+declare const lan: typeof import('../src/geo/readers/lan.ts')
 declare const nitf: typeof import('../src/geo/readers/nitf.ts')
 declare const pcidsk: typeof import('../src/geo/readers/pcidsk.ts')
 declare const hfa: typeof import('../src/geo/readers/hfa.ts')
 declare const bag: typeof import('../src/geo/readers/bag.ts')
 declare const rmf: typeof import('../src/geo/readers/rmf.ts')
 declare const sources: typeof import('../src/source.ts')
+
+test('ERDAS LAN reorders packed bands at a low nibble and keeps unregistered bytes in pixel space', async ({
+  page,
+}) => {
+  await loadBundles(page, { lan: 'src/geo/readers/lan.ts', sources: 'src/source.ts' })
+  const actual = await page.evaluate(
+    async ({ packed, raw }) => {
+      const open = (data: number[]) =>
+        lan.lanReader.open({
+          primary: { id: 'lan', source: new sources.BlobSource(new Blob([Uint8Array.from(data)])) },
+        })
+      const ds = await (await open(packed)).openDataset('grid')
+      const view = ds.createView({
+        sourceBands: [2, 0],
+        levelId: ds.descriptor.primaryLevelId,
+        nonSpatial: [],
+        spatialDimensions: ['x', 'y'],
+      })
+      const crop: number[] = [],
+        pixel: number[] = []
+      for await (const t of view.readPixelRegion({ region: { x: 1, y: 1, width: 3, height: 2 } })) {
+        try {
+          crop.push(...Array.from(t.data, Number))
+        } finally {
+          t.release()
+        }
+      }
+      const unregistered = await open(raw)
+      const band = await unregistered.pixelSpace?.openDataset('band-3')
+      if (!band || unregistered.datasets.length || band.descriptor.spatialReference)
+        throw Error('Expected pixel space')
+      for await (const t of band.readPlane({
+        x: 1,
+        y: 1,
+        width: 3,
+        height: 2,
+        displayAxes: ['x', 'y'],
+        fixedIndices: [],
+      })) {
+        try {
+          pixel.push(...t.data)
+        } finally {
+          t.release?.()
+        }
+      }
+      return { crop, pixel }
+    },
+    {
+      packed: Array.from(lanBytes(true, false, 3)),
+      raw: Array.from(lanBytes(false, true, 3, false)),
+    },
+  )
+  expect(actual).toEqual({
+    crop: [6, 12, 11, 1, 0, 6, 13, 3, 2, 8, 7, 13],
+    pixel: [102, 107, 112, 125, 130, 135],
+  })
+})
 
 test('RMF pixel arrays support packed LZW and JPEG tiles in Blobs', async ({ page }) => {
   await loadBundles(page, { rmf: 'src/geo/readers/rmf.ts', sources: 'src/source.ts' })

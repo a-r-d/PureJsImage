@@ -160,6 +160,32 @@ space. The projection name alone cannot locate pixels.
   [Lambert equations](https://epsg.io/9802-method) and
   [Transverse Mercator series](https://proj.org/en/stable/operations/projections/tmerc.html).
 
+## ERDAS LAN
+
+Import `lanReader` from `purejsimage/geo/readers/lan`. Open the `.lan` file
+as a single source. The reader accepts 128-byte `HEAD74` headers in either
+byte order with one to seven bands. Each row contains one span per band,
+in file order. For a registered three-band image, `sourceBands: [2, 0]`
+returns the third and first bands in that order.
+
+- Byte rows can have odd or even widths. Packed 4-bit rows require an even
+  number of pixels. The high nibble comes first. A crop can start at an
+  odd column and can have an odd width. Values stay in the range 0 to 15
+  in a `Uint8Array`. Zero is a valid sample.
+- With map type zero and positive cell sizes, the stored coordinates locate
+  the first pixel center. Subtract half a cell in X and add half a cell in Y
+  for the top-left outer corner. Neither reference file identifies a datum.
+  The reader preserves the map type and leaves the CRS unknown.
+- With both cell sizes zero, read `document.pixelSpace` using `band-1`,
+  `band-2` and so on. A single missing cell size is invalid. Other registered
+  map types, 16-bit samples, padded payloads, pre-7.4 headers and external
+  registration or palette files are outside the supported profile.
+
+A mapped read fetches the bytes that intersect the requested columns in
+each band, then selects the output bands. A pixel-space read fetches only
+the chosen band. The limits are 2,147,483,647 cells per grid, 64 MiB per
+interleaved row and 1,048,576 payload reads per request.
+
 ## Check real files
 
 Use the [paired corpus revision](scientific-corpus-expansion.md#reproduce).
@@ -169,21 +195,31 @@ and run the checks from adjacent checkouts, use the following commands.
 ```sh
 cd ../PureJsImage-corpus
 npm run --silent corpus -- list --domain geo |
-  awk '$2 ~ /^(rmf|hfa|bag|nitf|pcidsk|bsb)$/ { print $1 }' |
+  awk '$2 ~ /^(rmf|hfa|bag|nitf|pcidsk|bsb|lan)$/ { print $1 }' |
   while read -r id; do npm run corpus -- sync --case "$id" || exit 1; done
 cd ../PureJsImage
 node scripts/check-tiled-rasters.ts ../PureJsImage-corpus
 PUREJSIMAGE_CORPUS=../PureJsImage-corpus npm run browser:test -- browser-tests/geo-tiled-rasters.pw.ts
 ```
 
-The [reference digests](../tests/helpers/tiled-references.ts) cover 1,052,869 native
-samples in 32 bands across six RMF, five HFA, four BAG, three PCIDSK and three BSB files.
+The [reference digests](../tests/helpers/tiled-references.ts) cover 1,052,877 native
+samples in 34 bands across six RMF, five HFA, four BAG, three PCIDSK, three BSB and two LAN files.
 For each band, use `read(i)` in
 Rasterio 1.5.2 with GDAL 3.12.2. Serialize samples in row-major order with
 big-endian byte order, then append the bytes of `read_masks(i)` and take SHA-256.
 Compare every band exactly, including the JPEG tiles. Record the dimensions,
 sample type, scalar no-data marker and affine separately. For the six files
 without a map transform the checker requires pixel arrays.
+
+For LAN, the [GDAL LAN driver](https://gdal.org/en/stable/drivers/raster/lan.html)
+returns rows `[1, 2]` and `[3, 4]` in both files. The center of pixel (0, 0)
+is (1.5, 48.5). The files contain no evidence for GDAL's default datum.
+For the [generated cases](../tests/helpers/lan.ts), compare all one-to-seven
+band counts in both byte orders, with and without registration. Each image
+has four rows and either five byte samples or six packed samples per band
+per row. The zero-based value is `(37 * band + 23 * row + 5 * column)`
+modulo 256 or 16. An additional five-column packed example with a padding
+nibble per band row disagreed with GDAL. That layout is rejected.
 
 For BSB, use the [GDAL BSB driver](https://gdal.org/en/stable/drivers/raster/bsb.html)
 with its default palette. Hash the RGBA bytes from `colormap(1)` in index

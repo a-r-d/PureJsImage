@@ -34,7 +34,20 @@ export async function verifyRaster(file: Blob, ref: (typeof tiledReferences)[num
       )
         fail('grid metadata')
       const marker = grid.noData
-      if (ref.reader === 'pcidsk') {
+      if (ref.reader === 'pcidsk' || ref.reader === 'lan') {
+        if (ref.reader === 'lan') {
+          const crs = mapped.descriptor.spatialReference
+          const [a, , c, , , f] = grid.pixelToWorld
+          if (
+            crs.state !== 'unknown' ||
+            crs.code !== undefined ||
+            doc.metadata.bitsPerSample !== ref.bits ||
+            doc.metadata.headerByteOrder !== 'little-endian' ||
+            c + a / 2 !== 1.5 ||
+            f + grid.pixelToWorld[4] / 2 !== 48.5
+          )
+            fail('LAN sample depth, registration or coordinate system')
+        }
         if (
           marker.kind !== 'none' ||
           transform.some((value, i) => grid.pixelToWorld[i] !== value) ||
@@ -42,7 +55,7 @@ export async function verifyRaster(file: Blob, ref: (typeof tiledReferences)[num
           bands[0]?.noData !== undefined ||
           bands[0]?.sourceComponentIndex !== 0
         )
-          fail('PCIDSK band or mask')
+          fail('native byte band or mask')
         const select = (index: number) =>
           mapped.createView({
             levelId: mapped.descriptor.primaryLevelId,
