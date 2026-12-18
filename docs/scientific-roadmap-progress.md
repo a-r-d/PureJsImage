@@ -35,8 +35,12 @@ table retains its own pinned selections.
   [Satellite analysis](geo-optical.md#analyze-a-satellite-window) checks calibrated
   NDVI and NDWI, true and false color, cloud screening and Landsat surface
   temperature against independent arrays and display pixels.
-  Further checks need a real split-part granule and a complete multi-swath
-  radar acquisition.
+  A real split-part Sentinel-2 granule remains open.
+- [Sentinel-1 IW SLC](scientific-reader-registry.md) checks six original
+  measurements across IW1 to IW3, VV and VH, from the 2021-06-01 05:16:39
+  UTC S1A acquisition over Germany. Rasterio and NumPy verified 48 seam
+  windows for I/Q, validity, row selection and three calibrated powers.
+  This range check is separate from the offline corpus.
 
 ## Reproduce the measurements
 

@@ -1,20 +1,25 @@
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, unsupportedOperation } from '../../errors.ts'
+import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { readExactly } from '../../source.ts'
+import { xmlRootPrefix } from '../../xml-prefix.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
   type ScientificAxisDescriptor,
   type ScientificDataset,
 } from '../dataset.ts'
-import { readMeasurementAnnotation, readSafeManifest } from '../formats/sentinel1.ts'
+import {
+  readIwCalibration,
+  readMeasurementAnnotation,
+  readSafeManifest,
+  utcMicros,
+} from '../formats/sentinel1.ts'
 import {
   normalizeScientificRelativeName,
   type ScientificOpenContext,
   type ScientificReader,
   type ScientificResource,
 } from '../reader.ts'
-import { xmlRootPrefix } from '../../xml-prefix.ts'
 import { arrayDocument } from './shared.ts'
 import { createTiffReader } from './tiff.ts'
 import { getTiffScientificDocumentBridge } from './tiff-bridge.ts'
@@ -74,10 +79,12 @@ const openMeasurement = async (
   annotation: ScientificResource,
   measurement: ScientificResource,
   names: { measurement: string; annotation: string },
+  calibration?: ScientificResource,
 ) => {
   const doc = await measurements.open({ ...context, primary: measurement })
   const complex = header.productType === 'SLC'
   const burst = header.burstLayout !== undefined
+  const rewritten = burst && !calibration
   const summary = doc.datasets[0]
   const page = getTiffScientificDocumentBridge(doc)?.datasets[0]?.pages[0]?.levels[0]?.directory
   if (
@@ -87,14 +94,15 @@ const openMeasurement = async (
     summary.descriptor.axes.length !== 2 ||
     page.photometric !== 1 ||
     page.samplesPerPixel !== 1 ||
-    page.bitsPerSample[0] !== (burst ? 64 : complex ? 32 : 16) ||
-    (complex && page.sampleFormats[0] !== (burst ? 6 : 5)) ||
-    (burst && page.compression !== 5) ||
+    page.bitsPerSample[0] !== (rewritten ? 64 : complex ? 32 : 16) ||
+    (complex && page.sampleFormats[0] !== (rewritten ? 6 : 5)) ||
+    (rewritten && page.compression !== 5) ||
+    (calibration && page.compression !== 1) ||
     summary.descriptor.components.length !== (complex ? 2 : 1) ||
-    summary.descriptor.sampleType !== (burst ? 'float32' : complex ? 'int16' : 'uint16')
+    summary.descriptor.sampleType !== (rewritten ? 'float32' : complex ? 'int16' : 'uint16')
   )
     throw unsupportedOperation(
-      burst
+      rewritten
         ? 'Sentinel-1 IW pair requires one LZW complex float32 TIFF'
         : complex
           ? 'Sentinel-1 SLC requires a single complex int16 TIFF measurement'
@@ -117,6 +125,7 @@ const openMeasurement = async (
   const { spatialReference, noDataValue } = image.descriptor
   // Overviews may be resampled. Expose only the full-resolution detector
   // values and use the original GeoTIFF model separately from sample spacing.
+  const iw = calibration ? await iwState(header, calibration, context) : undefined
   const descriptor = normalizeScientificDatasetDescriptor({
     schemaVersion: 1,
     axes: [
@@ -140,6 +149,7 @@ const openMeasurement = async (
     metadata: {
       ...header,
       ...names,
+      ...(iw ? { deburstedHeight: iw.height, calibrationAvailable: true } : {}),
       valueDomain: burst
         ? 'stored complex samples'
         : complex
@@ -159,11 +169,17 @@ const openMeasurement = async (
       return image.readPlane(normalizeScientificPlaneReadRequest(descriptor, request))
     },
   }
+  if (iw) iwStates.set(dataset, iw)
+  const id = iw ? `${header.swath}-${header.polarization}` : header.polarization
   return {
-    id: header.polarization,
-    name: `${header.polarization} ${complex ? 'raw complex samples' : 'raw digital numbers'}`,
+    id,
+    name: `${id} ${complex ? 'raw complex samples' : 'raw digital numbers'}`,
     dataset,
-    resources: burst ? [annotation, measurement] : [context.primary, annotation, measurement],
+    resources: calibration
+      ? [context.primary, annotation, measurement, calibration]
+      : burst
+        ? [annotation, measurement]
+        : [context.primary, annotation, measurement],
   }
 }
 
@@ -173,9 +189,7 @@ const iwName =
   /^(s1[a-z])-(iw[1-3])-slc-([vh]{2})-(\d{8}t\d{6})-(\d{8}t\d{6})-(\d{6})-([0-9a-f]{6})-(\d{3})\.xml$/u
 const iwFile = (name?: string) => iwName.exec(name?.split('/').pop() ?? '')
 
-async function openIwPair(context: ScientificOpenContext, match: RegExpExecArray) {
-  const { primary, companions } = context
-  const header = await readMeasurementAnnotation(primary, 'SLC', context, true)
+function verifyIwName(match: RegExpExecArray, header: Annotation) {
   const stamp = (value: string) => value.slice(0, 19).replace(/[-:]/gu, '').toLowerCase()
   if (
     header.missionId !== match[1]?.toUpperCase() ||
@@ -188,6 +202,11 @@ async function openIwPair(context: ScientificOpenContext, match: RegExpExecArray
     header.imageNumber !== Number(match[8])
   )
     throw invalidInput('Sentinel-1 IW annotation disagrees with filename')
+}
+async function openIwPair(context: ScientificOpenContext, match: RegExpExecArray) {
+  const { primary, companions } = context
+  const header = await readMeasurementAnnotation(primary, 'SLC', context, true)
+  verifyIwName(match, header)
   const prefix = primary.name?.slice(0, primary.name.lastIndexOf('/') + 1) ?? ''
   const filename = `${match[0].slice(0, -4)}.tiff`
   const name = normalizeScientificRelativeName(prefix + filename)
@@ -244,8 +263,16 @@ export const sentinel1Reader: ScientificReader = Object.freeze({
     const { primary, companions } = context
     const iw = iwFile(primary.name)
     if (iw) return openIwPair(context, iw)
-    const { productType, pairs, take, polarizations, missionId, startTime, stopTime } =
-      await readSafeManifest(primary, context)
+    const {
+      iw: fullIw,
+      productType,
+      pairs,
+      take,
+      polarizations,
+      missionId,
+      startTime,
+      stopTime,
+    } = await readSafeManifest(primary, context)
     if (!companions)
       throw invalidInput('Sentinel-1 SAFE requires the annotation and measurement files')
     const name = primary.name ?? ''
@@ -263,18 +290,28 @@ export const sentinel1Reader: ScientificReader = Object.freeze({
       return resource
     }
     const entries = new Map<string, Awaited<ReturnType<typeof openMeasurement>>>()
+    const grids = new Map<string, Annotation>()
     let first: Annotation | undefined
+    let earliest = Infinity,
+      latest = -Infinity
     for (const pair of pairs) {
       const annotation = await resolve(pair.annotation)
-      const header = await readMeasurementAnnotation(annotation, productType, context)
+      const header = await readMeasurementAnnotation(annotation, productType, context, fullIw)
       const { polarization } = header
+      const id = fullIw ? `${header.swath}-${polarization}` : polarization
+      if (fullIw) {
+        const match = iwFile(pair.annotation)
+        if (!match) throw invalidInput('Invalid Sentinel-1 IW annotation name')
+        verifyIwName(match, header)
+        earliest = Math.min(earliest, utcMicros(header.startTime))
+        latest = Math.max(latest, utcMicros(header.stopTime))
+      }
       if (
         header.missionDataTakeId !== take ||
         header.missionId !== missionId ||
-        header.startTime !== startTime ||
-        header.stopTime !== stopTime ||
+        (!fullIw && (header.startTime !== startTime || header.stopTime !== stopTime)) ||
         !polarizations.includes(polarization) ||
-        entries.has(polarization)
+        entries.has(id)
       )
         throw invalidInput(
           'Sentinel-1 annotation does not match the declared acquisition or polarization',
@@ -291,24 +328,49 @@ export const sentinel1Reader: ScientificReader = Object.freeze({
         throw invalidInput('Sentinel-1 filename disagrees with the annotation')
       if (
         first &&
-        (first.width !== header.width ||
-          first.height !== header.height ||
-          first.mode !== header.mode ||
-          first.swath !== header.swath ||
+        (first.mode !== header.mode ||
           first.pass !== header.pass ||
-          first.absoluteOrbitNumber !== header.absoluteOrbitNumber ||
-          first.rangePixelSpacing !== header.rangePixelSpacing ||
-          first.azimuthPixelSpacing !== header.azimuthPixelSpacing)
+          first.absoluteOrbitNumber !== header.absoluteOrbitNumber)
+      )
+        throw invalidInput('Inconsistent Sentinel-1 acquisition')
+      const key = fullIw ? header.swath : 'single'
+      const grid = grids.get(key)
+      if (
+        grid &&
+        (grid.width !== header.width ||
+          grid.height !== header.height ||
+          grid.swath !== header.swath ||
+          grid.rangePixelSpacing !== header.rangePixelSpacing ||
+          grid.azimuthPixelSpacing !== header.azimuthPixelSpacing ||
+          grid.startTime !== header.startTime ||
+          grid.stopTime !== header.stopTime ||
+          grid.azimuthTimeInterval !== header.azimuthTimeInterval ||
+          grid.burstLayout?.linesPerBurst !== header.burstLayout?.linesPerBurst ||
+          grid.burstLayout?.bursts.some(
+            (b, i) => b.azimuthTime !== header.burstLayout?.bursts[i]?.azimuthTime,
+          ))
       )
         throw unsupportedOperation('Sentinel-1 polarizations must share one acquisition grid')
+      grids.set(key, header)
       first ??= header
       const measurement = await resolve(pair.measurement)
+      const calibration = pair.lut ? await resolve(pair.lut) : undefined
       entries.set(
-        polarization,
-        await openMeasurement(context, header, annotation, measurement, pair),
+        id,
+        await openMeasurement(context, header, annotation, measurement, pair, calibration),
       )
     }
-    const ordered = polarizations.map((p) => {
+    // The SAFE times in the June 2021 S1A acquisition differ from the
+    // outer annotation endpoints by one microsecond.
+    if (
+      fullIw &&
+      (Math.abs(earliest - utcMicros(startTime)) > 1 || Math.abs(latest - utcMicros(stopTime)) > 1)
+    )
+      throw invalidInput('IW measurement times disagree with the SAFE interval')
+    const ids = fullIw
+      ? ['IW1', 'IW2', 'IW3'].flatMap((s) => polarizations.map((p) => `${s}-${p}`))
+      : polarizations
+    const ordered = ids.map((p) => {
       const entry = entries.get(p)
       if (!entry) throw invalidInput(`Missing Sentinel-1 polarization ${p}`)
       return entry
@@ -319,9 +381,168 @@ export const sentinel1Reader: ScientificReader = Object.freeze({
       startTime,
       stopTime,
       missionDataTakeId: take,
+      ...(fullIw ? { mode: 'IW', debursted: false, calibrationAvailable: true } : {}),
       polarizations,
       valueDomain: productType === 'SLC' ? 'raw complex samples' : 'raw digital numbers',
       calibrationApplied: false,
     })
   },
 })
+
+async function iwState(
+  header: Annotation,
+  resource: ScientificResource,
+  context: ScientificOpenContext,
+) {
+  const { burstLayout, azimuthTimeInterval } = header
+  if (!burstLayout || !azimuthTimeInterval) throw invalidInput('Expected an IW burst grid')
+  const { bursts, linesPerBurst } = burstLayout
+  const start = utcMicros(header.startTime),
+    dt = azimuthTimeInterval * 1e6
+  const rows = await readIwCalibration(resource, header, context)
+  for (const row of rows) row.time -= start
+  let height = 0
+  const spans = bursts.map((burst, i) => {
+    const time = utcMicros(burst.azimuthTime) - start
+    const offset = Math.round(time / dt)
+    const overlap = height - offset
+    if (
+      (i === 0 && time !== 0) ||
+      (i > 0 && (overlap <= 0 || overlap * 2 >= linesPerBurst)) ||
+      time < (rows[0]?.time ?? Infinity) ||
+      time + (linesPerBurst - 1) * dt > (rows.at(-1)?.time ?? -Infinity)
+    )
+      throw unsupportedOperation('Expected overlapping IW bursts within the calibration interval')
+    const seam = offset + Math.ceil(overlap / 2)
+    height = offset + linesPerBurst
+    return { burst, offset, seam, time }
+  })
+  const last = spans.at(-1)
+  if (
+    !last ||
+    Math.abs(utcMicros(header.stopTime) - start - last.time - (linesPerBurst - 1) * dt) > dt
+  )
+    throw invalidInput('IW burst duration disagrees with annotation')
+  return { spans, dt, rows, width: header.width, height }
+}
+type IwState = Awaited<ReturnType<typeof iwState>>
+const iwStates = new WeakMap<ScientificDataset, IwState>()
+
+function bracket(xs: Float64Array, x: number) {
+  let lo = 0,
+    hi = xs.length - 1
+  while (hi - lo > 1) {
+    const mid = (hi + lo) >>> 1
+    if ((xs[mid] ?? Infinity) <= x) lo = mid
+    else hi = mid
+  }
+  return lo
+}
+function gain(values: Float64Array, index: number, weight: number) {
+  return (values[index] ?? NaN) * (1 - weight) + (values[index + 1] ?? NaN) * weight
+}
+
+/** Deburst one native IW swath by nearest azimuth line, with a midpoint seam.
+ * I/Q remain signed DNs. Power is linear and includes no thermal-noise correction. */
+export async function readSentinel1IwRegion(
+  dataset: ScientificDataset,
+  request: {
+    readonly x: number
+    readonly y: number
+    readonly width: number
+    readonly height: number
+    readonly signal?: AbortSignal
+  },
+) {
+  const { x, y, width, height, signal } = request
+  throwIfAborted(signal)
+  const state = iwStates.get(dataset)
+  if (!state)
+    throw unsupportedOperation('Expected an original IW SAFE measurement with calibration')
+  if (
+    ![x, y, width, height].every(Number.isSafeInteger) ||
+    x < 0 ||
+    y < 0 ||
+    width < 1 ||
+    height < 1 ||
+    x + width > state.width ||
+    y + height > state.height
+  )
+    throw invalidInput('Invalid debursted IW window')
+  const size = height * width
+  if (size > 1048576) throw limitExceeded('IW window exceeds 1,048,576 pixels')
+  const iq = new Int16Array(size * 2),
+    valid = new Uint8Array(size),
+    sourceLines = new Uint32Array(height)
+  const sigma0 = new Float32Array(size).fill(NaN),
+    beta0 = new Float32Array(size).fill(NaN),
+    gamma0 = new Float32Array(size).fill(NaN)
+  const { spans, dt, rows } = state
+  let vector = 0,
+    received = 0
+  for (const [i, span] of spans.entries()) {
+    const first = Math.max(y, span.seam),
+      end = Math.min(y + height, spans[i + 1]?.seam ?? state.height)
+    if (first >= end) continue
+    const sy = span.burst.startLine + first - span.offset
+    for (let j = first; j < end; j++) sourceLines[j - y] = sy + j - first
+    for await (const block of dataset.readPlane({
+      displayAxes: ['x', 'y'],
+      fixedIndices: [],
+      x,
+      y: sy,
+      width,
+      height: end - first,
+      ...(signal ? { signal } : {}),
+    })) {
+      try {
+        throwIfAborted(signal)
+        const bytes = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
+        for (let j = 0; j < block.height; j++) {
+          const line = block.y + j - span.burst.startLine
+          const left = span.burst.firstValidSample[line],
+            right = span.burst.lastValidSample[line]
+          if (left === undefined || right === undefined) throw invalidInput('Invalid IW line')
+          const time = span.time + line * dt
+          while (vector > 0 && time < (rows[vector]?.time ?? 0)) vector--
+          while (vector + 2 < rows.length && time > (rows[vector + 1]?.time ?? Infinity)) vector++
+          const a = rows[vector],
+            b = rows[vector + 1]
+          if (!a || !b) throw invalidInput('Missing IW calibration vector')
+          const t = (time - a.time) / (b.time - a.time)
+          let ai = bracket(a.x, block.x),
+            bi = bracket(b.x, block.x)
+          for (let col = 0; col < block.width; col++) {
+            const pixel = block.x + col,
+              output = (line + span.offset - y) * width + pixel - x
+            if (pixel < left || pixel > right) continue
+            while (ai + 2 < a.x.length && pixel > (a.x[ai + 1] ?? Infinity)) ai++
+            while (bi + 2 < b.x.length && pixel > (b.x[bi + 1] ?? Infinity)) bi++
+            const ax = a.x[ai] ?? NaN,
+              bx = b.x[bi] ?? NaN
+            const u = (pixel - ax) / ((a.x[ai + 1] ?? NaN) - ax),
+              v = (pixel - bx) / ((b.x[bi + 1] ?? NaN) - bx)
+            const pos = j * block.stride + col * 4
+            const re = bytes.getInt16(pos),
+              im = bytes.getInt16(pos + 2)
+            iq[output * 2] = re
+            iq[output * 2 + 1] = im
+            valid[output] = 1
+            const power = re * re + im * im
+            const s = (1 - t) * gain(a.sigma0, ai, u) + t * gain(b.sigma0, bi, v)
+            const be = (1 - t) * gain(a.beta0, ai, u) + t * gain(b.beta0, bi, v)
+            const g = (1 - t) * gain(a.gamma0, ai, u) + t * gain(b.gamma0, bi, v)
+            sigma0[output] = power / (s * s)
+            beta0[output] = power / (be * be)
+            gamma0[output] = power / (g * g)
+          }
+        }
+        received += block.width * block.height
+      } finally {
+        block.release?.()
+      }
+    }
+  }
+  if (received !== size) throw invalidInput('Incomplete IW window')
+  return { iq, valid, sourceLines, sigma0, beta0, gamma0 }
+}

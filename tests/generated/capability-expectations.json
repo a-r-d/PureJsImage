@@ -2270,6 +2270,8 @@
       "datasetKinds": ["image"],
       "directRangeReads": true,
       "evidence": [
+        "tests/scientific-iw.test.ts",
+        "browser-tests/geo-missions.pw.ts",
         "tests/scientific-sentinel1.test.ts",
         "browser-tests/scientific.pw.ts",
         "browser-tests/geo-slc.pw.ts"

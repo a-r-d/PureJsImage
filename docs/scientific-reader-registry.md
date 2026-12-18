@@ -358,7 +358,7 @@ open `manifest.safe`. Each polarization has its own raw measurement image.
 GRD reports detected unsigned digital numbers. Stripmap SLC returns signed int16
 real and imaginary components in that order. Its X axis measures slant range.
 Both axes use distances relative to the first sample. These spacings do not locate
-the image on Earth. The reader does not combine bursts or calibrate backscatter.
+the image on Earth. These two modes return raw samples only.
 
 The [stripmap test](../tests/helpers/stripmap.ts) creates two synthetic measurements
 in each byte order. Save the map entries as relative files in a SAFE folder and open
@@ -366,6 +366,34 @@ in each byte order. Save the map entries as relative files in a SAFE folder and 
 window `((1,3),(1,4))` by the band's `POLARIZATION` tag. GDAL lists VH first and
 the scientific reader follows the manifest's VV, VH order. The empty calibration
 object lets GDAL open the raw bands. It supplies no radiometric reference.
+
+For a complete IW SLC acquisition, open the extracted `manifest.safe` with
+all three measurement TIFFs, product annotations and calibration XML files
+per polarization. Choose a dataset such as `IW2-VV`. A normal plane read
+keeps the original signed 16-bit I/Q pairs and overlapping stored lines.
+The following API on this branch uses debursted Y coordinates.
+
+```ts
+import { readSentinel1IwRegion } from 'purejsimage/scientific/readers/sentinel1'
+
+const dataset = await doc.openDataset('IW2-VV')
+const tile = await readSentinel1IwRegion(dataset, { x: 13402, y: 1428, width: 5, height: 7 })
+console.log(tile.sourceLines, tile.valid, tile.sigma0)
+```
+
+Use `dataset.descriptor.metadata.deburstedHeight` for the output height.
+Each swath retains its own slant range. Burst starts round to the nearest
+line relative to the first azimuth time. In overlaps the closer burst
+center wins. Ties use the earlier burst. The reader copies the selected
+lines without phase interpolation. The inclusive valid sample bounds
+set the byte mask. Invalid samples have zero I/Q and NaN power.
+
+The [ESA calibration tables](https://sentinels.copernicus.eu/documents/247904/1877131/Sentinel-1-Product-Specification-18052021.pdf#page=186)
+give gains at named pixels and acquisition times. The reader interpolates
+each gain across range and azimuth time and divides squared I/Q magnitude
+by squared gain. `sigma0`, `beta0` and `gamma0` are linear Float32 power.
+Each request covers up to 1,048,576 pixels. No thermal noise subtraction,
+terrain correction, swath mosaic, geocoding or phase correction runs here.
 
 For an extracted IW burst subset, place the original annotation XML and
 the matching LZW complex float32 TIFF side by side. Keep their matching

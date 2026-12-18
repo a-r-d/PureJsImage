@@ -1986,7 +1986,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "image"
     ],
     "directRangeReads": true,
-    "boundary": "Open extracted Level-1 SAFE products with one measurement per polarization. Read GRD uint16 digital numbers or stripmap SLC signed int16 real and imaginary pairs from uncompressed TIFF strips. Keep slant and ground range distinct. A standalone IW XML and its matching LZW complex float32 TIFF expose stored samples, burst start times and annotated valid sample ranges. No IW manifest assembly, ZIP, burst stitching, geocoding or backscatter calibration."
+    "boundary": "Open extracted Level-1 SAFE products. Read GRD uint16 digital numbers or stripmap SLC signed int16 real and imaginary pairs from uncompressed TIFF strips. Keep slant and ground range distinct. A standalone IW XML and its matching LZW complex float32 TIFF expose stored samples, burst start times and annotated valid sample ranges. Original IW SLC SAFE requires all three swaths per polarization, signed int16 complex strips and calibration tables. Explicit per-swath debursting returns raw I/Q, validity and linear sigma0, beta0 and gamma0. No ZIP, noise correction, swath mosaic or geocoding."
   },
   {
     "id": "purejsimage/ventana",

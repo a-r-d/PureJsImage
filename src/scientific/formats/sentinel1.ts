@@ -5,6 +5,7 @@ import { parseXmlDocument, type XmlElement, xmlChildren, xmlLocalName } from '..
 import { normalizeScientificRelativeName, type ScientificResource } from '../reader.ts'
 
 const productSchema = 's1Level1ProductSchema'
+const calibrationSchema = 's1Level1CalibrationSchema'
 const measurementSchema = 's1Level1MeasurementSchema'
 
 const readXml = async (resource: ScientificResource, limit: number, options: AbortOptions) => {
@@ -115,23 +116,28 @@ export const readSafeManifest = async (primary: ScientificResource, options: Abo
   )
     throw invalidInput('Invalid Sentinel-1 polarization list')
   const container = child(child(root, 'informationPackageMap'), 'contentUnit')
+  const iw = productType === 'SLC' && /\/slc\/standard\/iw[ds]p$/u.test(root.attributes.version)
+  const expected = polarizations.length * (iw ? 3 : 1)
   const pairs = []
   const seen = new Set<string>()
   // The content unit points to a measurement and references several metadata
-  // records by ID. Follow only the product annotation, never calibration or
-  // noise tables. File order is unrelated to polarization.
+  // records by ID. Follow product and IW calibration references by ID. File order is unrelated to polarization.
   for (const unit of xmlChildren(container, 'contentUnit')) {
     if (unit.attributes.repID !== measurementSchema) continue
-    if (pairs.length >= polarizations.length)
+    if (pairs.length >= expected)
       throw unsupportedOperation('Multiple Sentinel-1 measurements per polarization')
     const image = referencedObject(unit, objects)
     if (image.attributes.repID !== measurementSchema)
       throw invalidInput('Invalid Sentinel-1 measurement link')
-    let product: XmlElement | undefined
+    let product: XmlElement | undefined, calibration: XmlElement | undefined
     for (const id of unit.attributes.dmdID?.trim().split(/\s+/u) ?? []) {
       const record = metadata.get(id)
       if (!record) throw invalidInput('Unknown Sentinel-1 annotation record')
       const ref = referencedObject(record, objects)
+      if (iw && ref.attributes.repID === calibrationSchema) {
+        if (calibration) throw invalidInput('Ambiguous IW calibration')
+        calibration = ref
+      }
       if (ref.attributes.repID !== productSchema) continue
       if (product) throw invalidInput('Ambiguous Sentinel-1 product annotation')
       product = ref
@@ -146,14 +152,26 @@ export const readSafeManifest = async (primary: ScientificResource, options: Abo
       throw invalidInput('Repeated Sentinel-1 measurement or annotation')
     seen.add(measurement)
     seen.add(annotation)
-    pairs.push({ measurement, annotation })
+    let lut: string | undefined
+    if (iw) {
+      if (!calibration) throw invalidInput('Missing IW calibration')
+      const path = child(child(calibration, 'byteStream'), 'fileLocation').attributes.href
+      lut = normalizeScientificRelativeName(path?.replace(/^\.\//u, ''))
+      if (lut !== `annotation/calibration/calibration-${stem}.xml`)
+        throw invalidInput('IW calibration and measurement stems differ')
+    }
+    pairs.push({ measurement, annotation, ...(lut ? { lut } : {}) })
   }
   const count = Array.from(objects.values()).filter(
     (item) => item.attributes.repID === measurementSchema,
   ).length
-  if (pairs.length !== polarizations.length || count !== pairs.length)
-    throw unsupportedOperation('Sentinel-1 requires one measurement per polarization')
-  return { productType, take, polarizations, pairs, missionId, startTime, stopTime } as const
+  if (pairs.length !== expected || count !== pairs.length)
+    throw unsupportedOperation(
+      iw
+        ? 'Expected three IW swaths per polarization'
+        : 'Sentinel-1 requires one measurement per polarization',
+    )
+  return { iw, productType, take, polarizations, pairs, missionId, startTime, stopTime } as const
 }
 
 function readBursts(root: XmlElement, width: number, height: number) {
@@ -269,4 +287,90 @@ export const readMeasurementAnnotation = async (
     azimuthPixelSpacing: positive(pixels, 'azimuthPixelSpacing'),
     incidenceAngleMidSwath: incidenceAngle,
   }
+}
+
+export function utcMicros(value: string) {
+  if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}$/u.test(value))
+    throw invalidInput('Expected a Sentinel-1 UTC time')
+  const ms = Date.parse(`${value}Z`)
+  if (!Number.isFinite(ms) || new Date(ms).toISOString().slice(0, 23) !== value.slice(0, 23))
+    throw invalidInput('Invalid Sentinel-1 UTC time')
+  return ms * 1000 + Number(value.slice(-3))
+}
+
+function vector(entry: XmlElement, key: string, length?: number) {
+  const node = child(entry, key)
+  const raw = node.text.trim().split(/\s+/u)
+  if (
+    node.children.length ||
+    raw.length < 2 ||
+    raw.length > 16384 ||
+    node.attributes.count !== String(raw.length) ||
+    (length !== undefined && length !== raw.length)
+  )
+    throw invalidInput('Invalid Sentinel-1 calibration vector length')
+  const values = new Float64Array(raw.length)
+  for (let i = 0; i < raw.length; i++) {
+    const token = raw[i] ?? ''
+    const v = Number(token)
+    if (
+      !/^\+?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?$/u.test(token) ||
+      !Number.isFinite(v) ||
+      (length === undefined
+        ? !Number.isSafeInteger(v) || v <= (values[i - 1] ?? -1)
+        : !(v >= 1e-12 && v <= 1e12))
+    )
+      throw invalidInput('Invalid Sentinel-1 calibration value')
+    values[i] = v
+  }
+  return values
+}
+
+export async function readIwCalibration(
+  resource: ScientificResource,
+  header: Awaited<ReturnType<typeof readMeasurementAnnotation>>,
+  options: AbortOptions,
+) {
+  const root = await readXml(resource, 8 * 1024 * 1024, options)
+  if (xmlLocalName(root.name) !== 'calibration')
+    throw invalidInput('Expected Sentinel-1 calibration XML')
+  const ads = child(root, 'adsHeader')
+  if (
+    field(ads, 'missionId') !== header.missionId ||
+    field(ads, 'productType') !== 'SLC' ||
+    field(ads, 'mode') !== 'IW' ||
+    field(ads, 'swath') !== header.swath ||
+    field(ads, 'polarisation') !== header.polarization ||
+    field(ads, 'startTime') !== header.startTime ||
+    field(ads, 'stopTime') !== header.stopTime ||
+    positive(ads, 'absoluteOrbitNumber', true) !== header.absoluteOrbitNumber ||
+    positive(ads, 'missionDataTakeId', true) !== header.missionDataTakeId ||
+    positive(ads, 'imageNumber', true) !== header.imageNumber
+  )
+    throw invalidInput('Calibration header disagrees with IW annotation')
+  const list = child(root, 'calibrationVectorList')
+  const rows = xmlChildren(list, 'calibrationVector')
+  if (rows.length < 2 || rows.length > 512 || list.attributes.count !== String(rows.length))
+    throw invalidInput('Invalid calibration vector count')
+  let prev = -Infinity,
+    lastLine = -Infinity
+  return rows.map((row) => {
+    const time = utcMicros(field(row, 'azimuthTime'))
+    const raw = field(row, 'line')
+    const line = Number(raw)
+    if (!/^-?\d+$/u.test(raw) || !Number.isSafeInteger(line) || line <= lastLine || time <= prev)
+      throw invalidInput('Unordered calibration vectors')
+    prev = time
+    lastLine = line
+    const x = vector(row, 'pixel')
+    if (x[0] !== 0 || x[x.length - 1] !== header.width - 1)
+      throw invalidInput('Calibration must span the IW range')
+    return {
+      time,
+      x,
+      sigma0: vector(row, 'sigmaNought', x.length),
+      beta0: vector(row, 'betaNought', x.length),
+      gamma0: vector(row, 'gamma', x.length),
+    }
+  })
 }
