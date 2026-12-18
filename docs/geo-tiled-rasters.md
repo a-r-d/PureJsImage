@@ -3,7 +3,7 @@
 A registered file exposes a geo dataset named `grid`. The reader keeps its
 affine and leaves the CRS unresolved. An unregistered file has an empty
 `datasets` list and exposes native arrays through `pixelSpace`. Use the
-first array for the palette index or red channel. No map transform is inferred.
+first array for a single band or the red channel. No map transform is inferred.
 
 ## Raster Matrix Format
 
@@ -29,6 +29,30 @@ An MTW tile takes up to 8 MiB for its input and another 8 MiB for byte conversio
 JPEG coefficient storage is capped at 8 MiB per tile. JPEG needs additional
 component planes and RGB output. A partial tile also needs a crop buffer.
 
+## ERDAS IMAGINE
+
+Import `hfaReader` from `purejsimage/geo/readers/hfa`. It reads one internal
+layer in HFA version 1 files with 128-byte directory entries. The reader checks
+the embedded type dictionary before using the corresponding record layouts.
+
+- Samples can be unsigned bytes, signed 32-bit integers or 32-bit floats.
+  Thematic layers return indices. A finite scalar byte or double marker
+  identifies missing values without changing the samples.
+- Tiles can contain raw samples or run-length compressed data. The reader
+  also handles packed differences without run counts. Float differences
+  operate on the stored bit patterns.
+- North-up map coordinates refer to pixel centers. The reader checks both
+  corners against the spacing before converting to a corner-based affine.
+  It retains the projection name and map unit as evidence.
+- External spill files, multiple primary layers, other sample types, rotated
+  transforms and invalid tiles are unsupported. The reader skips overviews.
+
+The reader inspects up to 512 directory entries and 64 KiB each for the
+dictionary and map information. The tile table takes up to 14 MiB. A request
+decodes one intersecting tile at a time, with up to 1,048,576 samples per tile.
+Input is limited to 8 MiB plus a 13-byte header. Output and a partial crop
+can each take up to 4 MiB.
+
 ## Check real files
 
 Use the [paired corpus revision](scientific-corpus-expansion.md#reproduce).
@@ -38,22 +62,29 @@ and run the checks from adjacent checkouts, use the following commands.
 ```sh
 cd ../PureJsImage-corpus
 npm run --silent corpus -- list --domain geo |
-  awk '$2 == "rmf" { print $1 }' |
+  awk '$2 == "rmf" || $2 == "hfa" { print $1 }' |
   while read -r id; do npm run corpus -- sync --case "$id" || exit 1; done
 cd ../PureJsImage
 node scripts/check-tiled-rasters.ts ../PureJsImage-corpus
 PUREJSIMAGE_CORPUS=../PureJsImage-corpus npm run browser:test -- browser-tests/geo-tiled-rasters.pw.ts
 ```
 
-The [reference digests](../tests/helpers/tiled-references.ts) cover 570,049 native
-samples in 12 bands across six RMF files. For each band, read `read(i)` using
+The [reference digests](../tests/helpers/tiled-references.ts) cover 728,139 native
+samples in 17 bands across six RMF and five HFA files. For each band, use `read(i)` in
 Rasterio 1.5.2 with GDAL 3.12.2. Serialize samples in row-major order with
 big-endian byte order, then append the bytes of `read_masks(i)` and take SHA-256.
 Compare every band exactly, including the JPEG tiles. Record the dimensions,
-sample type, scalar no-data marker and affine separately. For the four files
+sample type, scalar no-data marker and affine separately. For the five files
 without a map transform the checker requires pixel arrays.
 
 The offline JPEG test uses a separate synthetic tile. NumPy 2.5.5 generated
 `default_rng(37).integers(10, 246, size=(69, 84, 3), dtype="u1")`. Pillow 13.0.0
 encoded it at quality 29 with subsampling 2. The test checks the SHA-256 of
 Pillow's decoded RGB bytes. No external raster is bundled.
+
+The three synthetic HFA fixtures use the [GDAL HFA driver](https://gdal.org/en/stable/drivers/raster/hfa.html)
+through the same Rasterio installation. To recreate their sample values and layout,
+write one band with 75 columns, 35 rows, `blocksize=32`, `compress="YES"` and
+`from_origin(500000, 4900000, 2, 3)`. Use zero-based indices and compute
+`v = (x // 8 + 2 * y) % 55`. Store `v` for uint8, `v - 20` for int32 and
+`(v - 20) / 4` for float32. Set `nodata=7` only on the uint8 file.

@@ -7,6 +7,7 @@ import { geoZarrReader } from './geozarr/index.ts'
 import { grassAsciiReader } from './grass-ascii.ts'
 import { gtxReader } from './gtx.ts'
 import { gxfReader } from './gxf.ts'
+import { hfaReader } from './hfa.ts'
 import type { GeoRasterReader } from './index.ts'
 import { isgReader } from './isg.ts'
 import { jdemReader } from './jdem.ts'
@@ -41,5 +42,6 @@ export const geoReaders: readonly GeoRasterReader[] = Object.freeze([
   gtxReader,
   ntv2Reader,
   rmfReader,
+  hfaReader,
   dtedReader,
 ])

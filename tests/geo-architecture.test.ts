@@ -19,6 +19,7 @@ import * as geoZarrReaderApi from '../src/geo/readers/geozarr/index.ts'
 import { grassAsciiReader } from '../src/geo/readers/grass-ascii.ts'
 import { gtxReader } from '../src/geo/readers/gtx.ts'
 import { gxfReader } from '../src/geo/readers/gxf.ts'
+import { hfaReader } from '../src/geo/readers/hfa.ts'
 import * as geoReaderApi from '../src/geo/readers/index.ts'
 import { isgReader } from '../src/geo/readers/isg.ts'
 import { jdemReader } from '../src/geo/readers/jdem.ts'
@@ -189,6 +190,7 @@ describe('geo architecture boundaries', () => {
       gtxReader,
       ntv2Reader,
       rmfReader,
+      hfaReader,
       dtedReader,
     ])
     expect(Object.keys(geoTiffReaderApi).sort()).toEqual([

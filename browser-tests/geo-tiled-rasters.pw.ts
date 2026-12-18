@@ -6,6 +6,7 @@ import { tiledReferences } from '../tests/helpers/tiled-references.ts'
 import { loadBundles } from './load-bundles.ts'
 
 declare const verify: typeof import('../tests/helpers/tiled-oracle.ts')
+declare const hfa: typeof import('../src/geo/readers/hfa.ts')
 declare const rmf: typeof import('../src/geo/readers/rmf.ts')
 declare const sources: typeof import('../src/source.ts')
 
@@ -37,6 +38,34 @@ test('RMF pixel arrays support packed LZW and JPEG tiles in Blobs', async ({ pag
     }, Array.from(tile))
     expect(result).toEqual(i === 0 ? [15, 15, 15, 15] : [138, 206, 126, 119])
   }
+})
+
+test('HFA reads a padded float block from a Blob', async ({ page }) => {
+  await loadBundles(page, { hfa: 'src/geo/readers/hfa.ts', sources: 'src/source.ts' })
+  const file = readFileSync('tests/fixtures/geo/synthetic-hfa-float32.img')
+  const result = await page.evaluate(async (bytes) => {
+    const source = new sources.BlobSource(new Blob([Uint8Array.from(bytes)]))
+    const doc = await hfa.hfaReader.open({ primary: { id: 'test.img', source } })
+    const ds = await doc.openDataset('grid')
+    const view = ds.createView({
+      levelId: ds.descriptor.primaryLevelId,
+      spatialDimensions: ['x', 'y'],
+      nonSpatial: [],
+      sourceBands: [0],
+    })
+    const values: number[] = []
+    for await (const tile of view.readPixelRegion({
+      region: { x: 71, y: 32, width: 4, height: 1 },
+    })) {
+      values.push(...Array.from(tile.data, Number))
+      tile.release()
+    }
+    return { values, affine: ds.descriptor.grid.pixelToWorld }
+  }, Array.from(file))
+  expect(result).toEqual({
+    values: [-0.75, -0.5, -0.5, -0.5],
+    affine: [2, 0, 500000, 0, -3, 4900000],
+  })
 })
 
 const corpus = process.env.PUREJSIMAGE_CORPUS

@@ -111,6 +111,12 @@
       "path": "tests/geo-rmf.test.ts",
       "kind": "test",
       "note": "Packed indices, bounded tiles, byte order, compression and missing map transforms."
+    },
+    {
+      "id": "test-hfa",
+      "path": "tests/geo-hfa.test.ts",
+      "kind": "test",
+      "note": "Map nodes, layer records, tile descriptors, run counts and native numeric types."
     }
   ],
   "formats": [
@@ -1961,6 +1967,99 @@
           "state": "implemented-fixture-limited",
           "detail": "The shared target-grid path can sample this grid.",
           "evidence": ["test-grid", "test-rmf"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "The source CRS is unknown.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The tiled raster reader is read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "hfa",
+      "name": "ERDAS IMAGINE",
+      "publicEntry": "purejsimage/geo/readers/hfa",
+      "boundary": "One embedded HFA layer with unsigned bytes, signed int32 or float32. Supports raw blocks and selected HFA compression. No external spill files or overviews.",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "One embedded HFA layer with unsigned bytes, signed int32 or float32. Supports raw blocks and selected HFA compression. No external spill files or overviews.",
+          "evidence": ["test-hfa", "oracle-tiled"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can supply a range source. Verification uses local bytes.",
+          "evidence": ["test-hfa"]
+        },
+        "range-access": {
+          "state": "implemented-tested",
+          "detail": "Reads the directory and fetches complete tiles intersecting the request.",
+          "evidence": ["test-hfa", "oracle-tiled"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "Returns native values, including unexpanded palette indices.",
+          "evidence": ["test-hfa", "oracle-tiled"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "implemented-tested",
+          "detail": "Registered files expose a corner-based affine.",
+          "evidence": ["test-hfa", "oracle-tiled"]
+        },
+        "pixel-is-point": {
+          "state": "unavailable",
+          "detail": "No point registration is assigned.",
+          "evidence": []
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "A missing map transform leaves the array in pixel space. Mapped grids retain an unresolved CRS.",
+          "evidence": ["test-hfa", "oracle-tiled"]
+        },
+        "bands": {
+          "state": "unavailable",
+          "detail": "Only one band is available.",
+          "evidence": []
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "implemented-tested",
+          "detail": "Scalar no-data metadata is preserved without replacing native values.",
+          "evidence": ["test-hfa", "oracle-tiled"]
+        },
+        "scale-offset": {
+          "state": "unavailable",
+          "detail": "No additional scaling is applied.",
+          "evidence": []
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-hfa"]
         },
         "reprojection": {
           "state": "unavailable",

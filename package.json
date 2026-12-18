@@ -1049,6 +1049,11 @@
       "import": "./dist/geo/readers/rmf.js",
       "default": "./dist/geo/readers/rmf.js"
     },
+    "./geo/readers/hfa": {
+      "types": "./dist/geo/readers/hfa.d.ts",
+      "import": "./dist/geo/readers/hfa.js",
+      "default": "./dist/geo/readers/hfa.js"
+    },
     "./geo/readers/dted": {
       "types": "./dist/geo/readers/dted.d.ts",
       "import": "./dist/geo/readers/dted.js",
