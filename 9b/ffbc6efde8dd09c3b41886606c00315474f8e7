@@ -1,0 +1,93 @@
+docs/scientific-corpus-expansion.md
+  s_ed89003ae1de69::t_734a15d379e9ce 11,14,87-92,158,166,176,178,192-193
+docs/geo-architecture.md
+  s_ed89003ae1de69::t_91cfd725c21548 292
+README.md
+  s_ed89003ae1de69::t_b4bb66f2d626da 1845
+  s_ed89003ae1de69::t_38fcecf51008d3 19,81,95,1766
+tests/geo-nwt-grd.test.ts
+  s_ed89003ae1de69::t_860a62a3007679 6,178
+  s_ed89003ae1de69::t_40b71c417be5ac 160
+  s_ed89003ae1de69::t_b78a7994dad4bb 1-5,7-159,162-177
+  s_ed89003ae1de69::t_211e43164540b4 161
+tests/geo-architecture.test.ts
+  s_ed89003ae1de69::t_41441ca4990aa2 38,216
+docs-astro/src/data/format-overview.json
+  s_ed89003ae1de69::t_38fcecf51008d3 350
+package.json
+  s_ed89003ae1de69::t_41441ca4990aa2 1107-1111
+tests/project-contract.test.ts
+  s_ed89003ae1de69::t_41441ca4990aa2 1498
+scripts/bundle-size-budgets.ts
+  s_ed89003ae1de69::t_c8c15dce17be2d 113
+tests/helpers/northwood.ts
+  s_ed89003ae1de69::t_8da2207b1ce90a 1-2,18,44,51,87
+  s_ed89003ae1de69::t_1eef1da80da223 19-43,45-50,52-86
+src/geo/readers/nwt-grc.ts
+  s_ed89003ae1de69::t_b89a60a2d90ce7 3-4
+  s_ed89003ae1de69::t_853588c63d57cc 5
+tsconfig.json
+  s_ed89003ae1de69::t_41441ca4990aa2 85
+tests/helpers/tiled-references.ts
+  s_ed89003ae1de69::t_1eef1da80da223 3-90
+tests/helpers/tiled-oracle.ts
+  s_ed89003ae1de69::t_1eef1da80da223 5,135-158,160-166,168-177
+  s_ed89003ae1de69::t_1c8edcfc8ad8bd 159,167,178
+  s_ed89003ae1de69::t_e486d430c8490e 179
+capabilities/geo-manifest.json
+  s_ed89003ae1de69::t_7fbe5e0d0312fb 151-156,3072-3160,3164
+  s_ed89003ae1de69::t_d1d99d9de1ec1b 3161-3163
+docs-astro/src/data/geo-capabilities.json
+  s_ed89003ae1de69::t_38fcecf51008d3 827-849
+  s_ed89003ae1de69::t_e31433ad14a64e 826
+docs/geo-terrain-grids.md
+  s_ed89003ae1de69::t_7b465b8f8ae7de 221
+docs/geo-tiled-rasters.md
+  s_ed89003ae1de69::t_64e8e58112c70f 252-281,291,298-300,308-316
+  s_ed89003ae1de69::t_9e8897d3afaa27 318-325
+  s_ed89003ae1de69::t_29d15b8fc75e66 317
+scripts/check-package-types.ts
+  s_ed89003ae1de69::t_41441ca4990aa2 388,579,822
+docs-astro/src/data/documentation-data.json
+  s_ed89003ae1de69::t_b4bb66f2d626da 209-211,239
+docs/generated/geo-compatibility.md
+  s_ed89003ae1de69::t_38fcecf51008d3 43,103-104
+browser-tests/geo-tiled-rasters.pw.ts
+  s_ed89003ae1de69::t_40b71c417be5ac 8,30-55
+  s_ed89003ae1de69::t_e0f4bc056044d7 27-29,56
+src/geo/readers/all.ts
+  s_ed89003ae1de69::t_41441ca4990aa2 26,67
+docs-astro/public/geo-capabilities.json
+  s_ed89003ae1de69::t_38fcecf51008d3 151-156,3072-3160,3164
+  s_ed89003ae1de69::t_c3aa2da5c2baf0 3161-3163
+tests/generated/geo-capability-expectations.json
+  s_ed89003ae1de69::t_38fcecf51008d3 2826-2915
+  s_ed89003ae1de69::t_09b2ca776404b0 2825
+src/geo/readers/northwood.ts
+  s_ed89003ae1de69::t_b89a60a2d90ce7 1-33
+  s_ed89003ae1de69::t_e91840673d639f 34-36
+src/geo/readers/nwt-grd.ts
+  s_ed89003ae1de69::t_41441ca4990aa2 1-18,20-26,28,30-59,64-65,67-77,80-90,95-127,131-178,180-254,256-268,270
+  s_ed89003ae1de69::t_788604db8a500e 19,27,29,60-63,91-94,128-130,179,255,269
+  s_ed89003ae1de69::t_9b111b5d5bcb42 66,78-79
+benchmark/generated/package-metrics.json
+  s_ed89003ae1de69::t_a5c5da7a635d18 179,1612,1617,1620,1623
+docs-astro/src/data/package-metrics.json
+  s_ed89003ae1de69::t_d940002aa28382 179,1612,1617,1620,1623
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9bffbc6efde8dd09c3b41886606c00315474f8e7",
+  "prompts": {},
+  "sessions": {
+    "s_ed89003ae1de69": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28536-854b-71d0-a5a5-120f41ff4fa9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
