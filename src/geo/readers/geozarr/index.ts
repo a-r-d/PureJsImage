@@ -2278,9 +2278,10 @@ const resourceHasGeoZarrHint = (context: Readonly<ScientificOpenContext>): boole
 const probeGeoZarr = async (
   context: Readonly<ScientificOpenContext>,
   limits: Readonly<GeoZarrReaderLimits>,
-  pixelSpaceOnly: boolean,
+  options: Readonly<GeoZarrReaderOptions>,
 ): Promise<{ readonly confidence: number; readonly reason?: string }> => {
   const size = Math.min(context.primary.source.size, Math.min(limits.maxMetadataBytes, 16_384))
+  const pixelSpaceOnly = options.pixelSpaceOnly === true
   const explicit = context.readerId === geoZarrReaderDescriptor.id
   if (size < 2) {
     if (explicit && size === context.primary.source.size)
@@ -2316,7 +2317,15 @@ const probeGeoZarr = async (
   if (hasKnownGeoZarrUuid(probeAttributes(json))) {
     return { confidence: 0.98, reason: 'Known GeoZarr convention UUID in root metadata' }
   }
-  const hinted = resourceHasGeoZarrHint(context)
+  // A directory resolver can pass just the basename. Large consolidated
+  // metadata may not fit the prefix, so only claim a hint for opted-in groups.
+  const name = options.selection?.kind === 'group-pyramid' ? 'zarr.json' : '.zgroup'
+  const hinted =
+    resourceHasGeoZarrHint(context) ||
+    (options.selection !== undefined &&
+      context.primary.name === name &&
+      (bytes.byteLength < context.primary.source.size ||
+        parseZarrNodeJson(json)?.nodeType === 'group'))
   return hinted
     ? { confidence: 0.2, reason: 'Zarr name hint without confirming GeoZarr conventions' }
     : { confidence: 0 }
@@ -2330,7 +2339,7 @@ export const createGeoZarrReader = (
   return Object.freeze({
     descriptor: options.pixelSpaceOnly === true ? pixelReaderDescriptor : geoZarrReaderDescriptor,
     probe(context: Readonly<ScientificOpenContext>) {
-      return probeGeoZarr(context, limits, options.pixelSpaceOnly === true)
+      return probeGeoZarr(context, limits, options)
     },
     async open(context: Readonly<ScientificOpenContext>): Promise<GeoZarrDocument> {
       const opened = await openContextRoot(context, limits)

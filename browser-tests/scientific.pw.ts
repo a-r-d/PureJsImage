@@ -262,6 +262,7 @@ const containers = [
   ['image.bcf', 'image.bcf', 'bcf'],
   ['spectra.zspy', 'spectra.zspy', 'zspy'],
   ['spectra.hspy', 'spectra.hspy', 'hspy'],
+  ['experiment.hdf5', 'spectra.hspy', 'hspy'],
   ['matrix.mat', 'matrix.mat', 'mat'],
   ['volume.bdv.h5', 'volume.bdv.h5', 'bdv'],
   ['scaled.bdv.h5', 'scaled.bdv.h5', 'bdv'],

@@ -170,6 +170,9 @@ one image per position. Read the detector plane with `['angle-a', 'angle-b']`.
 ### HyperSpy and detector spectra
 
 Use `hspyReader` from `purejsimage/scientific/readers/hspy` for HDF5 experiments.
+For `.h5` and `.hdf5` files, detection looks for an experiment marker in the
+first KiB and checks the HyperSpy metadata or legacy parameter groups. If
+those records lie outside the probe limits, select the reader explicitly.
 Use `zspyReader` from `purejsimage/scientific/readers/zspy` for Zarr v2 ZipStore
 archives. Both use experiment names as dataset IDs. For a directory, pass the root
 `.zgroup` with a companion resolver. Since the resolver cannot list a directory,

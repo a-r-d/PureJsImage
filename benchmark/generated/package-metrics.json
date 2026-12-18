@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.26.0",
-    "unpackedPackageBytes": 14342141,
+    "unpackedPackageBytes": 14347345,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1614,13 +1614,13 @@
         "packageExports": ["purejsimage/geo/readers/all"],
         "sourceEntries": ["./src/geo/readers/all.ts"]
       },
-      "gzipBytes": 302880,
+      "gzipBytes": 302934,
       "id": "geo-readers-all",
       "implementation": "package-core",
-      "minifiedJsBytes": 979618,
+      "minifiedJsBytes": 979812,
       "name": "Geo readers: all",
       "recordedBaselineMinifiedBytes": 626956,
-      "brotliBytes": 244589
+      "brotliBytes": 244762
     },
     {
       "category": "purejsimage-entry",
@@ -2004,13 +2004,13 @@
         "packageExports": ["purejsimage/scientific/readers/ome-tiff"],
         "sourceEntries": ["./src/scientific/readers/ome-tiff.ts"]
       },
-      "gzipBytes": 102237,
+      "gzipBytes": 102303,
       "id": "scientific-reader-ome-tiff",
       "implementation": "package-core",
-      "minifiedJsBytes": 316211,
+      "minifiedJsBytes": 316415,
       "name": "Scientific reader: OME-TIFF",
       "recordedBaselineMinifiedBytes": 267489,
-      "brotliBytes": 85550
+      "brotliBytes": 85652
     },
     {
       "category": "purejsimage-entry",
@@ -2124,13 +2124,13 @@
         "packageExports": ["purejsimage/scientific/readers/rpl"],
         "sourceEntries": ["./src/scientific/readers/rpl.ts"]
       },
-      "gzipBytes": 14470,
+      "gzipBytes": 14570,
       "id": "scientific-reader-rpl",
       "implementation": "package-core",
-      "minifiedJsBytes": 46325,
+      "minifiedJsBytes": 46469,
       "name": "Scientific reader: Lispix RPL/RAW",
       "recordedBaselineMinifiedBytes": 41135,
-      "brotliBytes": 12546
+      "brotliBytes": 12613
     },
     {
       "category": "purejsimage-entry",
@@ -2394,13 +2394,13 @@
         "packageExports": ["purejsimage/scientific/readers/hspy"],
         "sourceEntries": ["./src/scientific/readers/hspy.ts"]
       },
-      "gzipBytes": 51232,
+      "gzipBytes": 51025,
       "id": "scientific-reader-hspy",
       "implementation": "package-core",
-      "minifiedJsBytes": 182768,
+      "minifiedJsBytes": 183775,
       "name": "Scientific reader: HyperSpy HSpy",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 42921
+      "brotliBytes": 43109
     },
     {
       "category": "purejsimage-entry",
@@ -3759,13 +3759,13 @@
         "packageExports": ["purejsimage/scientific/readers/all"],
         "sourceEntries": ["./src/scientific/readers/all.ts"]
       },
-      "gzipBytes": 598000,
+      "gzipBytes": 598446,
       "id": "scientific-readers-all",
       "implementation": "package-core",
-      "minifiedJsBytes": 1897203,
+      "minifiedJsBytes": 1898559,
       "name": "Scientific readers: all",
       "recordedBaselineMinifiedBytes": 844813,
-      "brotliBytes": 470809
+      "brotliBytes": 471125
     },
     {
       "category": "purejsimage-entry",

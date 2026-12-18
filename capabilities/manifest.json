@@ -861,8 +861,9 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "volume", "spectrum"],
       "directRangeReads": true,
-      "boundary": "Read dense numeric HyperSpy HDF5 experiments with uniform axes, including unversioned single-axis spectra and 1.0 to 1.2 spectra and packed color images without navigation flags. Preserve scale, offset, units and navigation and signal axis IDs. Ragged data, functional axes and nonuniform coordinates are unsupported.",
+      "boundary": "Recognize HyperSpy metadata in .h5 and .hdf5 files with an Experiments link in the first KiB. Read dense numeric HyperSpy HDF5 experiments with uniform axes, including unversioned single-axis spectra and 1.0 to 1.2 spectra and packed color images without navigation flags. Preserve scale, offset, units and navigation and signal axis IDs. Ragged data, functional axes and nonuniform coordinates are unsupported.",
       "evidence": [
+        "tests/hdf5-dialect-probe.test.ts",
         "tests/scientific-containers.test.ts",
         "tests/scientific-delmic.test.ts",
         "browser-tests/scientific.pw.ts"

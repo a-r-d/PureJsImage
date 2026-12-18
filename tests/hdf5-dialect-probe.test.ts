@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { createGeneratedHdf5Fixture } from '../benchmark/hdf5/generated-fixture.ts'
 import { createGeneratedNcemEmdFixture } from '../benchmark/ncem-emd/generated-fixture.ts'
 import { createGeneratedVeloxEmdFixture } from '../benchmark/velox-emd/generated-fixture.ts'
-import { probeHdf5Signature } from '../src/scientific/formats/hdf5.ts'
 import { scientificBrowserReaderCatalog } from '../src/scientific/browser.ts'
+import { probeHdf5Signature } from '../src/scientific/formats/hdf5.ts'
 import {
   type ScientificOpenContext,
   type ScientificReader,
@@ -172,4 +172,49 @@ describe('HDF5 dialect probe budget', () => {
     expect(detection.stats.reads).toBeLessThanOrEqual(64)
     expect(detection.stats.bytes).toBeLessThan(32_768)
   })
+})
+
+it.each(['legacy.hspy', 'spectra.hspy', 'packed.hspy'])(
+  'identifies %s with an HDF5 suffix under default probe limits',
+  async (file) => {
+    const data = readFileSync(`tests/fixtures/scientific-containers/${file}`)
+    const result = await new ScientificReaderRegistry(allReaders).detect({
+      primary: { name: 'example.hdf5', id: 'primary', source: new MemorySource(data) },
+    })
+    expect(result.reader.id).toBe('purejsimage/hspy')
+    expect(result.stats.bytes).toBeLessThanOrEqual(65536)
+  },
+)
+
+it('does not claim generic HDF5 experiment groups without HyperSpy metadata', async () => {
+  const data = readFileSync('tests/fixtures/scientific-containers/legacy.hspy')
+  const offset = data.indexOf('mapped_parameters')
+  expect(offset).toBeGreaterThan(0)
+  data.write('missed_parameters', offset)
+  const result = await new ScientificReaderRegistry(allReaders).detect({
+    primary: { name: 'example.hdf5', id: 'primary', source: new MemorySource(data) },
+  })
+  expect(result.reader.id).toBe('purejsimage/hdf5')
+})
+
+it('leaves room for ODIM detection in a full default registry', async () => {
+  const data = readFileSync('tests/fixtures/scientific-containers/radar.pvol.h5')
+  const result = await new ScientificReaderRegistry(allReaders).detect({
+    primary: { id: 'radar', name: 'weather.h5', source: new MemorySource(data) },
+  })
+  expect(result.reader.id).toBe('purejsimage/odim-h5')
+  expect(result.stats.bytes).toBeLessThanOrEqual(65536)
+})
+
+it('does not classify HyperSpy markers in an unrelated payload as root metadata', async () => {
+  const bytes = readFileSync('tests/fixtures/scientific-containers/spectra.hspy')
+  const offset = bytes.indexOf('HyperSpy')
+  expect(offset).toBeGreaterThan(0)
+  // Keep a plausible marker in the bytes but change the root attribute.
+  bytes.write('OtherApp', offset)
+  const data = Buffer.concat([bytes, Buffer.from('HyperSpy')])
+  const result = await new ScientificReaderRegistry(allReaders).detect({
+    primary: { id: 'other', name: 'other.h5', source: new MemorySource(data) },
+  })
+  expect(result.reader.id).toBe('purejsimage/hdf5')
 })

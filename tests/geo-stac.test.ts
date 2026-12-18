@@ -108,3 +108,74 @@ it('requires explicit asset trust, matching sizes and partial responses', async 
     }),
   ).rejects.toThrow(/size/)
 })
+
+it.each(['openSignal', 'lifetimeSignal'] as const)(
+  'cancels a pending asset signature via %s before issuing a range request',
+  async (kind) => {
+    const item = await selected()
+    const ac = new AbortController()
+    let fetched = false
+    const signing = Promise.withResolvers<string>()
+    const reason = new Error('user cancelled')
+    const outcome = openStacAsset(item, 'red', {
+      allowedOrigins: [origin],
+      [kind]: ac.signal,
+      sign: () => signing.promise,
+      fetch: async () => {
+        fetched = true
+        return new Response('x')
+      },
+    }).catch((error: unknown) => error)
+    ac.abort(reason)
+    // A signer can outlive the operation. Cancellation must settle first.
+    const first = await Promise.race([
+      outcome,
+      new Promise((resolve) => setImmediate(() => resolve('pending'))),
+    ])
+    signing.resolve(`${origin}/red.tif`)
+    await outcome
+    expect(first).toBe(reason)
+    expect(fetched).toBe(false)
+  },
+)
+
+it('stops waiting for an injected search transport that ignores cancellation', async () => {
+  const ac = new AbortController()
+  const response = Promise.withResolvers<Response>()
+  const result = searchStacItems({
+    ...query,
+    signal: ac.signal,
+    fetch: () => response.promise,
+  }).catch((error: unknown) => error)
+  ac.abort()
+  const first = await Promise.race([
+    result,
+    new Promise((resolve) => setImmediate(() => resolve('pending'))),
+  ])
+  const late = Response.json(page)
+  response.resolve(late)
+  await result
+  expect(first).toBe(ac.signal.reason)
+  expect(late.bodyUsed).toBe(true)
+})
+
+it('cancels an in-flight range probe and releases a late response', async () => {
+  const item = await selected()
+  const ac = new AbortController()
+  const response = Promise.withResolvers<Response>()
+  const result = openStacAsset(item, 'red', {
+    allowedOrigins: [origin],
+    openSignal: ac.signal,
+    fetch: () => response.promise,
+  }).catch((error: unknown) => error)
+  ac.abort()
+  const first = await Promise.race([
+    result,
+    new Promise((resolve) => setImmediate(() => resolve('pending'))),
+  ])
+  const late = new Response('x', { status: 206, headers: { 'content-range': 'bytes 0-0/6' } })
+  response.resolve(late)
+  await result
+  expect(first).toBe(ac.signal.reason)
+  expect(late.bodyUsed).toBe(true)
+})

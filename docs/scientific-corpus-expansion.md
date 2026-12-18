@@ -1,11 +1,32 @@
 # Scientific corpus results
 
+## Current catalog
+
+The offline comparison passes 700 of 701 cases. All 499 scientific datasets,
+63 ordinary images and 15 expected rejections pass. Of 124 geospatial cases,
+123 pass and one remains unsupported. The artificial GSC grid lacks an
+independent reference for registration. There were no failures, crashes,
+timeouts or missing inputs.
+
+The catalog now includes checks for [satellite analysis](geo-optical.md),
+[positioning](geo-architecture.md#geotiff-rpc-metadata),
+[climate grids](netcdf-cf.md) and [cloud arrays](geozarr-reader.md#replaying-the-cloud-checks).
+A pass covers the declared measurements on the pinned inputs. It says nothing
+about variants or measurements outside those checks.
+
+The comparison can select a reader by ID. A separate detection check covers
+397 tagged scientific cases that need no extra selection or processing. Both
+the full registry and the browser candidate catalog select the expected
+reader at default probe limits. The check runs in Node with local files.
+
+## Original 682-case comparison
+
 The [original corpus](https://github.com/PureJsImage/PureJsImage-corpus/tree/99a2387a031266f69f7416bb57d15d326d830fca)
-contains 497 scientific datasets. All 497 passed their declared checks with this change.
+contained 497 scientific datasets. All 497 passed their declared checks after the initial expansion.
 The baseline is [19556d13](https://github.com/PureJsImage/PureJsImage/commit/19556d13d296281ac4c372d8892e64e6a9ed234c).
 The [roadmap](scientific-roadmap-progress.md) tracks a separate set of 60 targets.
 
-| Domain | Baseline passes | Current passes | Unsupported |
+| Domain | Baseline passes | Passes after expansion | Unsupported |
 | --- | ---: | ---: | ---: |
 | Scientific | 421 | 497 | 0 |
 | Geospatial | 39 | 106 | 1 |
@@ -47,7 +68,8 @@ and rejects a fabricated map grid. Geographic registration remains unverified.
 
 The [RPC-only GeoTIFF](geo-architecture.md#geotiff-rpc-metadata) added one
 pass. Rasterio and tifffile agree on all 400 native byte values. The harness
-checks the original 92 doubles by digest. It tests no RPC positioning.
+checks the original 92 doubles by digest. The original case did not test
+positioning. The current catalog checks positioning separately.
 
 The [IRIS CAPPI reader](geo-iris.md) added one pass. The corpus oracle checks
 all 68,120 samples against Rasterio before applying Vaisala's missing-code rule.
@@ -240,9 +262,13 @@ lookup tests. These readers are for research use.
 
 ## Reproduce
 
-For the current counts use corpus revision `f1a89f52b33cc83a04aaefe6f0aa9ece7279c028`
+For the current counts use corpus revision `cf9af4d3e041e9c7206f74d63facf34d0a810d9e`
 on the local `codex/scientific-corpus-expansion` branch. Its `generated/cases.jsonl`
-SHA-256 is `968a438f30f30b649121077d927e9c4319fa365ec17bb8169948ee22400495a9`.
+SHA-256 is `53ff19ff6d03a9c3bc780f0e450e97bac1b952c18a39c5545282798a689b6965`.
+
+The original 682-case comparison used corpus revision `f1a89f52b33cc83a04aaefe6f0aa9ece7279c028`
+after the initial expansion. Its catalog SHA-256 was
+`968a438f30f30b649121077d927e9c4319fa365ec17bb8169948ee22400495a9`.
 The RPC case retains the pinned input and original selection at (6, 7).
 Its additional checks cover the lower right corner, the full image and tag 50844.
 The Zarr fixture retains both original object hashes. Its numeric checks
@@ -274,16 +300,18 @@ type for `cint16.tif` after checking every value. The original 5 by 3
 windows, values, affine transforms and file hashes are unchanged.
 
 Use adjacent checkouts of PureJsImage and the corpus. Build the library and install
-the corpus development dependencies with `npm ci`. Follow the
-[corpus setup instructions](https://github.com/PureJsImage/PureJsImage-corpus/blob/99a2387a031266f69f7416bb57d15d326d830fca/README.md)
-to populate its verified cache before running offline. The full catalog needs more than
-9 GB of downloads. No external acquisitions are required by the library's fast tests.
+the corpus development dependencies with `npm ci`. Follow the instructions in the
+matching corpus checkout's README to populate its verified cache before running
+offline. Allow about 12.3 GB for downloads plus space for materialized cases.
+The library's fast tests run without these downloads.
 
 ```sh
 # From PureJsImage
 npm run build
 cd ../PureJsImage-corpus
 npm run report:purejsimage -- --library ../PureJsImage --offline --jobs 4 --output /tmp/purejsimage-corpus
+cd ../PureJsImage
+node scripts/check-scientific-detection.ts ../PureJsImage-corpus
 ```
 
 The SHA-256 of `generated/cases.jsonl` for the original baseline was

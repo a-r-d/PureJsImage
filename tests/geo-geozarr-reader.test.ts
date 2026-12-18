@@ -1003,6 +1003,29 @@ describe('selected cloud grids', () => {
     })
     await expect(open()).rejects.toThrow('coordinate vector')
   })
+  it('recognizes bare metadata names for explicitly selected cloud stores', async () => {
+    const files = groups()
+    const root = files['zarr.json']
+    if (!root) throw Error('Missing test group')
+    const padded = new Uint8Array(root.length + 20000).fill(32)
+    padded.set(root, 20000)
+    files['zarr.json'] = padded
+    for (const [reader, context] of [
+      [
+        createGeoZarrReader({ selection, conventionMode: 'compatibility' }),
+        trackingContext(files, 'zarr.json').context,
+      ],
+      [createGeoZarrReader({ selection: cf }), trackingContext(climate(), '.zgroup').context],
+    ] as const) {
+      expect((await reader.probe(context)).confidence).toBeGreaterThan(0)
+      const doc = await reader.open(context)
+      try {
+        expect(doc.datasets).toHaveLength(1)
+      } finally {
+        await doc.close?.()
+      }
+    }
+  })
   it('checks all angular coordinates, leaves the datum incomplete and defers the weather tile', async () => {
     const paths: string[] = []
     const doc = await openGeoZarrObjectStore(memoryStore(climate(), paths), {

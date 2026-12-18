@@ -11,8 +11,8 @@ the measurements used to check a particular file. The tests and measurements
 can cover different cases. A passing crop does not validate every axis,
 acquisition mode or calibration a producer can write.
 
-The [scientific corpus results](scientific-corpus-expansion.md) track 497 datasets,
-including instruments outside these 60 targets.
+The [scientific corpus results](scientific-corpus-expansion.md) cover 499 scientific
+datasets in a 701-case catalog, including instruments outside these 60 targets.
 
 ## Additional geographic checks
 
@@ -41,6 +41,13 @@ table retains its own pinned selections.
   UTC S1A acquisition over Germany. Rasterio and NumPy verified 48 seam
   windows for I/Q, validity, row selection and three calibrated powers.
   This range check is separate from the offline corpus.
+- [Positioning](geo-architecture.md#geotiff-rpc-metadata) covers RPC and ground
+  control point transforms and windows that cross the antimeridian.
+- [NetCDF and CF grids](netcdf-cf.md) include CDF-5 records and curvilinear
+  coordinate planes. GRIB2 checks cover missing cells and spatial differencing.
+- [Cloud GeoZarr checks](geozarr-reader.md#replaying-the-cloud-checks) compare
+  selected Sentinel-2 pyramid levels and ERA5 weather windows with independent
+  measurements.
 
 ## Reproduce the measurements
 

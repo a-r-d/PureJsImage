@@ -58,6 +58,9 @@ native pixel indices and does not clip to the search box.
   HTTPS GET page of up to 100 items and 4 MiB of decoded JSON. No links are
   followed. Use an application-controlled endpoint and allowlist. The client
   sends no cookies and disallows redirects.
+- Pass `signal` to cancel a search. On `openStacAsset`, `openSignal` applies to
+  signing and opening. Use `lifetimeSignal` to cancel those steps and later
+  reads. Canceling stops the wait for a custom signer, which may keep running.
 - Select absolute HTTPS assets. For archives that require temporary signed
   queries, provide an application-owned `sign(href)` function that keeps the
   same origin and path. Keep signed URLs out of logs. A browser requires

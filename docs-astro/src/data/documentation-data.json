@@ -206,14 +206,14 @@
   },
   "sizes": {
     "allGeoReaders": {
-      "brotliBytes": 244589,
-      "gzipBytes": 302880,
-      "minifiedBytes": 979618
+      "brotliBytes": 244762,
+      "gzipBytes": 302934,
+      "minifiedBytes": 979812
     },
     "allReaders": {
-      "brotliBytes": 470809,
-      "gzipBytes": 598000,
-      "minifiedBytes": 1897203
+      "brotliBytes": 471125,
+      "gzipBytes": 598446,
+      "minifiedBytes": 1898559
     },
     "allStableCodecs": {
       "brotliBytes": 522257,
@@ -236,7 +236,7 @@
       "minifiedBytes": 155191
     },
     "installedPackage": {
-      "bytes": 14342141,
+      "bytes": 14347345,
       "productionPackageCount": 1
     },
     "packageVersion": "0.26.0",
@@ -1445,7 +1445,7 @@
       "oracle": "",
       "packageExport": "purejsimage/scientific/readers/hspy",
       "resourceModel": "single",
-      "supportBoundary": "Read dense numeric HyperSpy HDF5 experiments with uniform axes, including unversioned single-axis spectra and 1.0 to 1.2 spectra and packed color images without navigation flags. Preserve scale, offset, units and navigation and signal axis IDs. Ragged data, functional axes and nonuniform coordinates are unsupported."
+      "supportBoundary": "Recognize HyperSpy metadata in .h5 and .hdf5 files with an Experiments link in the first KiB. Read dense numeric HyperSpy HDF5 experiments with uniform axes, including unversioned single-axis spectra and 1.0 to 1.2 spectra and packed color images without navigation flags. Preserve scale, offset, units and navigation and signal axis IDs. Ragged data, functional axes and nonuniform coordinates are unsupported."
     },
     {
       "benchmarkCoverage": {

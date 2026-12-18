@@ -1,4 +1,4 @@
-import { throwIfAborted, waitForPromise } from '../abort.ts'
+import { combineAbortSignals, throwIfAborted, waitForPromise } from '../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../errors.ts'
 import { HttpRangeSource, type HttpRangeSourceOptions } from '../sources/http-range.ts'
 
@@ -38,6 +38,25 @@ function https(url: string) {
   if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.hash)
     throw invalidInput('Expected HTTPS without credentials or fragment')
   return parsed
+}
+
+// Custom transports may ignore AbortSignal. Release a late response even if
+// the caller has already stopped waiting for it.
+function stacFetch(client: typeof fetch, input: RequestInfo | URL, init: RequestInit = {}) {
+  const signal = init.signal ?? undefined
+  throwIfAborted(signal)
+  const request = client(input, { ...init, credentials: 'omit', redirect: 'error' })
+  if (!signal) return request
+  return waitForPromise(
+    request.then((response) => {
+      if (signal.aborted) {
+        void response.body?.cancel().catch(() => undefined)
+        signal.throwIfAborted()
+      }
+      return response
+    }),
+    signal,
+  )
 }
 
 // Cap the decoded stream too. Content-Length can be absent or describe compressed bytes.
@@ -135,9 +154,7 @@ export async function searchStacItems(query: StacSearch): Promise<readonly StacI
   url.searchParams.set('limit', String(limit))
   if (datetime !== undefined) url.searchParams.set('datetime', datetime)
   const client = query.fetch ?? globalThis.fetch
-  const response = await client(url.href, {
-    redirect: 'error',
-    credentials: 'omit',
+  const response = await stacFetch(client, url.href, {
     ...(signal ? { signal } : {}),
   })
   const page = await readPage(response, signal)
@@ -190,7 +207,9 @@ export async function openStacAsset(
     throw invalidInput('Untrusted STAC asset origin')
   throwIfAborted(openSignal)
   throwIfAborted(lifetimeSignal)
-  const target = sign ? https(await sign(url.href)) : url
+  const target = sign
+    ? https(await waitForPromise(sign(url.href), combineAbortSignals(openSignal, lifetimeSignal)))
+    : url
   if (target.origin !== url.origin || target.pathname !== url.pathname)
     throw invalidInput('Signed asset location changed')
   const size = asset.fields['file:size']
@@ -202,7 +221,7 @@ export async function openStacAsset(
     ...(openSignal ? { openSignal } : {}),
     ...(lifetimeSignal ? { lifetimeSignal } : {}),
     ...(allowHeadSizeFallback ? { allowHeadSizeFallback } : {}),
-    fetch: (input, init) => client(input, { ...init, credentials: 'omit', redirect: 'error' }),
+    fetch: (input, init) => stacFetch(client, input, init),
   })
   if (size !== undefined && source.size !== size)
     throw invalidInput('STAC size disagrees with range response')

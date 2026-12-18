@@ -1614,7 +1614,7 @@ reads and file ranges. Use it to see which parts of a large source an operation 
 
 **Astronomy processing.** [Stack seven TESS exposures](docs/astronomy-stack.md#stack-seven-tess-exposures),
 [measure a star](docs/astronomy.md#measure-a-star) or [open your own FITS cube](https://purejsimage.com/astronomy/cube/).
-Install `purejsimage@0.23.0` and import `purejsimage/scientific/astronomy` to
+Install `purejsimage` and import `purejsimage/scientific/astronomy` to
 [extract a spectrum and write a FITS channel](docs/astronomy.md#use-the-astronomy-module-in-a-separate-project).
 See the [validation and performance report](benchmark/astronomy/README.md).
 
@@ -1674,6 +1674,7 @@ metrology, and 4D-STEM data.
 [Scientific format reference →](https://purejsimage.com/scientific-formats/) ·
 [Scientific API reference →](https://purejsimage.com/api/#scientific) ·
 [Scientific application guide →](docs/application-platform.md) ·
+[Scientific corpus results →](docs/scientific-corpus-expansion.md) ·
 [OME-Zarr reader and validation policy →](docs/scientific-ome-zarr.md) ·
 [OME-Zarr compatibility results →](docs/generated/ome-zarr-compatibility.md) ·
 [Reading numeric tiles →](docs/scientific-numeric-tiles.md) ·
@@ -1714,10 +1715,17 @@ v3 shards, multiscales, HTTP stores, local directories, and ZIP stores without a
 decoder. Band, time, vertical, ensemble, and custom dimensions remain selectable axes.
 World-file TIFF, JPEG, and PNG images, georeferenced ENVI, Esri ASCII Grid, and SRTM HGT use the same
 geo API, with region-read support that depends on the format.
-Classic NetCDF CDF-1 and CDF-2 files with regular rectilinear CF coordinates are available through
+Classic NetCDF CDF-1, CDF-2 and CDF-5 files with regular rectilinear CF coordinates are available through
 `purejsimage/geo/readers/netcdf`. Its `pixelSpace` also handles irregular coordinate vectors
 and named x and y indices. Use `purejsimage/geo/readers/netcdf4` for NetCDF-4 root grids
-with regular dimension scales. Both readers preserve stored values.
+with regular dimension scales. Both readers preserve stored values. On supported
+[curvilinear grids](docs/netcdf-cf.md#curvilinear-grids), read longitude and latitude
+planes alongside the data.
+
+For satellite images, [find a scene with STAC](docs/satellite-archives.md) or
+[select a cloud array](docs/geozarr-reader.md#selecting-cloud-arrays).
+The [optical imagery guide](docs/geo-optical.md) shows how to calculate NDVI,
+screen for clouds and read surface temperatures from selected windows.
 
 [Geographic format table](#geographic-raster-compatibility) ·
 [Geo raster architecture →](docs/geo-architecture.md) ·
@@ -1844,9 +1852,9 @@ Generated from the repository manifests and recorded package metrics (package ve
 | Common web codecs | 935.6 KiB | 356.7 KiB | 293.9 KiB |
 | All stable codecs | 1766.2 KiB | 635.5 KiB | 510.0 KiB |
 | Scientific platform | 247.7 KiB | 80.6 KiB | 68.7 KiB |
-| All scientific readers | 1852.7 KiB | 584.0 KiB | 459.8 KiB |
+| All scientific readers | 1854.1 KiB | 584.4 KiB | 460.1 KiB |
 | Geo raster platform | 151.6 KiB | 42.8 KiB | 36.6 KiB |
-| All Geo readers | 956.7 KiB | 295.8 KiB | 238.9 KiB |
+| All Geo readers | 956.8 KiB | 295.8 KiB | 239.0 KiB |
 
 The extracted npm package is 13.7 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->
@@ -1863,7 +1871,7 @@ Generated for purejsimage 0.26.0. Use these imports to select an entry point; th
 | Core + common web codecs | `purejsimage/codecs/web` | 935.6 KiB | 356.7 KiB | 293.9 KiB |
 | Core + all stable codecs | `purejsimage/codecs/all` | 1766.2 KiB | 635.5 KiB | 510.0 KiB |
 | Core + scientific platform | `purejsimage/scientific` | 247.7 KiB | 80.6 KiB | 68.7 KiB |
-| Scientific readers: all | `purejsimage/scientific/readers/all` | 1852.7 KiB | 584.0 KiB | 459.8 KiB |
+| Scientific readers: all | `purejsimage/scientific/readers/all` | 1854.1 KiB | 584.4 KiB | 460.1 KiB |
 
 The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1032.5 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
 

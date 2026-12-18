@@ -4,6 +4,37 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- The [scientific registry](docs/scientific-reader-registry.md) now has 135
+  readers. The 29 additions include GRIB1, MINC1 and instrument formats
+  for microscopy, spectroscopy and surface metrology. Check the
+  [corpus results](docs/scientific-corpus-expansion.md) for tested variants.
+- Read [terrain grids](docs/geo-terrain-grids.md), [tiled rasters](docs/geo-tiled-rasters.md)
+  and [weather radar](docs/geo-iris.md). GeoTIFF adds native complex samples and
+  selected [LERC with Zstandard, JPEG 2000 and JPEG XL layouts](docs/tiff-cog-compatibility.md).
+- [Search STAC and open individual assets](docs/satellite-archives.md), analyze
+  [Sentinel-2 and Landsat windows](docs/geo-optical.md) and read calibrated,
+  debursted Sentinel-1 IW data by swath.
+- Position images with [RPCs or ground control points](docs/geo-architecture.md)
+  and read geographic windows across the antimeridian.
+- Read [CDF-5 and curvilinear grids](docs/netcdf-cf.md), additional GRIB2 packing
+  modes and selected [cloud GeoZarr arrays](docs/geozarr-reader.md#selecting-cloud-arrays).
+
+### Compatibility
+
+- If you handle every `GeoDiagnosticCode` in a TypeScript switch, add cases for
+  `bsb-affine-fit`, `netcdf-index-dimensions` and `netcdf-coordinate-name-conflict`.
+- Use `overlappingGeoGridExtents()` for grids that cross the antimeridian.
+  The singular helper rejects overlaps that need two separate rectangles.
+
+### Fixed
+
+- Detect supported HyperSpy experiments with generic HDF5 names, large NDPI
+  slides and ODIM radar files within the default scientific probe limits.
+- Stop waiting when a STAC search, asset signer or initial range request is
+  canceled. Recognize selected cloud groups from their Zarr metadata filenames.
+
 ## [0.26.0] - 2026-12-17
 
 ### Added

@@ -338,6 +338,24 @@ ${values}
       await expect(emsaReader.open(spectrum(s))).rejects.toThrow('NPOINTS')
   })
 
+  it('bounds a binary RPL probe and still follows the RAW companion', async () => {
+    const data = new Uint8Array(8192)
+    data.set([137, 72, 68, 70, 13, 10, 26, 10])
+    const source = new TrackingSource(data)
+    const primary = { id: 'raw', name: 'map.raw', source }
+    expect((await rplReader.probe({ primary })).confidence).toBe(0)
+    expect(source.reads).toEqual([{ offset: 0, length: 128 }])
+    const header = text(
+      ';' +
+        'x'.repeat(160) +
+        '\nkey\tvalue\nwidth\t64\nheight\t64\ndepth\t2\ndata-type\tunsigned\ndata-length\t1\n',
+    )
+    expect((await rplReader.probe(context('map.rpl', header))).confidence).toBeGreaterThan(0)
+    const companion = resource('header', 'map.rpl', header)
+    expect(
+      (await rplReader.probe(context('map.raw', data, { 'map.rpl': companion }))).confidence,
+    ).toBeGreaterThan(0)
+  })
   it('reads paired RPL/RAW vector records with sidecar calibration', async () => {
     const header = text(`key\tvalue
 width\t2

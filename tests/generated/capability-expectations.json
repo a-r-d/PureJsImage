@@ -1493,6 +1493,7 @@
       "datasetKinds": ["image", "volume", "spectrum"],
       "directRangeReads": true,
       "evidence": [
+        "tests/hdf5-dialect-probe.test.ts",
         "tests/scientific-containers.test.ts",
         "tests/scientific-delmic.test.ts",
         "browser-tests/scientific.pw.ts"

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import manifest from '../capabilities/geo-manifest.json' with { type: 'json' }
 
 const cogUrl =
   'https://kyfromabove.s3.us-west-2.amazonaws.com/imagery/orthos/Phase2/KY_KYAPED_2019_6IN/N082E280_2019_6IN_cog.tif'
@@ -266,9 +267,13 @@ test('runs bounded analysis and generates public package code', async ({ page })
 })
 
 test('filters the generated capability matrix and terminates workers', async ({ page }) => {
-  await expect(page.locator('[data-geo-format-row]:visible')).toHaveCount(8)
+  const visibleFormats = () =>
+    page
+      .locator('[data-geo-format-row]:visible')
+      .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-format')))
+  expect(await visibleFormats()).toEqual(manifest.formats.map((format) => format.id))
   await page.locator('[data-geo-matrix-filter="shape"]').selectOption('multiscale')
-  await expect(page.locator('[data-geo-format-row]:visible')).toHaveCount(3)
+  expect(await visibleFormats()).toEqual(['geotiff', 'cog', 'geozarr'])
   await page.locator('[data-geo-matrix-filter="mode"]').selectOption('write')
   await expect(page.locator('[data-geo-format-row]:visible')).toHaveCount(0)
   await expect(page.locator('#geo-matrix-count')).toHaveText('0 formats shown')

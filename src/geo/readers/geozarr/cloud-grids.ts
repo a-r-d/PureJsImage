@@ -1,5 +1,5 @@
 import { invalidInput, limitExceeded, unsupportedFormat } from '../../../errors.ts'
-import type { ZarrArrayMetadata, ZarrStore } from '../../../zarr/core.ts'
+import type { ZarrStore } from '../../../zarr/core.ts'
 import type { GeoAffineTransform, GeoDiagnostic } from '../../contracts.ts'
 import type { GeoZarrConventionMetadata } from '../../conventions/geozarr/index.ts'
 

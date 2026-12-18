@@ -79,3 +79,28 @@ test('reads packed thermal values and MODIS indices from local files', async ({ 
   }, files)
   expect(output).toEqual([200.125, 537.5, 200, Math.fround(0.1279)])
 })
+
+test('stops waiting for a pending STAC asset signature', async ({ page }) => {
+  await loadBundles(page, { remote: 'src/geo/browser.ts' })
+  expect(
+    await page.evaluate(async () => {
+      const origin = 'https://data.example'
+      const ac = new AbortController()
+      const result = remote.openStacAsset(
+        {
+          id: 'scene',
+          collection: 'test',
+          properties: {},
+          assets: new Map([['red', { href: `${origin}/band`, fields: {} }]]),
+        },
+        'red',
+        { allowedOrigins: [origin], lifetimeSignal: ac.signal, sign: () => new Promise(() => {}) },
+      )
+      ac.abort()
+      return result.then(
+        () => false,
+        (error: unknown) => error === ac.signal.reason,
+      )
+    }),
+  ).toBe(true)
+})
