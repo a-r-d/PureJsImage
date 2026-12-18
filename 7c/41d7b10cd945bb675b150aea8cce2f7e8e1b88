@@ -1,0 +1,29 @@
+src/geo/browser.ts
+  s_ed89003ae1de69::t_1f0bcc5e427c23 2,4,10-12
+src/geo/stac.ts
+  s_ed89003ae1de69::t_1f0bcc5e427c23 1-210
+browser-tests/geo-missions.pw.ts
+  s_ed89003ae1de69::t_c300c22e5318df 1-43
+docs/geo-architecture.md
+  s_ed89003ae1de69::t_0cca8ea68d2bc1 302
+docs/satellite-archives.md
+  s_ed89003ae1de69::t_b3ce829828c1bc 1-68
+tests/geo-stac.test.ts
+  s_ed89003ae1de69::t_7333901d6551bc 1-110
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7c41d7b10cd945bb675b150aea8cce2f7e8e1b88",
+  "prompts": {},
+  "sessions": {
+    "s_ed89003ae1de69": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28536-854b-71d0-a5a5-120f41ff4fa9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
