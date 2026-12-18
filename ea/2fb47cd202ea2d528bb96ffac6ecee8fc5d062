@@ -1,0 +1,47 @@
+capabilities/geo-manifest.json
+  s_ed89003ae1de69::t_d2ca48f268d9af 754,773
+browser-tests/geo-pixel-space.pw.ts
+  s_ed89003ae1de69::t_d2ca48f268d9af 50-51
+  s_ed89003ae1de69::t_126ba55b578422 10-49
+tests/geo-netcdf-reader.test.ts
+  s_ed89003ae1de69::t_d2ca48f268d9af 367,404,406-407,440-441
+  s_ed89003ae1de69::t_0d315d0d8a8316 439
+  s_ed89003ae1de69::t_126ba55b578422 312-366,368-403,405,408-438
+src/geo/readers/netcdf.ts
+  s_ed89003ae1de69::t_126ba55b578422 659-663,666-667,669-670,696-707
+  s_ed89003ae1de69::t_7700bab2250e40 657-658,664-665,668,671-672,685-690,694-695,708-709,716
+  s_ed89003ae1de69::t_0d315d0d8a8316 746,843,847-850
+src/geo/contracts.ts
+  s_ed89003ae1de69::t_0d315d0d8a8316 62
+docs/netcdf-cf.md
+  s_ed89003ae1de69::t_d2ca48f268d9af 8,71-78
+  s_ed89003ae1de69::t_b39103b2ee3cd0 79
+README.md
+  s_ed89003ae1de69::t_514951e1d6c6bf 1827
+benchmark/generated/package-metrics.json
+  s_ed89003ae1de69::t_9e6579f5fc8bfa 179,1617,1620,1623
+docs-astro/public/geo-capabilities.json
+  s_ed89003ae1de69::t_e88af489174cc3 754,773
+docs-astro/src/data/documentation-data.json
+  s_ed89003ae1de69::t_38749e24de6697 209-211,239
+docs-astro/src/data/package-metrics.json
+  s_ed89003ae1de69::t_54315f55869450 179,1617,1620,1623
+tests/generated/geo-capability-expectations.json
+  s_ed89003ae1de69::t_6214cfe0e0b7bf 662
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ea2fb47cd202ea2d528bb96ffac6ecee8fc5d062",
+  "prompts": {},
+  "sessions": {
+    "s_ed89003ae1de69": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28536-854b-71d0-a5a5-120f41ff4fa9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
