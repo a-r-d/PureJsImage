@@ -271,3 +271,17 @@ and repeated reads count. Hashing the inputs on disk, loading the JavaScript,
 automatic discovery, range measurement for display and canvas rendering are
 outside these counts. Compare them with the separate explorer measurements
 in the progress report.
+
+## Climate controls
+
+`../cdf5-records.nc` was created with Python netCDF4 in NETCDF3_64BIT_DATA mode.
+It has an unlimited time dimension with two records and a 2 by 3 grid. The unsigned
+rain, code and qc variables start at 42000, 4000000000 and 180 and increment in file
+order. Each uses its maximum integer as the fill code at [1, 1, 1]. The fixed grids
+count up from −2⁶² and 2⁶³. These check exact 64-bit access beyond safe numbers.
+
+`root-scales.nc` was created with h5py using make_scale and attach_scale.
+Its 2 by 3 by 3 Float32 field counts from 0 to 17 with −999 at [1, 2, 1].
+Time counts days from 1981-09-01. Latitude and longitude start at −89.875
+and 0.125 degrees with a 0.25 degree step. Equal axis lengths force the reader
+to follow the stored references. Both controls contain only synthetic data.

@@ -67,7 +67,7 @@ the affine, registration and band metadata. USGS DEM reads columns directly
 and places each elevation at its point on the requested grid.
 
 Classic NetCDF is another portable adapter over the scientific dataset engine. The
-`purejsimage/geo/readers/netcdf` entry parses CDF-1 and CDF-2 headers, reads only bounded coordinate
+`purejsimage/geo/readers/netcdf` entry parses CDF-1, CDF-2 and CDF-5 headers, reads only bounded coordinate
 and selected data regions, and publishes one dataset per regular rectilinear CF raster variable.
 It preserves labeled non-spatial dimensions and native values. The separate NetCDF-4 reader
 uses the `scientific/readers/netcdf4-bridge.ts` adapter to reuse HDF5 storage and CF dimension
@@ -83,7 +83,7 @@ The geo adapter checks node spacing and places the northern row first.
 ### Native arrays without an affine grid
 
 Look in `document.pixelSpace?.datasets` for GeoTIFF images with only RPC metadata or ground
-control points without a pixel scale, classic NetCDF variables with irregular coordinate vectors or named x and y index axes,
+control points without a pixel scale, classic NetCDF variables with paired curvilinear coordinates, irregular coordinate vectors or named x and y index axes,
 [legacy NetCDF-4 record arrays](./netcdf-cf.md#legacy-record-arrays) or explicitly selected
 [unregistered Zarr arrays](./geozarr-reader.md#pixel-only-reads). Call
 `document.pixelSpace.openDataset(id)` to get a scientific dataset. Use its `readPlane` method
@@ -425,7 +425,7 @@ in this guide. OME-Zarr keeps its existing microscopy semantics under
 - `purejsimage/geo/readers/world-file/node` exports the Node-only local-path opener.
 - `purejsimage/geo/readers/envi`, `/esri-ascii-grid`, and `/srtm-hgt` export the remaining portable
   contained-format readers.
-- `purejsimage/geo/readers/netcdf` exports the portable CDF-1, CDF-2, and bounded CF rectilinear
+- `purejsimage/geo/readers/netcdf` exports the portable CDF-1, CDF-2, CDF-5 and bounded CF rectilinear
   reader plus its metadata-only grid-mapping registry.
 - `purejsimage/geo/readers/netcdf4` exports `geoNetCdf4Reader` for root grids with
   explicit CF dimension IDs and [subgroup grids](./netcdf-cf.md#subgroup-coordinates)

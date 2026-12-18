@@ -926,11 +926,11 @@
       "id": "netcdf-cf",
       "name": "Classic NetCDF / CF",
       "publicEntry": "purejsimage/geo/readers/netcdf",
-      "boundary": "CDF-1 and CDF-2 regular CF grids. Pixel reads support irregular coordinate vectors and named x and y dimensions without spatial coordinates. No curvilinear grids or NetCDF4/HDF5.",
+      "boundary": "CDF-1, CDF-2 and CDF-5 regular CF grids. Pixel reads support irregular coordinate vectors and named x and y dimensions without spatial coordinates. Read explicit longitude and latitude planes on y,x by pixel. No curvilinear inversion or HDF5.",
       "capabilities": {
         "local-open": {
           "state": "implemented-tested",
-          "detail": "Local CDF-1 and CDF-2 sources open without scanning variable data.",
+          "detail": "Local CDF-1, CDF-2 and CDF-5 sources open without scanning variable data.",
           "evidence": ["test-netcdf", "fixture-netcdf", "fixture-geo-corpus"]
         },
         "remote-open": {
@@ -1019,7 +1019,7 @@
       "id": "netcdf4",
       "name": "NetCDF-4 / CF",
       "publicEntry": "purejsimage/geo/readers/netcdf4",
-      "boundary": "Regular root grids with NetCDF-4 dimension IDs and two-dimensional subgroup grids with explicit HDF5 dimension references, regular float32 latitude and longitude vectors and a geographic grid mapping. The legacy pixel-space profile requires root variables, linked placeholder scales and one leading unlimited dimension with consistent record counts. No curvilinear or implicit dimension lookup. The separate readSatelliteTemperature function reads Sentinel-3 SLSTR LST, NOAA-20 VIIRS LST and GOES-16 ABI CMIPC channel 13 in pixel space.",
+      "boundary": "Regular root grids with NetCDF-4 dimension IDs or explicit references to named root scales and two-dimensional subgroup grids with explicit HDF5 dimension references, regular float32 latitude and longitude vectors and a geographic grid mapping. The legacy pixel-space profile requires root variables, linked placeholder scales and one leading unlimited dimension with consistent record counts. No curvilinear or implicit dimension lookup. The separate readSatelliteTemperature function reads Sentinel-3 SLSTR LST, NOAA-20 VIIRS LST and GOES-16 ABI CMIPC channel 13 in pixel space.",
       "capabilities": {
         "local-open": {
           "state": "implemented-tested",

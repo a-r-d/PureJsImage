@@ -651,7 +651,7 @@
       "capabilities": {
         "local-open": {
           "state": "implemented-tested",
-          "detail": "Local CDF-1 and CDF-2 sources open without scanning variable data.",
+          "detail": "Local CDF-1, CDF-2 and CDF-5 sources open without scanning variable data.",
           "evidence": ["test-netcdf", "fixture-netcdf", "fixture-geo-corpus"]
         },
         "remote-open": {

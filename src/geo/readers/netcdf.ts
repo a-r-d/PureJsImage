@@ -117,11 +117,11 @@ export const geoNetCdfReaderDescriptor: ScientificReaderDescriptor = Object.free
   extensions: Object.freeze(['nc', 'cdf', 'netcdf']),
   mediaTypes: Object.freeze(['application/x-netcdf']),
   capabilities: Object.freeze({
-    containers: ['CDF-1', 'CDF-2'],
+    containers: ['CDF-1', 'CDF-2', 'CDF-5'],
     datasets: 'one-per-regular-CF-raster-variable',
     regionReads: true,
     remoteRangeReads: true,
-    curvilinear: 'detected-unsupported',
+    curvilinear: 'pixel-space-coordinate-planes',
     netcdf4: false,
   }),
 })
@@ -581,16 +581,59 @@ const createReaderDocument = async (
       ])
       .filter(Boolean),
   )
+  // Only link explicit latitude and longitude planes on the same named y,x
+  // dimensions. Coordinate order in the CF attribute is not significant.
+  const grids = new Map<string, { longitude: string; latitude: string }>()
+  const planes = new Set<string>()
+  for (const variable of file.variables) {
+    if (
+      !variable.sampleType ||
+      referencedCoordinates.has(variable.name) ||
+      new Set(variable.dimensionIds).size !== variable.dimensions.length
+    )
+      continue
+    const coordinates = coordinateTokens(variable).map((name) => byName.get(name))
+    const pair = coordinates.filter((v): v is NetCdfVariable => v?.dimensions.length === 2)
+    if (
+      pair.length !== 2 ||
+      coordinates.includes(undefined) ||
+      !pair.every(
+        (v) =>
+          v.sampleType &&
+          v.dimensions[0]?.name === 'y' &&
+          v.dimensions[1]?.name === 'x' &&
+          v.dimensions.every((d) => d.length > 0 && variable.dimensionIds.includes(d.id)),
+      )
+    )
+      continue
+    const longitude = pair.find(
+      (v) =>
+        coordinateRole(v) === 'x' &&
+        /^degrees?_east$/iu.test(netCdfAttributeString(v.attributes, 'units') ?? ''),
+    )
+    const latitude = pair.find(
+      (v) =>
+        coordinateRole(v) === 'y' &&
+        /^degrees?_north$/iu.test(netCdfAttributeString(v.attributes, 'units') ?? ''),
+    )
+    if (!longitude || !latitude) continue
+    grids.set(variable.name, { longitude: longitude.name, latitude: latitude.name })
+    planes.add(longitude.name)
+    planes.add(latitude.name)
+  }
   const pixelArrays: { id: string; name: string; dataset: ScientificDataset }[] = []
   const records: CandidateRecord[] = []
   const entries: { readonly id: string; readonly dataset: GeoRasterDataset }[] = []
   for (const variable of file.variables) {
     throwIfAborted(context.signal)
+    const grid = grids.get(variable.name)
+    const plane = planes.has(variable.name)
+    const cellGrid = grid !== undefined || plane
     if (
       variable.sampleType === undefined ||
       variable.dimensions.length < 2 ||
       coordinateVariables.includes(variable) ||
-      referencedCoordinates.has(variable.name)
+      (referencedCoordinates.has(variable.name) && !plane)
     ) {
       records.push(
         Object.freeze({
@@ -645,7 +688,7 @@ const createReaderDocument = async (
           diagnostics: [diagnostic],
         }),
       )
-      continue
+      if (!grid) continue
     }
     const oneDimensional = availableCoordinates.filter(
       (coordinate) =>
@@ -663,12 +706,14 @@ const createReaderDocument = async (
       !byName.has('y') &&
       coordinateTokens(variable).length === 0 &&
       new Set(variable.dimensionIds).size === variable.dimensionIds.length
-    const xDimension = indexed
-      ? variable.dimensions.find((d) => d.name === 'x')
-      : file.dimensions[xCoordinate?.dimensionIds[0] ?? -1]
-    const yDimension = indexed
-      ? variable.dimensions.find((d) => d.name === 'y')
-      : file.dimensions[yCoordinate?.dimensionIds[0] ?? -1]
+    const xDimension =
+      indexed || cellGrid
+        ? variable.dimensions.find((d) => d.name === 'x')
+        : file.dimensions[xCoordinate?.dimensionIds[0] ?? -1]
+    const yDimension =
+      indexed || cellGrid
+        ? variable.dimensions.find((d) => d.name === 'y')
+        : file.dimensions[yCoordinate?.dimensionIds[0] ?? -1]
     if (!xDimension || !yDimension || xDimension.id === yDimension.id) {
       records.push(
         Object.freeze({
@@ -682,7 +727,7 @@ const createReaderDocument = async (
     }
     let xValues: readonly number[] | undefined
     let yValues: readonly number[] | undefined
-    if (xCoordinate && yCoordinate) {
+    if (!cellGrid && xCoordinate && yCoordinate) {
       try {
         ;[xValues, yValues] = await Promise.all([valuesFor(xCoordinate), valuesFor(yCoordinate)])
       } catch (error: unknown) {
@@ -691,7 +736,14 @@ const createReaderDocument = async (
     }
     const xAxis = xValues && regularAxis(xValues, readerLimits)
     const yAxis = yValues && regularAxis(yValues, readerLimits)
-    if (indexed) {
+    if (plane) {
+      records.push({
+        variable: variable.name,
+        status: 'not-raster',
+        reason: 'auxiliary coordinate plane',
+        diagnostics: [],
+      })
+    } else if (indexed) {
       records.push({
         variable: variable.name,
         status: 'unsupported-grid',
@@ -706,7 +758,7 @@ const createReaderDocument = async (
           },
         ],
       })
-    } else if (xAxis === undefined || yAxis === undefined) {
+    } else if (!grid && (xAxis === undefined || yAxis === undefined)) {
       const diagnostic: GeoDiagnostic = Object.freeze({
         severity: 'warning',
         code: 'netcdf-irregular-rectilinear-grid',
@@ -825,6 +877,7 @@ const createReaderDocument = async (
       ...(typeof noData !== 'number' ? {} : { noDataValue: noData }),
       metadata: normalizeScientificMetadataObject({
         'purejsimage:netcdf': variableMetadata(variable),
+        ...(grid ? { 'purejsimage:curvilinear': grid } : {}),
       }),
       capabilities: {
         regionReads: true,
@@ -951,10 +1004,9 @@ const createReaderDocument = async (
     variables: file.variables.map(variableMetadata),
     candidates: records,
     exclusions: {
-      cdf5: 'unsupported',
       netcdf4Hdf5: 'unsupported',
       irregularRectilinear: 'coordinate-lookup-required',
-      curvilinear: 'unsupported-grid',
+      curvilinear: 'no-affine-grid',
     },
   })
   if (entries.length === 0 && records.every(({ status }) => status === 'not-raster')) {
@@ -1002,9 +1054,7 @@ export const createGeoNetCdfReader = (
       if (magic[0] !== 0x43 || magic[1] !== 0x44 || magic[2] !== 0x46) {
         return Object.freeze({ confidence: 0, reason: 'NetCDF CDF magic is absent' })
       }
-      if (magic[3] === 5)
-        return Object.freeze({ confidence: 0, reason: 'NetCDF CDF-5 is unsupported' })
-      return magic[3] === 1 || magic[3] === 2
+      return magic[3] === 1 || magic[3] === 2 || magic[3] === 5
         ? Object.freeze({ confidence: 1, reason: `NetCDF CDF-${magic[3]} classic container` })
         : Object.freeze({ confidence: 0, reason: 'NetCDF classic version is unsupported' })
     },

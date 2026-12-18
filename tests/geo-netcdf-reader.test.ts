@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { GeoRasterDataset, GeoRasterViewSelection } from '../src/geo/contracts.ts'
 import { createGeoNetCdfReader, geoNetCdfReader } from '../src/geo/readers/netcdf.ts'
@@ -510,6 +511,30 @@ describe('classic NetCDF CF geo reader', () => {
       ],
     })
     expect(document.datasets).toHaveLength(0)
+    const arrays = document.pixelSpace
+    if (!arrays) throw Error('Expected auxiliary coordinates')
+    expect((await arrays.openDataset('precipitation')).descriptor.metadata).toMatchObject({
+      'purejsimage:curvilinear': { longitude: 'lon2d', latitude: 'lat2d' },
+    })
+    for (const [name, expected] of [
+      ['precipitation', 4],
+      ['lon2d', -119.2],
+      ['lat2d', 39.1],
+    ] as const) {
+      const ds = await arrays.openDataset(name)
+      const out = []
+      for await (const block of ds.readPlane({
+        displayAxes: ['x', 'y'],
+        fixedIndices: [],
+        x: 1,
+        y: 1,
+        width: 1,
+        height: 1,
+      })) {
+        out.push(new DataView(block.data.buffer, block.data.byteOffset).getFloat32(0, false))
+      }
+      expect(out).toEqual([Math.fround(expected)])
+    }
     expect(document.metadata.candidates).toContainEqual(
       expect.objectContaining({
         variable: 'precipitation',
@@ -745,10 +770,63 @@ describe('classic NetCDF bounded container access', () => {
     expect(requests.every(({ end }) => end < fixtureBytes.byteLength)).toBe(true)
   })
 
-  it('rejects CDF-5, malformed lengths, unsafe offsets, and cancellation', async () => {
+  it('keeps netCDF-C CDF-5 unsigned records, padding, and 64-bit cells exact', async () => {
+    const source = new MemorySource(readFileSync('tests/fixtures/cdf5-records.nc'))
+    const context = { primary: { id: 'weather', source } }
+    expect(await geoNetCdfReader.probe(context)).toMatchObject({ confidence: 1 })
+    const document = await geoNetCdfReader.open(context)
+    expect(document.metadata).toMatchObject({ container: 'CDF-5', numRecords: 2 })
+    const region = { x: 0, y: 1, width: 3, height: 1 }
+    for (const [name, start, fill] of [
+      ['rain', 42000, 65535],
+      ['code', 4000000000, 4294967295],
+      ['qc', 180, 255],
+    ] as const) {
+      const dataset = await document.openDataset(name)
+      expect(dataset.descriptor.grid.noData).toMatchObject({ value: fill })
+      expect(await values(dataset, region, [{ kind: 'index', axisId: 'time', index: 1 }])).toEqual([
+        start + 9,
+        fill,
+        start + 11,
+      ])
+    }
+    for (const [name, start] of [
+      ['signed', -(2n ** 62n)],
+      ['unsigned', 2n ** 63n],
+    ] as const) {
+      const ds = await document.openDataset(name)
+      const result: bigint[] = []
+      for await (const tile of ds.createView(selection(ds)).readPixelRegion({ region })) {
+        try {
+          if (!(tile.data instanceof BigInt64Array || tile.data instanceof BigUint64Array))
+            throw Error('lost integer precision')
+          result.push(...tile.data)
+        } finally {
+          tile.release()
+        }
+      }
+      expect(result).toEqual([start + 3n, start + 4n, start + 5n])
+    }
+    const file = await openNetCdfClassic(source)
+    const signed = file.variables.find((v) => v.name === 'signed')
+    if (!signed) throw Error('Missing signed variable')
+    await expect(
+      readNetCdfVariableValues(file, signed, {
+        maxBytes: 100,
+        maxValues: 10,
+        maxReadOperations: 3,
+      }),
+    ).rejects.toThrow('exact numeric conversion')
+  })
+
+  it('rejects truncated CDF-5, malformed lengths, unsafe offsets, and cancellation', async () => {
     await expect(
       openNetCdfClassic(new MemorySource(Uint8Array.of(0x43, 0x44, 0x46, 5))),
-    ).rejects.toThrow('CDF-5')
+    ).rejects.toThrow()
+    const oversized = new Uint8Array(24)
+    oversized.set([67, 68, 70, 5])
+    new DataView(oversized.buffer).setBigUint64(16, 2n ** 54n)
+    await expect(openNetCdfClassic(new MemorySource(oversized))).rejects.toThrow('safe offsets')
     const malformed = new Uint8Array(16)
     malformed.set([0x43, 0x44, 0x46, 1])
     new DataView(malformed.buffer).setUint32(8, 10, false)

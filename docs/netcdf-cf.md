@@ -2,14 +2,14 @@
 
 ## Quick Answer
 
-Import `geoNetCdfReader` from `purejsimage/geo/readers/netcdf` to open CDF-1 or CDF-2 files that
+Import `geoNetCdfReader` from `purejsimage/geo/readers/netcdf` to open CDF-1, CDF-2 or CDF-5 files that
 describe a regular rectilinear CF grid. The reader works with browser `File` sources, in-memory
 sources, local `ImageSource` adapters, and `HttpRangeSource`. It keeps time, vertical, band-like,
 ensemble, and custom dimensions selectable. For irregular one-dimensional coordinates or named `x` and `y` dimensions without coordinate variables, use
 `document.pixelSpace`. For HDF5-backed NetCDF-4 files with regular dimension scales, use
 [`geoNetCdf4Reader`](#netcdf-4-grids). It also opens selected
 [legacy record arrays](#legacy-record-arrays) in pixel space.
-CDF-5 and curvilinear grids remain unsupported.
+For [curvilinear grids](#curvilinear-grids), read the two coordinate planes alongside the data.
 
 ```ts
 import { createScientificFileContext } from "purejsimage/scientific/browser";
@@ -24,7 +24,9 @@ const dataset = await document.openDataset(document.datasets[0].id);
 The parser reads classic NetCDF XDR metadata and selected variable regions. It supports:
 
 - CDF-1 classic containers;
-- CDF-2 containers with safe 64-bit offsets;
+- CDF-2 containers with safe 64-bit offsets
+- CDF-5 containers with checked 64-bit counts, sizes, dimension IDs and offsets
+- CDF-5 unsigned 8, 16 and 32-bit integers and signed and unsigned 64-bit integers
 - dimensions, variables, global attributes, and variable attributes;
 - fixed variables and interleaved record variables;
 - signed byte, signed 16-bit and 32-bit integer, 32-bit and 64-bit float data;
@@ -39,8 +41,9 @@ whether a candidate grid is regular. An `HttpRangeSource` may fetch its configur
 around those exact reads, but it does not fetch the complete object unless the object fits in those
 bounded blocks.
 
-CDF-5 produces an explicit unsupported-version error. Streaming files whose record count is still marked indeterminate
-are also unsupported.
+CDF-5 cells retain their native integer type. Use `BigInt64Array` or `BigUint64Array` values
+directly. Counts, offsets, numeric attributes and coordinate lookups must fit exactly in the
+JavaScript safe integer range for integer types. Indeterminate streaming record counts are unsupported.
 
 ## CF subset
 
@@ -86,8 +89,23 @@ dimension names. For example, for a variable with dimensions time, latitude and 
 the variable with `await document.pixelSpace.openDataset('pr')`. Set
 `displayAxes: ['longitude', 'latitude']` and `fixedIndices: [{ axisId: 'time', index: 1 }]`
 on a plane request to read the second record. Reads preserve the file's row order and stored
-values, including fill values. Two-dimensional latitude and longitude coordinates produce
-`netcdf-curvilinear-grid` and remain inspection only.
+values, including fill values.
+
+### Curvilinear grids
+
+When a variable explicitly names two auxiliary coordinate arrays on the same `(y, x)` dimensions,
+the classic reader exposes all three through `document.pixelSpace`. It requires longitude in
+degrees east and latitude in degrees north. The data descriptor lists their dataset IDs in
+`metadata['purejsimage:curvilinear']` as `longitude` and `latitude`. The diagnostic
+`netcdf-curvilinear-grid` explains why this variable has no affine grid.
+
+For the RASM Arctic model, open `Tair`, `xc` and `yc` and use the same `x`, `y`, `width`,
+`height` and `displayAxes: ['x', 'y']` for each plane. Select the record on `Tair` through
+`fixedIndices: [{ axisId: 'time', index: 18 }]` and use an empty selection on both coordinate
+planes. Each value has its own longitude and latitude at that pixel. Check fill codes on
+each plane. The reader does not interpolate coordinates or invert this grid.
+
+## Dataset selection
 
 ## Grid mappings
 
@@ -125,6 +143,11 @@ iteration, and selected-region reads. The source lifecycle remains owned by the 
 scientific context.
 
 ## NetCDF-4 grids
+
+For root arrays such as NOAA OISST, the reader follows HDF5 `DIMENSION_LIST` references
+when numeric dimension IDs are absent. Each reference must point to a distinct, named
+root scale of the matching length. A placeholder scale cannot supply physical coordinates.
+NOAA retains ascending latitude and its original longitude convention.
 
 Import `geoNetCdf4Reader` from `purejsimage/geo/readers/netcdf4`. It uses the HDF5
 reader and dimension-scale checks from the scientific NetCDF-4 reader. It leaves
@@ -171,7 +194,7 @@ The band scale is 0.25 and the offset is 240 K. The valid temperatures are
 241 K, 241.25 K and 242 K. The latitude step is negative. The other grid in
 this file, `height`, has a positive Y step.
 
-Both grid profiles require `_NCProperties`. Root grids use explicit
+Both grid profiles require `_NCProperties`. Root grids can use explicit
 `_Netcdf4Coordinates` links to root scales with `_Netcdf4Dimid`. The reader
 selects X and Y by their names, or longitude and latitude by their names and
 angular units. Both scales must be exactly regular. It preserves file order

@@ -317,3 +317,33 @@ describe('NetCDF-4 CF grids', () => {
     })
   })
 })
+
+it('links equal-sized root coordinates by address and reads the second time step', async () => {
+  const doc = await reader.open(context('root-scales.nc'))
+  try {
+    const ds = await doc.openDataset('sst')
+    expect(ds.descriptor.grid).toMatchObject({
+      pixelToWorld: [0.25, 0, 0.125, 0, 0.25, -89.875],
+      noData: { value: -999 },
+    })
+    const view = ds.createView({
+      levelId: ds.descriptor.primaryLevelId,
+      spatialDimensions: ['lon', 'lat'],
+      nonSpatial: [{ kind: 'index', axisId: 'time', index: 1 }],
+      sourceBands: [0],
+    })
+    const result: number[] = []
+    for await (const tile of view.readPixelRegion({
+      region: { x: 1, y: 1, width: 2, height: 2 },
+    })) {
+      try {
+        result.push(...Array.from(tile.data, Number))
+      } finally {
+        tile.release()
+      }
+    }
+    expect(result).toEqual([13, 14, -999, 17])
+  } finally {
+    await doc.close?.()
+  }
+})
