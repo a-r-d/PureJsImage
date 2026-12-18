@@ -1,6 +1,9 @@
 # Reading Sentinel-2 and Landsat products
 
-Open the metadata file in an extracted product. Its companion resolver must supply
+Open the metadata file in an extracted product. To calculate NDVI, NDWI,
+composites, a cloud mask or surface temperature, see
+[Analyze a satellite window](#analyze-a-satellite-window). For raw values,
+the companion resolver must supply
 the named band files. Each dataset represents one band on its native grid. Choose
 the dataset first, then select its single component with `sourceBands: [0]`.
 
@@ -42,6 +45,84 @@ Exclude zero before applying coefficients. No cloud, saturation or other quality
 screening runs automatically. Values can fall outside the interval from zero to one.
 For a browser folder selection, use `createScientificFileContext` from
 `purejsimage/scientific/browser` and supply the companion files with relative paths.
+
+## Analyze a satellite window
+
+Use `analyzeSatelliteRegion` from `purejsimage/geo` on this branch. These
+functions are not in the published 0.26.0 package. The following Node example
+uses the small test product from the checkout. Run it after `npm run build`.
+
+```ts
+import { analyzeSatelliteRegion, renderSatelliteLayer } from 'purejsimage/geo'
+import { sentinel2Reader } from 'purejsimage/geo/readers/sentinel2'
+import { createScientificPathContext } from 'purejsimage/scientific/node'
+
+const scene = await sentinel2Reader.open(
+  await createScientificPathContext('tests/fixtures/optical/MTD_MSIL2A.xml'),
+)
+try {
+  const result = await analyzeSatelliteRegion(scene, {
+    region: { x: 1, y: 1, width: 7, height: 3 },
+    products: ['ndvi', 'ndwi', 'true-color', 'false-color', 'cloud-mask'],
+  })
+  for (const layer of result.layers) {
+    const rgba = renderSatelliteLayer(layer)
+    console.log(layer.product, layer.data[0], layer.unit, rgba.slice(0, 4))
+  }
+} finally {
+  await scene.close?.()
+}
+```
+
+The first NDVI is about 0.445. The first true-color pixel is
+`[127, 76, 25, 255]`. To screen the numerical layers, add `maskClouds: true`
+to the request. This example's first class is missing, so screening gives
+`NaN` at that pixel and a transparent display pixel.
+
+Select one or more products. The function reads each required band once per
+window. It checks registration and applies each band's scale and offset after
+excluding fill. Index calculations use double precision. Inputs can have
+negative reflectance and results can lie outside the display range.
+
+| Product | Sentinel-2 inputs | Landsat 8/9 inputs | Output |
+| --- | --- | --- | --- |
+| `ndvi` | B08, B04 | SR_B5, SR_B4 | (near infrared − red) / (near infrared + red) |
+| `ndwi` | B03, B08 | SR_B3, SR_B5 | (green − near infrared) / (green + near infrared) |
+| `true-color` | B04, B03, B02 | SR_B4, SR_B3, SR_B2 | Interleaved red, green, blue reflectance |
+| `false-color` | B08, B04, B03 | SR_B5, SR_B4, SR_B3 | Interleaved near infrared, red, green reflectance |
+| `cloud-mask` | SCL_20m | QA_PIXEL | 0 unflagged, 1 cloud or shadow, 255 unavailable |
+| `surface-temperature` | Unavailable | ST_B10 | Kelvin from the L2SP surface temperature product |
+
+The [vegetation index](https://www.usgs.gov/landsat-missions/landsat-normalized-difference-vegetation-index)
+and [green and near-infrared water index](https://custom-scripts.sentinel-hub.com/custom-scripts/sentinel-2/ndwi/)
+return `NaN` for missing input or a zero denominator, including roundoff
+within four times `Number.EPSILON`. All numerical layers use row-major
+`Float32Array` storage. If a composite channel is missing, all three are
+`NaN`. The mask uses a `Uint8Array`.
+
+Cloud screening is off by default. Requesting the mask alone leaves other
+layers unchanged. Screening excludes codes 1 and 255. Sentinel-2 assigns the
+containing 20 m class to each 10 m pixel using the full scene's origin.
+Classes 3, 8, 9 and 10 flag cloud shadow, medium or high probability cloud
+and cirrus. Classes 0 and 1 mark missing or defective data. Landsat uses
+QA_PIXEL bit 0 for fill and bits 1 through 4 for dilated cloud, cirrus,
+cloud and shadow. Snow, water and unclassified pixels are not automatically
+excluded. A zero mask does not guarantee a cloud-free observation.
+
+Use 10 m pixels for Sentinel-2 and 30 m pixels for Landsat. The returned
+`pixelToWorld` maps crop-local coordinates in the original CRS and retains
+point or area registration. A request holds at most 1,048,576 pixels.
+Split larger extents into windows. The function retains calibrated planes
+and requested outputs for one window, plus the current reader's buffers.
+Missing bands, mismatched grids and unsupported products raise an error.
+
+`renderSatelliteLayer(layer)` returns a separate RGBA8 `Uint8ClampedArray`.
+In a browser, use `new ImageData(rgba, width, height)`. By default it stretches
+RGB reflectance linearly from 0 to 0.3, indices from −1 to 1 and temperature
+from 270 to 330 K. Pass a second argument such as `[285, 315]` for a different
+display range. Mask pixels are black or white and have no stretch. Missing
+pixels are transparent. The composite is a linear display of selected bands
+without atmospheric or perceptual color adjustments beyond the input product.
 
 ## Sentinel-2 Level-2A
 
@@ -128,7 +209,7 @@ are test labels. No satellite acquisition or complete archive is represented.
 1. Generate a uint16 array with width `1800 / resolution` and height
    `1440 / resolution`. Set the first pixel to zero. Elsewhere use
    `600 * bandNumber + 37 * x + 61 * y` with zero-based indices.
-2. With Rasterio 1.5.2 and GDAL 3.12.2, write B02, B08, B09 and B11 using
+2. With Rasterio 1.5.2 and GDAL 3.12.2, write B02, B03, B04, B08, B09 and B11 using
    JP2OpenJPEG with reversible coding, quality 100, three resolutions and
    requested block sizes of 64 by 64. For `split.jp2`, repeat B08 with
    `NBITS=15`, `PLT=YES` and `TILEPARTS=RESOLUTIONS`. The browser test
@@ -139,14 +220,14 @@ are test labels. No satellite acquisition or complete archive is represented.
    Write SR_B4 and SR_B5 using tiled Deflate
    GTiff with 16 by 16 blocks, EPSG:32610, origin (500000, 4200000), pixel steps
    (30, -30) and no-data zero.
-3. Open the SAFE product XML through GDAL SENTINEL2. Use bands 3 and 4 of the
+3. Open the SAFE product XML through GDAL SENTINEL2. Use bands 1 through 4 of the
    10 m subdataset, band 5 of the 20 m subdataset and band 2 of the 60 m
    subdataset. Read both Landsat files with GDAL GTiff. Compare each grid,
    hash each row-major little-endian uint16 array with SHA-256 and check the
    last pixel's reflectance against the declared coefficients.
-4. Run `npx vitest run tests/geo-optical.test.ts` and
+4. Run `npx vitest run tests/geo-optical.test.ts tests/geo-satellite.test.ts` and
    `npm run browser:test -- browser-tests/geo-optical.pw.ts`. The shared
-   [reference table](../tests/helpers/optical.ts) covers 64,800 samples.
+   [reference table](../tests/helpers/optical.ts) covers 116,640 samples.
    Boundary tests also check selective reads, cancellation, metadata conflicts
    and malformed tile indexes. These tests do not measure live network traffic.
 

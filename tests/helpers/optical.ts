@@ -1,3 +1,4 @@
+import { analyzeSatelliteRegion, renderSatelliteLayer } from '../../src/geo/index.ts'
 import { decodeLandsatPixelQuality, landsatReader } from '../../src/geo/readers/landsat.ts'
 import { sentinel2Reader } from '../../src/geo/readers/sentinel2.ts'
 import type { ScientificOpenContext } from '../../src/scientific/reader.ts'
@@ -62,6 +63,20 @@ export async function checkPointProduct(context: ScientificOpenContext) {
       (await northwoodWindow(sr, [0], window)).join() !== '0,1,2,3,4,5'
     )
       throw Error('Incorrect quality or DN samples')
+    const result = await analyzeSatelliteRegion(doc, {
+      region: window,
+      products: ['cloud-mask', 'surface-temperature'],
+      maskClouds: true,
+    })
+    const [quality, thermal] = result.layers
+    if (
+      quality?.data.join() !== '255,0,0,1,1,1' ||
+      !thermal ||
+      thermal.data[1] !== Math.fround(294.26243198) ||
+      !Number.isNaN(thermal.data[3]) ||
+      renderSatelliteLayer(thermal).slice(0, 8).join() !== '0,0,0,0,113,200,187,255'
+    )
+      throw Error('Incorrect temperature or masked display')
     return words.map(decodeLandsatPixelQuality)
   } finally {
     await doc.close?.()
@@ -72,6 +87,14 @@ const reference = new Map<string, readonly [number, number, string, number, stri
   [
     'B02',
     [2, 10, 'blue', 1.5546, 'f545a75c6244ff3cb2b6a5fe11b36aca068a47f655c703c1615dd5b96c9549ca'],
+  ],
+  [
+    'B03',
+    [3, 10, 'green', 1.6146, 'accbeeb01a1d5feea11148f650b87e4425349436d375157a1edc0559b0e994f9'],
+  ],
+  [
+    'B04',
+    [4, 10, 'red', 1.6746, '85cc90ebd3231788ba8dd16aee089f698b302a47e43b6310454151597f968177'],
   ],
   [
     'B08',
@@ -106,6 +129,23 @@ export async function checkOptical(
     const landsat = reader === landsatReader
     const ids = doc.datasets.map((d) => d.id)
     if (!landsat) {
+      const { layers } = await analyzeSatelliteRegion(doc, {
+        region: { x: 1, y: 1, width: 7, height: 3 },
+        products: ['ndvi', 'ndwi', 'true-color', 'false-color', 'cloud-mask'],
+      })
+      const [ndvi, ndwi, visible, infrared, mask] = layers
+      if (
+        ndvi?.data[0] !== Math.fround(2400 / 5396) ||
+        ndwi?.data[0] !== Math.fround(-3000 / 4796) ||
+        !visible ||
+        !infrared ||
+        visible.data[0] !== Math.fround(0.1498) ||
+        infrared.data[0] !== Math.fround(0.3898) ||
+        renderSatelliteLayer(visible).slice(0, 4).join() !== '127,76,25,255' ||
+        renderSatelliteLayer(infrared).slice(0, 4).join() !== '255,127,76,255' ||
+        mask?.data.slice(0, 7).join() !== '255,255,255,0,0,1,1'
+      )
+        throw Error('Incorrect calibrated optical indices, composites or 20 m classes')
       const scl = await doc.openDataset('SCL_20m')
       const cloud = await doc.openDataset('MSK_CLDPRB_20m')
       const water = await doc.openDataset('WVP_20m')
@@ -135,7 +175,8 @@ export async function checkOptical(
       }
     }
     if (
-      ids.join() !== (landsat ? 'SR_B4,SR_B5' : 'B02,B08,B09,B11,SCL_20m,WVP_20m,MSK_CLDPRB_20m') ||
+      ids.join() !==
+        (landsat ? 'SR_B4,SR_B5' : 'B02,B03,B04,B08,B09,B11,SCL_20m,WVP_20m,MSK_CLDPRB_20m') ||
       doc.metadata.calibrationApplied !== false
     )
       throw Error('Band list or value domain')

@@ -148,7 +148,7 @@ describe('satellite reflectance products', () => {
   for (const mission of missions)
     it(`checks ${mission.primary} from disk against GDAL`, async () => {
       const input = await createScientificPathContext(root + mission.primary)
-      expect(await checkOptical(mission, input)).toBe(mission.primary === mtl ? 5760 : 59040)
+      expect(await checkOptical(mission, input)).toBe(mission.primary === mtl ? 5760 : 110880)
     })
   it('indexes only the selected JP2 and skips the first two tile payloads', async () => {
     const { context, reads } = setup()
@@ -274,7 +274,7 @@ describe('satellite reflectance products', () => {
     const { context } = setup(xml, (file, b) =>
       file === b2 ? readFileSync(`${root}precinct.jp2`) : b,
     )
-    expect(await checkOptical(mission, context)).toBe(59040)
+    expect(await checkOptical(mission, context)).toBe(110880)
   })
   it('checks 15-bit samples across split tiles and verifies every PLT length', async () => {
     const band = b2.replace('_B02_', '_B08_')

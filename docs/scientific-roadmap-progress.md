@@ -32,6 +32,9 @@ table retains its own pinned selections.
   registration, thermal measurements and quality flags. The corpus checks
   24 Sentinel-2 layers and 19 Landsat layers, including classification,
   cloud and snow probabilities, temperature uncertainty and aerosol quality.
+  [Satellite analysis](geo-optical.md#analyze-a-satellite-window) checks calibrated
+  NDVI and NDWI, true and false color, cloud screening and Landsat surface
+  temperature against independent arrays and display pixels.
   Further checks need a real split-part granule and a complete multi-swath
   radar acquisition.
 

@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.26.0",
-    "unpackedPackageBytes": 14247255,
+    "unpackedPackageBytes": 14263971,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1599,13 +1599,13 @@
         "packageExports": ["purejsimage/geo"],
         "sourceEntries": ["./src/geo/index.ts"]
       },
-      "gzipBytes": 38763,
+      "gzipBytes": 41434,
       "id": "geo",
       "implementation": "package-core",
-      "minifiedJsBytes": 142506,
+      "minifiedJsBytes": 149370,
       "name": "Geo raster platform",
       "recordedBaselineMinifiedBytes": 138715,
-      "brotliBytes": 33136
+      "brotliBytes": 35435
     },
     {
       "category": "purejsimage-entry",

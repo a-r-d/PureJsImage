@@ -62,5 +62,5 @@ test('resolves nested SAFE files and Landsat TIFFs and checks every DN', async (
     }
     return result
   }, files)
-  expect(result).toEqual([5760, 59040])
+  expect(result).toEqual([5760, 110880])
 })

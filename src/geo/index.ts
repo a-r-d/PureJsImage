@@ -198,3 +198,10 @@ export {
   adaptScientificDocumentDatasetToGeo,
   geoSpatialReferenceToScientific,
 } from './scientific-adapter.ts'
+export type {
+  SatelliteLayer,
+  SatelliteProduct,
+  SatelliteRegion,
+  SatelliteRegionRequest,
+} from './satellite.ts'
+export { analyzeSatelliteRegion, renderSatelliteLayer } from './satellite.ts'
