@@ -197,7 +197,7 @@ already stores as a histogram.
 
 | # | Target and regression test | Check | Reference | Chromium bytes |
 | --- | --- | --- | --- | ---: |
-| 41 | [GRIB2](../tests/scientific-grib2.test.ts) | Check alternating scan directions, simple packing and missing cells. | [grib2](../benchmark/scientific-readers/references/weather.ts) | 211–1,179 |
+| 41 | [GRIB2](../tests/scientific-grib2.test.ts) | Check alternating scans, simple packing, first and second order spatial differencing, single statistical intervals and missing cells. | [grib2](../benchmark/scientific-readers/references/weather.ts) | 211–1,179 |
 | 42 | [NEXRAD Level II](../tests/scientific-nexrad-level2.test.ts) | Read the first complete reflectivity sweep. Separate missing and range-folded gates. | [nexrad](../benchmark/scientific-readers/references/weather.ts) | 1,127,437 |
 | 43 | [ODIM_H5 radar](../tests/scientific-odim-h5.test.ts) | Preserve raw ray order and distinguish undetected gates from missing samples. | [odim-h5](../benchmark/scientific-readers/references/hdf5.ts) | 1,299,785 |
 | 44 | [SEG-Y](../tests/scientific-segy.test.ts) | Compare fixed-length traces and map sample, inline and crossline indices. | [segy](../benchmark/scientific-readers/references/imaging.ts) | 6,424–99,772 |

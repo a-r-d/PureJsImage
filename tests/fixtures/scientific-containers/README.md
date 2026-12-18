@@ -285,3 +285,13 @@ Its 2 by 3 by 3 Float32 field counts from 0 to 17 with −999 at [1, 2, 1].
 Time counts days from 1981-09-01. Latitude and longitude start at −89.875
 and 0.125 degrees with a 0.25 degree step. Equal axis lengths force the reader
 to follow the stored references. Both controls contain only synthetic data.
+
+## GRIB2 spatial differencing
+
+`order1.grib2` and `order2.grib2` are 5 by 3 synthetic fields encoded and
+read back with the ecCodes 2.50.2 library. The input values in file order
+are 22, 24, 27, 28, 23, 26, 29, 24, 25, 27, 22, 24, 23, 22, 27.
+Both use the regular_ll_sfc_grib2 sample with one-degree spacing,
+grid_complex_spatial_differencing packing and 8 requested bits.
+The first uses a statistical minimum over forecast hours 3 to 15.
+The second uses a point forecast.

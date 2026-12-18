@@ -9514,9 +9514,17 @@
       "resourceModel": "single",
       "datasetKinds": ["image"],
       "directRangeReads": true,
-      "boundary": "Read regular latitude/longitude grids and projected templates 3.10, 3.20, 3.30 and 3.31 with local metre offsets. Supports simple packing, IEEE floats, constant JPEG 2000 fields, selected 5.2 groups and grayscale PNG. Group and PNG payloads expand in memory up to 32 MiB total. Read products 4.0 and 4.1, forecast times, levels, ensembles and bitmaps. No reprojection or calendar leads.",
-      "evidence": ["tests/scientific-grib2.test.ts", "browser-tests/scientific.pw.ts"],
-      "fixtures": ["tests/fixtures/scientific-containers/weather.grib2"]
+      "boundary": "Read regular latitude/longitude grids and projected templates 3.10, 3.20, 3.30 and 3.31 with local metre offsets. Supports simple packing, IEEE floats, constant JPEG 2000 fields, selected 5.2 groups, first and second order spatial differencing (5.3, descriptors up to four bytes, at most one missing substitute) and grayscale PNG. Group and PNG payloads expand in memory up to 32 MiB total. Read products 4.0 and 4.1, single statistical intervals (4.8), forecast times, levels, ensembles and bitmaps. No reprojection or calendar leads.",
+      "evidence": [
+        "tests/scientific-grib2.test.ts",
+        "browser-tests/scientific.pw.ts",
+        "browser-tests/scientific-grib2.pw.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/weather.grib2",
+        "tests/fixtures/scientific-containers/order1.grib2",
+        "tests/fixtures/scientific-containers/order2.grib2"
+      ]
     },
     {
       "id": "purejsimage/vicar",

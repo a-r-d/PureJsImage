@@ -1732,7 +1732,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "image"
     ],
     "directRangeReads": true,
-    "boundary": "Read regular latitude/longitude grids and projected templates 3.10, 3.20, 3.30 and 3.31 with local metre offsets. Supports simple packing, IEEE floats, constant JPEG 2000 fields, selected 5.2 groups and grayscale PNG. Group and PNG payloads expand in memory up to 32 MiB total. Read products 4.0 and 4.1, forecast times, levels, ensembles and bitmaps. No reprojection or calendar leads."
+    "boundary": "Read regular latitude/longitude grids and projected templates 3.10, 3.20, 3.30 and 3.31 with local metre offsets. Supports simple packing, IEEE floats, constant JPEG 2000 fields, selected 5.2 groups, first and second order spatial differencing (5.3, descriptors up to four bytes, at most one missing substitute) and grayscale PNG. Group and PNG payloads expand in memory up to 32 MiB total. Read products 4.0 and 4.1, single statistical intervals (4.8), forecast times, levels, ensembles and bitmaps. No reprojection or calendar leads."
   },
   {
     "id": "purejsimage/vicar",

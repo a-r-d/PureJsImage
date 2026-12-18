@@ -5,13 +5,13 @@ const signedByte = (value: number) => (value & 0x80 ? -(value & 0x7f) : value)
 export const gribSignedShort = (value: number) => (value & 0x8000 ? -(value & 0x7fff) : value)
 const signedInt = (value: number) => (value >= 0x80000000 ? -(value - 0x80000000) : value)
 
-export const gribIdentification = (section: DataView) => {
-  const year = section.getUint16(12)
-  const month = section.getUint8(14)
-  const day = section.getUint8(15)
-  const hour = section.getUint8(16)
-  const minute = section.getUint8(17)
-  const second = section.getUint8(18)
+function timestamp(section: DataView, offset: number) {
+  const year = section.getUint16(offset)
+  const month = section.getUint8(offset + 2)
+  const day = section.getUint8(offset + 3)
+  const hour = section.getUint8(offset + 4)
+  const minute = section.getUint8(offset + 5)
+  const second = section.getUint8(offset + 6)
   const date = new Date(Date.UTC(year, month - 1, day, hour, minute, second))
   if (
     date.getUTCFullYear() !== year ||
@@ -22,13 +22,17 @@ export const gribIdentification = (section: DataView) => {
     second > 59
   )
     throw invalidInput('Invalid GRIB2 reference time')
+  return date.toISOString()
+}
+
+export const gribIdentification = (section: DataView) => {
   return {
     centre: section.getUint16(5),
     subCentre: section.getUint16(7),
     tablesVersion: section.getUint8(9),
     localTablesVersion: section.getUint8(10),
     significanceOfReferenceTime: section.getUint8(11),
-    referenceTime: date.toISOString(),
+    referenceTime: timestamp(section, 12),
   }
 }
 
@@ -189,13 +193,13 @@ const surface = (section: DataView, pos: number) => {
   return { type, value, ...(unit ? { unit } : {}) }
 }
 
-// Product templates 4.0 and 4.1 share all fields up to the ensemble identity.
+// Templates 4.0, 4.1 and 4.8 share the first 34 octets.
 export const gribProduct = (section: DataView, length: number, referenceTime: string) => {
   const template = section.getUint16(7)
-  if (template > 1)
-    throw unsupportedOperation('GRIB2 requires point-in-time product templates 4.0 or 4.1')
+  if (template > 1 && template !== 8)
+    throw unsupportedOperation('Unsupported GRIB2 product template')
   const coordinateCount = section.getUint16(5)
-  if (length !== (template === 1 ? 37 : 34) + 4 * coordinateCount)
+  if (length !== (template === 1 ? 37 : template === 8 ? 58 : 34) + 4 * coordinateCount)
     throw invalidInput('Invalid GRIB2 product definition length')
   const forecastTimeUnit = section.getUint8(17)
   const seconds = timeUnits.get(forecastTimeUnit)
@@ -208,6 +212,21 @@ export const gribProduct = (section: DataView, length: number, referenceTime: st
     valid.getUTCFullYear() < 1
   )
     throw invalidInput('Invalid GRIB2 forecast time')
+  if (template === 8 && section.getUint8(41) !== 1)
+    throw unsupportedOperation('GRIB2 requires one statistical time range')
+  const interval =
+    template === 8
+      ? {
+          endTime: timestamp(section, 34),
+          missingInProcess: section.getUint32(42),
+          statisticalProcess: section.getUint8(46),
+          incrementType: section.getUint8(47),
+          durationUnit: section.getUint8(48),
+          duration: section.getUint32(49),
+          incrementUnit: section.getUint8(53),
+          increment: section.getUint32(54),
+        }
+      : undefined
   return {
     productDefinitionTemplateNumber: template,
     parameterCategory: section.getUint8(9),
@@ -216,7 +235,8 @@ export const gribProduct = (section: DataView, length: number, referenceTime: st
     coordinateCount,
     forecastTimeUnit,
     forecastTime,
-    validTime: valid.toISOString(),
+    validTime: interval?.endTime ?? valid.toISOString(),
+    ...(interval ? { interval } : {}),
     firstFixedSurface: surface(section, 22),
     secondFixedSurface: surface(section, 28),
     ...(template === 1

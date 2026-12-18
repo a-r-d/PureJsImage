@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.26.0",
-    "unpackedPackageBytes": 14321212,
+    "unpackedPackageBytes": 14324713,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -2964,13 +2964,13 @@
         "packageExports": ["purejsimage/scientific/readers/grib2"],
         "sourceEntries": ["./src/scientific/readers/grib2.ts"]
       },
-      "gzipBytes": 34760,
+      "gzipBytes": 35248,
       "id": "scientific-reader-grib2",
       "implementation": "package-core",
-      "minifiedJsBytes": 99383,
+      "minifiedJsBytes": 100607,
       "name": "Scientific reader: GRIB2",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 30255
+      "brotliBytes": 30688
     },
     {
       "category": "purejsimage-entry",
@@ -3759,13 +3759,13 @@
         "packageExports": ["purejsimage/scientific/readers/all"],
         "sourceEntries": ["./src/scientific/readers/all.ts"]
       },
-      "gzipBytes": 597537,
+      "gzipBytes": 598000,
       "id": "scientific-readers-all",
       "implementation": "package-core",
-      "minifiedJsBytes": 1895972,
+      "minifiedJsBytes": 1897203,
       "name": "Scientific readers: all",
       "recordedBaselineMinifiedBytes": 844813,
-      "brotliBytes": 470261
+      "brotliBytes": 470809
     },
     {
       "category": "purejsimage-entry",

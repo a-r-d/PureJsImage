@@ -211,9 +211,9 @@
       "minifiedBytes": 971506
     },
     "allReaders": {
-      "brotliBytes": 470261,
-      "gzipBytes": 597537,
-      "minifiedBytes": 1895972
+      "brotliBytes": 470809,
+      "gzipBytes": 598000,
+      "minifiedBytes": 1897203
     },
     "allStableCodecs": {
       "brotliBytes": 522257,
@@ -236,7 +236,7 @@
       "minifiedBytes": 155191
     },
     "installedPackage": {
-      "bytes": 14321212,
+      "bytes": 14324713,
       "productionPackageCount": 1
     },
     "packageVersion": "0.26.0",
@@ -2167,7 +2167,7 @@
       "oracle": "",
       "packageExport": "purejsimage/scientific/readers/grib2",
       "resourceModel": "single",
-      "supportBoundary": "Read regular latitude/longitude grids and projected templates 3.10, 3.20, 3.30 and 3.31 with local metre offsets. Supports simple packing, IEEE floats, constant JPEG 2000 fields, selected 5.2 groups and grayscale PNG. Group and PNG payloads expand in memory up to 32 MiB total. Read products 4.0 and 4.1, forecast times, levels, ensembles and bitmaps. No reprojection or calendar leads."
+      "supportBoundary": "Read regular latitude/longitude grids and projected templates 3.10, 3.20, 3.30 and 3.31 with local metre offsets. Supports simple packing, IEEE floats, constant JPEG 2000 fields, selected 5.2 groups, first and second order spatial differencing (5.3, descriptors up to four bytes, at most one missing substitute) and grayscale PNG. Group and PNG payloads expand in memory up to 32 MiB total. Read products 4.0 and 4.1, single statistical intervals (4.8), forecast times, levels, ensembles and bitmaps. No reprojection or calendar leads."
     },
     {
       "benchmarkCoverage": {

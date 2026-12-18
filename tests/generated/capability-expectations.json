@@ -2069,8 +2069,16 @@
       "resourceModel": "single",
       "datasetKinds": ["image"],
       "directRangeReads": true,
-      "evidence": ["tests/scientific-grib2.test.ts", "browser-tests/scientific.pw.ts"],
-      "fixtures": ["tests/fixtures/scientific-containers/weather.grib2"]
+      "evidence": [
+        "tests/scientific-grib2.test.ts",
+        "browser-tests/scientific.pw.ts",
+        "browser-tests/scientific-grib2.pw.ts"
+      ],
+      "fixtures": [
+        "tests/fixtures/scientific-containers/weather.grib2",
+        "tests/fixtures/scientific-containers/order1.grib2",
+        "tests/fixtures/scientific-containers/order2.grib2"
+      ]
     },
     {
       "id": "purejsimage/vicar",

@@ -297,7 +297,8 @@ describe('GRIB2 regular latitude/longitude simple packing', () => {
     [37 + 9, 14, 'grid dimensions'],
     [37 + 71, 209, 'Staggered'],
     [37 + 71, 0, 'endpoints'],
-    [109 + 8, 8, 'point-in-time'],
+    [109 + 8, 8, 'product definition length'],
+    [109 + 8, 9, 'product template'],
     [109 + 17, 3, 'forecast time unit'],
     [143 + 10, 2, 'simple packing'],
     [143 + 19, 33, '32 bits'],
@@ -314,4 +315,52 @@ describe('GRIB2 regular latitude/longitude simple packing', () => {
     await expect(grib2Reader.open(input(patched(8, 1)))).rejects.toThrow('message length')
     await expect(open(Buffer.concat([fixture, Buffer.alloc(3)]))).rejects.toThrow('record padding')
   })
+})
+
+describe('GRIB2 spatial differencing', () => {
+  // ecCodes 2.50.2 independently packed and reread these fields. Both omit
+  // group references but have nonzero residual widths and binary scaling.
+  const expected = [22, 24, 27, 28, 23, 26, 29, 24, 25, 27, 22, 24, 23, 22, 27]
+  const field = (order: number) =>
+    readFileSync(`tests/fixtures/scientific-containers/order${order}.grib2`)
+  it.each([1, 2])('reconstructs order %i across row boundaries and crops', async (order) => {
+    const ds = await open(field(order))
+    expect(ds.descriptor.metadata).toMatchObject({
+      grib2: {
+        dataRepresentationTemplateNumber: 3,
+        orderOfSpatialDifferencing: order,
+        numberOfMissing: 0,
+      },
+    })
+    expect(await read(ds)).toEqual(expected)
+    expect(await read(ds, 2, 1, 3, 2)).toEqual([24, 25, 27, 23, 22, 27])
+  })
+  it('uses the explicit interval end for a minimum, retaining the forecast lead', async () => {
+    const ds = await open(field(1))
+    expect(ds.descriptor.metadata).toMatchObject({
+      grib2: {
+        productDefinitionTemplateNumber: 8,
+        forecastTime: 3,
+        validTime: '2007-03-24T03:00:00.000Z',
+        interval: { statisticalProcess: 3, duration: 12, durationUnit: 1 },
+      },
+    })
+  })
+  it.each([
+    [109 + 36, 13, 'time'],
+    [109 + 41, 2, 'one statistical time range'],
+    [167 + 47, 3, 'spatial differencing descriptors'],
+    [167 + 48, 0, 'spatial differencing descriptors'],
+    [167 + 48, 5, 'spatial differencing descriptors'],
+    [167 + 48, 4, 'group bit span'],
+    [167 + 45, 14, 'group'],
+    [167 + 35, 33, 'group shape'],
+  ] as const)(
+    'rejects malformed interval or group fields at %i (%i)',
+    async (offset, value, reason) => {
+      const data = field(1)
+      data[offset] = value
+      await expect(open(data)).rejects.toThrow(reason)
+    },
+  )
 })
