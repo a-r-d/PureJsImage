@@ -1599,7 +1599,8 @@ const describeTiffIfd = async (
   const orientation = await singleValue(source, ifd, littleEndian, 274, 1)
   if (
     complex &&
-    (compression !== compressionNone ||
+    ((compression !== compressionNone &&
+      !(compression === compressionLzw && !complexInt && littleEndian)) ||
       photometric !== photometricBlackIsZero ||
       planarConfiguration !== 1 ||
       fillOrder !== 1 ||
@@ -1608,7 +1609,7 @@ const describeTiffIfd = async (
       orientation !== 1)
   ) {
     throw unsupportedOperation(
-      'Complex TIFF requires uncompressed top-left BlackIsZero chunky strips',
+      'Complex TIFF requires uncompressed or little-endian float32 LZW top-left BlackIsZero chunky strips',
     )
   }
   if (orientation < 1 || orientation > 8)

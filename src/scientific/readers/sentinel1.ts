@@ -23,7 +23,7 @@ export const sentinel1ReaderDescriptor = Object.freeze({
   id: 'purejsimage/sentinel1',
   version: '1.0.0',
   format: 'Sentinel-1 SAFE',
-  extensions: Object.freeze(['safe']),
+  extensions: Object.freeze(['safe', 'xml']),
   mediaTypes: Object.freeze(['application/x-sentinel-1-safe']),
   capabilities: Object.freeze({ resources: 'companion-set', datasets: 'multiple', axes: 'xy' }),
 })
@@ -77,6 +77,7 @@ const openMeasurement = async (
 ) => {
   const doc = await measurements.open({ ...context, primary: measurement })
   const complex = header.productType === 'SLC'
+  const burst = header.burstLayout !== undefined
   const summary = doc.datasets[0]
   const page = getTiffScientificDocumentBridge(doc)?.datasets[0]?.pages[0]?.levels[0]?.directory
   if (
@@ -86,15 +87,18 @@ const openMeasurement = async (
     summary.descriptor.axes.length !== 2 ||
     page.photometric !== 1 ||
     page.samplesPerPixel !== 1 ||
-    page.bitsPerSample[0] !== (complex ? 32 : 16) ||
-    (complex && page.sampleFormats[0] !== 5) ||
+    page.bitsPerSample[0] !== (burst ? 64 : complex ? 32 : 16) ||
+    (complex && page.sampleFormats[0] !== (burst ? 6 : 5)) ||
+    (burst && page.compression !== 5) ||
     summary.descriptor.components.length !== (complex ? 2 : 1) ||
-    summary.descriptor.sampleType !== (complex ? 'int16' : 'uint16')
+    summary.descriptor.sampleType !== (burst ? 'float32' : complex ? 'int16' : 'uint16')
   )
     throw unsupportedOperation(
-      complex
-        ? 'Sentinel-1 SLC requires a single complex int16 TIFF measurement'
-        : 'Sentinel-1 GRD requires a single grayscale uint16 TIFF measurement',
+      burst
+        ? 'Sentinel-1 IW pair requires one LZW complex float32 TIFF'
+        : complex
+          ? 'Sentinel-1 SLC requires a single complex int16 TIFF measurement'
+          : 'Sentinel-1 GRD requires a single grayscale uint16 TIFF measurement',
     )
   const orientation = await page.getTag(274, {
     maxBytes: 8,
@@ -117,9 +121,17 @@ const openMeasurement = async (
     schemaVersion: 1,
     axes: [
       distance('x', header.width, header.rangePixelSpacing, annotation.id, complex),
-      distance('y', header.height, header.azimuthPixelSpacing, annotation.id),
+      burst
+        ? {
+            id: 'y',
+            name: 'Stored azimuth line',
+            kind: 'space',
+            length: header.height,
+            coordinates: { type: 'index' },
+          }
+        : distance('y', header.height, header.azimuthPixelSpacing, annotation.id),
     ],
-    sampleType: complex ? 'int16' : 'uint16',
+    sampleType: summary.descriptor.sampleType,
     components: complex
       ? image.descriptor.components
       : [{ id: 'dn', kind: 'intensity', name: 'Raw digital number', unit: 'DN' }],
@@ -128,7 +140,11 @@ const openMeasurement = async (
     metadata: {
       ...header,
       ...names,
-      valueDomain: complex ? 'raw complex samples' : 'raw digital numbers',
+      valueDomain: burst
+        ? 'stored complex samples'
+        : complex
+          ? 'raw complex samples'
+          : 'raw digital numbers',
       calibrationApplied: false,
     },
     capabilities: {
@@ -147,14 +163,63 @@ const openMeasurement = async (
     id: header.polarization,
     name: `${header.polarization} ${complex ? 'raw complex samples' : 'raw digital numbers'}`,
     dataset,
-    resources: [context.primary, annotation, measurement],
+    resources: burst ? [annotation, measurement] : [context.primary, annotation, measurement],
   }
+}
+
+// A standalone burst subset can contain a rewritten TIFF and a full
+// annotation, without the other measurements named in the SAFE manifest.
+const iwName =
+  /^(s1[a-z])-(iw[1-3])-slc-([vh]{2})-(\d{8}t\d{6})-(\d{8}t\d{6})-(\d{6})-([0-9a-f]{6})-(\d{3})\.xml$/u
+const iwFile = (name?: string) => iwName.exec(name?.split('/').pop() ?? '')
+
+async function openIwPair(context: ScientificOpenContext, match: RegExpExecArray) {
+  const { primary, companions } = context
+  const header = await readMeasurementAnnotation(primary, 'SLC', context, true)
+  const stamp = (value: string) => value.slice(0, 19).replace(/[-:]/gu, '').toLowerCase()
+  if (
+    header.missionId !== match[1]?.toUpperCase() ||
+    header.swath !== match[2]?.toUpperCase() ||
+    header.polarization !== match[3]?.toUpperCase() ||
+    stamp(header.startTime) !== match[4] ||
+    stamp(header.stopTime) !== match[5] ||
+    header.absoluteOrbitNumber !== Number(match[6]) ||
+    header.missionDataTakeId !== Number.parseInt(match[7] ?? '', 16) ||
+    header.imageNumber !== Number(match[8])
+  )
+    throw invalidInput('Sentinel-1 IW annotation disagrees with filename')
+  const prefix = primary.name?.slice(0, primary.name.lastIndexOf('/') + 1) ?? ''
+  const filename = `${match[0].slice(0, -4)}.tiff`
+  const name = normalizeScientificRelativeName(prefix + filename)
+  const image = await companions?.resolve({ kind: 'relative-name', name }, context)
+  if (
+    !image ||
+    image.id === primary.id ||
+    (image.name !== undefined && image.name !== name && image.name !== filename)
+  )
+    throw invalidInput('Missing or mismatched Sentinel-1 IW measurement')
+  const entry = await openMeasurement(context, header, primary, image, {
+    measurement: filename,
+    annotation: match[0],
+  })
+  return arrayDocument(context, sentinel1ReaderDescriptor, [entry], {
+    productType: 'SLC',
+    mode: 'IW',
+    swath: header.swath,
+    missionId: header.missionId,
+    valueDomain: 'stored complex samples',
+    calibrationApplied: false,
+    debursted: false,
+  })
 }
 
 const manifestPrefix = (prefix: Uint8Array) => {
   const text = new TextDecoder().decode(prefix).trimStart()
   return (
-    !text || text.startsWith('<?') || text.startsWith('<!--') || /^<(?:[\w.-]+:)?XFDU\s/u.test(text)
+    !text ||
+    text.startsWith('<?') ||
+    text.startsWith('<!--') ||
+    /^<(?:[\w.-]+:)?(?:XFDU\s|product[\s>])/u.test(text)
   )
 }
 
@@ -165,12 +230,20 @@ export const sentinel1Reader: ScientificReader = Object.freeze({
     const { source } = context.primary
     const bytes = await readExactly(source, 0, Math.min(source.size, 1536), context)
     const text = xmlRootPrefix(new TextDecoder().decode(bytes))
+    if (
+      iwFile(context.primary.name) &&
+      /^<product[\s>]/u.test(text) &&
+      text.includes('<adsHeader>')
+    )
+      return { confidence: 0.99 }
     const root = /^<(?:[\w.-]+:)?XFDU\s[^<>]*>/u.exec(text)
     const version = /\sversion\s*=\s*["'][^"']*\/sentinel-1\/sar\/level-1\/(?:grd|slc)\//u
     return { confidence: root && version.test(root[0]) ? 1 : 0 }
   },
   async open(context: Readonly<ScientificOpenContext>) {
     const { primary, companions } = context
+    const iw = iwFile(primary.name)
+    if (iw) return openIwPair(context, iw)
     const { productType, pairs, take, polarizations, missionId, startTime, stopTime } =
       await readSafeManifest(primary, context)
     if (!companions)

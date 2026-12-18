@@ -156,10 +156,67 @@ export const readSafeManifest = async (primary: ScientificResource, options: Abo
   return { productType, take, polarizations, pairs, missionId, startTime, stopTime } as const
 }
 
+function readBursts(root: XmlElement, width: number, height: number) {
+  const timing = child(root, 'swathTiming')
+  const lines = positive(timing, 'linesPerBurst', true)
+  const list = child(timing, 'burstList')
+  const entries = xmlChildren(list, 'burst')
+  if (
+    !entries.length ||
+    entries.length > 128 ||
+    height > 200000 ||
+    lines * entries.length !== height ||
+    String(entries.length) !== list.attributes.count ||
+    positive(timing, 'samplesPerBurst', true) !== width
+  )
+    throw invalidInput('Invalid Sentinel-1 burst dimensions')
+  let previous = ''
+  return {
+    linesPerBurst: lines,
+    bursts: entries.map((entry, index) => {
+      const azimuthTime = field(entry, 'azimuthTime')
+      if (
+        !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}$/u.test(azimuthTime) ||
+        !Number.isFinite(Date.parse(`${azimuthTime}Z`)) ||
+        azimuthTime <= previous
+      )
+        throw invalidInput('Invalid Sentinel-1 burst time')
+      previous = azimuthTime
+      function bounds(key: string) {
+        const element = child(entry, key)
+        const text = element.text.trim()
+        if (
+          element.children.length ||
+          element.attributes.count !== String(lines) ||
+          text.length > lines * 16
+        )
+          throw invalidInput('Invalid Sentinel-1 burst sample list')
+        const values = text.split(/\s+/u)
+        if (values.length !== lines) throw invalidInput('Wrong Sentinel-1 burst sample count')
+        return values.map((v) => {
+          if (!/^(?:-1|\d+)$/u.test(v) || Number(v) >= width)
+            throw invalidInput('Invalid Sentinel-1 burst sample')
+          return Number(v)
+        })
+      }
+      const firstValidSample = bounds('firstValidSample'),
+        lastValidSample = bounds('lastValidSample')
+      for (let i = 0; i < lines; i++) {
+        const a = firstValidSample[i],
+          b = lastValidSample[i]
+        if (a === undefined || b === undefined || (a === -1) !== (b === -1) || a > b)
+          throw invalidInput('Inconsistent Sentinel-1 burst sample bounds')
+      }
+      return { azimuthTime, startLine: index * lines, firstValidSample, lastValidSample }
+    }),
+  }
+}
+
 export const readMeasurementAnnotation = async (
   resource: ScientificResource,
   productType: 'GRD' | 'SLC',
   options: AbortOptions,
+  iwPair = false,
 ) => {
   const root = await readXml(resource, 8 * 1024 * 1024, options)
   if (xmlLocalName(root.name) !== 'product')
@@ -171,7 +228,9 @@ export const readMeasurementAnnotation = async (
   const mode = field(ads, 'mode'),
     swath = field(ads, 'swath')
   const complex = productType === 'SLC'
-  if (complex && (mode !== 'SM' || !/^S[1-6]$/u.test(swath)))
+  if (iwPair && (!complex || mode !== 'IW' || !/^IW[1-3]$/u.test(swath)))
+    throw unsupportedOperation('Expected Sentinel-1 IW SLC annotation')
+  if (!iwPair && complex && (mode !== 'SM' || !/^S[1-6]$/u.test(swath)))
     throw unsupportedOperation('Sentinel-1 SLC requires one stripmap swath')
   if (
     !/^S1[A-Z]$/u.test(missionId) ||
@@ -184,7 +243,16 @@ export const readMeasurementAnnotation = async (
     throw unsupportedOperation(`Invalid Sentinel-1 ${productType} measurement description`)
   const incidenceAngle = positive(pixels, 'incidenceAngleMidSwath')
   if (incidenceAngle > 90) throw invalidInput('Invalid Sentinel-1 incidence angle')
+  const width = positive(pixels, 'numberOfSamples', true),
+    height = positive(pixels, 'numberOfLines', true)
   return {
+    ...(iwPair
+      ? {
+          burstLayout: readBursts(root, width, height),
+          azimuthTimeInterval: positive(pixels, 'azimuthTimeInterval'),
+          imageNumber: positive(ads, 'imageNumber', true),
+        }
+      : {}),
     missionId,
     productType,
     mode,
@@ -195,8 +263,8 @@ export const readMeasurementAnnotation = async (
     absoluteOrbitNumber: positive(ads, 'absoluteOrbitNumber', true),
     missionDataTakeId: positive(ads, 'missionDataTakeId', true),
     pass: field(info, 'pass'),
-    width: positive(pixels, 'numberOfSamples', true),
-    height: positive(pixels, 'numberOfLines', true),
+    width,
+    height,
     rangePixelSpacing: positive(pixels, 'rangePixelSpacing'),
     azimuthPixelSpacing: positive(pixels, 'azimuthPixelSpacing'),
     incidenceAngleMidSwath: incidenceAngle,

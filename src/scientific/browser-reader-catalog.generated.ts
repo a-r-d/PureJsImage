@@ -440,7 +440,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "pyramid"
     ],
     "directRangeReads": true,
-    "boundary": "Consistent ImageJ hyperstacks use channel, depth and time axes in C-fastest order. Native-precision compatible page series, separate incompatible series, and SubIFD or chained reduced-resolution levels with typed GeoTIFF CRS, affine, inverse, bounds, pixel interpretation, nodata, and JSON-safe source metadata; deterministic tiled Classic TIFF, BigTIFF, Deflate, LZW, PackBits, RGB/RGBA, three-band YCbCr JPEG, four-band photometric-RGB ExtraSamples=0 JPEG, and overview COG fixtures prove the applicable native-raster paths. JPEG compression 7 native samples are YCbCr-converted RGB, preserved RGB+unspecified extra components, or grayscale; four-band sources are not routed through the RGB display decoder. Old-style JPEG remains display-only. Pixel reads remain in raster coordinates without invented axis semantics. One complex band in a single Classic TIFF directory exposes real and imaginary int16 or float32 components in storage order. Requires uncompressed top-left BlackIsZero chunky strips without masks, nodata, GDAL metadata, prediction or extra samples."
+    "boundary": "Consistent ImageJ hyperstacks use channel, depth and time axes in C-fastest order. Native-precision compatible page series, separate incompatible series, and SubIFD or chained reduced-resolution levels with typed GeoTIFF CRS, affine, inverse, bounds, pixel interpretation, nodata, and JSON-safe source metadata; deterministic tiled Classic TIFF, BigTIFF, Deflate, LZW, PackBits, RGB/RGBA, three-band YCbCr JPEG, four-band photometric-RGB ExtraSamples=0 JPEG, and overview COG fixtures prove the applicable native-raster paths. JPEG compression 7 native samples are YCbCr-converted RGB, preserved RGB+unspecified extra components, or grayscale; four-band sources are not routed through the RGB display decoder. Old-style JPEG remains display-only. Pixel reads remain in raster coordinates without invented axis semantics. One complex band in a single Classic TIFF directory exposes real and imaginary int16 or float32 components in storage order. Accepts uncompressed strips in both byte orders and little-endian LZW strips for float32 pairs. Requires top-left BlackIsZero chunky strips without masks, nodata, GDAL metadata, prediction or extra samples."
   },
   {
     "id": "purejsimage/ome-tiff",
@@ -1975,7 +1975,8 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
     "format": "Sentinel-1 SAFE",
     "packageExport": "purejsimage/scientific/readers/sentinel1",
     "extensions": [
-      "safe"
+      "safe",
+      "xml"
     ],
     "mediaTypes": [
       "application/x-sentinel-1-safe"
@@ -1985,7 +1986,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "image"
     ],
     "directRangeReads": true,
-    "boundary": "Open extracted Level-1 SAFE products with one measurement per polarization. Read GRD uint16 digital numbers or stripmap SLC signed int16 real and imaginary pairs from uncompressed TIFF strips. Keep slant and ground range distinct. Excludes SLC bursts, split swaths, ZIP, geocoding and backscatter calibration."
+    "boundary": "Open extracted Level-1 SAFE products with one measurement per polarization. Read GRD uint16 digital numbers or stripmap SLC signed int16 real and imaginary pairs from uncompressed TIFF strips. Keep slant and ground range distinct. A standalone IW XML and its matching LZW complex float32 TIFF expose stored samples, burst start times and annotated valid sample ranges. No IW manifest assembly, ZIP, burst stitching, geocoding or backscatter calibration."
   },
   {
     "id": "purejsimage/ventana",

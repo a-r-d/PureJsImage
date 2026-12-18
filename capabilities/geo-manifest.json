@@ -256,7 +256,7 @@
       "id": "geotiff",
       "name": "GeoTIFF",
       "publicEntry": "purejsimage/geo/readers/geotiff",
-      "boundary": "Classic TIFF and BigTIFF georeferencing over the shared TIFF decoder. Inspect ground control points without a pixel scale or the original RPC tag and read native pixel planes. No GCP warp or RPC coordinate transformation. One complex band in a single Classic TIFF directory exposes real and imaginary int16 or float32 components in storage order. Requires uncompressed top-left BlackIsZero chunky strips without masks, nodata, GDAL metadata, prediction or extra samples.",
+      "boundary": "Classic TIFF and BigTIFF georeferencing over the shared TIFF decoder. Inspect ground control points without a pixel scale or the original RPC tag and read native pixel planes. No GCP warp or RPC coordinate transformation. One complex band in a single Classic TIFF directory exposes real and imaginary int16 or float32 components in storage order. Accepts uncompressed strips in both byte orders and little-endian LZW strips for float32 pairs. Requires top-left BlackIsZero chunky strips without masks, nodata, GDAL metadata, prediction or extra samples.",
       "capabilities": {
         "local-open": {
           "state": "implemented-tested",

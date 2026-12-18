@@ -3,6 +3,54 @@ import type { ScientificOpenContext } from '../../src/scientific/reader.ts'
 import { MemorySource } from '../../src/source.ts'
 import { complexTiff } from './complex-geotiff.ts'
 
+export const iwStem = 's1a-iw2-slc-vv-20250304t000000-20250304t000002-000101-002694-005'
+export function iwPair(xml: string, bytes: Uint8Array): ScientificOpenContext {
+  const name = `${iwStem}.xml`
+  return {
+    primary: { name, id: name, source: new MemorySource(new TextEncoder().encode(xml)) },
+    companions: {
+      async resolve(request) {
+        if (request.kind !== 'relative-name' || request.name !== `${iwStem}.tiff`)
+          throw Error('Wrong IW companion')
+        return { name: request.name, id: request.name, source: new MemorySource(bytes) }
+      },
+    },
+  }
+}
+export async function checkIwPair(xml: string, bytes: Uint8Array) {
+  const ctx = iwPair(xml, bytes)
+  if (!(await sentinel1Reader.probe(ctx)).confidence) throw Error('IW probe failed')
+  const doc = await sentinel1Reader.open(ctx)
+  const ds = await doc.openDataset('VV')
+  const d = ds.descriptor
+  if (
+    d.sampleType !== 'float32' ||
+    d.axes[1]?.coordinates.type !== 'index' ||
+    d.spatialReference ||
+    d.components.map((c) => c.id).join() !== 'real,imaginary' ||
+    doc.metadata.debursted !== false
+  )
+    throw Error('Unexpected IW coordinates or components')
+  const samples = []
+  for await (const b of ds.readPlane({
+    displayAxes: ['x', 'y'],
+    fixedIndices: [],
+    x: 2,
+    y: 1,
+    width: 3,
+    height: 2,
+  })) {
+    try {
+      const view = new DataView(b.data.buffer, b.data.byteOffset, b.data.byteLength)
+      for (let j = 0; j < b.height; j++)
+        for (let i = 0; i < 6; i++) samples.push(view.getFloat32(b.stride * j + 4 * i))
+    } finally {
+      b.release?.()
+    }
+  }
+  return { samples, layout: d.metadata?.burstLayout }
+}
+
 // Derive a stripmap product from synthetic.SAFE. Each file represents one
 // polarization. Remove the map tags from the complex test TIFF.
 export function stripmap(manifest: string, annotation: string, little: boolean) {

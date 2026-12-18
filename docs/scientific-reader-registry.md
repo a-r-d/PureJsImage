@@ -367,6 +367,26 @@ window `((1,3),(1,4))` by the band's `POLARIZATION` tag. GDAL lists VH first and
 the scientific reader follows the manifest's VV, VH order. The empty calibration
 object lets GDAL open the raw bands. It supplies no radiometric reference.
 
+For an extracted IW burst subset, place the original annotation XML and
+the matching LZW complex float32 TIFF side by side. Keep their matching
+basenames and open the XML. This path covers the IW2 VV pair in the
+[OPERA Rosamond dataset](https://zenodo.org/records/7668411). The archive
+contains only one populated measurement. Its other measurement files
+are empty. The standalone pair preserves the stored line order.
+
+Read `dataset.descriptor.metadata.burstLayout` for the start line, azimuth
+time and inclusive first and last valid samples for each line. Both bounds
+are −1 for a line outside the annotated swath. They describe the original
+acquisition. They cannot tell which bursts a derivative retained. The
+Rosamond subset retains signal only in burst six. The Y axis is a line
+index because adjacent bursts overlap in time. No stitching, zero masking
+or radiometric conversion runs on read.
+
+The [IW control](../tests/fixtures/iw-pair) uses a synthetic 6 by 4 array.
+For zero-based row-major index i, write real i − 10.5 and imaginary
+50.25 − 3i with Rasterio 1.5.2 as complex64 in single-row little-endian
+LZW strips. Read rows 1 and 2, columns 2 through 4, across the two bursts.
+
 Opening a Prophesee EVT3 recording scans its event words and builds a restart
 index. Choose all, ON or OFF events, then count an inclusive interval in sensor
 microseconds. The clock continues across a 24-bit rollover. In code,

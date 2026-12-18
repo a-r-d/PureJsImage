@@ -1935,6 +1935,8 @@
         "tests/tiff-cog-benchmark.test.ts",
         "tests/scientific-aperio-reader.test.ts",
         "tests/scientific-whole-slide-bridge.test.ts",
+        "tests/scientific-sentinel1.test.ts",
+        "browser-tests/geo-slc.pw.ts",
         "tests/geo-complex-geotiff.test.ts",
         "browser-tests/geo-complex-geotiff.pw.ts",
         "tests/geo-rpc-geotiff.test.ts",
@@ -2029,7 +2031,7 @@
         },
         {
           "status": "supported",
-          "text": "One complex band in a single Classic TIFF directory exposes real and imaginary int16 or float32 components in storage order. Requires uncompressed top-left BlackIsZero chunky strips without masks, nodata, GDAL metadata, prediction or extra samples. Both byte orders are tested. Display decoding is unsupported for complex data."
+          "text": "One complex band in a single Classic TIFF directory exposes real and imaginary int16 or float32 components in storage order. Accepts uncompressed strips in both byte orders and little-endian LZW strips for float32 pairs. Requires top-left BlackIsZero chunky strips without masks, nodata, GDAL metadata, prediction or extra samples. Display decoding is unsupported for complex data."
         },
         {
           "status": "supported",
@@ -8355,13 +8357,15 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "volume", "pyramid"],
       "directRangeReads": true,
-      "boundary": "Consistent ImageJ hyperstacks use channel, depth and time axes in C-fastest order. Native-precision compatible page series, separate incompatible series, and SubIFD or chained reduced-resolution levels with typed GeoTIFF CRS, affine, inverse, bounds, pixel interpretation, nodata, and JSON-safe source metadata; deterministic tiled Classic TIFF, BigTIFF, Deflate, LZW, PackBits, RGB/RGBA, three-band YCbCr JPEG, four-band photometric-RGB ExtraSamples=0 JPEG, and overview COG fixtures prove the applicable native-raster paths. JPEG compression 7 native samples are YCbCr-converted RGB, preserved RGB+unspecified extra components, or grayscale; four-band sources are not routed through the RGB display decoder. Old-style JPEG remains display-only. Pixel reads remain in raster coordinates without invented axis semantics. One complex band in a single Classic TIFF directory exposes real and imaginary int16 or float32 components in storage order. Requires uncompressed top-left BlackIsZero chunky strips without masks, nodata, GDAL metadata, prediction or extra samples.",
+      "boundary": "Consistent ImageJ hyperstacks use channel, depth and time axes in C-fastest order. Native-precision compatible page series, separate incompatible series, and SubIFD or chained reduced-resolution levels with typed GeoTIFF CRS, affine, inverse, bounds, pixel interpretation, nodata, and JSON-safe source metadata; deterministic tiled Classic TIFF, BigTIFF, Deflate, LZW, PackBits, RGB/RGBA, three-band YCbCr JPEG, four-band photometric-RGB ExtraSamples=0 JPEG, and overview COG fixtures prove the applicable native-raster paths. JPEG compression 7 native samples are YCbCr-converted RGB, preserved RGB+unspecified extra components, or grayscale; four-band sources are not routed through the RGB display decoder. Old-style JPEG remains display-only. Pixel reads remain in raster coordinates without invented axis semantics. One complex band in a single Classic TIFF directory exposes real and imaginary int16 or float32 components in storage order. Accepts uncompressed strips in both byte orders and little-endian LZW strips for float32 pairs. Requires top-left BlackIsZero chunky strips without masks, nodata, GDAL metadata, prediction or extra samples.",
       "evidence": [
         "tests/scientific-tiff-reader.test.ts",
         "tests/scientific-tiff-jpeg.test.ts",
         "tests/tiff-cog.test.ts",
         "tests/tiff-cog-benchmark.test.ts",
         "tests/kyfromabove-live.test.ts",
+        "tests/scientific-sentinel1.test.ts",
+        "browser-tests/geo-slc.pw.ts",
         "tests/geo-complex-geotiff.test.ts",
         "browser-tests/geo-complex-geotiff.pw.ts"
       ],
@@ -9718,18 +9722,20 @@
       "version": "1.0.0",
       "format": "Sentinel-1 SAFE",
       "packageExport": "purejsimage/scientific/readers/sentinel1",
-      "extensions": ["safe"],
+      "extensions": ["safe", "xml"],
       "mediaTypes": ["application/x-sentinel-1-safe"],
       "resourceModel": "companion-set",
       "datasetKinds": ["image"],
       "directRangeReads": true,
-      "boundary": "Open extracted Level-1 SAFE products with one measurement per polarization. Read GRD uint16 digital numbers or stripmap SLC signed int16 real and imaginary pairs from uncompressed TIFF strips. Keep slant and ground range distinct. Excludes SLC bursts, split swaths, ZIP, geocoding and backscatter calibration.",
+      "boundary": "Open extracted Level-1 SAFE products with one measurement per polarization. Read GRD uint16 digital numbers or stripmap SLC signed int16 real and imaginary pairs from uncompressed TIFF strips. Keep slant and ground range distinct. A standalone IW XML and its matching LZW complex float32 TIFF expose stored samples, burst start times and annotated valid sample ranges. No IW manifest assembly, ZIP, burst stitching, geocoding or backscatter calibration.",
       "evidence": [
         "tests/scientific-sentinel1.test.ts",
         "browser-tests/scientific.pw.ts",
         "browser-tests/geo-slc.pw.ts"
       ],
       "fixtures": [
+        "tests/fixtures/iw-pair/s1a-iw2-slc-vv-20250304t000000-20250304t000002-000101-002694-005.tiff",
+        "tests/fixtures/iw-pair/s1a-iw2-slc-vv-20250304t000000-20250304t000002-000101-002694-005.xml",
         "tests/fixtures/scientific-containers/synthetic.SAFE/manifest.safe",
         "tests/fixtures/scientific-containers/synthetic.SAFE/annotation/s1a-iw-grd-vv.xml",
         "tests/fixtures/scientific-containers/synthetic.SAFE/annotation/s1a-iw-grd-vh.xml",

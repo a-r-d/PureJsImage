@@ -8,10 +8,60 @@ import {
 import { sentinel1Reader } from '../src/scientific/readers/sentinel1.ts'
 import { type ImageSource, MemorySource } from '../src/source.ts'
 import { directoryFile, directoryPlane } from './helpers/scientific-directory.ts'
-import { checkSlc, expectedSlc, slcContext, stripmap } from './helpers/stripmap.ts'
+import {
+  checkSlc,
+  expectedSlc,
+  slcContext,
+  stripmap,
+  iwPair,
+  checkIwPair,
+  iwStem,
+} from './helpers/stripmap.ts'
 import { complexTiff } from './helpers/complex-geotiff.ts'
 
 const root = 'synthetic.SAFE/'
+describe('Sentinel-1 IW annotation and stored burst samples', () => {
+  const base = `tests/fixtures/iw-pair/${iwStem}`
+  const xml = readFileSync(`${base}.xml`, 'utf8'),
+    bytes = readFileSync(`${base}.tiff`)
+  it('reads both sides of a burst boundary with independent validity bounds', async () => {
+    const r = await checkIwPair(xml, bytes)
+    expect(r.samples).toEqual([
+      -2.5, 26.25, -1.5, 23.25, -0.5, 20.25, 3.5, 8.25, 4.5, 5.25, 5.5, 2.25,
+    ])
+    expect(r.layout).toMatchObject({
+      linesPerBurst: 2,
+      bursts: [
+        { startLine: 0, firstValidSample: [-1, 1] },
+        { startLine: 2, lastValidSample: [4, -1] },
+      ],
+    })
+  })
+  it.each([
+    ['IW2', 'IW3'],
+    ['>VV<', '>VH<'],
+    ['>9876<', '>9877<'],
+    ['>005<', '>006<'],
+    ['burstList count="2"', 'burstList count="1"'],
+    ['<linesPerBurst>2', '<linesPerBurst>1'],
+    ['-1 5', '0 5'],
+    ['2 -1', '6 -1'],
+    ['2 -1', '5 -1'],
+    ['2 -1', '2'],
+    ['00.950000', '00.000000'],
+  ])('rejects inconsistent %s', async (from, to) => {
+    await expect(sentinel1Reader.open(iwPair(xml.replace(from, to), bytes))).rejects.toMatchObject({
+      name: 'ImageError',
+    })
+  })
+  it('requires a matching companion', async () => {
+    const ctx = iwPair(xml, bytes)
+    await expect(sentinel1Reader.open({ primary: ctx.primary })).rejects.toThrow('measurement')
+    await expect(sentinel1Reader.open(iwPair(xml, complexTiff('float32', true)))).rejects.toThrow(
+      'LZW',
+    )
+  })
+})
 const read = (file: string) => readFileSync(`tests/fixtures/scientific-containers/${root}${file}`)
 const vv = 'annotation/s1a-iw-grd-vv.xml'
 const vh = 'annotation/s1a-iw-grd-vh.xml'

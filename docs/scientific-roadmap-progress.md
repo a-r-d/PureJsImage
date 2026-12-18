@@ -16,19 +16,21 @@ including instruments outside these 60 targets.
 
 ## Additional geographic checks
 
-The following tests extend the original targets. They use synthetic controls
-and do not change the counts for the independent corpus.
+The following tests extend the original targets. The original benchmark
+table retains its own pinned selections.
 
 - [Compressed maps](tiff-cog-compatibility.md#grayscale-compressed-maps) check
   Zstandard, LERC with Zstandard, reversible JPEG 2000 and Modular JPEG XL.
 - [Large remote windows](geo-terrain-grids.md#large-remote-windows) check
   selective HTTP transfers, cancellation and retry for six readers.
 - [Sentinel-1 stripmap SLC](scientific-reader-registry.md) adds signed complex
-  samples to target 40. The external reference in the table remains GRD.
-- [Sentinel-2 and Landsat](geo-optical.md) check band selection, native values,
-  grid registration and reflectance coefficients. The next validation step is to
-  pin complete, independently measured satellite products. Include a split
-  JPEG 2000 tile layout, a burst-mode radar acquisition and a quality mask.
+  samples to target 40. The Rosamond IW2 VV pair adds a real burst subset
+  with a complex float32 TIFF. The external reference in the table remains GRD.
+- [Sentinel-2 and Landsat](geo-optical.md) check the June 25, 2024 Bay Area
+  acquisitions. T10SEG uses 15-bit JP2 with one part per tile. Split parts
+  have a separate OpenJPEG control. Landsat 9 path 044 row 034 adds point
+  registration and QA_PIXEL words. Further checks need a real split-part
+  granule, a complete multi-swath radar acquisition and other quality bands.
 
 ## Reproduce the measurements
 

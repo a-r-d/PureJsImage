@@ -168,6 +168,8 @@
         "tests/tiff-cog-benchmark.test.ts",
         "tests/scientific-aperio-reader.test.ts",
         "tests/scientific-whole-slide-bridge.test.ts",
+        "tests/scientific-sentinel1.test.ts",
+        "browser-tests/geo-slc.pw.ts",
         "tests/geo-complex-geotiff.test.ts",
         "browser-tests/geo-complex-geotiff.pw.ts",
         "tests/geo-rpc-geotiff.test.ts",
@@ -981,6 +983,8 @@
         "tests/tiff-cog.test.ts",
         "tests/tiff-cog-benchmark.test.ts",
         "tests/kyfromabove-live.test.ts",
+        "tests/scientific-sentinel1.test.ts",
+        "browser-tests/geo-slc.pw.ts",
         "tests/geo-complex-geotiff.test.ts",
         "browser-tests/geo-complex-geotiff.pw.ts"
       ],
@@ -2260,7 +2264,7 @@
       "version": "1.0.0",
       "format": "Sentinel-1 SAFE",
       "packageExport": "purejsimage/scientific/readers/sentinel1",
-      "extensions": ["safe"],
+      "extensions": ["safe", "xml"],
       "mediaTypes": ["application/x-sentinel-1-safe"],
       "resourceModel": "companion-set",
       "datasetKinds": ["image"],
@@ -2271,6 +2275,8 @@
         "browser-tests/geo-slc.pw.ts"
       ],
       "fixtures": [
+        "tests/fixtures/iw-pair/s1a-iw2-slc-vv-20250304t000000-20250304t000002-000101-002694-005.tiff",
+        "tests/fixtures/iw-pair/s1a-iw2-slc-vv-20250304t000000-20250304t000002-000101-002694-005.xml",
         "tests/fixtures/scientific-containers/synthetic.SAFE/manifest.safe",
         "tests/fixtures/scientific-containers/synthetic.SAFE/annotation/s1a-iw-grd-vv.xml",
         "tests/fixtures/scientific-containers/synthetic.SAFE/annotation/s1a-iw-grd-vh.xml",

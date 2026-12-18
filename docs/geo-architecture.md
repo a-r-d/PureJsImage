@@ -172,8 +172,9 @@ The scientific TIFF reader names their components `real` and `imaginary`.
 The geo reader uses the same grid for both bands.
 
 The tested layout is one top-left BlackIsZero image in Classic TIFF,
-with uncompressed chunky strips, normal bit order and no predictor.
-Both byte orders work. A crop can read the full intersecting strips
+with chunky strips, normal bit order and no predictor. Uncompressed data
+works in both byte orders. The Sentinel-1 IW pair also tests little-endian
+LZW strips with float32 components. A crop can read the full intersecting strips
 and nearby cached bytes. Selecting a single band still reads both
 components of each stored sample. BigTIFF, tiles, multiple directories,
 extra samples, nodata, GDAL metadata tags, embedded masks, other complex

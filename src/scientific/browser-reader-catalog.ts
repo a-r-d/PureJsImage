@@ -92,7 +92,8 @@ const sharedHeaderReaders = (header: Uint8Array, leaf: string): readonly string[
     if (root === 'XmlMain') return ['purejsimage/trivista']
     if (root === 'TRTSpectrum') return ['purejsimage/spx']
     if (root === 'SpimData') return ['purejsimage/bdv']
-    if (root === 'XFDU') return ['purejsimage/sentinel1']
+    if (root === 'XFDU' || (root === 'product' && text.includes('<adsHeader>')))
+      return ['purejsimage/sentinel1']
     if (root === 'root') return ['purejsimage/empad']
     if (root === 'Product_Observational') return ['purejsimage/pds4']
     if (root === 'mzML') return ['purejsimage/imzml']
