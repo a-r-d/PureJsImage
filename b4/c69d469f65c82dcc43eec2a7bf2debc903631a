@@ -1,0 +1,55 @@
+docs-astro/src/data/package-metrics.json
+  s_ed89003ae1de69::t_8f8903ae401ea8 179,1617,1620,1623,2307,2310,2313,3672,3675,3678,3762,3765,3768
+tests/geo-netcdf-reader.test.ts
+  s_ed89003ae1de69::t_a2f817b99fe8ff 1,514-516,518-521,523-531,533-537,773-782,784-789,791-794,796-810,812-816,819-822,825-829
+  s_ed89003ae1de69::t_1a7660b7d94961 517,522,532,783,790,795,811,817-818
+README.md
+  s_ed89003ae1de69::t_8f8903ae401ea8 1866
+  s_ed89003ae1de69::t_993627b21243b1 1847,1849
+tests/geo-netcdf4-reader.test.ts
+  s_ed89003ae1de69::t_a2f817b99fe8ff 320-326,328-332,334-336,338-349
+  s_ed89003ae1de69::t_fceb6b066151cd 327,333,337
+src/geo/readers/netcdf.ts
+  s_ed89003ae1de69::t_2a2252b8020f07 120,124,584-594,596-599,602-604,606-609,611,613,616,618-623,629-631,636,691,709-716,730,739-743,745-746,761,880,1009,1057
+  s_ed89003ae1de69::t_bf40141e8247f5 595,600-601,605,610,612,614-615,617,744
+benchmark/generated/package-metrics.json
+  s_ed89003ae1de69::t_8f8903ae401ea8 179,1617,1620,1623,2307,2310,2313,3672,3675,3678,3762,3765,3768
+src/scientific/formats/netcdf4-cf.ts
+  s_ed89003ae1de69::t_2a2252b8020f07 246,256-257,290-305,307,310-312,315-318,320-321,324-330
+  s_ed89003ae1de69::t_73e4e33e96ff9f 306,319
+src/netcdf/classic.ts
+  s_ed89003ae1de69::t_02f3bcd807a3d4 10,17-18,20-29,262-267,289,301-307,328,336,340,342,344,367,378-379,397,410,421,439,449,456,469-470,566,570-572,698-699,701-703,709,724
+  s_ed89003ae1de69::t_96c0899a99efe0 19,345-346
+browser-tests/geo-weather.pw.ts
+  s_ed89003ae1de69::t_0c7b14a11b3844 1-50
+capabilities/geo-manifest.json
+  s_ed89003ae1de69::t_8d3a240b0b7fc5 929,933,1022
+docs-astro/public/geo-capabilities.json
+  s_ed89003ae1de69::t_27d84d5137cf95 929,933,1022
+docs-astro/src/data/documentation-data.json
+  s_ed89003ae1de69::t_da359c5caf1387 209-211,214-216,239
+docs/geo-architecture.md
+  s_ed89003ae1de69::t_2c50a0604dd93b 70,86,428
+docs/netcdf-cf.md
+  s_ed89003ae1de69::t_95a66beae69ce6 5,12,27-29,44-46,92-108,147-151,197
+tests/fixtures/scientific-containers/README.md
+  s_ed89003ae1de69::t_f7b8ab02886035 274-287
+tests/generated/geo-capability-expectations.json
+  s_ed89003ae1de69::t_2ea80f87895965 654
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b4c69d469f65c82dcc43eec2a7bf2debc903631a",
+  "prompts": {},
+  "sessions": {
+    "s_ed89003ae1de69": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28536-854b-71d0-a5a5-120f41ff4fa9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
