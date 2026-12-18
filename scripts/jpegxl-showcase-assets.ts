@@ -239,7 +239,8 @@ export async function buildJpegXlShowcase(directory: string): Promise<void> {
   }))
   const total = files.reduce((sum, f) => sum + f.bytes, 0)
   // Include the independent decode and lossy encode workers and gain map edits.
-  const budgetBytes = 1_232_000
+  // Owner approved scientific format growth in the shared TIFF reader.
+  const budgetBytes = 1_233_000
   if (total > budgetBytes)
     throw new Error(`JPEG XL tool assets exceed ${budgetBytes} bytes: ${total}`)
   await writeFile(

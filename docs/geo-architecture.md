@@ -122,6 +122,48 @@ Coordinate transformation is dependency-injected. A target-grid plan records a t
 version, and accuracy. Execution receives the matching inverse transform from the caller. The base
 package does not discover, download, or bundle a projection engine.
 
+### Complex GeoTIFF samples
+
+Open `series-0` with `geoTiffReader`. Set `sourceBands: [0, 1]` for real
+and imaginary components in that order. Select `[1]` for just the imaginary
+part or `[1, 0]` for reversed pairs. A CInt16 grid returns signed 16-bit
+integers. A CFloat32 grid returns 32-bit floats. These values retain their
+signs. The reader does not calculate magnitude or convert pairs to color.
+
+The source directory reports one sample per pixel. Its `SampleFormat`
+is 5 or 6 and its `BitsPerSample` counts both components together, 32 or
+64 bits respectively. The native raster decoder exposes two channels.
+The scientific TIFF reader names their components `real` and `imaginary`.
+The geo reader uses the same grid for both bands.
+
+The tested layout is one top-left BlackIsZero image in Classic TIFF,
+with uncompressed chunky strips, normal bit order and no predictor.
+Both byte orders work. A crop can read the full intersecting strips
+and nearby cached bytes. Selecting a single band still reads both
+components of each stored sample. BigTIFF, tiles, multiple directories,
+extra samples, nodata, GDAL metadata tags, embedded masks, other complex
+depths and display decoding are unsupported for this layout.
+
+To verify the public files, sync `geo/geotiff/cint16-tif` and
+`geo/geotiff/cfloat32-tif` in the [corpus checkout](scientific-corpus-expansion.md#reproduce).
+Run `node scripts/check-complex-geotiff.ts ../PureJsImage-corpus`.
+The [reference windows](../tests/helpers/complex-geotiff-oracle.ts)
+use Rasterio 1.5.2 with GDAL 3.12.2. For each window split `read(1)`
+into real and imaginary arrays, select the requested components and
+interleave them in row order. Restore CInt16 only after checking that
+each component is exactly representable. Hash little-endian sample
+bytes followed by the original band's `read_masks(1)` bytes. Each mask
+is entirely valid. Compare the corner affine and EPSG code separately.
+
+Both public files contain only zero imaginary values. To reproduce the
+[offline controls](../tests/helpers/complex-geotiff.ts), write the same
+5 by 3 pairs with Rasterio's GTiff driver. Use one band, EPSG:26711,
+`from_origin(440720, 3751320, 60, 60)`, no compression, `blockysize` 1 or 3,
+and `ENDIANNESS` BIG or LITTLE. Write the integers as `complex_int16`.
+For `complex64` divide real values by 4 and imaginary values by 8.
+Set real sample 1 and imaginary sample 6 to negative zero, counting from
+zero in row order. The tests check all eight input hashes before decoding.
+
 ## Target grids and coordinate transforms
 
 `GeoTargetGrid` records the CRS, dimensions, pixel-to-world affine, exact inverse affine, pixel

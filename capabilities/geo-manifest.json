@@ -17,6 +17,18 @@
       "note": "GeoTIFF normalization, overviews, bounded range reads, cancellation, and diagnostics."
     },
     {
+      "id": "test-complex-geotiff",
+      "kind": "test",
+      "path": "tests/geo-complex-geotiff.test.ts",
+      "note": "Verifies complex pairs, signed zero, original TIFF tags, reordered region reads and independent GDAL fixture digests."
+    },
+    {
+      "id": "oracle-complex-geotiff",
+      "kind": "oracle",
+      "path": "scripts/check-complex-geotiff.ts",
+      "note": "Checks the full native CInt16 and CFloat32 GeoTIFF rasters, four selections, mask and registration against Rasterio."
+    },
+    {
       "id": "test-geozarr",
       "path": "tests/geo-geozarr-reader.test.ts",
       "kind": "test",
@@ -196,7 +208,7 @@
       "id": "geotiff",
       "name": "GeoTIFF",
       "publicEntry": "purejsimage/geo/readers/geotiff",
-      "boundary": "Classic TIFF and BigTIFF georeferencing over the shared TIFF decoder. For ground control points without a pixel scale, inspect the points and read native pixel planes. No GCP warp.",
+      "boundary": "Classic TIFF and BigTIFF georeferencing over the shared TIFF decoder. For ground control points without a pixel scale, inspect the points and read native pixel planes. No GCP warp. One complex band in a single Classic TIFF directory exposes real and imaginary int16 or float32 components in storage order. Requires uncompressed top-left BlackIsZero chunky strips without masks, nodata, GDAL metadata, prediction or extra samples.",
       "capabilities": {
         "local-open": {
           "state": "implemented-tested",
@@ -216,7 +228,7 @@
         "region-read": {
           "state": "implemented-tested",
           "detail": "Native strips and tiles satisfy bounded pixel regions.",
-          "evidence": ["test-geotiff"]
+          "evidence": ["test-geotiff", "test-complex-geotiff", "oracle-complex-geotiff"]
         },
         "multiscale": {
           "state": "implemented-tested",
@@ -245,8 +257,8 @@
         },
         "bands": {
           "state": "implemented-tested",
-          "detail": "RGB, four-band, signed, and floating samples retain component metadata.",
-          "evidence": ["test-geotiff"]
+          "detail": "RGB, four-band, signed, and floating samples retain component metadata. Supported complex rasters use band 0 for real and band 1 for imaginary values.",
+          "evidence": ["test-geotiff", "test-complex-geotiff", "oracle-complex-geotiff"]
         },
         "time-dimension": {
           "state": "unavailable",

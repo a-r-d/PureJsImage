@@ -267,9 +267,13 @@ const component = (
   kind: ScientificComponentDescriptor['kind'],
 ): ScientificComponentDescriptor => Object.freeze({ id, name, kind })
 
+const isComplex = (directory: TiffDirectory) =>
+  directory.sampleFormats[0] === 5 || directory.sampleFormats[0] === 6
+
 const sampleInterpretationFor = (
   directory: TiffDirectory,
 ): 'grayscale' | 'rgb' | 'ycbcr-converted-rgb' | 'preserved-components' => {
+  if (isComplex(directory)) return 'preserved-components'
   if (directory.photometric === 6) return 'ycbcr-converted-rgb'
   if (directory.photometric === 2 && directory.samplesPerPixel === 3) return 'rgb'
   if (directory.photometric === 0 || directory.photometric === 1) return 'grayscale'
@@ -280,6 +284,11 @@ const componentsFor = async (
   directory: TiffDirectory,
   format: RasterFormat,
 ): Promise<readonly ScientificComponentDescriptor[]> => {
+  if (isComplex(directory))
+    return Object.freeze([
+      component('real', 'Real', 'scalar'),
+      component('imaginary', 'Imaginary', 'scalar'),
+    ])
   const output: ScientificComponentDescriptor[] = []
   const rgb = directory.photometric === 2 || directory.photometric === 6
   const baseSamples = rgb ? 3 : directory.photometric === 5 ? 4 : 1

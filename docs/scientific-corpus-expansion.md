@@ -8,10 +8,10 @@ The [roadmap](scientific-roadmap-progress.md) tracks a separate set of 60 target
 | Domain | Baseline passes | Current passes | Unsupported |
 | --- | ---: | ---: | ---: |
 | Scientific | 421 | 497 | 0 |
-| Geospatial | 39 | 97 | 10 |
+| Geospatial | 39 | 99 | 8 |
 | Ordinary images | 63 | 63 | 0 |
 | Expected rejections | 15 | 15 | 0 |
-| **Total** | **538** | **672** | **10** |
+| **Total** | **538** | **674** | **8** |
 
 All runs had zero failures, crashes, timeouts and missing inputs. The scientific registry grew from
 106 to 135 reader entries, including ordinary image adapters. The 29 new readers and two
@@ -95,6 +95,11 @@ The [USGS DEM](geo-terrain-grids.md#read-a-usgs-dem) matched GDAL for
 UTM zone 11N point transform. Six windows include the full grid, both
 corners and a crop across a 64-column read boundary.
 
+Both [complex GeoTIFFs](geo-architecture.md#complex-geotiff-samples) matched
+Rasterio across 800 pixels, including the validity masks, area registration
+and EPSG:26711 coordinates. Eight generated files check nonzero imaginary
+values, both byte orders and reads spanning multiple strips.
+
 ## What was measured
 
 Each of the 76 cases has one independent reference selection. The corpus records
@@ -162,6 +167,10 @@ FARSITE LCP added 2,039 minified bytes and 761 gzip bytes to that entry.
 Northwood GRC added 2,518 minified bytes and 849 gzip bytes.
 Northwood GRD added 4,717 minified bytes and 1,481 gzip bytes.
 USGS DEM added 5,849 minified bytes and 1,761 gzip bytes to the combined geo entry.
+Complex TIFF added 742 minified bytes and 347 gzip bytes to the combined
+geo entry, 744 and 331 to the scientific TIFF reader, and 765 and 340
+to the combined scientific entry. The TIFF codec grew by 573 minified
+bytes and 234 gzip bytes. The base geo and scientific entries stayed the same.
 
 ## Limits and next checks
 
@@ -169,20 +178,10 @@ Consult the [capability manifest](../capabilities/manifest.json) for individual 
 Small single-file instrument readers that use the shared array parser buffer up to
 32 MiB of input and accept up to 8,388,608 array samples. Compressed members have
 separate decoded limits. MINC1 and DATX support selected reads from the source.
-The remaining 10 geospatial cases use a separate API. See the
+The remaining eight geospatial cases use a separate API. See the
 [terrain verification notes](geo-terrain-grids.md#remaining-work) for the next groups.
 
-Two GeoTIFF files stop at the same TIFF `SampleFormat` check. Both have
-one uncompressed strip and 400 complex samples in EPSG:26711. In
-`cint16.tif` tag 339 is 5 and each pair contains two signed 16-bit
-integers. In `cfloat32.tif` tag 339 is 6 and each pair contains two
-32-bit floats. Reading the strip bytes as little-endian pairs confirms
-the Rasterio values. Both files have zero imaginary parts throughout.
-The corpus currently records both as float32 pairs and selects only
-source band 0. A native comparison needs both components in order,
-the integer type for the first file and tests with nonzero imaginary
-parts. The separate `byte_rpc.tif` case has RPC coefficients and no
-affine transform.
+The separate `byte_rpc.tif` case has RPC coefficients and no affine transform.
 
 For stronger coverage, add a nonzero ARINA acquisition with explicit scan geometry,
 compare LEXT invalid-pixel masks and corrected distances, and test MINC1 intensity
@@ -191,7 +190,7 @@ lookup tests. These readers are for research use.
 
 ## Reproduce
 
-For the current counts use corpus revision `67353540d3e893f694fa816beda87c07c4a1bb97`
+For the current counts use corpus revision `7d75d4e9fe8d35892ca5717f446f7424f2f81bf7`
 on the local `codex/scientific-corpus-expansion` branch. Its `generated/cases.jsonl`
 SHA-256 is `42bbda83673c574cc2748a5782a7404fda4802908d2b054d722782bd81d82831`.
 The revision selects the pixel-space API for the three classic NetCDF files
@@ -209,6 +208,10 @@ blank first image. The BSB case `rgbsmall_index.kap` selects the palette
 array in pixel space and retains its original Rasterio sample window.
 The Northwood GRD case keeps the red display window and adds two band 4
 windows with the float32 measurements and masks.
+Revision 3 of `cint16.tif` and `cfloat32.tif` requests both components.
+Rasterio reads both as complex64. The oracle restores the signed int16
+type for `cint16.tif` after checking every value. The original 5 by 3
+windows, values, affine transforms and file hashes are unchanged.
 
 Use adjacent checkouts of PureJsImage and the corpus. Build the library and install
 the corpus development dependencies with `npm ci`. Follow the

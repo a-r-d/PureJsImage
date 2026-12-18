@@ -57,6 +57,10 @@ are not treated as complete support.
 
 <a id="test-geotiff"></a>
 - **test-geotiff:** [tests/geo-geotiff-reader.test.ts](../../tests/geo-geotiff-reader.test.ts) (test). GeoTIFF normalization, overviews, bounded range reads, cancellation, and diagnostics.
+<a id="test-complex-geotiff"></a>
+- **test-complex-geotiff:** [tests/geo-complex-geotiff.test.ts](../../tests/geo-complex-geotiff.test.ts) (test). Verifies complex pairs, signed zero, original TIFF tags, reordered region reads and independent GDAL fixture digests.
+<a id="oracle-complex-geotiff"></a>
+- **oracle-complex-geotiff:** [scripts/check-complex-geotiff.ts](../../scripts/check-complex-geotiff.ts) (oracle). Checks the full native CInt16 and CFloat32 GeoTIFF rasters, four selections, mask and registration against Rasterio.
 <a id="test-geozarr"></a>
 - **test-geozarr:** [tests/geo-geozarr-reader.test.ts](../../tests/geo-geozarr-reader.test.ts) (test). Zarr v2, v3, sharding, multidimensional selection, stores, and bounded reads.
 <a id="test-contained"></a>

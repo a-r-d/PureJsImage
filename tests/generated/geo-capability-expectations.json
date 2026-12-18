@@ -23,7 +23,7 @@
         "region-read": {
           "state": "implemented-tested",
           "detail": "Native strips and tiles satisfy bounded pixel regions.",
-          "evidence": ["test-geotiff"]
+          "evidence": ["test-geotiff", "test-complex-geotiff", "oracle-complex-geotiff"]
         },
         "multiscale": {
           "state": "implemented-tested",
@@ -52,8 +52,8 @@
         },
         "bands": {
           "state": "implemented-tested",
-          "detail": "RGB, four-band, signed, and floating samples retain component metadata.",
-          "evidence": ["test-geotiff"]
+          "detail": "RGB, four-band, signed, and floating samples retain component metadata. Supported complex rasters use band 0 for real and band 1 for imaginary values.",
+          "evidence": ["test-geotiff", "test-complex-geotiff", "oracle-complex-geotiff"]
         },
         "time-dimension": {
           "state": "unavailable",

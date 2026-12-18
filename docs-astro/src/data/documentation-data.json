@@ -206,19 +206,19 @@
   },
   "sizes": {
     "allGeoReaders": {
-      "brotliBytes": 230059,
-      "gzipBytes": 284359,
-      "minifiedBytes": 925863
+      "brotliBytes": 230241,
+      "gzipBytes": 284706,
+      "minifiedBytes": 926605
     },
     "allReaders": {
-      "brotliBytes": 465170,
-      "gzipBytes": 591464,
-      "minifiedBytes": 1879032
+      "brotliBytes": 465530,
+      "gzipBytes": 591804,
+      "minifiedBytes": 1879797
     },
     "allStableCodecs": {
-      "brotliBytes": 520553,
-      "gzipBytes": 648510,
-      "minifiedBytes": 1802386
+      "brotliBytes": 520935,
+      "gzipBytes": 648870,
+      "minifiedBytes": 1802960
     },
     "commonWebCodecs": {
       "brotliBytes": 300925,
@@ -236,7 +236,7 @@
       "minifiedBytes": 142471
     },
     "installedPackage": {
-      "bytes": 14137330,
+      "bytes": 14139672,
       "productionPackageCount": 1
     },
     "packageVersion": "0.26.0",
@@ -932,7 +932,7 @@
       "oracle": "First TIFF dataset exposes x/y axes and a readable region.",
       "packageExport": "purejsimage/scientific/readers/tiff",
       "resourceModel": "single",
-      "supportBoundary": "Consistent ImageJ hyperstacks use channel, depth and time axes in C-fastest order. Native-precision compatible page series, separate incompatible series, and SubIFD or chained reduced-resolution levels with typed GeoTIFF CRS, affine, inverse, bounds, pixel interpretation, nodata, and JSON-safe source metadata; deterministic tiled Classic TIFF, BigTIFF, Deflate, LZW, PackBits, RGB/RGBA, three-band YCbCr JPEG, four-band photometric-RGB ExtraSamples=0 JPEG, and overview COG fixtures prove the applicable native-raster paths. JPEG compression 7 native samples are YCbCr-converted RGB, preserved RGB+unspecified extra components, or grayscale; four-band sources are not routed through the RGB display decoder. Old-style JPEG remains display-only. Pixel reads remain in raster coordinates without invented axis semantics."
+      "supportBoundary": "Consistent ImageJ hyperstacks use channel, depth and time axes in C-fastest order. Native-precision compatible page series, separate incompatible series, and SubIFD or chained reduced-resolution levels with typed GeoTIFF CRS, affine, inverse, bounds, pixel interpretation, nodata, and JSON-safe source metadata; deterministic tiled Classic TIFF, BigTIFF, Deflate, LZW, PackBits, RGB/RGBA, three-band YCbCr JPEG, four-band photometric-RGB ExtraSamples=0 JPEG, and overview COG fixtures prove the applicable native-raster paths. JPEG compression 7 native samples are YCbCr-converted RGB, preserved RGB+unspecified extra components, or grayscale; four-band sources are not routed through the RGB display decoder. Old-style JPEG remains display-only. Pixel reads remain in raster coordinates without invented axis semantics. One complex band in a single Classic TIFF directory exposes real and imaginary int16 or float32 components in storage order. Requires uncompressed top-left BlackIsZero chunky strips without masks, nodata, GDAL metadata, prediction or extra samples."
     },
     {
       "benchmarkCoverage": {

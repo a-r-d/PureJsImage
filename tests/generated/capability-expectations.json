@@ -165,7 +165,9 @@
         "tests/tiff-cog.test.ts",
         "tests/tiff-cog-benchmark.test.ts",
         "tests/scientific-aperio-reader.test.ts",
-        "tests/scientific-whole-slide-bridge.test.ts"
+        "tests/scientific-whole-slide-bridge.test.ts",
+        "tests/geo-complex-geotiff.test.ts",
+        "browser-tests/geo-complex-geotiff.pw.ts"
       ],
       "lossyPixelValidation": {
         "status": "independent-oracle",
@@ -972,7 +974,9 @@
         "tests/scientific-tiff-jpeg.test.ts",
         "tests/tiff-cog.test.ts",
         "tests/tiff-cog-benchmark.test.ts",
-        "tests/kyfromabove-live.test.ts"
+        "tests/kyfromabove-live.test.ts",
+        "tests/geo-complex-geotiff.test.ts",
+        "browser-tests/geo-complex-geotiff.pw.ts"
       ],
       "fixtures": [
         "tests/scientific-tiff-reader.test.ts",

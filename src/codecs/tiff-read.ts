@@ -139,6 +139,8 @@ const unsupportedCompression = (compression: number, operation?: string): ImageE
 const sampleFormatUnsigned = 1
 const sampleFormatSigned = 2
 const sampleFormatFloat = 3
+const sampleFormatComplexInt = 5
+const sampleFormatComplexFloat = 6
 const photometricWhiteIsZero = 0
 const photometricBlackIsZero = 1
 const photometricRgb = 2
@@ -1281,6 +1283,13 @@ const describeOldJpeg = async (
 
 type TiffDescriptionMode = 'pixels' | 'raster'
 
+const validateSampleDepths = (bits: Float64Array, formats: Float64Array): void => {
+  if (bits[0] === 128 && formats[0] === sampleFormatComplexFloat)
+    throw unsupportedOperation('Complex TIFF float64 components are unsupported')
+  if (bits.some((n) => !Number.isSafeInteger(n) || n < 1 || n > 64))
+    throw invalidInput('TIFF BitsPerSample contains an invalid value')
+}
+
 const describeTiffIfd = async (
   source: ImageSource,
   limits: TiffLimits,
@@ -1300,7 +1309,7 @@ const describeTiffIfd = async (
     validateImageDimensions(width, height, 1, limits)
   }
 
-  const samplesPerPixel = await singleValue(source, ifd, littleEndian, 277, 1)
+  let samplesPerPixel = await singleValue(source, ifd, littleEndian, 277, 1)
   const maximumSamples = mode === 'raster' ? 65_535 : 5
   if (
     !Number.isSafeInteger(samplesPerPixel) ||
@@ -1311,10 +1320,11 @@ const describeTiffIfd = async (
   }
   const rawBits =
     (await optionalValues(source, ifd, littleEndian, 258, samplesPerPixel)) ?? Float64Array.of(1)
-  if (rawBits.some((bits) => !Number.isSafeInteger(bits) || bits < 1 || bits > 64)) {
-    throw invalidInput('TIFF BitsPerSample contains an invalid value')
-  }
-  const bitsPerSample =
+  let rawSampleFormats =
+    (await optionalValues(source, ifd, littleEndian, 339, samplesPerPixel)) ??
+    Float64Array.of(sampleFormatUnsigned)
+  validateSampleDepths(rawBits, rawSampleFormats)
+  let bitsPerSample =
     rawBits.length === 1 && samplesPerPixel > 1
       ? new Uint32Array(samplesPerPixel).fill(rawBits[0] ?? 1)
       : Uint32Array.from(rawBits)
@@ -1322,9 +1332,28 @@ const describeTiffIfd = async (
     throw invalidInput('TIFF BitsPerSample count does not match SamplesPerPixel')
   }
 
-  const rawSampleFormats =
-    (await optionalValues(source, ifd, littleEndian, 339, samplesPerPixel)) ??
-    Float64Array.of(sampleFormatUnsigned)
+  const complexInt = rawSampleFormats[0] === sampleFormatComplexInt
+  const complex = complexInt || rawSampleFormats[0] === sampleFormatComplexFloat
+  if (complex) {
+    if (
+      mode !== 'raster' ||
+      samplesPerPixel !== 1 ||
+      bitsPerSample[0] !== (complexInt ? 32 : 64) ||
+      graph.layout.bigTiff ||
+      graph.directories.size !== 1 ||
+      ifd.entries.has(338) ||
+      ifd.entries.has(42112) ||
+      ifd.entries.has(42113) ||
+      (await singleValue(source, ifd, littleEndian, 254, 0)) !== 0
+    )
+      throw unsupportedOperation('Expected one unmasked complex int16 or float32 TIFF raster')
+    // A complex sample counts as one TIFF sample. Split it only in the
+    // decoder layout so endian conversion operates on each half separately.
+    // TiffDirectory still exposes the original tag values.
+    samplesPerPixel = 2
+    bitsPerSample = new Uint32Array(2).fill(complexInt ? 16 : 32)
+    rawSampleFormats = Float64Array.of(complexInt ? sampleFormatSigned : sampleFormatFloat)
+  }
   if (
     rawSampleFormats.some(
       (format) =>
@@ -1798,6 +1827,23 @@ const describeTiffIfd = async (
     throw invalidInput('TIFF tiled image is missing required tile dimensions')
   }
   const tiled = presentTileDimensionTags === tileDimensionTags.length
+  const orientation = await singleValue(source, ifd, littleEndian, 274, 1)
+  if (
+    complex &&
+    (compression !== compressionNone ||
+      photometric !== photometricBlackIsZero ||
+      planarConfiguration !== 1 ||
+      fillOrder !== 1 ||
+      predictor !== 1 ||
+      tiled ||
+      orientation !== 1)
+  ) {
+    throw unsupportedOperation(
+      'Complex TIFF requires uncompressed top-left BlackIsZero chunky strips',
+    )
+  }
+  if (orientation < 1 || orientation > 8)
+    throw invalidInput(`TIFF Orientation ${orientation} is invalid`)
   const legacyTileStorage = tiled && presentTileStorageTags === 0
   if (legacyTileStorage && (!ifd.entries.has(273) || !ifd.entries.has(279))) {
     throw invalidInput('TIFF tiled image is missing required tile offsets and byte counts')
@@ -1962,9 +2008,6 @@ const describeTiffIfd = async (
     }
   }
 
-  const orientation = await singleValue(source, ifd, littleEndian, 274, 1)
-  if (orientation < 1 || orientation > 8)
-    throw invalidInput(`TIFF Orientation ${orientation} is invalid`)
   const palette =
     mode === 'pixels' && photometric === photometricPalette
       ? await paletteFor(source, ifd, littleEndian, baseBitDepth)
@@ -5350,15 +5393,13 @@ class PublicTiffDirectory implements TiffDirectory {
       rawBits.length === 1 && samplesPerPixel > 1
         ? new Array<number>(samplesPerPixel).fill(rawBits[0] ?? 1)
         : Array.from(rawBits)
-    if (
-      bitsPerSample.length !== samplesPerPixel ||
-      bitsPerSample.some((bits) => !Number.isSafeInteger(bits) || bits < 1 || bits > 64)
-    ) {
+    if (bitsPerSample.length !== samplesPerPixel) {
       throw invalidInput('TIFF BitsPerSample is invalid')
     }
     const rawFormats =
       (await optionalValues(source, ifd, graph.littleEndian, 339, samplesPerPixel)) ??
       Float64Array.of(sampleFormatUnsigned)
+    validateSampleDepths(rawBits, rawFormats)
     const sampleFormats =
       rawFormats.length === 1 && samplesPerPixel > 1
         ? new Array<number>(samplesPerPixel).fill(rawFormats[0] ?? sampleFormatUnsigned)
