@@ -654,17 +654,22 @@ const createReaderDocument = async (
     )
     const xCoordinate = oneDimensional.find((coordinate) => coordinateRole(coordinate) === 'x')
     const yCoordinate = oneDimensional.find((coordinate) => coordinateRole(coordinate) === 'y')
-    const xDimension =
-      xCoordinate === undefined ? undefined : file.dimensions[xCoordinate.dimensionIds[0] ?? -1]
-    const yDimension =
-      yCoordinate === undefined ? undefined : file.dimensions[yCoordinate.dimensionIds[0] ?? -1]
-    if (
-      xCoordinate === undefined ||
-      yCoordinate === undefined ||
-      xDimension === undefined ||
-      yDimension === undefined ||
-      xDimension.id === yDimension.id
-    ) {
+    // Names alone identify a pixel plane, never a coordinate system. Do not
+    // substitute indices for a partial, malformed or declared coordinate pair.
+    const indexed =
+      !xCoordinate &&
+      !yCoordinate &&
+      !byName.has('x') &&
+      !byName.has('y') &&
+      coordinateTokens(variable).length === 0 &&
+      new Set(variable.dimensionIds).size === variable.dimensionIds.length
+    const xDimension = indexed
+      ? variable.dimensions.find((d) => d.name === 'x')
+      : file.dimensions[xCoordinate?.dimensionIds[0] ?? -1]
+    const yDimension = indexed
+      ? variable.dimensions.find((d) => d.name === 'y')
+      : file.dimensions[yCoordinate?.dimensionIds[0] ?? -1]
+    if (!xDimension || !yDimension || xDimension.id === yDimension.id) {
       records.push(
         Object.freeze({
           variable: variable.name,
@@ -677,21 +682,38 @@ const createReaderDocument = async (
     }
     let xValues: readonly number[] | undefined
     let yValues: readonly number[] | undefined
-    try {
-      ;[xValues, yValues] = await Promise.all([valuesFor(xCoordinate), valuesFor(yCoordinate)])
-    } catch (error: unknown) {
-      if (!(error instanceof Error) || !/max(?:Values|Bytes)/u.test(error.message)) throw error
+    if (xCoordinate && yCoordinate) {
+      try {
+        ;[xValues, yValues] = await Promise.all([valuesFor(xCoordinate), valuesFor(yCoordinate)])
+      } catch (error: unknown) {
+        if (!(error instanceof Error) || !/max(?:Values|Bytes)/u.test(error.message)) throw error
+      }
     }
     const xAxis = xValues && regularAxis(xValues, readerLimits)
     const yAxis = yValues && regularAxis(yValues, readerLimits)
-    if (xAxis === undefined || yAxis === undefined) {
+    if (indexed) {
+      records.push({
+        variable: variable.name,
+        status: 'unsupported-grid',
+        reason: 'index dimensions without X/Y coordinates',
+        diagnostics: [
+          {
+            severity: 'warning',
+            code: 'netcdf-index-dimensions',
+            message:
+              'Read the named x and y dimensions by pixel index. No coordinate vectors locate this plane.',
+            path: `variables.${variable.name}.dimensions`,
+          },
+        ],
+      })
+    } else if (xAxis === undefined || yAxis === undefined) {
       const diagnostic: GeoDiagnostic = Object.freeze({
         severity: 'warning',
         code: 'netcdf-irregular-rectilinear-grid',
         message:
           'One-dimensional CF coordinates require lookup and are not exposed through the affine-only Geo grid contract.',
         path: `variables.${variable.name}.coordinates`,
-        metadata: normalizeScientificMetadataObject({ x: xCoordinate.name, y: yCoordinate.name }),
+        metadata: normalizeScientificMetadataObject({ x: xCoordinate?.name, y: yCoordinate?.name }),
       })
       records.push(
         Object.freeze({
@@ -711,9 +733,6 @@ const createReaderDocument = async (
       )
         continue
     }
-    const mappingName = netCdfAttributeString(variable.attributes, 'grid_mapping')
-    const mappingVariable = mappingName === undefined ? undefined : byName.get(mappingName)
-    const reference = spatialReference(xCoordinate, yCoordinate, mappingVariable)
     const coordinateByDimension = new Map<number, NetCdfVariable>()
     for (const coordinate of oneDimensional) {
       const dimensionId = coordinate.dimensionIds[0]
@@ -724,7 +743,7 @@ const createReaderDocument = async (
     const scientificAxes: ScientificAxisDescriptor[] = []
     const axisKinds: Record<string, GeoAxisKind> = {}
     const axisMetadata: Record<string, GeoMetadataObject> = {}
-    const diagnostics: GeoDiagnostic[] = [...reference.diagnostics]
+    const diagnostics: GeoDiagnostic[] = []
     for (const dimension of variable.dimensions) {
       const coordinate = coordinateByDimension.get(dimension.id)
       const role =
@@ -821,10 +840,14 @@ const createReaderDocument = async (
       yDimension,
       limits: readerLimits,
     })
-    if (!xAxis || !yAxis) {
+    if (!xAxis || !yAxis || !xCoordinate || !yCoordinate) {
       pixelArrays.push({ id: variable.name, name: variable.name, dataset: scientific })
       continue
     }
+    const mappingName = netCdfAttributeString(variable.attributes, 'grid_mapping')
+    const mappingVariable = mappingName === undefined ? undefined : byName.get(mappingName)
+    const reference = spatialReference(xCoordinate, yCoordinate, mappingVariable)
+    diagnostics.unshift(...reference.diagnostics)
     identifyScientificDataset(
       scientific,
       await createScientificDatasetIdentity({

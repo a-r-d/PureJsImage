@@ -7,6 +7,48 @@ declare const cf: typeof import('../src/geo/readers/netcdf.ts')
 declare const hgt: typeof import('../src/geo/readers/srtm-hgt.ts')
 declare const zarr: typeof import('../src/geo/readers/geozarr/index.ts')
 
+test('reads an X-first NetCDF plane in pixel space from a Blob', async ({ page }) => {
+  const { bytes } = createNetCdfClassicFixture({
+    version: 1,
+    dimensions: [
+      { name: 'x', length: 3 },
+      { name: 'y', length: 2 },
+    ],
+    variables: [
+      { name: 'height', type: 'short', dimensions: ['x', 'y'], values: [1, 4, 2, 5, 3, -6] },
+    ],
+  })
+  if (!bytes) throw Error('Missing fixture')
+  await loadBundles(page, { sources: 'src/source.ts', cf: 'src/geo/readers/netcdf.ts' })
+  const result = await page.evaluate(async (input) => {
+    const doc = await cf.geoNetCdfReader.open({
+      primary: { id: 'index', source: new sources.BlobSource(new Blob([Uint8Array.from(input)])) },
+    })
+    const ds = await doc.pixelSpace?.openDataset('height')
+    if (!ds) throw Error('Missing index plane')
+    const data: number[] = []
+    for await (const block of ds.readPlane({
+      displayAxes: ['x', 'y'],
+      fixedIndices: [],
+      x: 1,
+      y: 0,
+      width: 2,
+      height: 2,
+    }))
+      data.push(...block.data)
+    return {
+      data,
+      grids: doc.datasets.length,
+      coords: ds.descriptor.axes.map((a) => a.coordinates.type),
+    }
+  }, Array.from(bytes))
+  expect(result).toEqual({
+    data: [0, 2, 0, 3, 0, 5, 255, 250],
+    grids: 0,
+    coords: ['index', 'index'],
+  })
+})
+
 test('reads an irregular CF grid by record and pixel without creating an affine', async ({
   page,
 }) => {

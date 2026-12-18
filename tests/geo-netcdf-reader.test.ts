@@ -309,6 +309,136 @@ describe('classic NetCDF CF geo reader', () => {
     ).toEqual([8, 9, 10, 11])
   })
 
+  it.each([1, 2] as const)(
+    'reads CDF-%s index planes without assigning a grid or converting signed bytes',
+    async (version) => {
+      const doc = await openFixture({
+        version,
+        dimensions: [
+          { name: 'y', length: 2 },
+          { name: 'x', length: 3 },
+        ],
+        variables: [
+          {
+            name: 'Band1',
+            dimensions: ['y', 'x'],
+            type: 'byte',
+            attributes: [text('_Unsigned', 'true'), numeric('_FillValue', 'byte', [-16])],
+            values: [0, 126, 127, 1, -128, -16],
+          },
+        ],
+      })
+      expect(doc.datasets).toHaveLength(0)
+      await expect(doc.openDataset('Band1')).rejects.toThrow('Unknown NetCDF Geo')
+      expect(doc.metadata.candidates).toMatchObject([
+        {
+          variable: 'Band1',
+          status: 'unsupported-grid',
+          diagnostics: [{ code: 'netcdf-index-dimensions' }],
+        },
+      ])
+      const ds = await doc.pixelSpace?.openDataset('Band1')
+      if (!ds) throw Error('Missing indexed dataset')
+      expect(ds.descriptor).toMatchObject({
+        sampleType: 'int8',
+        noDataValue: -16,
+        axes: [
+          { id: 'y', coordinates: { type: 'index' } },
+          { id: 'x', coordinates: { type: 'index' } },
+        ],
+        metadata: {
+          'purejsimage:netcdf': { attributes: { _Unsigned: 'true', _FillValue: [-16] } },
+        },
+      })
+      const data: number[] = []
+      for await (const block of ds.readPlane({
+        displayAxes: ['x', 'y'],
+        fixedIndices: [],
+        x: 1,
+        y: 0,
+        width: 2,
+        height: 2,
+      })) {
+        data.push(...new Int8Array(block.data.buffer, block.data.byteOffset, block.data.byteLength))
+      }
+      expect(data).toEqual([126, 127, -128, -16])
+    },
+  )
+
+  it('keeps X-first storage and fixed time, station and depth indices independent', async () => {
+    const dimensions = ['x', 'y', 'z', 'time', 'station']
+    const doc = await openFixture({
+      version: 2,
+      dimensions: dimensions.map((name) => ({ name, length: 2 })),
+      variables: [
+        { name: 'time', type: 'int', dimensions: ['time'], values: [6, 18] },
+        {
+          name: 'temperature',
+          type: 'double',
+          dimensions,
+          values: Array.from({ length: 32 }, (_, i) => i),
+        },
+        { name: 'other', type: 'int', dimensions: ['time', 'station'], values: [0, 1, 2, 3] },
+      ],
+    })
+    expect(doc.pixelSpace?.datasets.map((d) => d.id)).toEqual(['temperature'])
+    const ds = await doc.pixelSpace?.openDataset('temperature')
+    if (!ds) throw Error('Missing 5D dataset')
+    expect(ds.descriptor.axes.map((a) => a.id)).toEqual(dimensions)
+    expect(ds.descriptor.axes[3]?.coordinates).toEqual({ type: 'lookup', values: [6, 18] })
+    const output: number[] = []
+    for await (const block of ds.readPlane({
+      displayAxes: ['x', 'y'],
+      fixedIndices: [
+        { axisId: 'time', index: 1 },
+        { axisId: 'z', index: 0 },
+        { axisId: 'station', index: 1 },
+      ],
+      x: 0,
+      y: 0,
+      width: 2,
+      height: 2,
+    })) {
+      const data = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
+      for (let i = 0; i < data.byteLength; i += 8) output.push(data.getFloat64(i))
+    }
+    expect(output).toEqual([3, 19, 11, 27])
+  })
+
+  it('does not infer index axes from incomplete or ambiguous coordinates', async () => {
+    const dims = [
+      { name: 'x', length: 2 },
+      { name: 'y', length: 2 },
+    ]
+    const plane = {
+      name: 'plane',
+      type: 'short',
+      dimensions: ['y', 'x'],
+      values: [0, 1, 2, 3],
+    } as const
+    await expect(
+      openFixture({
+        version: 1,
+        dimensions: dims,
+        variables: [plane, { name: 'x', type: 'int', dimensions: ['x'], values: [1, 2] }],
+      }),
+    ).rejects.toThrow('no CF raster')
+    await expect(
+      openFixture({
+        version: 1,
+        dimensions: dims,
+        variables: [{ ...plane, attributes: [text('coordinates', 'missing')] }],
+      }),
+    ).rejects.toThrow('no CF raster')
+    await expect(
+      openFixture({
+        version: 1,
+        dimensions: dims,
+        variables: [{ ...plane, dimensions: ['x', 'x', 'y'], values: [0, 1, 2, 3, 4, 5, 6, 7] }],
+      }),
+    ).rejects.toThrow('no CF raster')
+  })
+
   it('reports irregular rectilinear coordinates without fitting an affine', async () => {
     const options = latLonOptions()
     const variables = options.variables.map((variable) =>

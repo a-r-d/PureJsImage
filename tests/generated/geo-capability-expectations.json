@@ -659,7 +659,7 @@
         },
         "region-read": {
           "state": "implemented-tested",
-          "detail": "Fixed-index views read bounded rows from selected variables.",
+          "detail": "Fixed-index views read bounded rows. Pixel-space arrays keep native values and named dimensions without assigning an affine.",
           "evidence": ["test-netcdf"]
         },
         "multiscale": {

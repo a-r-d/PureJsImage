@@ -751,7 +751,7 @@
       "id": "netcdf-cf",
       "name": "Classic NetCDF / CF",
       "publicEntry": "purejsimage/geo/readers/netcdf",
-      "boundary": "CDF-1 and CDF-2 regular CF grids. Irregular one-dimensional coordinates support native pixel reads with coordinate lookup. No curvilinear grids or NetCDF4/HDF5.",
+      "boundary": "CDF-1 and CDF-2 regular CF grids. Pixel reads support irregular coordinate vectors and named x and y dimensions without spatial coordinates. No curvilinear grids or NetCDF4/HDF5.",
       "capabilities": {
         "local-open": {
           "state": "implemented-tested",
@@ -770,7 +770,7 @@
         },
         "region-read": {
           "state": "implemented-tested",
-          "detail": "Fixed-index views read bounded rows from selected variables.",
+          "detail": "Fixed-index views read bounded rows. Pixel-space arrays keep native values and named dimensions without assigning an affine.",
           "evidence": ["test-netcdf"]
         },
         "multiscale": {

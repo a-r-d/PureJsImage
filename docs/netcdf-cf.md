@@ -5,7 +5,7 @@
 Import `geoNetCdfReader` from `purejsimage/geo/readers/netcdf` to open CDF-1 or CDF-2 files that
 describe a regular rectilinear CF grid. The reader works with browser `File` sources, in-memory
 sources, local `ImageSource` adapters, and `HttpRangeSource`. It keeps time, vertical, band-like,
-ensemble, and custom dimensions selectable. For irregular one-dimensional coordinates use
+ensemble, and custom dimensions selectable. For irregular one-dimensional coordinates or named `x` and `y` dimensions without coordinate variables, use
 `document.pixelSpace`. CDF-5, HDF5-backed NetCDF4 and curvilinear grids remain unsupported.
 
 ```ts
@@ -67,6 +67,15 @@ tolerances with `createGeoNetCdfReader()`.
 CF coordinate values locate pixel centers, so normalized grids use `pixel-is-point`. The
 pixel-to-world affine is `[xStep, 0, firstX, 0, yStep, firstY]`. No north-up direction is assumed.
 Bounds are calculated by the shared Geo contract from transformed pixel coordinates.
+
+If a numeric variable has distinct `x` and `y` dimensions without spatial coordinate variables,
+the reader exposes the plane through `document.pixelSpace` and reports
+`netcdf-index-dimensions`. Read `displayAxes: ['x', 'y']` and fix each other index by name.
+For example, the corpus file `foo_5dimensional.nc` stores `temperature` with X first.
+Selecting `z = 1`, `time = 5` and `station = 5` returns the rows `[156, 556]` and
+`[356, 756]`. The time vector includes raw fill values. The indices carry no map origin,
+spacing or geographic CRS. A single spatial vector, a declared but missing coordinate
+or a repeated dimension does not qualify for this path.
 
 When either spatial vector has uneven spacing, the document reports
 `netcdf-irregular-rectilinear-grid`. If both vectors are finite and fit the coordinate limits,

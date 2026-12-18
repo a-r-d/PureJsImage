@@ -59,6 +59,7 @@ export type GeoDiagnosticCode =
   | 'geozarr-convention'
   | 'geozarr-inconsistent-level'
   | 'ascii-grid-sequential-read'
+  | 'netcdf-index-dimensions'
   | 'netcdf-irregular-rectilinear-grid'
   | 'netcdf-curvilinear-grid'
   | 'netcdf-unsupported-grid-mapping'
