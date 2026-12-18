@@ -21,7 +21,11 @@ import { createGeoDatasetFromScientific } from './shared.ts'
 
 type Datum = 'WGS 84' | 'WGS 72' | 'Tokyo'
 const datumCodes = { 'WGS 84': 4326, 'WGS 72': 4322, Tokyo: 4301 }
-function gridReference(sourceId: string, format: string, datum?: Datum): GeoSpatialReference {
+function gridReference(
+  sourceId: string,
+  format: string,
+  datum?: Datum | 'geographic',
+): GeoSpatialReference {
   const evidence = [{ kind: 'derived' as const, sourceId, locator: `${format} grid header` }]
   if (!datum)
     return normalizeGeoSpatialReference({
@@ -42,6 +46,25 @@ function gridReference(sourceId: string, format: string, datum?: Datum): GeoSpat
       ],
     })
   const unit = { name: 'degree', symbol: '°' }
+  if (datum === 'geographic')
+    return normalizeGeoSpatialReference({
+      schemaVersion: geoRasterSchemaVersion,
+      coordinateSystemType: 'geographic',
+      horizontalUnit: unit,
+      formalAxes: [],
+      applicationAxes: { x: { name: 'Longitude' }, y: { name: 'Latitude' } },
+      evidence,
+      state: 'incomplete',
+      confidence: 0.7,
+      diagnostics: [
+        {
+          severity: 'warning',
+          code: 'incomplete-crs',
+          message: 'The grid locates nodes in degrees. Its datum has not been resolved.',
+          path: 'header',
+        },
+      ],
+    })
   return normalizeGeoSpatialReference({
     schemaVersion: geoRasterSchemaVersion,
     coordinateSystemType: 'geographic',
@@ -69,7 +92,11 @@ export interface Grid {
   readonly height: number
   readonly transform: GeoAffineTransform
   readonly registration?: GeoPixelRegistration
-  readonly datum?: Datum
+  readonly datum?: Datum | 'geographic'
+  readonly evidence?: Readonly<Record<string, string | number>>
+  readonly bandNames?: readonly string[]
+  readonly rightToLeft?: boolean
+  readonly bigEndian?: boolean
   readonly noData?: number
   readonly unit?: string
   readonly scale?: number
@@ -158,24 +185,32 @@ export function gridReader(
         throw invalidInput('Invalid terrain grid spacing')
       const direct = 'source' in payload
       const bytes = type === 'float64' ? 8 : type === 'int16' ? 2 : 4
-      if (!direct && (payload.length !== count || payload.BYTES_PER_ELEMENT !== bytes))
+      const names = grid.bandNames ?? [grid.elevation ? 'Elevation' : 'Value']
+      const channels = names.length
+      if (!direct && (payload.length !== count * channels || payload.BYTES_PER_ELEMENT !== bytes))
         throw invalidInput('Grid shape mismatch')
       const source = direct
         ? payload.source
         : new MemorySource(new Uint8Array(payload.buffer, payload.byteOffset, payload.byteLength))
       const start = direct ? payload.start : 0
+      const origin = (grid.bottomUp ? (height - 1) * width : 0) + (grid.rightToLeft ? width - 1 : 0)
       const scientific = createContiguousArrayDataset({
         ...(noData === undefined ? {} : { noDataValue: noData }),
         source,
-        sourceLittleEndian: direct || nativeLittle,
+        sourceLittleEndian: direct ? !grid.bigEndian : nativeLittle,
         sourceSampleType: type,
-        dataOffset: start + (grid.bottomUp ? (height - 1) * width * bytes : 0),
-        ...(grid.bottomUp ? { axisStrides: [1, -width] } : {}),
+        dataOffset: start + origin * channels * bytes,
+        ...(grid.bottomUp || grid.rightToLeft
+          ? { axisStrides: [grid.rightToLeft ? -1 : 1, grid.bottomUp ? -width : width] }
+          : {}),
         axes: [
           { id: 'x', kind: 'space', length: width, coordinates: { type: 'index' } },
           { id: 'y', kind: 'space', length: height, coordinates: { type: 'index' } },
         ],
-        components: [{ id: 'value', kind: 'scalar' }],
+        components: names.map((_, i) => ({
+          id: channels === 1 ? 'value' : `band${i}`,
+          kind: 'scalar',
+        })),
         limits: { maxRegionBytes: 67108864, maxReadOperations: 1048576, rowsPerBlock: 32 },
       })
       identifyScientificDataset(
@@ -187,6 +222,7 @@ export function gridReader(
         }),
       )
       const metadata = normalizeScientificMetadataObject({
+        ...grid.evidence,
         encoding: grid.encoding,
         buffered: !direct,
       })
@@ -197,24 +233,22 @@ export function gridReader(
         pixelRegistration: grid.registration ?? 'pixel-is-area',
         spatialReference: gridReference(context.primary.id, format, grid.datum),
         ...(noData === undefined ? {} : { noData: { kind: 'scalar', value: noData } }),
-        bands: [
-          {
-            sourceComponentIndex: 0,
-            name: grid.elevation ? 'Elevation' : 'Value',
-            colorInterpretation: grid.elevation ? 'elevation' : 'undefined',
-            dataType: type,
-            categorical: false,
-            ...(noData === undefined ? {} : { noData }),
-            ...(grid.unit ? { unit: grid.unit } : {}),
-            ...(grid.scale !== undefined ? { scale: grid.scale } : {}),
-            ...(grid.offset !== undefined ? { offset: grid.offset } : {}),
-          },
-        ],
+        bands: names.map((name, sourceComponentIndex) => ({
+          sourceComponentIndex,
+          name,
+          colorInterpretation: grid.elevation ? 'elevation' : 'undefined',
+          dataType: type,
+          categorical: false,
+          ...(noData === undefined ? {} : { noData }),
+          ...(grid.unit ? { unit: grid.unit } : {}),
+          ...(grid.scale !== undefined ? { scale: grid.scale } : {}),
+          ...(grid.offset !== undefined ? { offset: grid.offset } : {}),
+        })),
         sourceFormat: { id, name: format },
         formatEvidence: metadata,
         storage: {
           organization: direct ? 'contiguous' : 'unknown',
-          byteOrder: direct ? 'little-endian' : 'not-applicable',
+          byteOrder: direct ? (grid.bigEndian ? 'big-endian' : 'little-endian') : 'not-applicable',
           metadata,
         },
       })

@@ -1,9 +1,11 @@
+import { bynReader } from './byn.ts'
 import { dtedReader } from './dted.ts'
 import { geoEnviReader } from './envi.ts'
 import { esriAsciiGridReader } from './esri-ascii-grid.ts'
 import { geoTiffReader } from './geotiff.ts'
 import { geoZarrReader } from './geozarr/index.ts'
 import { grassAsciiReader } from './grass-ascii.ts'
+import { gtxReader } from './gtx.ts'
 import { gxfReader } from './gxf.ts'
 import type { GeoRasterReader } from './index.ts'
 import { isgReader } from './isg.ts'
@@ -11,6 +13,7 @@ import { jdemReader } from './jdem.ts'
 import { levellerReader } from './leveller.ts'
 import { geoNetCdfReader } from './netcdf.ts'
 import { geoNetCdf4Reader } from './netcdf4.ts'
+import { ntv2Reader } from './ntv2.ts'
 import { srtmHgtReader } from './srtm-hgt.ts'
 import { surferReader } from './surfer.ts'
 import { terragenReader } from './terragen.ts'
@@ -33,5 +36,8 @@ export const geoReaders: readonly GeoRasterReader[] = Object.freeze([
   levellerReader,
   terragenReader,
   jdemReader,
+  bynReader,
+  gtxReader,
+  ntv2Reader,
   dtedReader,
 ])

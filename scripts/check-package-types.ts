@@ -370,6 +370,9 @@ try {
     'dist/geo/readers/leveller.js',
     'dist/geo/readers/terragen.js',
     'dist/geo/readers/jdem.js',
+    'dist/geo/readers/byn.js',
+    'dist/geo/readers/gtx.js',
+    'dist/geo/readers/ntv2.js',
     'dist/geo/readers/dted.js',
     'dist/geo/conventions/geozarr/index.js',
     'dist/operations/index.js',
@@ -545,6 +548,9 @@ import { isgReader } from 'purejsimage/geo/readers/isg'
 import { levellerReader } from 'purejsimage/geo/readers/leveller'
 import { terragenReader } from 'purejsimage/geo/readers/terragen'
 import { jdemReader } from 'purejsimage/geo/readers/jdem'
+import { bynReader } from 'purejsimage/geo/readers/byn'
+import { gtxReader } from 'purejsimage/geo/readers/gtx'
+import { ntv2Reader } from 'purejsimage/geo/readers/ntv2'
 import { dtedReader } from 'purejsimage/geo/readers/dted'
 import type { CfGridMappingDefinition, GeoNetCdfReaderLimits } from 'purejsimage/geo/readers/netcdf'
 import { geoZarrConventionRegistry, parseGeoZarrConventionMetadata } from 'purejsimage/geo/conventions/geozarr'
@@ -787,7 +793,7 @@ export const geoZarrReaderId = geoZarrReader.descriptor.id
 export const geoNetCdfReaderId = geoNetCdfReader.descriptor.id
 export const geoNetCdf4ReaderId = geoNetCdf4Reader.descriptor.id
 export { openGeoZarrDirectory, openGeoZarrHttp, openGeoZarrObjectStore }
-export { surferReader, grassAsciiReader, gxfReader, isgReader, levellerReader, terragenReader, jdemReader, dtedReader }
+export { surferReader, grassAsciiReader, gxfReader, isgReader, levellerReader, terragenReader, jdemReader, dtedReader, bynReader, gtxReader, ntv2Reader }
 export { esriAsciiGridReader, geoEnviReader, openWorldFileHttp, openWorldFilePath, srtmHgtReader, worldFileReader }
 export type { GeoZarrDocument, GeoZarrStructuralReport }
 export type GeoNetCdfConsumerContracts = {

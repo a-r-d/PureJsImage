@@ -8,10 +8,10 @@ The [roadmap](scientific-roadmap-progress.md) tracks a separate set of 60 target
 | Domain | Baseline passes | Current passes | Unsupported |
 | --- | ---: | ---: | ---: |
 | Scientific | 421 | 497 | 0 |
-| Geospatial | 39 | 57 | 50 |
+| Geospatial | 39 | 61 | 46 |
 | Ordinary images | 63 | 63 | 0 |
 | Expected rejections | 15 | 15 | 0 |
-| **Total** | **538** | **632** | **50** |
+| **Total** | **538** | **636** | **46** |
 
 All runs had zero failures, crashes, timeouts and missing inputs. The scientific registry grew from
 106 to 135 reader entries, including ordinary image adapters. The 29 new readers and two
@@ -28,6 +28,10 @@ time coordinate. A local check with netCDF4 1.7.5.1.post1 compared all 810
 classic samples and 1,200 NetCDF-4 samples in file order, including the selected
 five-dimensional variable. The same samples and axis coordinates matched in
 Chromium, Firefox and WebKit.
+
+The [datum grids](geo-terrain-grids.md#read-datum-grid-values) added four passes
+across GTX, BYN and both NTv2 byte orders. All 1,415 samples and mask values
+matched Rasterio, including all four bands in the two NTv2 grids.
 
 ## What was measured
 
@@ -80,6 +84,8 @@ formats an application needs. The [package measurements](../benchmark/generated/
 include individual entry sizes and ceilings. The NetCDF changes added 158,731 minified bytes
 to the combined geo entry, 131 to the scientific NetCDF-4 reader and 133 to the combined
 scientific entry. Most of the geo increase comes from including the shared HDF5 reader.
+The datum grid batch added 4,409 minified bytes to the combined geo entry and
+168 bytes to the base geo entry.
 
 ## Limits and next checks
 
@@ -87,7 +93,7 @@ Consult the [capability manifest](../capabilities/manifest.json) for individual 
 Small single-file instrument readers that use the shared array parser buffer up to
 32 MiB of input and accept up to 8,388,608 array samples. Compressed members have
 separate decoded limits. MINC1 and DATX support selected reads from the source.
-The remaining 50 geospatial cases use a separate API. See the
+The remaining 46 geospatial cases use a separate API. See the
 [terrain verification notes](geo-terrain-grids.md#remaining-work) for the next groups.
 
 For stronger coverage, add a nonzero ARINA acquisition with explicit scan geometry,
@@ -97,13 +103,17 @@ lookup tests. These readers are for research use.
 
 ## Reproduce
 
-For the current counts use corpus revision `8985b30a96b8b3e53c1251160d8e4753003115ce`
+For the current counts use corpus revision `daef2a77535bd04ad732fcc5b9301f16e3ae52cd`
 on the local `codex/scientific-corpus-expansion` branch. Its `generated/cases.jsonl`
-SHA-256 is `acc004f23cf08d6c4f73dcc03e6fc953904d2acd663dff6b05cc411391519173`.
+SHA-256 is `2d5ecf1cdabc45aa4f955823b675a1b1e33bf81854d298fd8b85bc843a2c4882`.
 The revision selects the pixel-space API for the three classic NetCDF files
 and checks index axes and the time vector. Input hashes, selections and sample
 expectations are unchanged. The earlier corpus requests a map grid for those
-three files, which do not supply one.
+three files, which do not supply one. The current revision also checks four
+datum grids at the first node from Rasterio.
+The header coordinates independently confirm these positions. The GTX mask
+check now compares the original no-data metadata and the stored float32 marker
+separately.
 
 Use adjacent checkouts of PureJsImage and the corpus. Build the library and install
 the corpus development dependencies with `npm ci`. Follow the

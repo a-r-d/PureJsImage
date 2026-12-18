@@ -41,7 +41,9 @@ describe('terrain grids', () => {
       const { grid, bands, spatialReference } = ds.descriptor
       expect(grid.pixelToWorld).toEqual(transform)
       expect(grid.pixelRegistration).toBe(
-        ['dted', 'leveller', 'terragen'].includes(id) ? 'pixel-is-point' : 'pixel-is-area',
+        ['dted', 'leveller', 'terragen', 'gtx', 'byn', 'ntv2'].includes(id)
+          ? 'pixel-is-point'
+          : 'pixel-is-area',
       )
       expect(await values(ds)).toEqual(expected)
       if (id === 'dted' || id === 'jdem') {
@@ -49,7 +51,41 @@ describe('terrain grids', () => {
           authority: 'EPSG',
           code: id === 'dted' ? 4322 : 4301,
         })
+      } else if (['gtx', 'byn', 'ntv2'].includes(id)) {
+        expect(spatialReference).toMatchObject({
+          coordinateSystemType: 'geographic',
+          state: 'incomplete',
+          horizontalUnit: { name: 'degree' },
+        })
+        expect(spatialReference.code).toBeUndefined()
       } else expect(spatialReference.state).toBe('unknown')
+      if (id === 'gtx') {
+        expect(bands[0]?.noData).toEqual(-88.8888)
+        expect(await values(ds, 0, 0, 1, 1)).toEqual([Math.fround(-88.8888)])
+      }
+      if (id === 'byn') expect(bands[0]).toMatchObject({ unit: 'm', scale: 0.01, noData: 32767 })
+      if (id === 'ntv2') {
+        expect(ds.descriptor.formatEvidence).toMatchObject({
+          sourceSystem: 'FROM',
+          targetSystem: 'TO',
+          longitudeOffsetPositive: 'west',
+        })
+        expect(bands.map((b) => b.unit)).toEqual(['arcsec', 'arcsec', 'arcsec', 'arcsec'])
+        const view = ds.createView({
+          levelId: ds.descriptor.primaryLevelId,
+          spatialDimensions: ['x', 'y'],
+          nonSpatial: [],
+          sourceBands: [3, 1],
+        })
+        const samples: number[] = []
+        for await (const tile of view.readPixelRegion({
+          region: { x: 1, y: 0, width: 2, height: 2 },
+        })) {
+          samples.push(...Array.from(tile.data, Number))
+          tile.release()
+        }
+        expect(samples).toEqual([32, 12, 33, 13, 35, 15, 24, 4])
+      }
       if (id === 'dted') expect(bands[0]).toMatchObject({ noData: -32767, unit: 'm' })
       if (id === 'isg') expect(bands[0]).toMatchObject({ noData: -9999, unit: 'm' })
       if (id === 'leveller') expect(bands[0]).toMatchObject({ scale: 4, offset: 0 })
@@ -88,6 +124,35 @@ describe('terrain grids', () => {
     expect(reads).toEqual([[id === 'leveller' ? start + size : bytes.length - 2 * size, size]])
   })
 
+  it.each(terrainExamples.filter((e) => ['gtx', 'byn', 'ntv2'].includes(e.id)))(
+    'ranges only the requested node in $name',
+    async ({ name, id, bytes }) => {
+      const reads: number[][] = []
+      const doc = await readerFor(id).open(
+        context(name, {
+          size: bytes.length,
+          async read(offset, length) {
+            reads.push([offset, length])
+            return bytes.subarray(offset, offset + length)
+          },
+        }),
+      )
+      expect(reads).toEqual(
+        id === 'ntv2'
+          ? [
+              [0, 352],
+              [448, 8],
+            ]
+          : id === 'byn'
+            ? [[0, 80]]
+            : [[0, 40]],
+      )
+      reads.length = 0
+      expect(await values(await doc.openDataset('grid'), 0, 1, 1, 1)).toEqual([4])
+      expect(reads).toEqual(id === 'ntv2' ? [[384, 16]] : id === 'byn' ? [[86, 2]] : [[40, 4]])
+    },
+  )
+
   it.each(terrainExamples)('rejects a short $name', async ({ id, name, bytes }) => {
     const truncated = bytes.subarray(0, bytes.length - 6)
     await expect(
@@ -96,6 +161,12 @@ describe('terrain grids', () => {
   })
 
   it.each([
+    ['offset.gtx', 16, 192, 'spacing'],
+    ['nodes.byn', 76, 1, 'point'],
+    ['nodes.byn', 48, 2, 'storage'],
+    ['little.gsb', 40, 2, 'single'],
+    ['little.gsb', 344, 9, 'count'],
+    ['big.gsb', 448, 0, 'end record'],
     ['sparse.dt0', 3436, 1, 'checksum'],
     ['sparse.dt0', 3433, 121, 'profile index'],
     ['v7.grd', 83, 63, 'unrotated'],

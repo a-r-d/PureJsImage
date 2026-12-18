@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 import { geoReaders } from '../src/geo/readers/all.ts'
 import { MemorySource } from '../src/source.ts'
 
-// PureJsImage-corpus 99a2387a, Rasterio 1.5.2 and GDAL 3.12.2.
+// PureJsImage-corpus daef2a77, Rasterio 1.5.2 and GDAL 3.12.2.
 // Each expected digest covers the native little-endian plane followed by the
 // GDAL validity bytes. See docs/geo-terrain-grids.md for the measurement recipe.
 const references = [
@@ -181,6 +181,73 @@ const references = [
     ],
     point: true,
   },
+
+  {
+    name: 'hydroc1.gtx',
+    reader: 'gtx',
+    input: 'c296d58383a1dbfa77aac9c219b1ba060b9009598f734b1b29ece563d1c39d92',
+    expected: '749a9b51545f373981ef84677679633ca49d9009665377b3e41de5f37b6f07a3',
+    width: 21,
+    height: 11,
+    type: 'float32',
+    noData: -88.8888,
+    scale: 1.0,
+    offset: 0.0,
+    corner: [0.05, 0.0, 276.725, 0.0, -0.05, 42.775],
+    point: true,
+  },
+  {
+    name: 'test_ntv2_be.gsb',
+    reader: 'ntv2',
+    input: '576b2510cb488067af4d4f9f43db7741a073e2f274f3922ee381c956d25b666b',
+    expected: '88aa519093ddcd7ccca7d3fbca07513145972a7822fd87e2ceb274c1ea15a137',
+    width: 2,
+    height: 2,
+    type: 'float32',
+    noData: null,
+    scale: 1.0,
+    offset: 0.0,
+    corner: [7.800000000000001, 0.0, -5.55, 0.0, -5.550000000000001, 52.05],
+    point: true,
+    extraBands: [
+      'b4f8b89af078d7d4291e40071a059ad6e83210d6c6c76b45a01ccff150ec01b8',
+      '54067d6b3855ee610c51a117ba336bca9507a171450031de54c49bcdd6ff34a5',
+      '19f6d39da4dfddea0e7120ce99776db510abbe2d07f892a9c55dfedc2943eab9',
+    ],
+  },
+  {
+    name: 'test_ntv2_le.gsb',
+    reader: 'ntv2',
+    input: '77e992d5c44c35b14c221cf197e79ac9bb1dd3fd20dde2e218ee421bc51f44e9',
+    expected: '88aa519093ddcd7ccca7d3fbca07513145972a7822fd87e2ceb274c1ea15a137',
+    width: 2,
+    height: 2,
+    type: 'float32',
+    noData: null,
+    scale: 1.0,
+    offset: 0.0,
+    corner: [7.800000000000001, 0.0, -5.55, 0.0, -5.550000000000001, 52.05],
+    point: true,
+    extraBands: [
+      'b4f8b89af078d7d4291e40071a059ad6e83210d6c6c76b45a01ccff150ec01b8',
+      '54067d6b3855ee610c51a117ba336bca9507a171450031de54c49bcdd6ff34a5',
+      '19f6d39da4dfddea0e7120ce99776db510abbe2d07f892a9c55dfedc2943eab9',
+    ],
+  },
+  {
+    name: 'cgg2013ai08_reduced.byn',
+    reader: 'byn',
+    input: 'af28c9c433dd1fb6dc1bc62dd4d2c16464aca2643fc05251e55ad591b582e9ea',
+    expected: '4a4a4f9205cbdf3603294d4294451debb09dfae51e4a0cdc4d2c4a6f01bcbb0c',
+    width: 48,
+    height: 24,
+    type: 'int32',
+    noData: 9999000.0,
+    scale: 0.001,
+    offset: 0.0,
+    corner: [3.3333333333333335, 0.0, -170.0, 0.0, -3.3333333333333335, 90.0],
+    point: true,
+  },
 ] as const
 
 const root = resolve(process.argv[2] ?? '../PureJsImage-corpus', '.cache/blobs/sha256')
@@ -209,55 +276,61 @@ for (const ref of references) {
     }
     for (const [i, n] of affine.entries())
       assert.ok(Math.abs((grid.pixelToWorld[i] ?? NaN) - n) <= 1e-10, name)
-    const view = ds.createView({
-      spatialDimensions: ['x', 'y'],
-      nonSpatial: [],
-      sourceBands: [0],
-      levelId: primaryLevelId,
-    })
-    const mask = new Uint8Array(width * height)
-    const stride = ref.type === 'float64' ? 8 : ref.type === 'int16' ? 2 : 4
-    const plane = new DataView(new ArrayBuffer(mask.length * stride))
-    let count = 0
-    for await (const tile of view.readPixelRegion({ region: { x: 0, y: 0, width, height } })) {
-      try {
-        assert.equal(tile.sampleType, ref.type, name)
-        for (let y = 0; y < tile.height; y++)
-          for (let x = 0; x < tile.width; x++) {
-            const value = tile.data[y * tile.rowStrideElements + x]
-            assert(typeof value === 'number', name)
-            const index = (tile.y + y) * width + tile.x + x
-            assert.equal(mask[index], 0, name)
-            mask[index] = value === marker ? 1 : 255
-            switch (ref.type) {
-              case 'int16':
-                plane.setInt16(index * stride, value, true)
-                break
-              case 'int32':
-                plane.setInt32(index * stride, value, true)
-                break
-              case 'float32':
-                plane.setFloat32(index * stride, value, true)
-                break
-              case 'float64':
-                plane.setFloat64(index * stride, value, true)
-                break
+    const expected = 'extraBands' in ref ? [ref.expected, ...ref.extraBands] : [ref.expected]
+    assert.equal(bands.length, expected.length, name)
+    const stored =
+      ref.type === 'float32' && typeof marker === 'number' ? Math.fround(marker) : marker
+    for (const [band, digest] of expected.entries()) {
+      const view = ds.createView({
+        spatialDimensions: ['x', 'y'],
+        nonSpatial: [],
+        sourceBands: [band],
+        levelId: primaryLevelId,
+      })
+      const mask = new Uint8Array(width * height)
+      const stride = ref.type === 'float64' ? 8 : ref.type === 'int16' ? 2 : 4
+      const plane = new DataView(new ArrayBuffer(mask.length * stride))
+      let count = 0
+      for await (const tile of view.readPixelRegion({ region: { x: 0, y: 0, width, height } })) {
+        try {
+          assert.equal(tile.sampleType, ref.type, name)
+          for (let y = 0; y < tile.height; y++)
+            for (let x = 0; x < tile.width; x++) {
+              const value = tile.data[y * tile.rowStrideElements + x]
+              assert(typeof value === 'number', name)
+              const index = (tile.y + y) * width + tile.x + x
+              assert.equal(mask[index], 0, name)
+              mask[index] = value === stored ? 1 : 255
+              switch (ref.type) {
+                case 'int16':
+                  plane.setInt16(index * stride, value, true)
+                  break
+                case 'int32':
+                  plane.setInt32(index * stride, value, true)
+                  break
+                case 'float32':
+                  plane.setFloat32(index * stride, value, true)
+                  break
+                case 'float64':
+                  plane.setFloat64(index * stride, value, true)
+                  break
+              }
+              count++
             }
-            count++
-          }
-      } finally {
-        tile.release()
+        } finally {
+          tile.release()
+        }
       }
+      assert.equal(count, mask.length, name)
+      // The temporary 1 distinguishes a missing sample from an unread cell.
+      for (let i = 0; i < mask.length; i++) if (mask[i] === 1) mask[i] = 0
+      assert.equal(
+        createHash('sha256').update(new Uint8Array(plane.buffer)).update(mask).digest('hex'),
+        digest,
+        name,
+      )
+      cells += count
     }
-    assert.equal(count, mask.length, name)
-    // The temporary 1 distinguishes a missing sample from an unread cell.
-    for (let i = 0; i < mask.length; i++) if (mask[i] === 1) mask[i] = 0
-    assert.equal(
-      createHash('sha256').update(new Uint8Array(plane.buffer)).update(mask).digest('hex'),
-      ref.expected,
-      name,
-    )
-    cells += count
   } finally {
     await doc.close?.()
   }

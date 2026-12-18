@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.26.0",
-    "unpackedPackageBytes": 13940914,
+    "unpackedPackageBytes": 13951312,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1599,13 +1599,13 @@
         "packageExports": ["purejsimage/geo"],
         "sourceEntries": ["./src/geo/index.ts"]
       },
-      "gzipBytes": 38701,
+      "gzipBytes": 38742,
       "id": "geo",
       "implementation": "package-core",
-      "minifiedJsBytes": 142303,
+      "minifiedJsBytes": 142471,
       "name": "Geo raster platform",
       "recordedBaselineMinifiedBytes": 138715,
-      "brotliBytes": 33046
+      "brotliBytes": 33073
     },
     {
       "category": "purejsimage-entry",
@@ -1614,13 +1614,13 @@
         "packageExports": ["purejsimage/geo/readers/all"],
         "sourceEntries": ["./src/geo/readers/all.ts"]
       },
-      "gzipBytes": 253896,
+      "gzipBytes": 255657,
       "id": "geo-readers-all",
       "implementation": "package-core",
-      "minifiedJsBytes": 838885,
+      "minifiedJsBytes": 843294,
       "name": "Geo readers: all",
       "recordedBaselineMinifiedBytes": 626956,
-      "brotliBytes": 205362
+      "brotliBytes": 206848
     },
     {
       "category": "purejsimage-entry",

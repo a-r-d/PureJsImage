@@ -243,6 +243,18 @@ const normalizeNoDataPolicies = (
     const normalized = configuredSourceNoData(configured, sampleType)
     source = Object.freeze(bands.map(() => normalized))
   }
+  // Decimal metadata (for example GTX -88.8888) may not be exactly
+  // representable by a source cell. Convert once, before interpolation.
+  if (sampleType === 'float32')
+    source = Object.freeze(
+      source.map((marker) => {
+        if (marker.kind !== 'value') return marker
+        const stored = Math.fround(marker.value)
+        return Number.isFinite(stored)
+          ? Object.freeze({ kind: 'value' as const, value: stored })
+          : marker
+      }),
+    )
   const minimumValidWeight = policy?.minimumValidWeight ?? 0.5
   if (!Number.isFinite(minimumValidWeight) || minimumValidWeight <= 0 || minimumValidWeight > 1) {
     throw invalidInput('minimumValidWeight must be in (0, 1]')

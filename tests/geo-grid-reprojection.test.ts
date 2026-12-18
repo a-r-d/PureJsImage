@@ -541,6 +541,28 @@ describe('bounded Geo reprojection reads', () => {
     expect(valuesOf(bilinear)[0]).toBeCloseTo(3)
   })
 
+  it('excludes float32 decimal markers without masking an adjacent float', async () => {
+    const marker = -88.8888
+    const adjacent = Math.fround(marker) + 2 ** -17
+    const grid = createGeoDataset(
+      2,
+      2,
+      'float32',
+      [1, 0, 0, 0, 1, 0],
+      [marker, adjacent, 3, 6],
+      marker,
+    )
+    const result = await collectOne(
+      readReprojectedGeoRegion(viewFor(grid), {
+        targetGrid: targetFor(grid, { width: 1, height: 1, affine: [1, 0, 0.5, 0, 1, 0.5] }),
+        targetRegion: { x: 0, y: 0, width: 1, height: 1 },
+        sourceBands: [0],
+        resampling: 'bilinear',
+      }),
+    )
+    expect(valuesOf(result)[0]).toBeCloseTo((adjacent + 9) / 3)
+  })
+
   it('requires representable nodata for uncovered integer output', async () => {
     const uint8 = createGeoDataset(2, 1, 'uint8', [1, 0, 0, 0, 1, 0], [7, 9])
     await expect(async () =>

@@ -1029,6 +1029,21 @@
       "import": "./dist/geo/readers/jdem.js",
       "default": "./dist/geo/readers/jdem.js"
     },
+    "./geo/readers/byn": {
+      "types": "./dist/geo/readers/byn.d.ts",
+      "import": "./dist/geo/readers/byn.js",
+      "default": "./dist/geo/readers/byn.js"
+    },
+    "./geo/readers/gtx": {
+      "types": "./dist/geo/readers/gtx.d.ts",
+      "import": "./dist/geo/readers/gtx.js",
+      "default": "./dist/geo/readers/gtx.js"
+    },
+    "./geo/readers/ntv2": {
+      "types": "./dist/geo/readers/ntv2.d.ts",
+      "import": "./dist/geo/readers/ntv2.js",
+      "default": "./dist/geo/readers/ntv2.js"
+    },
     "./geo/readers/dted": {
       "types": "./dist/geo/readers/dted.d.ts",
       "import": "./dist/geo/readers/dted.js",

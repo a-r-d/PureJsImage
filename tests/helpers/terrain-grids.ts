@@ -99,11 +99,108 @@ const isg = text(
     'nrows=2\nncols=3\nnodata=-9999\nISG format=1.0\nend_of_head\n1 2 3\n4 5 -9999',
 )
 const grass = text('north: 36\nsouth: 30\neast: 7\nwest: -5\nrows: 2\ncols: 3\n1 2 3\n4 5 -6')
+function gtx() {
+  const bytes = new Uint8Array(40 + 24)
+  const v = new DataView(bytes.buffer)
+  for (const [i, n] of [39, -80, 1, 2].entries()) v.setFloat64(i * 8, n)
+  v.setInt32(32, 2)
+  v.setInt32(36, 3)
+  for (const [i, n] of [4, 5, -6, -88.8888, 2, 3].entries()) v.setFloat32(40 + 4 * i, n)
+  return bytes
+}
+
+function byn() {
+  const bytes = new Uint8Array(80 + 12)
+  const v = new DataView(bytes.buffer)
+  for (const [i, n] of [39, 40, -80, -76].entries()) v.setInt32(i * 4, n * 3600, true)
+  v.setInt16(16, 3600, true)
+  v.setInt16(18, 7200, true)
+  v.setInt16(22, 1, true)
+  v.setFloat64(24, 100, true)
+  v.setInt16(32, 2, true)
+  v.setInt16(48, 1, true)
+  for (const [i, n] of [32767, 2, 3, 4, 5, -6].entries()) v.setInt16(80 + 2 * i, n, true)
+  return bytes
+}
+
+function ntv2(little: boolean) {
+  const bytes = new Uint8Array(352 + 6 * 16 + 16)
+  const v = new DataView(bytes.buffer)
+  const labels = [
+    'NUM_OREC',
+    'NUM_SREC',
+    'NUM_FILE',
+    'GS_TYPE',
+    'VERSION',
+    'SYSTEM_F',
+    'SYSTEM_T',
+    'MAJOR_F',
+    'MINOR_F',
+    'MAJOR_T',
+    'MINOR_T',
+    'SUB_NAME',
+    'PARENT',
+    'CREATED',
+    'UPDATED',
+    'S_LAT',
+    'N_LAT',
+    'E_LONG',
+    'W_LONG',
+    'LAT_INC',
+    'LONG_INC',
+    'GS_COUNT',
+  ]
+  for (const [i, label] of labels.entries()) bytes.set(text(label.padEnd(8)), 16 * i)
+  for (const [i, n] of [11, 11, 1].entries()) v.setInt32(i * 16 + 8, n, little)
+  bytes.set(text('SECONDS '), 56)
+  bytes.set(text('FROM    '), 88)
+  bytes.set(text('TO      '), 104)
+  bytes.set(text('ROOT    '), 184)
+  bytes.set(text('NONE    '), 200)
+  for (const [i, n] of [39, 40, 76, 80, 1, 2].entries())
+    v.setFloat64(248 + i * 16, n * 3600, little)
+  v.setInt32(344, 6, little)
+  for (const [i, n] of [-6, 5, 4, 3, 2, 1].entries()) {
+    for (let band = 0; band < 4; band++)
+      v.setFloat32(352 + i * 16 + band * 4, n + band * 10, little)
+  }
+  bytes.set(text('END     '), 448)
+  return bytes
+}
+
 const standard = [2, 3, 5, -6]
 const bounds = [2, 0, 9, 0, -4, 26]
 const step = 1 / 120
 
 export const terrainExamples = [
+  {
+    id: 'gtx',
+    name: 'offset.gtx',
+    bytes: gtx(),
+    transform: [2, 0, -80, 0, -1, 40],
+    expected: standard,
+  },
+  {
+    id: 'byn',
+    name: 'nodes.byn',
+    bytes: byn(),
+    transform: [2, 0, -80, 0, -1, 40],
+    expected: standard,
+  },
+  {
+    id: 'ntv2',
+    name: 'little.gsb',
+    bytes: ntv2(true),
+    transform: [2, 0, -80, 0, -1, 40],
+    expected: standard,
+  },
+  {
+    id: 'ntv2',
+    name: 'big.gsb',
+    bytes: ntv2(false),
+    transform: [2, 0, -80, 0, -1, 40],
+    expected: standard,
+  },
   {
     id: 'surfer',
     name: 'text.grd',
