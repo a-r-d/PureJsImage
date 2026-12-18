@@ -207,6 +207,29 @@ unknown. The reader checks the 256-byte header and reads selected spans
 in blocks of up to 32 rows and 64 MiB. Other value scales, other cell
 types, attribute tables, rotated grids and reversed row order are unsupported.
 
+## FARSITE LCP
+
+Use `lcpReader` from `purejsimage/geo/readers/lcp` to open a FARSITE v4
+landscape. Open `grid` and check `descriptor.bands` before selecting themes.
+The first five are elevation, slope, aspect, fuel model and canopy cover.
+An optional crown group adds canopy height, canopy base height and canopy
+bulk density. An optional ground group adds duff and coarse woody debris.
+For example, duff is band 5 without crown fuels and band 8 with them,
+using zero-based indices.
+
+Reads return the original signed 16-bit values. Multiply by the band's
+`scale` when present to get physical units. In the corpus file the first
+canopy height is 175, or 17.5 metres. The [LCP header](https://gdal.org/en/stable/drivers/raster/lcp.html)
+does not declare a missing value. The mask treats every cell as valid.
+Check the source's conventions before interpreting a value of -9999.
+
+The western and northern edges locate the upper-left corner. The CRS stays
+unknown. The reader ignores projection sidecars and supports only little-endian
+files with GDAL's default metric theme options and standard fuel models.
+Opening the file reads the 7,316-byte header. A window reads all themes
+for just the selected pixels, then returns the requested bands in order.
+The reader limits each block to 32 rows and 64 MiB.
+
 ## Check real files
 
 Use the [paired corpus revision](scientific-corpus-expansion.md#reproduce).
@@ -216,22 +239,33 @@ and run the checks from adjacent checkouts, use the following commands.
 ```sh
 cd ../PureJsImage-corpus
 npm run --silent corpus -- list --domain geo |
-  awk '$2 ~ /^(rmf|hfa|bag|nitf|pcidsk|bsb|lan|pcraster)$/ { print $1 }' |
+  awk '$2 ~ /^(rmf|hfa|bag|nitf|pcidsk|bsb|lan|pcraster|lcp)$/ { print $1 }' |
   while read -r id; do npm run corpus -- sync --case "$id" || exit 1; done
 cd ../PureJsImage
 node scripts/check-tiled-rasters.ts ../PureJsImage-corpus
 PUREJSIMAGE_CORPUS=../PureJsImage-corpus npm run browser:test -- browser-tests/geo-tiled-rasters.pw.ts
 ```
 
-The [reference digests](../tests/helpers/tiled-references.ts) cover 1,060,877 native
-samples in 35 bands across six RMF, five HFA, four BAG, three PCIDSK, three BSB,
-two LAN and one PCRaster file.
+The [reference digests](../tests/helpers/tiled-references.ts) cover 1,080,053 native
+samples in 43 bands across six RMF, five HFA, four BAG, three PCIDSK, three BSB,
+two LAN, one PCRaster and one LCP file.
 For each band, use `read(i)` in
 Rasterio 1.5.2 with GDAL 3.12.2. Serialize samples in row-major order with
 big-endian byte order, then append the bytes of `read_masks(i)` and take SHA-256.
 Compare every band exactly, including the JPEG tiles. Record the dimensions,
 sample type, scalar no-data marker and affine separately. For the six files
 without a map transform the checker requires pixel arrays.
+
+For LCP, compare all eight `descriptions`, band unit codes, masks and corner
+coordinates. The first cell center is (-1328130, 2961720). For the
+[synthetic landscapes](../tests/helpers/lcp.ts), write a 5 by 3 signed int16
+GeoTIFF with 5, 7, 8 or 10 bands. Store `100 * band + 5 * row + column`
+with zero-based indices and replace the first row of elevation with
+`[-32768, -9999, -1, 0, 32767]`. Use `from_origin(510000, 4200000, 12.5, 12.5)`
+and Rasterio's `shutil.copy` with driver `LCP`, `LATITUDE=-31`,
+`LINEAR_UNIT=METER`, `CALCULATE_STATS=NO` and `CLASSIFY_DATA=NO`.
+Reopen the output to compare samples and theme order. The test fixtures
+also use a 7.5 metre row interval to check unequal cell dimensions.
 
 For [PCRaster](https://gdal.org/en/stable/drivers/raster/pcraster.html), check
 `PCRASTER_VALUESCALE=VS_LDD` and compare the stored bytes with band 1.

@@ -108,6 +108,54 @@ export async function verifyRaster(file: Blob, ref: (typeof tiledReferences)[num
           if (actual.some((v, i) => v !== values[i])) fail('edge window')
         }
       }
+      if (ref.reader === 'lcp') {
+        const scales = [1, 1, 1, 1, 1, 0.1, 0.1, 0.01]
+        const units = ['m', 'degree', 'degree', undefined, '%', 'm', 'm', 'kg/m³']
+        if (
+          marker.kind !== 'none' ||
+          mapped.descriptor.spatialReference.state !== 'unknown' ||
+          bands.some(
+            (b, i) =>
+              b.sourceComponentIndex !== i ||
+              b.name !== ref.names[i] ||
+              b.dataType !== 'int16' ||
+              b.noData !== undefined ||
+              b.categorical !== (i === 3) ||
+              b.unit !== units[i] ||
+              (b.scale ?? 1) !== scales[i],
+          )
+        )
+          fail('LCP themes, units or mask')
+        for (const { values, bands: sourceBands, ...region } of ref.windows) {
+          const view = mapped.createView({
+            levelId: mapped.descriptor.primaryLevelId,
+            spatialDimensions: ['x', 'y'],
+            nonSpatial: [],
+            sourceBands,
+          })
+          let count = 0
+          for await (const t of view.readPixelRegion({ region })) {
+            try {
+              if (
+                !(t.data instanceof Int16Array) ||
+                t.x !== region.x ||
+                t.width !== region.width ||
+                t.y !== region.y + count / (region.width * sourceBands.length) ||
+                t.componentCount !== sourceBands.length
+              )
+                fail('LCP native window layout')
+              for (let y = 0; y < t.height; y++)
+                for (let x = 0; x < t.width * sourceBands.length; x++) {
+                  if (t.data[y * t.rowStrideElements + x] !== values[count++])
+                    fail('LCP window values')
+                }
+            } finally {
+              t.release()
+            }
+          }
+          if (count !== values.length) fail('incomplete LCP window')
+        }
+      }
       if (ref.reader === 'bag') {
         if (
           marker.kind !== 'components' ||
@@ -177,7 +225,7 @@ export async function verifyRaster(file: Blob, ref: (typeof tiledReferences)[num
         if (actual.some((v, i) => v !== values[i])) fail('BSB edge window')
       }
     }
-    const bytes = type === 'uint8' ? 1 : type === 'float64' ? 8 : 4
+    const bytes = type === 'uint8' ? 1 : type === 'int16' ? 2 : type === 'float64' ? 8 : 4
     for (const [band, hash] of expected.entries()) {
       const sentinel = ref.reader === 'bag' ? ref.noData[band] : ref.noData
       const count = width * height
@@ -190,6 +238,7 @@ export async function verifyRaster(file: Blob, ref: (typeof tiledReferences)[num
         if (x < 0 || x >= width || y < 0 || y >= height || mask[p])
           fail('missing or duplicate pixel')
         if (type === 'uint8') values.setUint8(p, n)
+        else if (type === 'int16') values.setInt16(2 * p, n)
         else if (type === 'float64') values.setFloat64(8 * p, n)
         else if (type === 'float32') values.setFloat32(4 * p, n)
         else values.setInt32(4 * p, n)

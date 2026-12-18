@@ -137,6 +137,12 @@
       "note": "CSF 2 direction codes, masks, exact row spans, byte order, corner registration and unsupported encodings."
     },
     {
+      "id": "test-lcp",
+      "path": "tests/geo-lcp.test.ts",
+      "kind": "test",
+      "note": "Checks native theme order, signed samples, unit multipliers, all-valid masks, registration, bounded row spans and invalid headers."
+    },
+    {
       "id": "test-lan",
       "path": "tests/geo-lan.test.ts",
       "kind": "test",
@@ -2861,6 +2867,99 @@
         "writer": {
           "state": "intentionally-out-of-scope",
           "detail": "The PCRaster reader is read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "lcp",
+      "name": "FARSITE LCP",
+      "publicEntry": "purejsimage/geo/readers/lcp",
+      "boundary": "FARSITE v4 little-endian landscapes with 5, 7, 8 or 10 signed themes and the default GDAL metric options. No projection sidecars, custom fuels or unit conversion.",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "FARSITE v4 little-endian landscapes with 5, 7, 8 or 10 signed themes and the default GDAL metric options. No projection sidecars, custom fuels or unit conversion.",
+          "evidence": ["test-lcp", "oracle-tiled"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can supply a range source. Verification uses local bytes.",
+          "evidence": ["test-lcp"]
+        },
+        "range-access": {
+          "state": "implemented-tested",
+          "detail": "Reads the 7,316-byte header and only the pixel spans in the window. Each pixel contains all active themes.",
+          "evidence": ["test-lcp", "oracle-tiled"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "Returns signed int16 samples in the requested theme order.",
+          "evidence": ["test-lcp", "oracle-tiled"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "implemented-tested",
+          "detail": "Uses the western and northern edges with independent cell sizes in metres.",
+          "evidence": ["test-lcp", "oracle-tiled"]
+        },
+        "pixel-is-point": {
+          "state": "unavailable",
+          "detail": "No point registration is assigned.",
+          "evidence": []
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "Retains the grid without inferring a projection from its latitude.",
+          "evidence": ["test-lcp", "oracle-tiled"]
+        },
+        "bands": {
+          "state": "implemented-tested",
+          "detail": "Select and reorder terrain, fuel and canopy themes, including optional crown and ground groups.",
+          "evidence": ["test-lcp", "oracle-tiled"]
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "unavailable",
+          "detail": "Only files without explicit missing-value metadata are supported.",
+          "evidence": []
+        },
+        "scale-offset": {
+          "state": "implemented-tested",
+          "detail": "Reports the header multipliers for height, bulk density and duff. Samples retain their stored integer values.",
+          "evidence": ["test-lcp", "oracle-tiled"]
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-lcp"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "The source CRS is unknown.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The FARSITE LCP reader is read-only.",
           "evidence": ["policy-geo"]
         }
       }

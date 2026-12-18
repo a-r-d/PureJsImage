@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.26.0",
-    "unpackedPackageBytes": 14102981,
+    "unpackedPackageBytes": 14107266,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1614,13 +1614,13 @@
         "packageExports": ["purejsimage/geo/readers/all"],
         "sourceEntries": ["./src/geo/readers/all.ts"]
       },
-      "gzipBytes": 279507,
+      "gzipBytes": 280268,
       "id": "geo-readers-all",
       "implementation": "package-core",
-      "minifiedJsBytes": 910740,
+      "minifiedJsBytes": 912779,
       "name": "Geo readers: all",
       "recordedBaselineMinifiedBytes": 626956,
-      "brotliBytes": 225974
+      "brotliBytes": 226589
     },
     {
       "category": "purejsimage-entry",

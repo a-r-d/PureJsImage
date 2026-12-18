@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { chartBytes } from '../tests/helpers/bsb.ts'
 import { lanBytes } from '../tests/helpers/lan.ts'
+import { lcpBytes } from '../tests/helpers/lcp.ts'
 import { nitfReferences } from '../tests/helpers/nitf-references.ts'
 import { pciBytes } from '../tests/helpers/pcidsk.ts'
 import { pcrasterBytes } from '../tests/helpers/pcraster.ts'
@@ -13,6 +14,7 @@ import { loadBundles } from './load-bundles.ts'
 declare const verify: typeof import('../tests/helpers/tiled-oracle.ts')
 declare const bsb: typeof import('../src/geo/readers/bsb.ts')
 declare const lan: typeof import('../src/geo/readers/lan.ts')
+declare const lcp: typeof import('../src/geo/readers/lcp.ts')
 declare const nitf: typeof import('../src/geo/readers/nitf.ts')
 declare const pcidsk: typeof import('../src/geo/readers/pcidsk.ts')
 declare const hfa: typeof import('../src/geo/readers/hfa.ts')
@@ -20,6 +22,46 @@ declare const bag: typeof import('../src/geo/readers/bag.ts')
 declare const rmf: typeof import('../src/geo/readers/rmf.ts')
 declare const sources: typeof import('../src/source.ts')
 declare const pcraster: typeof import('../src/geo/readers/pcraster.ts')
+
+test('FARSITE reads ground themes without crown themes and retains signed elevations', async ({
+  page,
+}) => {
+  await loadBundles(page, { lcp: 'src/geo/readers/lcp.ts', sources: 'src/source.ts' })
+  const result = await page.evaluate(
+    async (data) => {
+      const doc = await lcp.lcpReader.open({
+        primary: {
+          id: 'landscape',
+          name: 'test.lcp',
+          source: new sources.BlobSource(new Blob([Uint8Array.from(data)])),
+        },
+      })
+      const ds = await doc.openDataset('grid')
+      const view = ds.createView({
+        levelId: ds.descriptor.primaryLevelId,
+        spatialDimensions: ['x', 'y'],
+        sourceBands: [6, 0],
+        nonSpatial: [],
+      })
+      const values: number[] = []
+      for await (const t of view.readPixelRegion({ region: { x: 1, y: 0, width: 2, height: 2 } })) {
+        try {
+          if (!(t.data instanceof Int16Array)) throw Error('Expected signed samples')
+          values.push(...t.data)
+        } finally {
+          t.release()
+        }
+      }
+      return { values, name: ds.descriptor.bands[6]?.name, noData: ds.descriptor.grid.noData.kind }
+    },
+    Array.from(lcpBytes(7)),
+  )
+  expect(result).toEqual({
+    values: [601, -9999, 602, -1, 606, 6, 607, 7],
+    name: 'Coarse woody debris',
+    noData: 'none',
+  })
+})
 
 test('PCRaster reads native pit and missing codes from a big-endian map Blob', async ({ page }) => {
   await loadBundles(page, { pcraster: 'src/geo/readers/pcraster.ts', sources: 'src/source.ts' })

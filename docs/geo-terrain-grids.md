@@ -218,7 +218,7 @@ The [unit tests](../tests/geo-terrain-grids.test.ts) and
 
 ## Remaining work
 
-After ER Mapper, EHdr and the [map and imagery readers](geo-tiled-rasters.md), 14 geospatial
+After ER Mapper, EHdr and the [map and imagery readers](geo-tiled-rasters.md), 13 geospatial
 datasets remain unsupported. The remaining NITF file uses version 2.0 with C1
 compression. Three GeoTIFF cases need RPC or complex sample handling. Three NetCDF-4 files
 still need work. Two have data in subgroups without the dimension ID links used

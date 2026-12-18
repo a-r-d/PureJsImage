@@ -776,6 +776,30 @@
       }
     },
     {
+      "id": "lcp",
+      "name": "FARSITE LCP",
+      "publicEntry": "purejsimage/geo/readers/lcp",
+      "states": {
+        "local-open": "tested",
+        "remote-open": "limited",
+        "range-access": "tested",
+        "region-read": "tested",
+        "multiscale": "none",
+        "rotated-affine": "none",
+        "pixel-is-area": "tested",
+        "pixel-is-point": "none",
+        "unknown-crs": "tested",
+        "bands": "tested",
+        "time-dimension": "none",
+        "vertical-dimension": "none",
+        "nodata": "none",
+        "scale-offset": "tested",
+        "target-grid-read": "limited",
+        "reprojection": "none",
+        "writer": "out-of-scope"
+      }
+    },
+    {
       "id": "dted",
       "name": "DTED Level 0",
       "publicEntry": "purejsimage/geo/readers/dted",
