@@ -1,0 +1,46 @@
+docs/geozarr-reader.md
+  s_5dbd95f3a22c33::t_1ee47bd58fe01f 201-203
+  s_5dbd95f3a22c33::t_eba94ded2bd02c 191-197
+  s_5dbd95f3a22c33::t_a6247ec5b2e92d 199-200
+  s_5dbd95f3a22c33::t_6f52d02349ed58 198
+src/geo/readers/ers-header.ts
+  s_5dbd95f3a22c33::t_0f84ab25c70358 67-70
+tests/geo-ers.test.ts
+  s_5dbd95f3a22c33::t_468ff3b43ca48e 210,212,214-217,226
+  s_5dbd95f3a22c33::t_f43fb8046f9c10 218-219
+  s_5dbd95f3a22c33::t_37e207af67a1e3 220-225
+  s_5dbd95f3a22c33::t_e96088f43feb64 211,213
+tests/geo-tiled-raster.test.ts
+  s_5dbd95f3a22c33::t_bdd11ecd471b1f 1-29,31-36,38-68,77-78,87-103,105-118
+  s_5dbd95f3a22c33::t_a8a9acfd38a846 30,37,69-76,79-86,104
+CHANGELOG.md
+  s_5dbd95f3a22c33::t_7886a65405e602 55-61
+tests/geo-geozarr-reader.test.ts
+  s_5dbd95f3a22c33::t_5559fb0654f9f2 962-966,968-971,981,985-986,990
+  s_5dbd95f3a22c33::t_a8a9acfd38a846 972-979
+  s_5dbd95f3a22c33::t_e4f49ddcd7c924 1077-1109
+  s_5dbd95f3a22c33::t_e2b8f7271771a0 1110
+src/geo/readers/tiled-raster.ts
+  s_5dbd95f3a22c33::t_ef72cebd89003c 102-106,108-110,112-116
+src/geo/readers/geozarr/cloud-grids.ts
+  s_5dbd95f3a22c33::t_8c10ff72e34f99 77-78,80-81,83-85,90
+  s_5dbd95f3a22c33::t_18f7af765b909b 98
+  s_5dbd95f3a22c33::t_a8a9acfd38a846 82
+  s_5dbd95f3a22c33::t_0c698ccfd3c809 47-52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f503878c5a7c28528b354f73758143a522361ae2",
+  "prompts": {},
+  "sessions": {
+    "s_5dbd95f3a22c33": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "00e13834-4bd2-4dd6-b36d-3d3a3b2748ff",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
