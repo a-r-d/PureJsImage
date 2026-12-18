@@ -237,6 +237,18 @@
       "path": "browser-tests/geo-ranges.pw.ts",
       "kind": "test",
       "note": "Browser fetch and a loopback HTTP 206 server with strict range budgets."
+    },
+    {
+      "id": "test-optical",
+      "kind": "test",
+      "path": "tests/geo-optical.test.ts",
+      "note": "Checks native DN hashes, calibration, corner conventions, selective JP2 reads, cancellation and malformed product metadata."
+    },
+    {
+      "id": "browser-optical",
+      "kind": "test",
+      "path": "browser-tests/geo-optical.pw.ts",
+      "note": "Reads six synthetic bands by relative path in the browser and compares them with GDAL."
     }
   ],
   "formats": [
@@ -3498,6 +3510,192 @@
           "state": "intentionally-out-of-scope",
           "detail": "The terrain readers are read-only.",
           "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "sentinel2",
+      "name": "Sentinel-2 Level-2A SAFE",
+      "publicEntry": "purejsimage/geo/readers/sentinel2",
+      "boundary": "One extracted compact granule with explicit BOA offsets, native 10, 20 and 60 m bands and reversible uint16 JP2 tiles. Excludes resampled copies, classification, masks and mosaics.",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "One extracted compact granule with explicit BOA offsets, native 10, 20 and 60 m bands and reversible uint16 JP2 tiles. Excludes resampled copies, classification, masks and mosaics.",
+          "evidence": ["test-optical", "browser-optical"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "Caller-provided range sources can resolve companions. Product fixtures use local bytes.",
+          "evidence": ["test-optical", "browser-optical"]
+        },
+        "range-access": {
+          "state": "implemented-fixture-limited",
+          "detail": "Indexes the selected band by tile-part length and fetches only requested tile bodies.",
+          "evidence": ["test-optical", "browser-optical"]
+        },
+        "region-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "Native unsigned 16-bit windows at the band resolution.",
+          "evidence": ["test-optical", "browser-optical"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "Native grids are exposed separately. No product pyramid is assembled.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "recognized-unsupported",
+          "detail": "Requires an axis-aligned area grid in a known WGS84 UTM zone.",
+          "evidence": ["test-optical"]
+        },
+        "pixel-is-point": {
+          "state": "recognized-unsupported",
+          "detail": "Requires an axis-aligned area grid in a known WGS84 UTM zone.",
+          "evidence": ["test-optical"]
+        },
+        "unknown-crs": {
+          "state": "recognized-unsupported",
+          "detail": "Requires an axis-aligned area grid in a known WGS84 UTM zone.",
+          "evidence": ["test-optical"]
+        },
+        "pixel-is-area": {
+          "state": "implemented-fixture-limited",
+          "detail": "Uses the tile metadata origin as the upper left edge.",
+          "evidence": ["test-optical", "browser-optical"]
+        },
+        "bands": {
+          "state": "implemented-fixture-limited",
+          "detail": "One named dataset per supplied native reflectance band.",
+          "evidence": ["test-optical", "browser-optical"]
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "Only the two spatial dimensions are exposed.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "Only the two spatial dimensions are exposed.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "implemented-fixture-limited",
+          "detail": "Zero marks missing pixels. No cloud screening.",
+          "evidence": ["test-optical", "browser-optical"]
+        },
+        "scale-offset": {
+          "state": "metadata-only",
+          "detail": "Band coefficients describe surface reflectance. Reads preserve digital numbers.",
+          "evidence": ["test-optical", "browser-optical"]
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample each band individually.",
+          "evidence": ["test-grid", "test-optical"]
+        },
+        "reprojection": {
+          "state": "implemented-fixture-limited",
+          "detail": "Requires a caller-supplied coordinate transform.",
+          "evidence": ["test-grid"]
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "Product writing is outside this reader.",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "id": "landsat",
+      "name": "Landsat Collection 2 Level-2",
+      "publicEntry": "purejsimage/geo/readers/landsat",
+      "boundary": "Landsat 8 or 9 Tier 1 or 2 MTL text with 30 m surface reflectance GeoTIFFs. Checks corner centers, dimensions and UTM zone. Excludes QA, thermal bands and Level-1 calibration.",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "Landsat 8 or 9 Tier 1 or 2 MTL text with 30 m surface reflectance GeoTIFFs. Checks corner centers, dimensions and UTM zone. Excludes QA, thermal bands and Level-1 calibration.",
+          "evidence": ["test-optical", "browser-optical"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "Caller-provided range sources can resolve companions. Product fixtures use local bytes.",
+          "evidence": ["test-optical", "browser-optical"]
+        },
+        "range-access": {
+          "state": "implemented-fixture-limited",
+          "detail": "Each GeoTIFF uses its own range cache. Small files can fit in one block.",
+          "evidence": ["test-optical", "browser-optical"]
+        },
+        "region-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "Native unsigned 16-bit windows at the band resolution.",
+          "evidence": ["test-optical", "browser-optical"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "Native grids are exposed separately. No product pyramid is assembled.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "recognized-unsupported",
+          "detail": "Requires an axis-aligned area grid in a known WGS84 UTM zone.",
+          "evidence": ["test-optical"]
+        },
+        "pixel-is-point": {
+          "state": "recognized-unsupported",
+          "detail": "Requires an axis-aligned area grid in a known WGS84 UTM zone.",
+          "evidence": ["test-optical"]
+        },
+        "unknown-crs": {
+          "state": "recognized-unsupported",
+          "detail": "Requires an axis-aligned area grid in a known WGS84 UTM zone.",
+          "evidence": ["test-optical"]
+        },
+        "pixel-is-area": {
+          "state": "implemented-fixture-limited",
+          "detail": "Cross-checks pixel center coordinates against all four corners of the GeoTIFF grid.",
+          "evidence": ["test-optical", "browser-optical"]
+        },
+        "bands": {
+          "state": "implemented-fixture-limited",
+          "detail": "One named dataset per supplied native reflectance band.",
+          "evidence": ["test-optical", "browser-optical"]
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "Only the two spatial dimensions are exposed.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "Only the two spatial dimensions are exposed.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "implemented-fixture-limited",
+          "detail": "Zero marks missing pixels. No cloud screening.",
+          "evidence": ["test-optical", "browser-optical"]
+        },
+        "scale-offset": {
+          "state": "metadata-only",
+          "detail": "Band coefficients describe surface reflectance. Reads preserve digital numbers.",
+          "evidence": ["test-optical", "browser-optical"]
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample each band individually.",
+          "evidence": ["test-grid", "test-optical"]
+        },
+        "reprojection": {
+          "state": "implemented-fixture-limited",
+          "detail": "Requires a caller-supplied coordinate transform.",
+          "evidence": ["test-grid"]
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "Product writing is outside this reader.",
+          "evidence": []
         }
       }
     }

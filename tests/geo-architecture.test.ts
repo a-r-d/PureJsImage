@@ -14,6 +14,8 @@ import { bagReader } from '../src/geo/readers/bag.ts'
 import { bsbReader } from '../src/geo/readers/bsb.ts'
 import { bynReader } from '../src/geo/readers/byn.ts'
 import { dtedReader } from '../src/geo/readers/dted.ts'
+import { landsatReader } from '../src/geo/readers/landsat.ts'
+import { sentinel2Reader } from '../src/geo/readers/sentinel2.ts'
 import { ehdrReader } from '../src/geo/readers/ehdr.ts'
 import * as geoEnviReaderApi from '../src/geo/readers/envi.ts'
 import { ersReader } from '../src/geo/readers/ers.ts'
@@ -219,6 +221,8 @@ describe('geo architecture boundaries', () => {
       irisReader,
       usgsDemReader,
       dtedReader,
+      sentinel2Reader,
+      landsatReader,
     ])
     expect(Object.keys(geoTiffReaderApi).sort()).toEqual([
       'createGeoTiffReader',

@@ -14,7 +14,7 @@ import {
   type ScientificReader,
   type ScientificResource,
 } from '../reader.ts'
-import { xmlRootPrefix } from '../xml-prefix.ts'
+import { xmlRootPrefix } from '../../xml-prefix.ts'
 import { arrayDocument } from './shared.ts'
 import { createTiffReader } from './tiff.ts'
 import { getTiffScientificDocumentBridge } from './tiff-bridge.ts'

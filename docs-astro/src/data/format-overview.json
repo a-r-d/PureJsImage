@@ -350,6 +350,8 @@
     "Northwood GRD",
     "Vaisala IRIS CAPPI",
     "USGS DEM",
-    "DTED Level 0"
+    "DTED Level 0",
+    "Sentinel-2 Level-2A SAFE",
+    "Landsat Collection 2 Level-2"
   ]
 }

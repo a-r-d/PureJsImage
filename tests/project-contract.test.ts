@@ -1499,6 +1499,8 @@ describe('package contract', () => {
       './geo/readers/iris',
       './geo/readers/usgsdem',
       './geo/readers/dted',
+      './geo/readers/sentinel2',
+      './geo/readers/landsat',
       './geo/conventions/geozarr',
       './operations',
       './analysis',

@@ -27,7 +27,7 @@ export interface TiledRaster {
   readonly height: number
   readonly tileWidth: number
   readonly tileHeight: number
-  readonly type: 'uint8' | 'float64' | 'float32' | 'int32'
+  readonly type: 'uint8' | 'uint16' | 'float64' | 'float32' | 'int32'
   readonly bands: readonly GeoColorInterpretation[]
   readonly bandNames?: readonly string[]
   readonly organization?: 'contiguous' | 'tiled' | 'stripped'

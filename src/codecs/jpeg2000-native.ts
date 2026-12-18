@@ -25,7 +25,9 @@ const expectedJpeg2000CodingPasses = (magnitudeBits: number, zeroBitPlanes: numb
   return 1 + 3 * (remaining - 1)
 }
 
-const qualifyJpeg2000Codestream = (parsed: ParsedCodestream): Jpeg2000LosslessQualification => {
+export const qualifyJpeg2000Codestream = (
+  parsed: ParsedCodestream,
+): Jpeg2000LosslessQualification => {
   let reversibleTransform = true
   let unquantized = true
   let completeCodingPasses = true

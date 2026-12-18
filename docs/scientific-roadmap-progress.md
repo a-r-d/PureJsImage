@@ -14,6 +14,22 @@ acquisition mode or calibration a producer can write.
 The [scientific corpus results](scientific-corpus-expansion.md) track 497 datasets,
 including instruments outside these 60 targets.
 
+## Additional geographic checks
+
+The following tests extend the original targets. They use synthetic controls
+and do not change the counts for the independent corpus.
+
+- [Compressed maps](tiff-cog-compatibility.md#grayscale-compressed-maps) check
+  Zstandard, LERC with Zstandard, reversible JPEG 2000 and Modular JPEG XL.
+- [Large remote windows](geo-terrain-grids.md#large-remote-windows) check
+  selective HTTP transfers, cancellation and retry for six readers.
+- [Sentinel-1 stripmap SLC](scientific-reader-registry.md) adds signed complex
+  samples to target 40. The external reference in the table remains GRD.
+- [Sentinel-2 and Landsat](geo-optical.md) check band selection, native values,
+  grid registration and reflectance coefficients. The next validation step is to
+  pin complete, independently measured satellite products. Include a split
+  JPEG 2000 tile layout, a burst-mode radar acquisition and a quality mask.
+
 ## Reproduce the measurements
 
 Use Node 24 and the [fixture instructions](../tests/fixtures/scientific-containers/README.md#scientific-roadmap-checks).

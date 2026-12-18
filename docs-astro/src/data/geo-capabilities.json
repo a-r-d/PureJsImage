@@ -918,6 +918,54 @@
         "reprojection": "limited",
         "writer": "out-of-scope"
       }
+    },
+    {
+      "id": "sentinel2",
+      "name": "Sentinel-2 Level-2A SAFE",
+      "publicEntry": "purejsimage/geo/readers/sentinel2",
+      "states": {
+        "local-open": "limited",
+        "remote-open": "limited",
+        "range-access": "limited",
+        "region-read": "limited",
+        "multiscale": "none",
+        "rotated-affine": "unsupported",
+        "pixel-is-area": "limited",
+        "pixel-is-point": "unsupported",
+        "unknown-crs": "unsupported",
+        "bands": "limited",
+        "time-dimension": "none",
+        "vertical-dimension": "none",
+        "nodata": "limited",
+        "scale-offset": "metadata",
+        "target-grid-read": "limited",
+        "reprojection": "limited",
+        "writer": "out-of-scope"
+      }
+    },
+    {
+      "id": "landsat",
+      "name": "Landsat Collection 2 Level-2",
+      "publicEntry": "purejsimage/geo/readers/landsat",
+      "states": {
+        "local-open": "limited",
+        "remote-open": "limited",
+        "range-access": "limited",
+        "region-read": "limited",
+        "multiscale": "none",
+        "rotated-affine": "unsupported",
+        "pixel-is-area": "limited",
+        "pixel-is-point": "unsupported",
+        "unknown-crs": "unsupported",
+        "bands": "limited",
+        "time-dimension": "none",
+        "vertical-dimension": "none",
+        "nodata": "limited",
+        "scale-offset": "metadata",
+        "target-grid-read": "limited",
+        "reprojection": "limited",
+        "writer": "out-of-scope"
+      }
     }
   ]
 }

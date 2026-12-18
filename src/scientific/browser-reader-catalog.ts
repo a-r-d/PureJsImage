@@ -6,7 +6,7 @@ import {
 } from './browser-reader-catalog.generated.ts'
 import type { ScientificReader } from './reader.ts'
 import { scientificResourceHints } from './readers/shared.ts'
-import { xmlRootPrefix } from './xml-prefix.ts'
+import { xmlRootPrefix } from '../xml-prefix.ts'
 
 export type ScientificBrowserResourceModel =
   | 'single'

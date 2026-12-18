@@ -1,0 +1,131 @@
+import { landsatReader } from '../../src/geo/readers/landsat.ts'
+import { sentinel2Reader } from '../../src/geo/readers/sentinel2.ts'
+import type { ScientificOpenContext } from '../../src/scientific/reader.ts'
+
+export const missions = [
+  { reader: landsatReader, primary: 'LC08_L2SP_044034_20250304_20250308_02_T1_MTL.txt' },
+  { reader: sentinel2Reader, primary: 'MTD_MSIL2A.xml' },
+]
+// Rasterio/GDAL SHA-256 digests of little-endian uint16 arrays. See docs/geo-optical.md.
+const reference = new Map<string, readonly [number, number, string, number, string]>([
+  [
+    'B02',
+    [2, 10, 'blue', 1.5546, 'f545a75c6244ff3cb2b6a5fe11b36aca068a47f655c703c1615dd5b96c9549ca'],
+  ],
+  [
+    'B08',
+    [8, 10, 'nir', 1.9146, 'd0ea38ea20a489a05780bdc3bc3e2384d5511e5848eff346085e480f49f31930'],
+  ],
+  [
+    'B09',
+    [9, 60, 'other', 0.6876, 'a548ba1cd768570e52044b48182a8afd79dc7d4056ecbe92504fa183d760e2e6'],
+  ],
+  [
+    'B11',
+    [11, 20, 'swir', 1.3224, '6ae4e9c5c2a43f6bc65cf58cb55e835f92f2d95c25203c1a657bd18d91e656a8'],
+  ],
+  [
+    'SR_B4',
+    [4, 30, 'red', 0.004875, 'abefa0f71cfac38f608c254b3de4c9de0a55e705896e3affbb3362eab23298d0'],
+  ],
+  [
+    'SR_B5',
+    [5, 30, 'nir', 0.021375, '1171431fa5d34a57b8fe64299ae0661e115c10065d304a364627ae6d05a089bc'],
+  ],
+])
+
+export async function checkOptical(
+  mission: (typeof missions)[number],
+  context: ScientificOpenContext,
+) {
+  const { reader } = mission
+  if (!(await reader.probe(context)).confidence) throw Error('Product probe failed')
+  const doc = await reader.open(context)
+  try {
+    const landsat = reader === landsatReader
+    const ids = doc.datasets.map((d) => d.id)
+    if (
+      ids.join() !== (landsat ? 'SR_B4,SR_B5' : 'B02,B08,B09,B11') ||
+      doc.metadata.calibrationApplied !== false
+    )
+      throw Error('Band list or value domain')
+    let samples = 0
+    for (const id of ids) {
+      const ref = reference.get(id)
+      if (!ref) throw Error('Missing oracle')
+      const [n, res, color, last, hash] = ref
+      const ds = await doc.openDataset(id)
+      const { grid, spatialReference, bands, primaryLevelId } = ds.descriptor
+      const band = bands[0]
+      const width = 1800 / res,
+        height = 1440 / res
+      if (
+        band?.noData !== 0 ||
+        band.colorInterpretation !== color ||
+        band.scale !== (landsat ? 0.0000275 : 0.0001) ||
+        band.offset !== (landsat ? -0.2 : -0.1) ||
+        grid.width !== width ||
+        grid.height !== height ||
+        grid.pixelRegistration !== 'pixel-is-area' ||
+        grid.pixelToWorld.join() !== [res, 0, 500000, 0, -res, 4200000].join() ||
+        spatialReference.code !== 32610 ||
+        grid.noData.kind !== 'scalar' ||
+        grid.noData.value !== 0
+      )
+        throw Error(`Unexpected ${id} metadata`)
+      const view = ds.createView({
+        levelId: primaryLevelId,
+        spatialDimensions: ['x', 'y'],
+        nonSpatial: [],
+        sourceBands: [0],
+      })
+      const buffer = new DataView(new ArrayBuffer(2 * width * height))
+      for (const region of [
+        { x: 0, y: 0, width, height },
+        { x: width - 5, y: height - 3, width: 5, height: 3 },
+        { x: 13, y: height > 64 ? 61 : 13, width: 6, height: 6 },
+      ]) {
+        let count = 0
+        for await (const t of view.readPixelRegion({ region })) {
+          try {
+            if (
+              !(t.data instanceof Uint16Array) ||
+              t.x < region.x ||
+              t.y < region.y ||
+              t.x + t.width > region.x + region.width ||
+              t.y + t.height > region.y + region.height
+            )
+              throw Error('Invalid optical tile')
+            for (let j = 0; j < t.height; j++)
+              for (let i = 0; i < t.width; i++) {
+                const x = t.x + i,
+                  y = t.y + j,
+                  v = t.data[j * t.rowStrideElements + i]
+                if (v !== (x === 0 && y === 0 ? 0 : 600 * n + 37 * x + 61 * y))
+                  throw Error(`Incorrect ${id} value at ${x},${y}`)
+                if (!region.x) buffer.setUint16(2 * (y * width + x), v, true)
+                count++
+              }
+          } finally {
+            t.release()
+          }
+        }
+        if (count !== region.width * region.height) throw Error('Incomplete crop')
+      }
+      const digest = await crypto.subtle.digest('SHA-256', buffer.buffer)
+      if (
+        Array.from(new Uint8Array(digest), (x) => x.toString(16).padStart(2, '0')).join('') !== hash
+      )
+        throw Error(`${id} does not match GDAL`)
+      if (
+        Math.abs(buffer.getUint16(buffer.byteLength - 2, true) * band.scale + band.offset - last) >
+        1e-12
+      )
+        throw Error('Incorrect reflectance')
+      samples += width * height
+    }
+    return samples
+  } finally {
+    await doc.close?.()
+  }
+}

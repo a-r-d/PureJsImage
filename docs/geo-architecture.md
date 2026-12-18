@@ -41,6 +41,11 @@ TIFF, Zarr, codecs, and source abstractions remain format and transport infrastr
 implementations stay in their current modules. The GeoTIFF reader adapts the existing scientific
 TIFF dataset and uses the same parsed TIFF document, native strip and tile decoders, encoded-byte
 cache, source session, and HTTP Range source. It does not contain another TIFF parser or decoder.
+
+The [satellite product readers](geo-optical.md) expose one native grid per band.
+Landsat reuses the GeoTIFF reader. Sentinel-2 indexes JP2 tile parts and uses the
+existing JPEG 2000 packet decoder for the selected tiles. The XML probe helper is
+shared by both the geographic and scientific readers.
 The `purejsimage/geo/conventions/geozarr` entry reads pinned GeoZarr `proj`, `spatial`, and
 `multiscales` attributes without opening chunks. The `purejsimage/geo/readers/geozarr` entry combines
 that result with the generic Zarr substrate and the existing scientific dataset adapter. It does

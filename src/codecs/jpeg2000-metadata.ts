@@ -952,6 +952,7 @@ export const displayLayout = (container: Jp2Header, displayWindow = false): Jp2D
 }
 
 interface Jpeg2000Inspection {
+  readonly firstTileOffset: number
   readonly container: Jp2Header
   readonly size: SizeMarker
   readonly lossless?: boolean
@@ -984,6 +985,7 @@ const inspectCodestreamHeader = async (
   source: ImageSource,
   container: Jp2Header,
   limits: ImageLimits,
+  maxHeaderBytes: number,
 ): Promise<Jpeg2000Inspection> => {
   const start = container.codestreamOffset
   const end = start + container.codestreamLength
@@ -1013,6 +1015,8 @@ const inspectCodestreamHeader = async (
     const length = be16(lengthBytes, 0, 'JPEG 2000 main-header marker length')
     if (length < 2) throw invalidInput('JPEG 2000 main-header marker length is invalid')
     const markerEnd = position + 2 + length
+    if (markerEnd - start > maxHeaderBytes)
+      throw limitExceeded('JPEG 2000 main header exceeds its byte limit')
     if (!Number.isSafeInteger(markerEnd) || markerEnd > end) {
       throw truncatedInput('JPEG 2000 main-header marker exceeds the codestream')
     }
@@ -1097,6 +1101,7 @@ const inspectCodestreamHeader = async (
   const reversibleTransform = styles.every((style) => style.reversible)
   const unquantized = quantizations.every((quantization) => quantization.style === 0)
   return {
+    firstTileOffset: position,
     container,
     size,
     ...(reversibleTransform && unquantized ? {} : { lossless: false as const }),
@@ -1107,12 +1112,13 @@ const inspectCodestreamHeader = async (
   }
 }
 
-const inspectJpeg2000 = async (
+export const inspectJpeg2000 = async (
   source: ImageSource,
   limits: ImageLimits,
+  maxHeaderBytes = Number.MAX_SAFE_INTEGER,
 ): Promise<Jpeg2000Inspection> => {
   const container = await describeContainer(source, limits)
-  return inspectCodestreamHeader(source, container, limits)
+  return inspectCodestreamHeader(source, container, limits, maxHeaderBytes)
 }
 
 const metadataFor = (inspection: Jpeg2000Inspection): ImageMetadata => {

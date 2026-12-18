@@ -1,6 +1,6 @@
 import { invalidInput, limitExceeded } from '../../errors.ts'
 import { parseXmlDocument, type XmlElement } from '../../xml.ts'
-import { xmlRootPrefix } from '../xml-prefix.ts'
+import { xmlRootPrefix } from '../../xml-prefix.ts'
 
 export const hasRoot = (name: string) => (prefix: Uint8Array) => {
   const text = xmlRootPrefix(new TextDecoder().decode(prefix))

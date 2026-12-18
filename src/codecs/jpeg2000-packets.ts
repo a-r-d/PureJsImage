@@ -790,7 +790,11 @@ const segmentPayload = (
 export const parseCodestream = (
   data: Uint8Array,
   limits: ImageLimits,
-  options: { readonly allowTrailingBytes?: boolean } = {},
+  options: {
+    readonly allowTrailingBytes?: boolean
+    // Only for an indexed JP2 tile with the original main header and a checked EOC.
+    readonly isolatedTileIndex?: number
+  } = {},
 ): ParsedCodestream => {
   if (data.byteLength < 6 || be16(data, 0) !== 0xff4f) {
     throw invalidInput('JPEG 2000 SOC marker is missing')
@@ -894,6 +898,8 @@ export const parseCodestream = (
       if (segment.payload.byteLength !== 8)
         throw invalidInput('JPEG 2000 SOT marker length is invalid')
       const tileIndex = be16(segment.payload, 0, 'JPEG 2000 tile index')
+      if (options.isolatedTileIndex !== undefined && tileIndex !== options.isolatedTileIndex)
+        throw invalidInput('JPEG 2000 tile index changed during reading')
       const tilePartLength = be32(segment.payload, 2, 'JPEG 2000 tile-part length')
       const partIndex = segment.payload[6]
       const partCount = segment.payload[7]
@@ -1043,7 +1049,10 @@ export const parseCodestream = (
   const expectedTiles =
     Math.ceil((size.xSize - size.tileXOrigin) / size.tileWidth) *
     Math.ceil((size.ySize - size.tileYOrigin) / size.tileHeight)
-  if (tiles.size !== expectedTiles) {
+  if (options.isolatedTileIndex !== undefined) {
+    if (tiles.size !== 1 || !tiles.has(options.isolatedTileIndex))
+      throw invalidInput('Missing indexed JPEG 2000 tile')
+  } else if (tiles.size !== expectedTiles) {
     throw invalidInput(`JPEG 2000 contains ${tiles.size} of ${expectedTiles} required tiles`)
   }
   for (const tile of tiles.values()) {

@@ -1124,6 +1124,16 @@
       "import": "./dist/geo/readers/dted.js",
       "default": "./dist/geo/readers/dted.js"
     },
+    "./geo/readers/sentinel2": {
+      "types": "./dist/geo/readers/sentinel2.d.ts",
+      "import": "./dist/geo/readers/sentinel2.js",
+      "default": "./dist/geo/readers/sentinel2.js"
+    },
+    "./geo/readers/landsat": {
+      "types": "./dist/geo/readers/landsat.d.ts",
+      "import": "./dist/geo/readers/landsat.js",
+      "default": "./dist/geo/readers/landsat.js"
+    },
     "./geo/conventions/geozarr": {
       "types": "./dist/geo/conventions/geozarr/index.d.ts",
       "import": "./dist/geo/conventions/geozarr/index.js",
