@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { geoReaders } from '../src/geo/readers/all.ts'
 import { MemorySource } from '../src/source.ts'
+import { ehdrReferences, verifyEhdr } from '../tests/helpers/ehdr-oracle.ts'
 
 // PureJsImage-corpus daef2a77, Rasterio 1.5.2 and GDAL 3.12.2.
 // Each expected digest covers the native little-endian plane followed by the
@@ -335,4 +336,14 @@ for (const ref of references) {
     await doc.close?.()
   }
 }
-console.log(`Verified ${references.length} grids and ${cells} samples against Rasterio.`)
+for (const ref of ehdrReferences) {
+  const files = new Map<string, Blob>()
+  for (const [name, hash] of Object.entries(ref.inputs)) {
+    const bytes = await readFile(resolve(root, hash.slice(0, 2), hash))
+    files.set(name, new Blob([bytes]))
+  }
+  cells += await verifyEhdr(ref, files)
+}
+console.log(
+  `Verified ${references.length + ehdrReferences.length} grids and ${cells} samples against Rasterio.`,
+)

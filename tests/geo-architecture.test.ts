@@ -14,6 +14,7 @@ import { bagReader } from '../src/geo/readers/bag.ts'
 import { bsbReader } from '../src/geo/readers/bsb.ts'
 import { bynReader } from '../src/geo/readers/byn.ts'
 import { dtedReader } from '../src/geo/readers/dted.ts'
+import { ehdrReader } from '../src/geo/readers/ehdr.ts'
 import * as geoEnviReaderApi from '../src/geo/readers/envi.ts'
 import * as asciiGridReaderApi from '../src/geo/readers/esri-ascii-grid.ts'
 import * as geoTiffReaderApi from '../src/geo/readers/geotiff.ts'
@@ -200,6 +201,7 @@ describe('geo architecture boundaries', () => {
       nitfReader,
       pcidskReader,
       bsbReader,
+      ehdrReader,
       dtedReader,
     ])
     expect(Object.keys(geoTiffReaderApi).sort()).toEqual([

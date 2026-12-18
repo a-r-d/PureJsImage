@@ -92,7 +92,7 @@
       "id": "oracle-terrain-grids",
       "path": "scripts/check-terrain-grids.ts",
       "kind": "oracle",
-      "note": "Sixteen pinned GDAL files checked against Rasterio for native samples, masks, transforms and band scale and offset."
+      "note": "Eighteen pinned GDAL grids checked against Rasterio for native samples, masks, transforms and source windows where applicable."
     },
     {
       "id": "test-netcdf4",
@@ -141,6 +141,12 @@
       "path": "tests/geo-bsb.test.ts",
       "kind": "test",
       "note": "BSB row runs, palette rendering, affine residuals, native pixel coordinates and range reads."
+    },
+    {
+      "id": "test-ehdr",
+      "path": "tests/geo-ehdr.test.ts",
+      "kind": "test",
+      "note": "EHdr byte order, sidecars, float32 no-data, corner and center coordinates, pixel-only fallback and bounded reads."
     }
   ],
   "formats": [
@@ -2465,6 +2471,99 @@
         "writer": {
           "state": "intentionally-out-of-scope",
           "detail": "The BSB reader is read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "ehdr",
+      "name": "EHdr",
+      "publicEntry": "purejsimage/geo/readers/ehdr",
+      "boundary": "Single-band float32 Esri BIL with a matching HDR label, explicit byte order and tightly packed rows. Supports lower-left corners and upper-left cell centers. Missing geometry exposes pixel indices only.",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "Single-band float32 Esri BIL with a matching HDR label, explicit byte order and tightly packed rows. Supports lower-left corners and upper-left cell centers. Missing geometry exposes pixel indices only.",
+          "evidence": ["test-ehdr", "oracle-terrain-grids"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can supply a range source. Verification uses local bytes.",
+          "evidence": ["test-ehdr"]
+        },
+        "range-access": {
+          "state": "implemented-tested",
+          "detail": "Reads the header and optional PRJ, then only selected BIL row spans.",
+          "evidence": ["test-ehdr", "oracle-terrain-grids"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "Returns unscaled float32 samples in both byte orders.",
+          "evidence": ["test-ehdr", "oracle-terrain-grids"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "implemented-tested",
+          "detail": "Converts a lower-left corner or upper-left cell center to a north-up corner affine.",
+          "evidence": ["test-ehdr", "oracle-terrain-grids"]
+        },
+        "pixel-is-point": {
+          "state": "unavailable",
+          "detail": "No point registration is assigned.",
+          "evidence": []
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "Preserves PRJ text when present and leaves an absent CRS unknown.",
+          "evidence": ["test-ehdr", "oracle-terrain-grids"]
+        },
+        "bands": {
+          "state": "implemented-tested",
+          "detail": "One native float32 band.",
+          "evidence": ["test-ehdr", "oracle-terrain-grids"]
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "implemented-tested",
+          "detail": "Preserves a finite scalar NODATA or NODATA_VALUE marker. Mask comparisons use float32 precision.",
+          "evidence": ["test-ehdr"]
+        },
+        "scale-offset": {
+          "state": "unavailable",
+          "detail": "No additional scaling is applied.",
+          "evidence": []
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-ehdr"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "The source CRS is unknown.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The EHdr reader is read-only.",
           "evidence": ["policy-geo"]
         }
       }

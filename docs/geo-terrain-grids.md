@@ -1,6 +1,6 @@
 # Terrain, elevation and datum grids
 
-Open one band with the [geo raster API](geo-architecture.md). Each reader exposes a
+Open one band with the [geo raster API](geo-architecture.md). A registered raster exposes a
 dataset named `grid`. A pixel read returns the native values described below. Apply
 the band's scale and offset after excluding missing values.
 
@@ -54,6 +54,7 @@ for `.gxf`, `.isg`, `.byn`, `.gtx` and `.mem`. The two `.ter` formats have diffe
 | `gtx` | `gtxReader` | One big-endian float32 grid of vertical offsets. Source longitudes retain their original range. | 1 |
 | `ntv2` | `ntv2Reader` | One subgrid in arcseconds with four interleaved float32 components, 16-byte records and a final END record. Both byte orders. | 2 |
 | `dted` | `dtedReader` | Level 0, 121 by 121 posts on WGS 72 or WGS 84. The reader checks profile numbers and checksums. Missing columns and void posts use -32767. | 2 |
+| `ehdr` | `ehdrReader` | One float32 BIL band in either byte order. Requires the matching HDR label. | 2 |
 
 GXF follows the [base-90 encoding on pages 8 and 9](https://pubs.usgs.gov/of/1999/of99-514/grids/gxf.pdf#page=8).
 The compressed dummy code produces the float32 representation of -10¹². As in the
@@ -83,9 +84,44 @@ readers do not convert between datums.
   storage axes and preserves the original offset signs. The source and target
   system names are in `descriptor.formatEvidence`.
 
+## Read an EHdr raster
+
+Open the `.bil` file. The [Esri BIL label](https://desktop.arcgis.com/en/arcmap/latest/manage-data/raster-and-images/bil-bip-and-bsq-raster-files.htm)
+supplies the shape, byte order and map geometry. The [GDAL EHdr driver](https://gdal.org/en/stable/drivers/raster/ehdr.html)
+describes the `PIXELTYPE` field. In Node.js, keep the files together and pass
+the BIL path to `createScientificPathContext` from `purejsimage/scientific/node`.
+In a browser, supply a named primary file and resolve relative companion names
+through `context.companions`. The reader looks for the matching `.hdr` and
+optional `.prj`, trying lowercase then uppercase extensions.
+
+- The explicit layout requires `LAYOUT BIL`, `NBITS 32` and `PIXELTYPE FLOAT`.
+  `BYTEORDER I` or `LSBFIRST` selects little-endian samples. `M` or `MSBFIRST`
+  selects big-endian samples. Rows must be tightly packed. One optional finite
+  `NODATA` or `NODATA_VALUE` marker is preserved at header precision. Compare
+  it at float32 precision when making a mask.
+- For the older GridFloat convention, the label omits all three layout and
+  sample fields. The reader accepts this only with `MSBFIRST` or `LSBFIRST`,
+  a lower-left corner, `CELLSIZE` and exactly four bytes per cell. Check
+  `document.metadata.gridFloat` to see when this convention was used.
+- `XLLCORNER` and `YLLCORNER` locate the lower-left outer corner. Add the
+  raster height times `CELLSIZE` to the Y coordinate for the upper edge.
+  `ULXMAP` and `ULYMAP` locate the first cell center. Subtract half of
+  `XDIM` from X and add half of `YDIM` to Y for the upper-left outer corner.
+  Both forms produce a pixel-is-area grid with rows running south.
+- Partial or conflicting geometry is rejected. Without geometry, use
+  `document.pixelSpace.openDataset('band-1')` after checking for pixel
+  space. A PRJ alone cannot locate the pixels. The reader keeps PRJ text
+  as evidence and leaves the authority unresolved. An absent PRJ gives
+  an unknown CRS even when the transform is known.
+
+The reader limits each sidecar to 64 KiB and PRJ text to 4,096 characters.
+The raster can have up to 2,147,483,647 cells. Integer samples, multiple
+bands, row padding, nonzero byte offsets and other label fields are
+unsupported. The reader does not apply external color tables or masks.
+
 ## Access and memory limits
 
-Binary Surfer, Terragen, Leveller, BYN, GTX and NTv2 read just the selected row spans after parsing
+Binary Surfer, Terragen, Leveller, BYN, GTX, NTv2 and EHdr read just the selected row spans after parsing
 the header. NTv2 also checks the end record and reads all four components of each selected node. Leveller searches up to 512 tags with header offsets up to 1 MiB.
 The shared array reader limits each read block to 64 MiB and 32 rows. DTED reads
 the complete tile to check each available column, at most 34,162 input bytes.
@@ -94,7 +130,7 @@ The text readers load up to 16 MiB of input and buffer up to 4,194,304 cells.
 The largest float64 plane takes 32 MiB in addition to text and parser storage.
 A small crop still incurs this opening cost.
 
-## Verify the 16 reference files
+## Verify the 18 reference grids
 
 Use [the same corpus revision as the compatibility run](scientific-corpus-expansion.md#reproduce).
 With dependencies installed in adjacent checkouts, fetch only the files for these readers.
@@ -102,14 +138,15 @@ With dependencies installed in adjacent checkouts, fetch only the files for thes
 ```sh
 cd ../PureJsImage-corpus
 npm run --silent corpus -- list --domain geo |
-  awk '$2 ~ /^(surfer|grass-ascii|gxf|isg|leveller|terragen|jdem|dted|gtx|byn|ntv2)$/ { print $1 }' |
+  awk '$2 ~ /^(surfer|grass-ascii|gxf|isg|leveller|terragen|jdem|dted|gtx|byn|ntv2|ehdr)$/ { print $1 }' |
   while read -r id; do npm run corpus -- sync --case "$id" || exit 1; done
 cd ../PureJsImage
 node scripts/check-terrain-grids.ts ../PureJsImage-corpus
+PUREJSIMAGE_CORPUS=../PureJsImage-corpus npm run browser:test -- browser-tests/geo-terrain-grids.pw.ts
 ```
 
 The [checker](../scripts/check-terrain-grids.ts) verifies each input SHA-256 before
-opening it. The 16 files contain 38,585 samples across 22 bands. To reproduce the independent digests,
+opening it. The 18 grids contain 39,627 samples across 24 bands. To reproduce the independent digests,
 open each input under its original name with Rasterio 1.5.2 and GDAL 3.12.2.
 Read each band separately with `read(i)` without scaling. Serialize it in row-major order
 with the band's native sample type and little-endian byte order. Append the bytes of
@@ -120,12 +157,20 @@ For point grids the checker moves the GDAL corner origin half a cell along each 
 The GTX, NTv2 and point BYN files store node coordinates but omit the GDAL point tag.
 The adjusted origins match the coordinates in the headers.
 
+For [EHdr](../tests/helpers/ehdr-oracle.ts), repeat the digest for each
+listed window with `read(1, window=window)` and `read_masks(1, window=window)`.
+Check every value against the BIL bytes in the declared byte order. Compare
+`xy(0, 0)` and `xy(height - 1, width - 1)` with the two extreme cell centers.
+The real files have no missing cells. The [synthetic fixtures](../tests/helpers/ehdr.ts)
+use a five-column, three-row grid. Rasterio marks sample 5 invalid with
+`-9999` and sample 12 invalid with `-2.3`, counting from zero in row order.
+
 The [unit tests](../tests/geo-terrain-grids.test.ts) and
 [browser tests](../browser-tests/geo-terrain-grids.pw.ts) use generated grids and run offline.
 
 ## Remaining work
 
-After the [RMF, HFA, BAG, NITF, PCIDSK and BSB changes](geo-tiled-rasters.md), 21 geospatial
+After EHdr and the [RMF, HFA, BAG, NITF, PCIDSK and BSB changes](geo-tiled-rasters.md), 19 geospatial
 datasets remain unsupported. The remaining NITF file uses version 2.0 with C1
 compression. Three GeoTIFF cases need RPC or complex sample handling. Three NetCDF-4 files
 still need work. Two have data in subgroups without the dimension ID links used
