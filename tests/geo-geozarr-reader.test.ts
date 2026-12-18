@@ -821,3 +821,221 @@ describe('GeoZarr geo reader', () => {
     ).rejects.toThrow('candidateArrayPaths')
   })
 })
+
+describe('selected cloud grids', () => {
+  const selection = {
+    kind: 'group-pyramid',
+    variables: ['red'],
+    levels: ['fine', 'overview'],
+  } as const
+  function groups(step = 2, unit = '1') {
+    const fine = {
+      asset: 'fine',
+      'spatial:shape': [4, 4],
+      'spatial:transform': [1, 0, 400, 0, -1, 700],
+    }
+    const overview = {
+      asset: 'overview',
+      'spatial:shape': [2, 2],
+      'spatial:transform': [2, 0, 400.5, 0, -2, 699.5],
+      derived_from: 'fine',
+      transform: { scale: [2, 2], translation: [0, 0] },
+    }
+    const files: Record<string, Uint8Array> = {
+      'zarr.json': zarrV3GroupMetadata({
+        zarr_conventions: Object.values(conventions),
+        'proj:code': 'EPSG:32632',
+        'spatial:dimensions': ['y', 'x'],
+        multiscales: { layout: [fine, overview] },
+      }),
+    }
+    for (const l of [fine, overview]) {
+      const shape = l['spatial:shape']
+      files[l.asset + '/zarr.json'] = zarrV3GroupMetadata({
+        ...l,
+        'proj:code': 'EPSG:32632',
+        'spatial:transform':
+          l.asset === 'fine' ? l['spatial:transform'] : [step, 0, 400.5, 0, -2, 699.5],
+      })
+      files[l.asset + '/red/zarr.json'] = zarrV3ArrayMetadata({
+        shape,
+        chunkShape: shape,
+        dataType: 'float32',
+        dimensionNames: ['y', 'x'],
+        fillValue: 'NaN',
+        attributes: {
+          _FillValue: 'AAAAAAAA+H8=',
+          grid_mapping: 'spatial_ref',
+          units: l.asset === 'fine' ? '1' : unit,
+          scale_factor: 0.125,
+          add_offset: -2,
+        },
+      })
+    }
+    files['overview/red/c/0/0'] = new Uint8Array(Float32Array.of(7, NaN, 11, 17).buffer)
+    return files
+  }
+  it('opens only selected variables and reads overview samples without scaling or a half-cell shift', async () => {
+    const paths: string[] = []
+    const doc = await openGeoZarrObjectStore(memoryStore(groups(), paths), {
+      selection,
+      conventionMode: 'compatibility',
+    })
+    try {
+      const ds = await doc.openDataset('red')
+      expect(
+        ds.descriptor.diagnostics.some((d) => d.message.includes('auxiliary spatial_ref')),
+      ).toBe(true)
+      expect(ds.descriptor.bands[0]).toMatchObject({
+        unit: '1',
+        scale: 0.125,
+        offset: -2,
+        noData: 'NaN',
+      })
+      expect(ds.descriptor.levels[1]?.geometry.pixelToWorld).toEqual([2, 0, 400.5, 0, -2, 699.5])
+      expect(await values(doc, 'red', { levelId: '1', x: 1, width: 1 })).toEqual([NaN, 17])
+      expect(paths.filter((p) => p.includes('/c/'))).toEqual(['overview/red/c/0/0'])
+    } finally {
+      await doc.close?.()
+    }
+  })
+  it('rejects unsafe names, incompatible scale grids and inconsistent calibration', async () => {
+    const open = (files: Record<string, Uint8Array>, levels: readonly string[]) =>
+      openGeoZarrObjectStore(memoryStore(files), {
+        selection: { ...selection, levels },
+        conventionMode: 'compatibility',
+      })
+    await expect(open(groups(), ['../fine'])).rejects.toThrow('distinct')
+    await expect(open(groups(), ['fine', 'fine'])).rejects.toThrow('distinct')
+    await expect(open(groups(), ['overview', 'fine'])).rejects.toThrow('fine to coarse')
+    await expect(open(groups(3), selection.levels)).rejects.toThrow('geometry')
+    await expect(open(groups(2, 'K'), selection.levels)).rejects.toThrow('calibration')
+  })
+  it('compares full pyramid time vectors without rounding nanoseconds', async () => {
+    const files = groups()
+    const time = 1782407230000000001n
+    for (const [prefix, size] of [
+      ['fine', 4],
+      ['overview', 2],
+    ] as const) {
+      const shape = [2, size, size]
+      files[prefix + '/red/zarr.json'] = zarrV3ArrayMetadata({
+        shape,
+        chunkShape: shape,
+        dataType: 'float32',
+        dimensionNames: ['time', 'y', 'x'],
+        fillValue: 'NaN',
+      })
+      files[prefix + '/time/zarr.json'] = zarrV3ArrayMetadata({
+        shape: [2],
+        chunkShape: [2],
+        dataType: 'int64',
+        dimensionNames: ['time'],
+        attributes: { units: 'nanoseconds since 1970-01-01', calendar: 'proleptic_gregorian' },
+      })
+      files[prefix + '/time/c/0'] = new Uint8Array(BigInt64Array.of(time, time + 1n).buffer)
+    }
+    const open = (maxCoordinateValues = 2) =>
+      openGeoZarrObjectStore(memoryStore(files), {
+        selection,
+        conventionMode: 'compatibility',
+        limits: { maxCoordinateValues },
+      })
+    const doc = await open()
+    try {
+      const ds = await doc.openDataset('red')
+      expect(ds.descriptor.axes[0]).toMatchObject({
+        unit: 'nanoseconds since 1970-01-01',
+        coordinates: { kind: 'lazy', valueType: 'string' },
+      })
+      expect(
+        (await ds.readAxisCoordinates({ axisId: 'time', start: 0, length: 2 })).values,
+      ).toEqual([String(time), String(time + 1n)])
+    } finally {
+      await doc.close?.()
+    }
+    await expect(open(1)).rejects.toThrow('maxCoordinateValues')
+    files['overview/time/c/0'] = new Uint8Array(BigInt64Array.of(time, time + 2n).buffer)
+    await expect(open()).rejects.toThrow('Conflicting pyramid time')
+  })
+  const cf = { kind: 'cf-latlon', variables: ['air'] } as const
+  const climate = (lon = [0, 1, 2]) => {
+    const files: Record<string, Uint8Array> = { '.zgroup': encodeZarrJson({ zarr_format: 2 }) }
+    for (const [name, dimensions, shape, unit, data] of [
+      ['latitude', ['latitude'], [2], 'degrees_north', [90, 89]],
+      ['longitude', ['longitude'], [3], 'degrees_east', lon],
+      ['air', ['latitude', 'longitude'], [2, 3], 'K', [258, 271, 244, 255, 289, 293]],
+    ] as const) {
+      files[name + '/.zattrs'] = encodeZarrJson({ _ARRAY_DIMENSIONS: dimensions, units: unit })
+      files[name + '/.zarray'] = zarrV2ArrayMetadata({
+        shape,
+        chunks: shape,
+        dtype: '<f4',
+        fillValue: 'NaN',
+      })
+      files[name + (name === 'air' ? '/0/0' : '/0')] = new Uint8Array(
+        Float32Array.from(data).buffer,
+      )
+    }
+    return files
+  }
+  it('refuses ambiguous masks, calibration, dimension order and competing CF mappings', async () => {
+    const files = climate()
+    const open = () =>
+      openGeoZarrObjectStore(memoryStore(files), { selection: cf, primaryName: '.zgroup' })
+    const air = { _ARRAY_DIMENSIONS: ['latitude', 'longitude'], units: 'K' }
+    for (const attributes of [
+      { missing_value: -1, _FillValue: -2 },
+      { missing_value: [-1, -2] },
+      { scale_factor: '0.1' },
+      { _Unsigned: 'true' },
+      { _ARRAY_DIMENSIONS: ['longitude', 'latitude'] },
+      { grid_mapping: 'rotated_pole' },
+    ]) {
+      files['air/.zattrs'] = encodeZarrJson({ ...air, ...attributes })
+      await expect(open()).rejects.toThrow(/GeoZarr/u)
+    }
+    files['air/.zattrs'] = encodeZarrJson(air)
+    files['longitude/.zattrs'] = encodeZarrJson({
+      _ARRAY_DIMENSIONS: ['longitude'],
+      units: 'degrees_east',
+      axis: 'Y',
+    })
+    await expect(open()).rejects.toThrow('coordinate vector')
+  })
+  it('checks all angular coordinates, leaves the datum incomplete and defers the weather tile', async () => {
+    const paths: string[] = []
+    const doc = await openGeoZarrObjectStore(memoryStore(climate(), paths), {
+      selection: cf,
+      primaryName: '.zgroup',
+    })
+    try {
+      const ds = await doc.openDataset('air')
+      expect(ds.descriptor.grid).toMatchObject({
+        pixelRegistration: 'pixel-is-point',
+        pixelToWorld: [1, 0, 0, 0, -1, 90],
+      })
+      expect(ds.descriptor.spatialReference).toMatchObject({
+        state: 'incomplete',
+        coordinateSystemType: 'geographic',
+      })
+      expect(paths).not.toContain('air/0/0')
+      expect(await values(doc, 'air', { x: 1, width: 2 })).toEqual([271, 244, 289, 293])
+    } finally {
+      await doc.close?.()
+    }
+    await expect(
+      openGeoZarrObjectStore(memoryStore(climate([0, 1.125, 2])), {
+        selection: cf,
+        primaryName: '.zgroup',
+      }),
+    ).rejects.toThrow('irregular')
+    await expect(
+      openGeoZarrObjectStore(memoryStore(climate()), {
+        selection: cf,
+        primaryName: '.zgroup',
+        limits: { maxCoordinateValues: 2 },
+      }),
+    ).rejects.toThrow('maxCoordinateValues')
+  })
+})

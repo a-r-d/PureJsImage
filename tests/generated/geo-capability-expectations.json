@@ -202,12 +202,12 @@
         "remote-open": {
           "state": "implemented-tested",
           "detail": "HTTP object-store roots open without unbounded enumeration.",
-          "evidence": ["test-geozarr"]
+          "evidence": ["test-geozarr", "test-geozarr-cloud"]
         },
         "range-access": {
           "state": "implemented-tested",
           "detail": "Metadata, chunks, and shards use bounded object reads.",
-          "evidence": ["test-geozarr", "benchmark-geo"]
+          "evidence": ["test-geozarr", "test-geozarr-cloud", "benchmark-geo"]
         },
         "region-read": {
           "state": "implemented-tested",

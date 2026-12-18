@@ -117,7 +117,8 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // The NITF 2DH profile shares the CCITT decoder with TIFF.
   // Satellite product metadata and selective JPEG 2000 tile reads.
   // Additional TM and ETM+ metadata and spectral role validation.
-  'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 975_000 },
+  // Selected GeoZarr group pyramids and CF latitude/longitude coordinate validation.
+  'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 985_000 },
   'scientific-reader-gsf': { baselineMinifiedBytes: 37_864, maxMinifiedBytes: 50_000 },
   'scientific-reader-envi': { baselineMinifiedBytes: 56_958, maxMinifiedBytes: 75_000 },
   // 2026-12-12: owner approved the single FITS reader with compressed images and tables.

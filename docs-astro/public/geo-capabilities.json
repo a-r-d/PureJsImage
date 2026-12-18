@@ -59,6 +59,12 @@
       "note": "Zarr v2, v3, sharding, multidimensional selection, stores, and bounded reads."
     },
     {
+      "id": "test-geozarr-cloud",
+      "path": "browser-tests/geo-zarr-cloud.pw.ts",
+      "kind": "test",
+      "note": "Optional browser range checks against Sentinel-1, Sentinel-2 and ERA5 objects in the cloud-zarr corpus collection."
+    },
+    {
       "id": "test-contained",
       "path": "tests/geo-contained-readers.test.ts",
       "kind": "test",
@@ -461,7 +467,7 @@
       "id": "geozarr",
       "name": "GeoZarr",
       "publicEntry": "purejsimage/geo/readers/geozarr",
-      "boundary": "Read-only GeoZarr over the shared Zarr reader and pinned conventions. Explicit probes check complete JSON objects within the probe limit. The separate pixelSpaceOnly option reads unregistered little-endian int16 Zarr v3 root arrays with legacy y and x labels, a bytes codec and zero fill. It does not validate a map grid or GeoZarr conformance.",
+      "boundary": "Read-only GeoZarr over the shared Zarr reader and pinned conventions. Explicit selections support named variables in north-up v3 group pyramids and regular v2 CF latitude and longitude grids. Compatibility mode preserves warnings for newer convention tags and inconsistent bounds. Explicit probes check complete JSON objects within the probe limit. The separate pixelSpaceOnly option reads unregistered little-endian int16 Zarr v3 root arrays with legacy y and x labels, a bytes codec and zero fill. It does not validate a map grid or GeoZarr conformance.",
       "capabilities": {
         "local-open": {
           "state": "implemented-tested",
@@ -471,12 +477,12 @@
         "remote-open": {
           "state": "implemented-tested",
           "detail": "HTTP object-store roots open without unbounded enumeration.",
-          "evidence": ["test-geozarr"]
+          "evidence": ["test-geozarr", "test-geozarr-cloud"]
         },
         "range-access": {
           "state": "implemented-tested",
           "detail": "Metadata, chunks, and shards use bounded object reads.",
-          "evidence": ["test-geozarr", "benchmark-geo"]
+          "evidence": ["test-geozarr", "test-geozarr-cloud", "benchmark-geo"]
         },
         "region-read": {
           "state": "implemented-tested",

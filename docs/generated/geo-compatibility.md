@@ -74,6 +74,8 @@ are not treated as complete support.
 - **oracle-complex-geotiff:** [scripts/check-complex-geotiff.ts](../../scripts/check-complex-geotiff.ts) (oracle). Checks the full native CInt16 and CFloat32 GeoTIFF rasters, four selections, mask and registration against Rasterio.
 <a id="test-geozarr"></a>
 - **test-geozarr:** [tests/geo-geozarr-reader.test.ts](../../tests/geo-geozarr-reader.test.ts) (test). Zarr v2, v3, sharding, multidimensional selection, stores, and bounded reads.
+<a id="test-geozarr-cloud"></a>
+- **test-geozarr-cloud:** [browser-tests/geo-zarr-cloud.pw.ts](../../browser-tests/geo-zarr-cloud.pw.ts) (test). Optional browser range checks against Sentinel-1, Sentinel-2 and ERA5 objects in the cloud-zarr corpus collection.
 <a id="test-contained"></a>
 - **test-contained:** [tests/geo-contained-readers.test.ts](../../tests/geo-contained-readers.test.ts) (test). World files, ENVI, Esri ASCII Grid, and SRTM HGT behavior.
 <a id="test-netcdf"></a>
