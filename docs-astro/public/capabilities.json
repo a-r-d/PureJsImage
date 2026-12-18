@@ -1934,7 +1934,9 @@
         "tests/scientific-aperio-reader.test.ts",
         "tests/scientific-whole-slide-bridge.test.ts",
         "tests/geo-complex-geotiff.test.ts",
-        "browser-tests/geo-complex-geotiff.pw.ts"
+        "browser-tests/geo-complex-geotiff.pw.ts",
+        "tests/geo-rpc-geotiff.test.ts",
+        "browser-tests/geo-rpc-geotiff.pw.ts"
       ],
       "lossyPixelValidation": {
         "status": "independent-oracle",
@@ -2042,6 +2044,14 @@
         {
           "status": "supported",
           "text": "First-party GeoTIFF model, coordinate conversion, bounding-box, GeoKey, GDAL metadata, and nodata helpers"
+        },
+        {
+          "status": "supported",
+          "text": "Inspect all 92 doubles of GeoTIFF tag 50844 and read RPC-only images in pixel space"
+        },
+        {
+          "status": "planned",
+          "text": "Apply RPCs to locate or reproject pixels"
         },
         {
           "status": "supported",

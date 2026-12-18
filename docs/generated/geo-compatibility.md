@@ -58,6 +58,10 @@ are not treated as complete support.
 
 <a id="test-geotiff"></a>
 - **test-geotiff:** [tests/geo-geotiff-reader.test.ts](../../tests/geo-geotiff-reader.test.ts) (test). GeoTIFF normalization, overviews, bounded range reads, cancellation, and diagnostics.
+<a id="test-rpc-geotiff"></a>
+- **test-rpc-geotiff:** [tests/geo-rpc-geotiff.test.ts](../../tests/geo-rpc-geotiff.test.ts) (test). RPC-only windows, separate affine tags, malformed metadata and bounded strip reads in both byte orders.
+<a id="oracle-rpc-geotiff"></a>
+- **oracle-rpc-geotiff:** [scripts/check-rpc-geotiff.ts](../../scripts/check-rpc-geotiff.ts) (oracle). Checks the 92 original doubles and native pixels of byte_rpc.tif against tifffile and Rasterio.
 <a id="test-complex-geotiff"></a>
 - **test-complex-geotiff:** [tests/geo-complex-geotiff.test.ts](../../tests/geo-complex-geotiff.test.ts) (test). Verifies complex pairs, signed zero, original TIFF tags, reordered region reads and independent GDAL fixture digests.
 <a id="oracle-complex-geotiff"></a>

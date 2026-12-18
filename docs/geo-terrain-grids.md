@@ -259,8 +259,19 @@ The [unit tests](../tests/geo-terrain-grids.test.ts) and
 
 ## Remaining work
 
-Three geospatial datasets remain unsupported. One GeoTIFF requires RPC
-handling. The remaining NITF file uses version 2.0
-with C1 compression. GSC has one open case.
+Two geospatial datasets remain unsupported.
+
+* `U_1050A.NTF` has a single 1024 × 1024 bilevel image in NITF 2.0.
+  A local check of its 3,224-byte C1 payload with libtiff using Group 3
+  two-dimensional coding matched GDAL on all 1,048,576 samples. The pinned
+  crop contains only zeros. Add a 5 × 3 window at (584, 437) to cover both
+  values and verify the complete plane before enabling the reader.
+* `fakegsc.gsc` is a 56-byte, one-cell GSC file. GDAL reports a valid
+  float32 zero, no CRS and a transform with zero spacing in both directions.
+  Keep the original coefficients as evidence. A larger reference with
+  nonzero spacing is needed to check row order and registration.
+
+The [RPC-only GeoTIFF](geo-architecture.md#geotiff-rpc-metadata) passes
+pixel and metadata checks. RPC positioning remains unsupported.
 The [Zarr case](geozarr-reader.md#pixel-only-reads) passes its numeric checks.
 Its map attributes remain unverified.

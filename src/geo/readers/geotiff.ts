@@ -88,6 +88,8 @@ export interface GeoTiffGeospatialInspection {
   readonly geographicCrs?: number
   readonly verticalCrs?: number
   readonly tiepoints?: GeoTiffProfile['tiepoints']
+  /** Original tag 50844 doubles. No RPC coordinate transformation is applied. */
+  readonly rpcTag?: readonly number[]
   readonly affine?: readonly number[]
   readonly bounds?: {
     readonly minX: number
@@ -617,6 +619,7 @@ const geospatialInspection = (
                 Object.freeze({
                   path: `page[${page}]/level[${level}]/ifd[${geoTiffProfile.directory.index}]`,
                   rasterType: geoTiffProfile.rasterType,
+                  ...(geoTiffProfile.rpcTag ? { rpcTag: geoTiffProfile.rpcTag } : {}),
                   ...(geoTiffProfile.projectedCrs === undefined
                     ? {}
                     : { projectedCrs: geoTiffProfile.projectedCrs }),
@@ -715,10 +718,13 @@ const createDocument = async (
     const scientificDataset = await scientificDocument.openDataset(summary.id, {
       ...(context.signal === undefined ? {} : { signal: context.signal }),
     })
-    // Ground control points alone do not define an affine. Retain the
-    // native TIFF planes and leave the control points available for inspection.
+    // Neither RPCs nor ground control points alone define an affine.
+    // A separate affine, if present, still takes its usual path.
     const base = datasetBridge.pages[0]?.levels[0]?.geoTiffProfile
-    if (base?.diagnostics.some(({ code }) => code === 'UNSUPPORTED_GCP_WARP')) {
+    if (
+      (base?.rpcTag && !base.model && !base.modelTransformation && !base.pixelScale) ||
+      base?.diagnostics.some(({ code }) => code === 'UNSUPPORTED_GCP_WARP')
+    ) {
       pixelArrays.push({
         id: summary.id,
         name: summary.name ?? summary.id,

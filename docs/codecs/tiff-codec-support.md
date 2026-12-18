@@ -34,6 +34,8 @@ This document is the capability contract for PureJsImage's first-party TIFF code
 - [x] Expose GeoTIFF CRS, six-parameter affine and invertible inverse, model bounds, raster interpretation, scalar or component nodata, and JSON-safe source metadata on ordinary scientific TIFF descriptors and SubIFD levels while keeping reads in raster pixel coordinates
 - [x] Explicit `rasterToPixels()` display conversion with declared per-channel ranges
 - [x] First-party GeoTIFF model, coordinate conversion, bounding-box, GeoKey, GDAL metadata, and nodata helpers
+- [x] Inspect all 92 doubles of GeoTIFF tag 50844 and read RPC-only images in pixel space
+- [ ] Apply RPCs to locate or reproject pixels
 - [x] OME-TIFF Z/C/T datasets with validated dimension orders, channel metadata, physical pixel sizes, and explicit or implicit `TiffData` mappings
 - [x] OME reduced-resolution SubIFD plane selection and separate-channel plane assembly
 - [x] Explicit bounded scientific plane display mapping with declared or sampled ranges, scales, palettes, and optional scalar-surface relief

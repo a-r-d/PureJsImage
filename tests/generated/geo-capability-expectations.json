@@ -23,7 +23,13 @@
         "region-read": {
           "state": "implemented-tested",
           "detail": "Native strips and tiles satisfy bounded pixel regions.",
-          "evidence": ["test-geotiff", "test-complex-geotiff", "oracle-complex-geotiff"]
+          "evidence": [
+            "test-geotiff",
+            "test-complex-geotiff",
+            "oracle-complex-geotiff",
+            "test-rpc-geotiff",
+            "oracle-rpc-geotiff"
+          ]
         },
         "multiscale": {
           "state": "implemented-tested",

@@ -420,7 +420,7 @@ const directoryMetadata = async (
 }
 
 const geoTiffTagIds = Object.freeze([
-  33_550, 33_922, 34_264, 34_735, 34_736, 34_737, 42_112, 42_113,
+  33_550, 33_922, 34_264, 34_735, 34_736, 34_737, 42_112, 42_113, 50_844,
 ])
 
 const jsonSafeGeoValue = (value: number | string): number | string => {
@@ -663,12 +663,17 @@ const inspectSpatialReference = async (
   if (estimate > budget.remaining) {
     return Object.freeze({ warning: 'GeoTIFF metadata exceeds TIFF reader maxMetadataBytes' })
   }
+  // Charge attempted reads too. A malformed tag can fail after the payload
+  // has already been fetched.
+  budget.remaining -= estimate
   try {
     const profile = await openGeoTiffDirectory(directory, {
       maxBytes: budget.maximumTagBytes,
       ...(signal === undefined ? {} : { signal }),
     })
-    budget.remaining -= estimate
+    // An RPC tag alone supplies no affine or CRS. Keep the original tag in
+    // the inspection profile without synthesizing a spatial reference.
+    if (profile.rpcTag && tags.length === 1) return Object.freeze({ profile })
     return Object.freeze({
       value: scientificSpatialReference(profile, directory.samplesPerPixel),
       profile,
@@ -763,6 +768,7 @@ const pageCompatibilityKey = (
       bitsPerSample: level.directory.bitsPerSample,
       sampleFormats: level.directory.sampleFormats,
       spatialReference: level.spatialReference,
+      rpcTag: level.geoTiffProfile?.rpcTag,
     })),
     components: components.map(({ id, kind }) => ({ id, kind })),
     calibration:

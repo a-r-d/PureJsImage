@@ -1842,9 +1842,9 @@ Generated from the repository manifests and recorded package metrics (package ve
 | Common web codecs | 935.6 KiB | 356.7 KiB | 293.9 KiB |
 | All stable codecs | 1760.7 KiB | 633.7 KiB | 508.7 KiB |
 | Scientific platform | 247.7 KiB | 80.6 KiB | 68.7 KiB |
-| All scientific readers | 1836.5 KiB | 578.2 KiB | 454.9 KiB |
+| All scientific readers | 1837.2 KiB | 578.5 KiB | 454.9 KiB |
 | Geo raster platform | 139.1 KiB | 37.8 KiB | 32.3 KiB |
-| All Geo readers | 919.8 KiB | 282.8 KiB | 228.5 KiB |
+| All Geo readers | 920.6 KiB | 283.1 KiB | 228.9 KiB |
 
 The extracted npm package is 13.5 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->
@@ -1861,7 +1861,7 @@ Generated for purejsimage 0.26.0. Use these imports to select an entry point; th
 | Core + common web codecs | `purejsimage/codecs/web` | 935.6 KiB | 356.7 KiB | 293.9 KiB |
 | Core + all stable codecs | `purejsimage/codecs/all` | 1760.7 KiB | 633.7 KiB | 508.7 KiB |
 | Core + scientific platform | `purejsimage/scientific` | 247.7 KiB | 80.6 KiB | 68.7 KiB |
-| Scientific readers: all | `purejsimage/scientific/readers/all` | 1836.5 KiB | 578.2 KiB | 454.9 KiB |
+| Scientific readers: all | `purejsimage/scientific/readers/all` | 1837.2 KiB | 578.5 KiB | 454.9 KiB |
 
 The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1032.5 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
 

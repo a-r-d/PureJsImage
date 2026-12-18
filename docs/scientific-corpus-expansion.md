@@ -8,10 +8,10 @@ The [roadmap](scientific-roadmap-progress.md) tracks a separate set of 60 target
 | Domain | Baseline passes | Current passes | Unsupported |
 | --- | ---: | ---: | ---: |
 | Scientific | 421 | 497 | 0 |
-| Geospatial | 39 | 104 | 3 |
+| Geospatial | 39 | 105 | 2 |
 | Ordinary images | 63 | 63 | 0 |
 | Expected rejections | 15 | 15 | 0 |
-| **Total** | **538** | **679** | **3** |
+| **Total** | **538** | **680** | **2** |
 
 All runs had zero failures, crashes, timeouts and missing inputs. The scientific registry grew from
 106 to 135 reader entries, including ordinary image adapters. The 29 new readers and two
@@ -44,6 +44,10 @@ The [unregistered Zarr array](geozarr-reader.md#pixel-only-reads) added
 one numeric pass. Rasterio and Zarr agree on the six signed samples and
 two edge windows. The harness checks the raw map attributes separately
 and rejects a fabricated map grid. Geographic registration remains unverified.
+
+The [RPC-only GeoTIFF](geo-architecture.md#geotiff-rpc-metadata) added one
+pass. Rasterio and tifffile agree on all 400 native byte values. The harness
+checks the original 92 doubles by digest. It tests no RPC positioning.
 
 The [IRIS CAPPI reader](geo-iris.md) added one pass. The corpus oracle checks
 all 68,120 samples against Rasterio before applying Vaisala's missing-code rule.
@@ -204,16 +208,20 @@ The Zarr pixel option added 2,489 minified bytes and 821 gzip bytes to the
 GeoZarr reader and 2,484 minified bytes and 698 gzip bytes to the combined
 geo entry. Other measured entries were unchanged.
 
+RPC metadata added 832 minified bytes and 304 gzip bytes to the GeoTIFF
+reader and 815 minified bytes and 333 gzip bytes to all geo readers.
+The scientific TIFF, Sentinel-1 and combined scientific reader entries
+grew by 739, 736 and 742 minified bytes respectively. Their gzip increases
+were 268, 243 and 263 bytes. Other measured entries were unchanged.
+
 ## Limits and next checks
 
 Consult the [capability manifest](../capabilities/manifest.json) for individual profiles.
 Small single-file instrument readers that use the shared array parser buffer up to
 32 MiB of input and accept up to 8,388,608 array samples. Compressed members have
 separate decoded limits. MINC1 and DATX support selected reads from the source.
-The remaining three geospatial cases use a separate API. See the
+The remaining two geospatial cases use a separate API. See the
 [terrain verification notes](geo-terrain-grids.md#remaining-work) for the next groups.
-
-The separate `byte_rpc.tif` case has RPC coefficients and no affine transform.
 
 For stronger coverage, add a nonzero ARINA acquisition with explicit scan geometry,
 compare LEXT invalid-pixel masks and corrected distances, and test MINC1 intensity
@@ -222,9 +230,11 @@ lookup tests. These readers are for research use.
 
 ## Reproduce
 
-For the current counts use corpus revision `35c2a332c9fe1def91154f9b1d3204021997f0a9`
+For the current counts use corpus revision `0053f67b77e5e5e4ae3b88ae5689146a0c8c0b6f`
 on the local `codex/scientific-corpus-expansion` branch. Its `generated/cases.jsonl`
-SHA-256 is `c4679635a045b43332b30ff4d04ee86276dcaa28b34325c6c2b1df646ea1b2ad`.
+SHA-256 is `7c22fd9014a32ad4dca7b7c2595d6006e61b53d5cfc0efc8358370badddbb941`.
+The RPC case retains the pinned input and original selection at (6, 7).
+Its additional checks cover the lower right corner, the full image and tag 50844.
 The Zarr fixture retains both original object hashes. Its numeric checks
 use `pixelSpaceOnly`, with the original CRS string and transform numbers
 recorded as unverified claims.

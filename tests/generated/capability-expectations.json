@@ -167,7 +167,9 @@
         "tests/scientific-aperio-reader.test.ts",
         "tests/scientific-whole-slide-bridge.test.ts",
         "tests/geo-complex-geotiff.test.ts",
-        "browser-tests/geo-complex-geotiff.pw.ts"
+        "browser-tests/geo-complex-geotiff.pw.ts",
+        "tests/geo-rpc-geotiff.test.ts",
+        "browser-tests/geo-rpc-geotiff.pw.ts"
       ],
       "lossyPixelValidation": {
         "status": "independent-oracle",

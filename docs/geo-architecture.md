@@ -77,8 +77,8 @@ The geo adapter checks node spacing and places the northern row first.
 
 ### Native arrays without an affine grid
 
-Look in `document.pixelSpace?.datasets` for GeoTIFF images with ground control points but no pixel
-scale, classic NetCDF variables with irregular coordinate vectors or named x and y index axes,
+Look in `document.pixelSpace?.datasets` for GeoTIFF images with only RPC metadata or ground
+control points without a pixel scale, classic NetCDF variables with irregular coordinate vectors or named x and y index axes,
 [legacy NetCDF-4 record arrays](./netcdf-cf.md#legacy-record-arrays) or explicitly selected
 [unregistered Zarr arrays](./geozarr-reader.md#pixel-only-reads). Call
 `document.pixelSpace.openDataset(id)` to get a scientific dataset. Use its `readPlane` method
@@ -125,6 +125,32 @@ range and encoded-cache activity. The report identifies itself as a structural d
 Coordinate transformation is dependency-injected. A target-grid plan records a transform identity,
 version, and accuracy. Execution receives the matching inverse transform from the caller. The base
 package does not discover, download, or bundle a projection engine.
+
+### GeoTIFF RPC metadata
+
+For the [GDAL sample](https://github.com/OSGeo/gdal/blob/37d8fb785f6ca88b78460462942f328f1f60aeab/autotest/gcore/data/byte_rpc.tif),
+open `document.pixelSpace.openDataset('series-0')` to read native byte
+values. The 3 × 2 window starting at (17, 18) contains rows `123 107 123`
+and `115 99 107`. All 400 pixels are valid. No affine grid, bounds or CRS
+are available. The reader does not evaluate RPCs or reproject the image.
+
+Inspect `(await document.inspectStructure()).geospatialMetadata[0]?.rpcTag`.
+The array preserves all 92 doubles of TIFF tag 50844. The first 12 values
+are the two error estimates, five offsets and five scales. The rest are
+four groups of 20 coefficients in [GDAL RPC order](https://gdal.org/en/stable/development/rfc/rfc22_rpc.html).
+The two unknown error estimates remain −1. The reader checks the tag type,
+count, finite values, positive scales and nonzero denominator polynomials.
+These checks do not establish positioning accuracy. A separate, valid
+affine transform still supplies its own map grid.
+
+Run `node scripts/check-rpc-geotiff.ts ../PureJsImage-corpus` against
+the [materialized fixture cache](scientific-corpus-expansion.md#reproduce).
+The check compares the original doubles and pixels with independent
+digests from tifffile and Rasterio. The 1,294-byte input fits in the header
+read. The [four-strip tests](../tests/geo-rpc-geotiff.test.ts) use a larger
+source in both byte orders. A 3 × 2 crop across a strip boundary reads the
+two intersecting strips. A malformed or missing RPC tag alone cannot make
+an ordinary TIFF eligible for pixel-space access through the geo reader.
 
 ### Complex GeoTIFF samples
 

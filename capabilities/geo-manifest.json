@@ -17,6 +17,18 @@
       "note": "GeoTIFF normalization, overviews, bounded range reads, cancellation, and diagnostics."
     },
     {
+      "id": "test-rpc-geotiff",
+      "kind": "test",
+      "path": "tests/geo-rpc-geotiff.test.ts",
+      "note": "RPC-only windows, separate affine tags, malformed metadata and bounded strip reads in both byte orders."
+    },
+    {
+      "id": "oracle-rpc-geotiff",
+      "kind": "oracle",
+      "path": "scripts/check-rpc-geotiff.ts",
+      "note": "Checks the 92 original doubles and native pixels of byte_rpc.tif against tifffile and Rasterio."
+    },
+    {
       "id": "test-complex-geotiff",
       "kind": "test",
       "path": "tests/geo-complex-geotiff.test.ts",
@@ -220,7 +232,7 @@
       "id": "geotiff",
       "name": "GeoTIFF",
       "publicEntry": "purejsimage/geo/readers/geotiff",
-      "boundary": "Classic TIFF and BigTIFF georeferencing over the shared TIFF decoder. For ground control points without a pixel scale, inspect the points and read native pixel planes. No GCP warp. One complex band in a single Classic TIFF directory exposes real and imaginary int16 or float32 components in storage order. Requires uncompressed top-left BlackIsZero chunky strips without masks, nodata, GDAL metadata, prediction or extra samples.",
+      "boundary": "Classic TIFF and BigTIFF georeferencing over the shared TIFF decoder. Inspect ground control points without a pixel scale or the original RPC tag and read native pixel planes. No GCP warp or RPC coordinate transformation. One complex band in a single Classic TIFF directory exposes real and imaginary int16 or float32 components in storage order. Requires uncompressed top-left BlackIsZero chunky strips without masks, nodata, GDAL metadata, prediction or extra samples.",
       "capabilities": {
         "local-open": {
           "state": "implemented-tested",
@@ -240,7 +252,13 @@
         "region-read": {
           "state": "implemented-tested",
           "detail": "Native strips and tiles satisfy bounded pixel regions.",
-          "evidence": ["test-geotiff", "test-complex-geotiff", "oracle-complex-geotiff"]
+          "evidence": [
+            "test-geotiff",
+            "test-complex-geotiff",
+            "oracle-complex-geotiff",
+            "test-rpc-geotiff",
+            "oracle-rpc-geotiff"
+          ]
         },
         "multiscale": {
           "state": "implemented-tested",
