@@ -427,7 +427,7 @@ Stage separately:
 - Float Pixel Data;
 - Double Float Pixel Data;
 - 1-bit segmentation pixels;
-- palette color;
+- palette lookup and color rendering (single-frame native unsigned 8-bit stored indices are readable)
 - RGB and YBR color;
 - planar color;
 - subsampled YBR;

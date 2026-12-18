@@ -139,11 +139,17 @@ class DicomScientificDataset implements ScientificDataset {
       axes,
       sampleType: pixels.sampleType,
       components: Object.freeze([
-        Object.freeze({
-          id: 'intensity',
-          name: 'Stored intensity',
-          kind: 'intensity' as const,
-        }),
+        pixels.photometricInterpretation === 'PALETTE COLOR'
+          ? Object.freeze({
+              id: 'palette-index',
+              name: 'Stored palette index',
+              kind: 'scalar' as const,
+            })
+          : Object.freeze({
+              id: 'intensity',
+              name: 'Stored intensity',
+              kind: 'intensity' as const,
+            }),
       ]),
       metadata: normalizeScientificMetadataObject({
         photometricInterpretation: pixels.photometricInterpretation,

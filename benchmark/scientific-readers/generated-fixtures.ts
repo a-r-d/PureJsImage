@@ -20,6 +20,7 @@ import {
   generatedTiaSerSpectrumImage,
 } from '../tia-ser/generated-fixture.ts'
 import { createGeneratedVeloxEmdFixture } from '../velox-emd/generated-fixture.ts'
+import { instrumentCases } from './instrument-cases.ts'
 
 export interface GeneratedScientificResource {
   readonly name: string
@@ -998,9 +999,19 @@ const omeZarrFeatureTour = (): GeneratedScientificFixture =>
     timepoints: 2,
   })
 
+const generatedInstruments: Record<string, () => GeneratedScientificFixture> = {}
+for (const { reader, name, generate } of instrumentCases) {
+  if (!generate) continue
+  generatedInstruments[`instrument-${reader}`] = () => ({
+    resources: [{ name, bytes: generate() }],
+    payloadRanges: {},
+  })
+}
+
 export const generatedScientificFixtures: Readonly<
   Record<string, () => GeneratedScientificFixture>
 > = Object.freeze({
+  ...generatedInstruments,
   'gsf-generated': () => ({
     resources: [
       {

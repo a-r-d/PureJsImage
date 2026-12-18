@@ -5,6 +5,12 @@ them offline. The scientific reader smoke workloads use the same input bytes.
 
 | Files | How they were made and what to check |
 | --- | --- |
+| `arina_master.h5`, `arina_data.h5` | h5py 3.16.0. One external link to /entry/data/data. Four triggers, one frame each. Unsigned 32-bit counts 0 through 23 in a 4 × 2 × 3 array distinguish all axes. |
+| `dense.mnc` | h5py 3.16.0 with latest format bounds. Double ramp 0 through 23 with shape 2 × 3 × 4. Twelve extra integer attributes force dense storage of dimorder. |
+| `surface.datx` | h5py 3.16.0. One double surface with rows [-1, 2, 4] and [8, 13, 33] under /Data/Surface. |
+| `height.lext` | tifffile 2026.12.12. A zero preview and a 2 × 3 unsigned 16-bit HEIGHT page with counts 0 through 5 and step 0.5 µm. |
+| `eds.elid` | Python bz2 compressed EID2 version 1. One type 2 spectrum starting at -25 eV with a 10 eV increment and counts 1, 130, 0. |
+| `plane.prz`, `layer.plux` | Python zipfile stored archives. The first contains a NumPy int16 ramp and dummy metadata. The second contains a float32 ramp and index.xml. Both ramps are 2 × 3, from 0 through 5. |
 | `odemis.h5` | Synthetic h5py 3.16 file. A survey precedes a gzip big-endian uint32 ramp of shape (4, 3, 1, 2, 2). Four shuffled angle images have starting values 0, 10, 20 and 30 at (1.25, 1), (0, 0), (0, 1) and (1.25, 0) in metres. A time series holds 0 through 4. |
 | `packed.hspy` | h5py 3.16 generated a HyperSpy 1.2 color experiment with two rows of three uint16 RGBA pixels containing 1 through 24. Separate groups contain a complex64 matrix with rows (1+2i, 3−4i) and (5−6i, 7+8i) and a legacy NeXus array with two energy coordinates. |
 | `simulation.emd` | h5py 3.16 generated an EMD 0.5 simulation realslice with two labels A and B, three positions and uint8 values 0 through 5 in row order. |

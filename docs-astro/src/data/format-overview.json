@@ -187,7 +187,12 @@
         "EMPAD XML + RAW",
         "Bruker BCF",
         "NanoMegas ASTAR blockfile",
-        "Quantum Detectors Merlin MIB"
+        "Quantum Detectors Merlin MIB",
+        "Phenom ELID EDS",
+        "SEMPER UNF",
+        "TVIPS recording",
+        "Panta Rhei PRZ",
+        "Dectris ARINA"
       ]
     },
     {
@@ -204,7 +209,20 @@
         "Bruker NanoScope raw images",
         "Nanosurf NID",
         "JPK image TIFF",
-        "Zygo MetroPro DAT"
+        "Zygo MetroPro DAT",
+        "Alicona AL3D",
+        "BCR float heights",
+        "FRT MicroProf",
+        "NT-MDT scanned height",
+        "Molecular Imaging MI",
+        "Wyko OPD",
+        "Sensofar PLU",
+        "Sensofar PLU-X",
+        "Keyence VK3, VK4 and VK6",
+        "ISO 25178 SDF",
+        "Zygo DATX",
+        "Olympus LEXT",
+        "Bruker OPDx"
       ]
     },
     {
@@ -226,7 +244,8 @@
         "Philips PAR + REC",
         "SEG-Y",
         "DSN6 / BRIX",
-        "Gaussian Cube"
+        "Gaussian Cube",
+        "MINC1 stored voxels"
       ]
     },
     {
@@ -267,7 +286,17 @@
         "NEXRAD Level II",
         "Sentinel-1 SAFE",
         "Renishaw WiRE WDF",
-        "ANG/CTF orientation map"
+        "ANG/CTF orientation map",
+        "HORIBA Jobin Yvon LabSpec XML",
+        "TriVista spectra",
+        "Bruker SPX",
+        "Hamamatsu streak camera IMG",
+        "KappaCCD KCD",
+        "GE ADEPT detector",
+        "FIT2D array",
+        "FIT2D mask",
+        "MPA coincidence map",
+        "GRIB edition 1"
       ]
     },
     {

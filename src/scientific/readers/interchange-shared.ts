@@ -42,6 +42,8 @@ export interface ContiguousArrayDefinition {
   readonly metadata?: ScientificMetadataObject
   readonly noDataValue?: number
   readonly transform?: ContiguousValueTransform
+  /** The first axis contains one spectrum per fixed coordinate. */
+  readonly spectralSeries?: boolean
   readonly planePairs?: readonly (readonly [horizontal: string, vertical: string])[]
   readonly limits: ContiguousArrayLimits
 }
@@ -290,7 +292,7 @@ class ContiguousArrayDataset implements ScientificDataset {
         regionReads: true,
         resolutionLevels: false,
         planeReads,
-        ...(definition.axes.length === 1
+        ...(definition.axes.length === 1 || definition.spectralSeries
           ? { seriesReads: { kind: 'axes' as const, axes: [definition.axes[0]?.id ?? ''] } }
           : {}),
       },
@@ -467,7 +469,7 @@ class ContiguousArrayDataset implements ScientificDataset {
   async *readSeries(
     request: Readonly<ScientificSeriesReadRequest>,
   ): AsyncIterable<ScientificSeriesBlock> {
-    if (this.descriptor.axes.length !== 1) {
+    if (this.descriptor.axes.length !== 1 && !this.#definition.spectralSeries) {
       throw unsupportedOperation('Multidimensional interchange arrays do not expose native series')
     }
     const selected = normalizeScientificSeriesReadRequest(this.descriptor, request)
@@ -482,7 +484,10 @@ class ContiguousArrayDataset implements ScientificDataset {
     const sourceBytes = ((selected.length - 1) * Math.abs(stride) + 1) * this.#sourcePixelBytes
     if (sourceBytes > this.#definition.limits.maxRegionBytes)
       throw limitExceeded('Interchange series span exceeds maxRegionBytes')
-    const first = selected.start * stride + Math.min(stride, 0) * (selected.length - 1)
+    const first =
+      this.#fixedPixelOffset(selected.fixedIndices) +
+      selected.start * stride +
+      Math.min(stride, 0) * (selected.length - 1)
     const data = await this.#readCanonical(
       this.#definition.dataOffset + first * this.#sourcePixelBytes,
       sourceBytes,

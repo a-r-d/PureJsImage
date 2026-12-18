@@ -11,6 +11,9 @@ the measurements used to check a particular file. The tests and measurements
 can cover different cases. A passing crop does not validate every axis,
 acquisition mode or calibration a producer can write.
 
+The [scientific corpus results](scientific-corpus-expansion.md) track 497 datasets,
+including instruments outside these 60 targets.
+
 ## Reproduce the measurements
 
 Use Node 24 and the [fixture instructions](../tests/fixtures/scientific-containers/README.md#scientific-roadmap-checks).

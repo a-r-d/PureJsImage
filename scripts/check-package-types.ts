@@ -211,6 +211,35 @@ try {
     'dist/scientific/readers/digital-micrograph.js',
     'dist/scientific/readers/digital-surf.js',
     'dist/scientific/readers/ebsd-text.js',
+    'dist/scientific/readers/minc1.js',
+    'dist/scientific/readers/arina.js',
+    'dist/scientific/readers/grib1.js',
+    'dist/scientific/readers/datx.js',
+    'dist/scientific/readers/lext.js',
+    'dist/scientific/readers/opdx.js',
+    'dist/scientific/readers/jobin-yvon.js',
+    'dist/scientific/readers/trivista.js',
+    'dist/scientific/readers/spx.js',
+    'dist/scientific/readers/elid.js',
+    'dist/scientific/readers/semper.js',
+    'dist/scientific/readers/tvips.js',
+    'dist/scientific/readers/hamamatsu-img.js',
+    'dist/scientific/readers/kcd.js',
+    'dist/scientific/readers/ge-detector.js',
+    'dist/scientific/readers/fit2d.js',
+    'dist/scientific/readers/fit2d-mask.js',
+    'dist/scientific/readers/mpa.js',
+    'dist/scientific/readers/panta-rhei.js',
+    'dist/scientific/readers/al3d.js',
+    'dist/scientific/readers/bcrf.js',
+    'dist/scientific/readers/frt.js',
+    'dist/scientific/readers/mdt.js',
+    'dist/scientific/readers/mi.js',
+    'dist/scientific/readers/opd.js',
+    'dist/scientific/readers/plu.js',
+    'dist/scientific/readers/plux.js',
+    'dist/scientific/readers/vk.js',
+    'dist/scientific/readers/sdf.js',
     'dist/scientific/readers/emsa.js',
     'dist/scientific/readers/igor-binary-wave.js',
     'dist/scientific/readers/nanonis-sxm.js',
@@ -593,6 +622,35 @@ export { ndpiReader } from 'purejsimage/scientific/readers/ndpi'
 export { blockfileReader, createBlockfileReader } from 'purejsimage/scientific/readers/blockfile'
 export { createMibReader, mibReader } from 'purejsimage/scientific/readers/mib'
 export { createEbsdTextReader, ebsdTextReader } from 'purejsimage/scientific/readers/ebsd-text'
+export { minc1Reader } from 'purejsimage/scientific/readers/minc1'
+export { arinaReader } from 'purejsimage/scientific/readers/arina'
+export { grib1Reader } from 'purejsimage/scientific/readers/grib1'
+export { datxReader } from 'purejsimage/scientific/readers/datx'
+export { lextReader } from 'purejsimage/scientific/readers/lext'
+export { opdxReader } from 'purejsimage/scientific/readers/opdx'
+export { jobinYvonReader } from 'purejsimage/scientific/readers/jobin-yvon'
+export { trivistaReader } from 'purejsimage/scientific/readers/trivista'
+export { spxReader } from 'purejsimage/scientific/readers/spx'
+export { elidReader } from 'purejsimage/scientific/readers/elid'
+export { semperReader } from 'purejsimage/scientific/readers/semper'
+export { tvipsReader } from 'purejsimage/scientific/readers/tvips'
+export { hamamatsuImgReader } from 'purejsimage/scientific/readers/hamamatsu-img'
+export { kcdReader } from 'purejsimage/scientific/readers/kcd'
+export { geDetectorReader } from 'purejsimage/scientific/readers/ge-detector'
+export { fit2dReader } from 'purejsimage/scientific/readers/fit2d'
+export { fit2dMaskReader } from 'purejsimage/scientific/readers/fit2d-mask'
+export { mpaReader } from 'purejsimage/scientific/readers/mpa'
+export { pantaRheiReader } from 'purejsimage/scientific/readers/panta-rhei'
+export { al3dReader } from 'purejsimage/scientific/readers/al3d'
+export { bcrfReader } from 'purejsimage/scientific/readers/bcrf'
+export { frtReader } from 'purejsimage/scientific/readers/frt'
+export { mdtReader } from 'purejsimage/scientific/readers/mdt'
+export { miReader } from 'purejsimage/scientific/readers/mi'
+export { opdReader } from 'purejsimage/scientific/readers/opd'
+export { pluReader } from 'purejsimage/scientific/readers/plu'
+export { pluxReader } from 'purejsimage/scientific/readers/plux'
+export { vkReader } from 'purejsimage/scientific/readers/vk'
+export { sdfReader } from 'purejsimage/scientific/readers/sdf'
 export { createTiaSerReader, tiaSerReader } from 'purejsimage/scientific/readers/tia-ser'
 export type { TiaSerReaderLimits, TiaSerReaderOptions } from 'purejsimage/scientific/readers/tia-ser'
 export { createTiaEmiReader, tiaEmiReader } from 'purejsimage/scientific/readers/tia-emi'

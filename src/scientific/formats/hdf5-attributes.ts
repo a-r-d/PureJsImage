@@ -3,7 +3,7 @@ import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { halfFloat } from '../../float16.ts'
 import type { ImageSourceReadOptions } from '../../source.ts'
-import type { Hdf5FileLayer } from './hdf5.ts'
+import { type Hdf5FileLayer, hdf5MetadataChecksum } from './hdf5.ts'
 import {
   type Hdf5DatasetMetadataLimits,
   type Hdf5Dataspace,
@@ -12,6 +12,7 @@ import {
   parseHdf5DataspaceMessage,
   parseHdf5DatatypeMessage,
 } from './hdf5-dataset.ts'
+import { readHdf5DenseGroup } from './hdf5-dense-group.ts'
 import {
   type Hdf5GlobalHeapCollection,
   type Hdf5GlobalHeapLimits,
@@ -264,7 +265,7 @@ const addressIsUndefined = (bytes: Uint8Array, offset: number, width: number): b
   return true
 }
 
-const assertCompactAttributeInfo = (bytes: Uint8Array, offsetSize: number, label: string): void => {
+const attributeStorage = (bytes: Uint8Array, offsetSize: number, label: string) => {
   requireBytes(bytes, 0, 2, `${label} header`)
   if (bytes[0] !== 0) {
     throw unsupportedOperation(`${label} version ${bytes[0]} is not supported`)
@@ -293,7 +294,15 @@ const assertCompactAttributeInfo = (bytes: Uint8Array, offsetSize: number, label
   if (heapDefined !== nameIndexDefined || (creationIndexDefined && !heapDefined)) {
     throw invalidInput(`${label} has inconsistent dense-storage addresses`)
   }
-  if (heapDefined) throw unsupportedOperation(`${label} uses dense attribute storage`)
+  if (!heapDefined) return undefined
+  const start = flags & 1 ? 4 : 2
+  return {
+    kind: 'dense' as const,
+    maximumCreationIndex: undefined,
+    creationOrderIndexAddress: undefined,
+    fractalHeapAddress: littleEndianUnsigned(bytes, start, offsetSize),
+    nameIndexAddress: littleEndianUnsigned(bytes, start + offsetSize, offsetSize),
+  }
 }
 
 export const readHdf5Attributes = async (
@@ -338,6 +347,7 @@ export const readHdf5Attributes = async (
   const globalHeaps = new Map<bigint, Hdf5GlobalHeapCollection>()
   const readOptions: Readonly<ImageSourceReadOptions> =
     options.signal === undefined ? {} : { signal: options.signal }
+  const dense: Uint8Array<ArrayBuffer>[] = []
   const infoMessage = infoMessages[0]
   if (infoMessage !== undefined) {
     if ((infoMessage.flags & 2) !== 0) {
@@ -349,16 +359,49 @@ export const readHdf5Attributes = async (
       readOptions,
     )
     throwIfAborted(options.signal)
-    assertCompactAttributeInfo(bytes, file.superblock.offsetSize, `${label} attribute-info message`)
+    const storage = attributeStorage(
+      bytes,
+      file.superblock.offsetSize,
+      `${label} attribute-info message`,
+    )
+    if (storage) {
+      if (messages.length) throw invalidInput('HDF5 mixes dense and compact attributes')
+      const available = limits.maxAttributeReadOperations - readOperations
+      const budget = limits.maxAttributeMetadataBytes - Number(metadataBytes)
+      if (available < 5 || budget < 1)
+        throw limitExceeded('Insufficient HDF5 dense attribute budget')
+      const info = await readHdf5DenseGroup(
+        file,
+        storage,
+        {
+          ...readOptions,
+          objectPath: options.objectPath ?? '/',
+          maxMetadataBytes: budget,
+          maxHeapObjectBytes: limits.maxMessageBytes,
+          maxLinks: limits.maxAttributes,
+          maxReadOperations: available,
+        },
+        (data, hash) => {
+          const prefix = parsePrefix(data, label, limits)
+          if (hdf5MetadataChecksum(new TextEncoder().encode(prefix.name)) !== hash)
+            throw invalidInput('Invalid dense attribute name hash')
+          dense.push(data)
+        },
+      )
+      readOperations += 3 + info.btreeNodes + info.directBlocks + info.indirectBlocks
+      metadataBytes += BigInt(info.metadataBytes)
+    }
   }
-  for (let index = 0; index < messages.length; index += 1) {
+  for (let index = 0; index < messages.length + dense.length; index += 1) {
     throwIfAborted(options.signal)
     const message = messages[index]
-    if (message === undefined) continue
-    if ((message.flags & 2) !== 0) {
+    if (message && (message.flags & 2) !== 0) {
       throw unsupportedOperation(`${label} attribute ${index} is a shared object-header message`)
     }
-    const bytes = await file.readMetadata(message.dataAddress, message.dataBytes, readOptions)
+    const bytes = message
+      ? await file.readMetadata(message.dataAddress, message.dataBytes, readOptions)
+      : dense[index]
+    if (!bytes) throw invalidInput('Missing HDF5 attribute')
     throwIfAborted(options.signal)
     const prefix = parsePrefix(bytes, `${label} attribute ${index}`, limits)
     if (seen.has(prefix.name)) {
@@ -481,7 +524,7 @@ export const readHdf5Attributes = async (
         dataspace,
         data,
         ...(variableData === undefined ? {} : { variableData }),
-        metadataBytes: message.dataBytes,
+        metadataBytes: bytes.byteLength,
       }),
     )
   }

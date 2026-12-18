@@ -1,5 +1,8 @@
 # Scientific reader registry
 
+See the [scientific corpus results](scientific-corpus-expansion.md) for the tested
+instrument profiles, independent references and reproduction commands.
+
 The scientific reader API is explicit by design. Importing `purejsimage`,
 `purejsimage/browser`, or `purejsimage/scientific` does not create or mutate a reader registry.
 An application selects the trusted readers it needs:

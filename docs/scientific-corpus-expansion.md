@@ -1,0 +1,103 @@
+# Scientific corpus results
+
+The [pinned corpus](https://github.com/PureJsImage/PureJsImage-corpus/tree/99a2387a031266f69f7416bb57d15d326d830fca)
+contains 497 scientific datasets. All 497 passed their declared checks with this change.
+The baseline is [19556d13](https://github.com/PureJsImage/PureJsImage/commit/19556d13d296281ac4c372d8892e64e6a9ed234c).
+The [roadmap](scientific-roadmap-progress.md) tracks a separate set of 60 targets.
+
+| Domain | Baseline passes | Current passes | Unsupported |
+| --- | ---: | ---: | ---: |
+| Scientific | 421 | 497 | 0 |
+| Geospatial | 39 | 39 | 68 |
+| Ordinary images | 63 | 63 | 0 |
+| Expected rejections | 15 | 15 | 0 |
+| **Total** | **538** | **614** | **68** |
+
+Both runs had zero failures, crashes, timeouts and missing inputs. The registry grew from
+106 to 135 reader entries, including ordinary image adapters. The 29 new readers and two
+extensions to existing readers account for all 76 changes.
+
+## What was measured
+
+Each of the 76 cases has one independent reference selection. The corpus records
+42 from RosettaSciIO, 21 from SurfaceTopography, six from FabIO, two each from
+netCDF4 and NumPy, and one each from pydicom, ecCodes and h5py. See the
+[measurement recipes](https://github.com/PureJsImage/PureJsImage-corpus/blob/99a2387a031266f69f7416bb57d15d326d830fca/docs/ORACLES.md).
+The harness checks axes and sample values for a region or series. It also requires a
+full decode for 70 cases. The two FIT2D arrays, FIT2D mask, GE detector, KCD and MPA
+cases require a region read only. A full decode checks that all samples can be read.
+Independent value comparisons apply to the selected samples.
+
+| Files newly passing | Case count | What to expect |
+| --- | ---: | --- |
+| Jobin Yvon (9), TriVista (9), SPX (2), ELID (5) | 25 | Spectra with explicit coordinates or linear energy calibration. LabSpec coordinates and intensities reverse together for descending spectra. |
+| SEMPER (9), TVIPS (2), Hamamatsu IMG (5), Panta Rhei (2), ARINA (1) | 19 | Numeric arrays and camera frames. Panta Rhei reads the numeric NPY member and skips object metadata. ARINA requires the caller to provide the companion. |
+| FIT2D (2), mask (1), GE (1), KCD (1), MPA (1) | 6 | FIT2D uses the declared byte order. KCD adds all readouts into signed 32-bit counts. |
+| AL3D (1), BCRF (1), DATX (2), FRT (2), LEXT (2), MDT (1), MI (1), OPD (2), OPDx (2), PLU (1), PLU-X (1), SDF (2), VK (3) | 21 | Height maps and a line profile. Check the component units before combining heights. DATX returns stored doubles including invalid-value sentinels. LEXT uses pixel indices laterally and micrometres for height. |
+| MINC1 (2), MINC2 (1), DICOM (1) | 4 | MINC1 exposes stored unsigned bytes. MINC2 can read dimension order from a dense HDF5 attribute index. The DICOM case exposes palette indices without applying a color table. |
+| GRIB1 (1) | 1 | First simply packed latitude/longitude field. Inline bitmap gaps use the ecCodes default missing value of 9999. |
+
+The ARINA file contains only zero counts. Its master supplies a trigger count but no
+scan dimensions. The reader follows the RosettaSciIO square scan convention, with Y
+varying fastest. The [offline tests](../tests/scientific-instrument-arrays.test.ts)
+use distinct counts in each frame to check both scan order and detector orientation.
+The [height tests](../tests/scientific-height-fields.test.ts) include asymmetric grids,
+reversed rows, unit conversion and truncated payloads.
+
+## Browser verification
+
+For this change, a local Playwright replay opened each of the 76 original inputs as
+a browser File, passed the name and first 2,048 bytes to the candidate loader, then
+opened the selection through the registry. The corpus comparator checked the returned
+descriptor and canonical block bytes. Chromium, Firefox and WebKit each selected the
+intended reader and matched all 76 reference regions. These measurements cover the
+selected regions only. The replay used a local cache outside the fast test suite.
+
+The [browser regression tests](../browser-tests/scientific-instruments.pw.ts) exercise
+file selection in the explorer with five synthetic inputs. The
+[benchmark cases](../benchmark/scientific-readers/instrument-cases.ts) exercise each
+new reader on small files. Use them to check correctness. Larger representative files
+are needed for performance comparisons.
+
+## Bundle sizes
+
+The minified all-readers entry grew from 1,831,898 to 1,878,899 bytes. Its gzip
+size grew from 573,833 to 591,428 bytes. The core and base scientific entries stayed
+at 28,520 and 253,653 minified bytes. Import individual readers to load only the
+formats an application needs. The [package measurements](../benchmark/generated/package-metrics.json)
+include individual entry sizes and ceilings.
+
+## Limits and next checks
+
+Consult the [capability manifest](../capabilities/manifest.json) for individual profiles.
+Small single-file instrument readers that use the shared array parser buffer up to
+32 MiB of input and accept up to 8,388,608 array samples. Compressed members have
+separate decoded limits. MINC1 and DATX support selected reads from the source.
+The remaining 68 geospatial cases use a separate API. This run makes no change to them.
+
+For stronger coverage, add a nonzero ARINA acquisition with explicit scan geometry,
+compare LEXT invalid-pixel masks and corrected distances, and test MINC1 intensity
+scaling separately from stored voxels. DICOM color rendering needs its own palette
+lookup tests. These readers are for research use.
+
+## Reproduce
+
+Use adjacent checkouts of PureJsImage and the pinned corpus. Build the library and install
+the corpus development dependencies with `npm ci`. Follow the
+[corpus setup instructions](https://github.com/PureJsImage/PureJsImage-corpus/blob/99a2387a031266f69f7416bb57d15d326d830fca/README.md)
+to populate its verified cache before running offline. The full catalog needs more than
+9 GB of downloads. No external acquisitions are required by the library's fast tests.
+
+```sh
+# From PureJsImage
+npm run build
+cd ../PureJsImage-corpus
+npm run report:purejsimage -- --library ../PureJsImage --offline --jobs 4 --output /tmp/purejsimage-corpus
+```
+
+The SHA-256 of `generated/cases.jsonl` for this run was
+`70a9cc29af320bf1371678c01166c8288e90dcb5626469e462cd3f0f4ebdbb58`.
+
+The JSON report records the executed build digest, implementation, operations and verdict
+for each case. Compare cases by ID. A future corpus revision can add files or change
+requirements.
