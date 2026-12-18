@@ -149,6 +149,12 @@
       "note": "Checks indexed windows, labels, RGBA colors, missing class zero, cell centers, bounded source reads and unsupported layouts."
     },
     {
+      "id": "test-nwt-grd",
+      "path": "tests/geo-nwt-grd.test.ts",
+      "kind": "test",
+      "note": "Checks raw codes, scaling, masks, display bands, float32 bin positions, registration, UTM parameters, bounded reads and unsupported headers."
+    },
+    {
       "id": "test-lan",
       "path": "tests/geo-lan.test.ts",
       "kind": "test",
@@ -3059,6 +3065,99 @@
         "writer": {
           "state": "intentionally-out-of-scope",
           "detail": "The Northwood GRC reader is read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "nwt-grd",
+      "name": "Northwood GRD",
+      "publicEntry": "purejsimage/geo/readers/nwt-grd",
+      "boundary": "Northwood v2 HGPC1 square grids with 16-bit codes and a full-range color ramp of 2 to 32 stops. The display rounds half levels up. Other encodings, clipped ranges and overlapping color bins are unsupported.",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "Northwood v2 HGPC1 square grids with 16-bit codes and a full-range color ramp of 2 to 32 stops. The display rounds half levels up. Other encodings, clipped ranges and overlapping color bins are unsupported.",
+          "evidence": ["test-nwt-grd", "oracle-tiled"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can supply a range source. Verification uses local bytes.",
+          "evidence": ["test-nwt-grd"]
+        },
+        "range-access": {
+          "state": "implemented-tested",
+          "detail": "Reads the header, trailer and requested 16-bit row spans.",
+          "evidence": ["test-nwt-grd", "oracle-tiled"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "Returns numeric float32 values, raw unsigned 16-bit codes or rendered RGB.",
+          "evidence": ["test-nwt-grd", "oracle-tiled"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "implemented-tested",
+          "detail": "Converts the outer cell centers to the upper-left corner.",
+          "evidence": ["test-nwt-grd", "oracle-tiled"]
+        },
+        "pixel-is-point": {
+          "state": "unavailable",
+          "detail": "No point registration is assigned.",
+          "evidence": []
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "Resolves explicit WGS 84 UTM parameters. Missing or unrecognized projections stay unresolved.",
+          "evidence": ["test-nwt-grd", "oracle-tiled"]
+        },
+        "bands": {
+          "state": "implemented-tested",
+          "detail": "The grid and codes datasets each have one band. The display dataset supports RGB selection and reordering.",
+          "evidence": ["test-nwt-grd", "oracle-tiled"]
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "implemented-tested",
+          "detail": "Missing code zero maps to float32 -1e37. Display colors have no marker.",
+          "evidence": ["test-nwt-grd", "oracle-tiled"]
+        },
+        "scale-offset": {
+          "state": "implemented-tested",
+          "detail": "The codes band reports scale and offset. The grid dataset already contains the converted values.",
+          "evidence": ["test-nwt-grd", "oracle-tiled"]
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-nwt-grd"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "No GRD-specific reprojection support is claimed.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The Northwood GRD reader is read-only.",
           "evidence": ["policy-geo"]
         }
       }

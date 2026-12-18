@@ -5,7 +5,7 @@ import { chartBytes } from '../tests/helpers/bsb.ts'
 import { lanBytes } from '../tests/helpers/lan.ts'
 import { lcpBytes } from '../tests/helpers/lcp.ts'
 import { nitfReferences } from '../tests/helpers/nitf-references.ts'
-import { grcBytes } from '../tests/helpers/northwood.ts'
+import { grcBytes, grdBytes } from '../tests/helpers/northwood.ts'
 import { pciBytes } from '../tests/helpers/pcidsk.ts'
 import { pcrasterBytes } from '../tests/helpers/pcraster.ts'
 import { rmfBytes } from '../tests/helpers/rmf.ts'
@@ -24,6 +24,36 @@ declare const rmf: typeof import('../src/geo/readers/rmf.ts')
 declare const sources: typeof import('../src/source.ts')
 declare const pcraster: typeof import('../src/geo/readers/pcraster.ts')
 declare const grc: typeof import('../src/geo/readers/nwt-grc.ts')
+declare const grd: typeof import('../src/geo/readers/nwt-grd.ts')
+declare const northwood: typeof import('../tests/helpers/northwood.ts')
+
+test('Northwood numeric Blobs expose separate measurement, code and display windows', async ({
+  page,
+}) => {
+  await loadBundles(page, {
+    grd: 'src/geo/readers/nwt-grd.ts',
+    sources: 'src/source.ts',
+    northwood: 'tests/helpers/northwood.ts',
+  })
+  const result = await page.evaluate(async (data) => {
+    const doc = await grd.nwtGrdReader.open({
+      primary: { id: 'numeric', source: new sources.BlobSource(new Blob([Uint8Array.from(data)])) },
+    })
+    const region = { x: 1, y: 1, width: 2, height: 2 }
+    const read = async (id: string, bands: number[]) =>
+      northwood.northwoodWindow(await doc.openDataset(id), bands, region)
+    return {
+      values: await read('grid', [0]),
+      raw: await read('codes', [0]),
+      br: await read('display', [2, 0]),
+    }
+  }, Array.from(grdBytes()))
+  expect(result).toEqual({
+    values: [-50, -49.99237060546875, Math.fround(-1e37), -50],
+    raw: [32768, 32769, 0, 32768],
+    br: [155, 100, 155, 100, 255, 255, 155, 100],
+  })
+})
 
 test('Northwood GRC returns palette codes and transparent missing cells from a Blob', async ({
   page,

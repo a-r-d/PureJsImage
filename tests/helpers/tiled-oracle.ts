@@ -2,6 +2,7 @@ import { geoReaders } from '../../src/geo/readers/all.ts'
 import { renderBsbRgba } from '../../src/geo/readers/bsb.ts'
 import { BlobSource } from '../../src/source.ts'
 import type { nitfReferences } from './nitf-references.ts'
+import { northwoodWindow } from './northwood.ts'
 import type { tiledReferences } from './tiled-references.ts'
 
 export async function digest(data: Uint8Array<ArrayBuffer>) {
@@ -129,6 +130,51 @@ export async function verifyRaster(file: Blob, ref: (typeof tiledReferences)[num
             }
           }
           if (actual.some((v, i) => v !== values[i])) fail('edge window')
+        }
+      }
+      if (ref.reader === 'nwt-grd') {
+        const raw = await doc.openDataset('codes')
+        const display = await doc.openDataset('display')
+        const band = raw.descriptor.bands[0]
+        if (
+          band?.scale !== ref.scale ||
+          band.offset !== ref.offset ||
+          band.noData !== 0 ||
+          bands[0]?.noData !== ref.noData ||
+          bands[0].scale !== undefined ||
+          raw.descriptor.sampleType !== 'uint16' ||
+          display.descriptor.sampleType !== 'uint8' ||
+          display.descriptor.grid.noData.kind !== 'none' ||
+          display.descriptor.bands.map((b) => b.colorInterpretation).join() !== 'red,green,blue'
+        )
+          fail('GRD dataset semantics')
+        for (const { descriptor: d } of [raw, display, mapped]) {
+          if (
+            d.spatialReference.code !== ref.crs ||
+            d.spatialReference.authority !== 'EPSG' ||
+            d.grid.pixelRegistration !== 'pixel-is-area' ||
+            ref.transform.some((v, i) => v !== d.grid.pixelToWorld[i])
+          )
+            fail('GRD registration')
+        }
+        const full = { x: 0, y: 0, width, height }
+        const codes = await northwoodWindow(raw, [0], full)
+        const bytes = new Uint8Array(codes.length * 3)
+        const v = new DataView(bytes.buffer)
+        for (const [i, code] of codes.entries()) {
+          v.setUint16(i * 2, code)
+          bytes[2 * codes.length + i] = code === 0 ? 0 : 255
+        }
+        if ((await digest(bytes)) !== ref.raw) fail('GRD codes or mask')
+        const rgb = Uint8Array.from(await northwoodWindow(display, [0, 1, 2], full))
+        if ((await digest(rgb)) !== ref.rgb) fail('GRD rendered RGB')
+        for (const { values, codes, display: br, ...region } of ref.windows) {
+          if (
+            (await northwoodWindow(mapped, [0], region)).some((v, i) => v !== values[i]) ||
+            (await northwoodWindow(raw, [0], region)).some((v, i) => v !== codes[i]) ||
+            (await northwoodWindow(display, [2, 0], region)).some((v, i) => v !== br[i])
+          )
+            fail('GRD edge window')
         }
       }
       if (ref.reader === 'lcp') {

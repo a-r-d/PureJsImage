@@ -8,10 +8,10 @@ The [roadmap](scientific-roadmap-progress.md) tracks a separate set of 60 target
 | Domain | Baseline passes | Current passes | Unsupported |
 | --- | ---: | ---: | ---: |
 | Scientific | 421 | 497 | 0 |
-| Geospatial | 39 | 95 | 12 |
+| Geospatial | 39 | 96 | 11 |
 | Ordinary images | 63 | 63 | 0 |
 | Expected rejections | 15 | 15 | 0 |
-| **Total** | **538** | **670** | **12** |
+| **Total** | **538** | **671** | **11** |
 
 All runs had zero failures, crashes, timeouts and missing inputs. The scientific registry grew from
 106 to 135 reader entries, including ordinary image adapters. The 29 new readers and two
@@ -84,6 +84,12 @@ The [Northwood GRC grid](geo-tiled-rasters.md#northwood-grc) matched GDAL
 for all 47,965 class codes and masks, all four palette entries and labels,
 and the transform derived from the outer cell centers.
 
+The [Northwood GRD grid](geo-tiled-rasters.md#northwood-grd) matched all
+2,961 measurements and masks, including 381 missing cells. The stored
+codes, RGB display bands and WGS 84 UTM zone 12S registration also matched.
+Across 93 generated ramps all 6,094,848 float32 values matched GDAL.
+At exact rounding ties, 256 of 18,284,544 RGB channel values differed by one.
+
 ## What was measured
 
 Each of the 76 cases has one independent reference selection. The corpus records
@@ -149,6 +155,7 @@ added 576 minified bytes and 262 gzip bytes to the ER Mapper import.
 PCRaster added 1,738 minified bytes and 546 gzip bytes to the combined geo entry.
 FARSITE LCP added 2,039 minified bytes and 761 gzip bytes to that entry.
 Northwood GRC added 2,518 minified bytes and 849 gzip bytes.
+Northwood GRD added 4,717 minified bytes and 1,481 gzip bytes.
 
 ## Limits and next checks
 
@@ -156,7 +163,7 @@ Consult the [capability manifest](../capabilities/manifest.json) for individual 
 Small single-file instrument readers that use the shared array parser buffer up to
 32 MiB of input and accept up to 8,388,608 array samples. Compressed members have
 separate decoded limits. MINC1 and DATX support selected reads from the source.
-The remaining 12 geospatial cases use a separate API. See the
+The remaining 11 geospatial cases use a separate API. See the
 [terrain verification notes](geo-terrain-grids.md#remaining-work) for the next groups.
 
 For stronger coverage, add a nonzero ARINA acquisition with explicit scan geometry,
@@ -166,9 +173,9 @@ lookup tests. These readers are for research use.
 
 ## Reproduce
 
-For the current counts use corpus revision `37c6d278ca7f5bdff47b4aaf25dcd23040ddbfae`
+For the current counts use corpus revision `67353540d3e893f694fa816beda87c07c4a1bb97`
 on the local `codex/scientific-corpus-expansion` branch. Its `generated/cases.jsonl`
-SHA-256 is `7dfeb8ea8627a428466305ce27868f9f8b6a17242522b0107fa2522168578151`.
+SHA-256 is `42bbda83673c574cc2748a5782a7404fda4802908d2b054d722782bd81d82831`.
 The revision selects the pixel-space API for the three classic NetCDF files
 and checks index axes and the time vector. Input hashes, selections and sample
 expectations are unchanged. The earlier corpus requests a map grid for those
@@ -182,6 +189,8 @@ Three NITF files use pixel arrays. For each two-image file, Rasterio supplies
 a separate selection for the compressed image in addition to the original
 blank first image. The BSB case `rgbsmall_index.kap` selects the palette
 array in pixel space and retains its original Rasterio sample window.
+The Northwood GRD case keeps the red display window and adds two band 4
+windows with the float32 measurements and masks.
 
 Use adjacent checkouts of PureJsImage and the corpus. Build the library and install
 the corpus development dependencies with `npm ci`. Follow the

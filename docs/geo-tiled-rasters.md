@@ -249,6 +249,36 @@ It supports square cells, 1 to 255 consecutive RGB classes starting at
 one and printable ASCII labels up to 255 bytes. Packed codes, sparse tables
 and single-row or single-column grids are unsupported.
 
+## Northwood GRD
+
+Use `nwtGrdReader` from `purejsimage/geo/readers/nwt-grd` to open a numeric
+Vertical Mapper grid. Choose the dataset by its ID.
+
+| ID | Samples | Use |
+| --- | --- | --- |
+| `grid` | One float32 measurement per cell | Use this for analysis. The missing value is `Math.fround(-1e37)`. |
+| `codes` | One unsigned 16-bit integer per cell | Inspect the stored values. Zero is missing. The band carries the scale and offset. |
+| `display` | Three unsigned byte bands | Select red, green and blue in any order. White can mean missing or a valid low value. Use the grid for validity. |
+
+For a valid code, the reader computes `low + (code - 1) * scale` and
+rounds the result to float32. The scale is the float32 range divided
+by 65,534. Do not apply the scale again to `grid`. The display uses the
+upper 12 bits of each code to index a 4,096-color table. It rounds
+half levels up. Some generated ramps differed from GDAL by one channel
+level at these ties. The numeric grid is independent of color rounding.
+
+The reader accepts version 2 `HGPC1` grids with square cells, little-endian
+codes, a four-byte zero trailer and 2 to 32 ordered color stops covering
+the entire numeric range. Other encodings, clipped ramps and stops that
+share a display bin are unsupported. The header stores outer cell centers.
+The reader recognizes explicit WGS 84 UTM definitions in metres with
+standard parameters. Otherwise it retains the coordinate string and
+leaves the CRS unknown. The reader ignores `.tab` sidecars.
+
+Opening a grid reads 1,024 header bytes and the trailer. Every dataset
+reads two source bytes per requested cell in blocks of up to 32 rows.
+Only the selected window needs conversion.
+
 ## Check real files
 
 Use the [paired corpus revision](scientific-corpus-expansion.md#reproduce).
@@ -258,22 +288,40 @@ and run the checks from adjacent checkouts, use the following commands.
 ```sh
 cd ../PureJsImage-corpus
 npm run --silent corpus -- list --domain geo |
-  awk '$2 ~ /^(rmf|hfa|bag|nitf|pcidsk|bsb|lan|pcraster|lcp|nwt-grc)$/ { print $1 }' |
+  awk '$2 ~ /^(rmf|hfa|bag|nitf|pcidsk|bsb|lan|pcraster|lcp|nwt-grc|nwt-grd)$/ { print $1 }' |
   while read -r id; do npm run corpus -- sync --case "$id" || exit 1; done
 cd ../PureJsImage
 node scripts/check-tiled-rasters.ts ../PureJsImage-corpus
 PUREJSIMAGE_CORPUS=../PureJsImage-corpus npm run browser:test -- browser-tests/geo-tiled-rasters.pw.ts
 ```
 
-The [reference digests](../tests/helpers/tiled-references.ts) cover 1,128,018 native
-samples in 44 bands across six RMF, five HFA, four BAG, three PCIDSK, three BSB,
-two LAN, one PCRaster, one LCP and one Northwood GRC file.
+The [reference digests](../tests/helpers/tiled-references.ts) cover 1,130,979
+samples in 45 bands across six RMF, five HFA, four BAG, three PCIDSK, three BSB,
+two LAN, one PCRaster, one LCP, one Northwood GRC and one Northwood GRD file.
 For each band, use `read(i)` in
 Rasterio 1.5.2 with GDAL 3.12.2. Serialize samples in row-major order with
 big-endian byte order, then append the bytes of `read_masks(i)` and take SHA-256.
 Compare every band exactly, including the JPEG tiles. Record the dimensions,
 sample type, scalar no-data marker and affine separately. For the six files
 without a map transform the checker requires pixel arrays.
+
+For [Northwood GRD](https://gdal.org/en/stable/drivers/raster/nwtgrd.html),
+use band 4 and `read_masks(4)` for measurements and validity. Read the
+little-endian codes from byte 1,024. Hash them in big-endian order with
+the mask appended. Compare band 4's mask with the nonzero codes. Hash
+bands 1 through 3 separately as pixel-interleaved RGB bytes. Check
+`crs.to_epsg()` and the positions of the first and last centers. The
+[offline test](../tests/geo-nwt-grd.test.ts) also writes every 16-bit
+code in ascending order to a 256 by 256 grid. Open it with the same driver
+and compute the RGB and float32 digests as above.
+
+To repeat the larger comparison, use NumPy's `default_rng(5201)`. For
+each stop count from 2 through 32, generate three ramps in sequence.
+Draw two endpoints with `uniform(-250, 250, size=2)`, cast to float32
+and sort. Convert both endpoints to Python floats and use
+`linspace(low, high, count, dtype="f4")` for the stop values. Then draw
+the colors with `integers(0, 256, size=(count, 3))`. Write the endpoints
+as both ranges and reuse the same 256 by 256 code grid for every ramp.
 
 For [Northwood GRC](https://gdal.org/en/stable/drivers/raster/nwtgrd.html),
 use GDAL's `GetRasterCategoryNames` for labels and Rasterio's `colormap(1)`

@@ -1104,6 +1104,11 @@
       "import": "./dist/geo/readers/nwt-grc.js",
       "default": "./dist/geo/readers/nwt-grc.js"
     },
+    "./geo/readers/nwt-grd": {
+      "types": "./dist/geo/readers/nwt-grd.d.ts",
+      "import": "./dist/geo/readers/nwt-grd.js",
+      "default": "./dist/geo/readers/nwt-grd.js"
+    },
     "./geo/readers/dted": {
       "types": "./dist/geo/readers/dted.d.ts",
       "import": "./dist/geo/readers/dted.js",

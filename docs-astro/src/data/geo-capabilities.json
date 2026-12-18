@@ -824,6 +824,30 @@
       }
     },
     {
+      "id": "nwt-grd",
+      "name": "Northwood GRD",
+      "publicEntry": "purejsimage/geo/readers/nwt-grd",
+      "states": {
+        "local-open": "tested",
+        "remote-open": "limited",
+        "range-access": "tested",
+        "region-read": "tested",
+        "multiscale": "none",
+        "rotated-affine": "none",
+        "pixel-is-area": "tested",
+        "pixel-is-point": "none",
+        "unknown-crs": "tested",
+        "bands": "tested",
+        "time-dimension": "none",
+        "vertical-dimension": "none",
+        "nodata": "tested",
+        "scale-offset": "tested",
+        "target-grid-read": "limited",
+        "reprojection": "none",
+        "writer": "out-of-scope"
+      }
+    },
+    {
       "id": "dted",
       "name": "DTED Level 0",
       "publicEntry": "purejsimage/geo/readers/dted",
