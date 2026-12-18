@@ -1,0 +1,19 @@
+docs/scientific-corpus-expansion.md
+  s_5dbd95f3a22c33::t_89285956403bcd 265-268,270-271
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "590606ae6e2f494a692f8eaaf9de8e0c82b1ec4e",
+  "prompts": {},
+  "sessions": {
+    "s_5dbd95f3a22c33": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "00e13834-4bd2-4dd6-b36d-3d3a3b2748ff",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
