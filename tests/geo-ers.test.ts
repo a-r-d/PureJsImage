@@ -207,6 +207,23 @@ describe('ER Mapper rasters', () => {
         }),
       ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
   })
+  it('parses a 64 KiB field line with a stray quote in linear time', async () => {
+    const line = ` Version =${' '.repeat(65536 - rgbLabel.length)}"`
+    const label = rgbLabel.replace(' Version = "6.0"', line)
+    expect(label.length).toBeGreaterThan(65500)
+    const start = performance.now()
+    await expect(ersReader.open({ primary: inputs(label).primary })).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+    })
+    // The quadratic regex took about 2.7 s on this line. The bound leaves room for loaded CI.
+    expect(performance.now() - start).toBeLessThan(1000)
+    // Unquoted values may contain spaces and drop the spaces after `=`.
+    const dated = rgbLabel
+      .replace(' Version = "6.0"', ' Version = "6.0"\n LastUpdated = Fri Sep 24 15:34:23 GMT 1999')
+      .replace('CoordinateType = EN', 'CoordinateType =\t  EN')
+    const doc = await ersReader.open(inputs(dated))
+    expect((await doc.openDataset('grid')).descriptor.spatialReference.code).toBe(26711)
+  })
   it('rejects unsupported layouts and coordinate spaces before fetching a payload', async () => {
     for (const label of [
       rgbLabel.replace('ERStorage', 'Algorithm'),

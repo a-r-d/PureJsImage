@@ -44,7 +44,12 @@ function sameVector(value: unknown, expected: readonly (number | string)[]) {
 }
 
 // CF coordinate vectors are sample centers. Check every value before deriving
-// an affine, including interior cells and the signs of both steps.
+// an affine, including interior cells and the signs of both steps. Stored
+// values are rounded (a float32 0.1 degree vector is never exact), so each
+// value must lie on the line through the first and last values, within 16
+// units of roundoff of the largest coordinate in the stored type. That covers
+// rounding of each value, both ends and producer arithmetic. At 180 degrees in
+// float32 it is 0.2% of a 0.1 degree cell.
 async function cfAxis(
   store: ZarrStore,
   name: string,
@@ -69,16 +74,20 @@ async function cfAxis(
     throw unsupportedFormat('Expected an unpacked CF coordinate vector with angular units')
   const data = await store.readRegion(array, [0], [size], signal)
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength)
-  const at = (i: number) =>
-    array.dataType === 'float32' ? view.getFloat32(i * 4) : view.getFloat64(i * 8)
+  const float32 = array.dataType === 'float32'
+  const at = (i: number) => (float32 ? view.getFloat32(i * 4) : view.getFloat64(i * 8))
   const start = at(0)
-  const step = at(1) - start
-  if (!step || !Number.isFinite(step)) throw invalidInput('Invalid GeoZarr coordinate step')
+  const last = at(size - 1)
+  const step = (last - start) / (size - 1)
+  const tolerance = 16 * (float32 ? 2 ** -24 : 2 ** -53) * Math.max(Math.abs(start), Math.abs(last))
+  // A step above twice the tolerance also keeps accepted samples strictly monotonic.
+  if (!Number.isFinite(step) || !(Math.abs(step) > 2 * tolerance))
+    throw invalidInput('Invalid GeoZarr coordinate step')
   for (let i = 0; i < size; i++) {
     const value = at(i)
     if (
       !Number.isFinite(value) ||
-      value !== start + i * step ||
+      !(Math.abs(value - (start + i * step)) <= tolerance) ||
       value === attrs._FillValue ||
       value === attrs.missing_value ||
       (array.fill.kind === 'defined' && value === array.fill.numeric) ||
@@ -86,7 +95,7 @@ async function cfAxis(
     )
       throw unsupportedFormat('Missing or irregular GeoZarr coordinate')
   }
-  if (name === 'longitude' && Math.abs(step) * (size - 1) > 360)
+  if (name === 'longitude' && Math.abs(last - start) > 360)
     throw invalidInput('GeoZarr longitude spans more than one revolution')
   return { start, step, size, array }
 }

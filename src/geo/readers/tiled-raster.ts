@@ -99,13 +99,21 @@ export function tileDataset(grid: TiledRaster, band?: number): ScientificDataset
           const full = bw === tileWidth && bh === tileHeight && channels === bands.length
           const out = full ? data : new Uint8Array(stride * bh)
           if (!full) {
-            let offset = ((by - top) * tileWidth + bx - left) * pixelBytes
+            // Maps without an affine expose one array per band. Pick that band's
+            // sample bytes from each interleaved pixel.
+            const pick = band !== undefined && bands.length > 1
+            let offset =
+              ((by - top) * tileWidth + bx - left) * pixelBytes + (pick ? band * bytes : 0)
             for (let row = 0; row < bh; row++, offset += tileWidth * pixelBytes) {
-              if (band !== undefined && bands.length > 1) {
-                // RGB maps without an affine expose one uint8 array per channel.
+              const at = row * stride
+              if (!pick) out.set(data.subarray(offset, offset + stride), at)
+              else if (bytes === 1)
                 for (let col = 0; col < bw; col++)
-                  out[row * stride + col] = data[offset + col * pixelBytes + band] ?? 0
-              } else out.set(data.subarray(offset, offset + stride), row * stride)
+                  out[at + col] = data[offset + col * pixelBytes] ?? 0
+              else
+                for (let col = 0; col < bw; col++)
+                  for (let k = 0; k < bytes; k++)
+                    out[at + col * bytes + k] = data[offset + col * pixelBytes + k] ?? 0
             }
           }
           yield { x: bx, y: by, width: bw, height: bh, stride, format, data: out }

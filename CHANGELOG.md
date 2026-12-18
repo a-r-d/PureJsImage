@@ -52,6 +52,13 @@ All notable changes to PureJsImage are documented in this file.
   at decode.
 - Reject irreversible or quantized JPEG 2000 segments in TIFF from their headers,
   before any tile is decoded.
+- Parse ER Mapper headers in linear time. A crafted 64 KiB line took about
+  2.7 seconds and now takes under a millisecond.
+- Open GeoZarr CF longitude and latitude axes stored as float32, such as a
+  global 0.1 degree grid. The reader allows for rounding in the stored type and
+  still rejects values that are off the grid.
+- Return correct values when one band is read from a multi-band tiled raster
+  with samples wider than one byte. No current reader produced this layout.
 
 ## [0.26.0] - 2026-12-17
 

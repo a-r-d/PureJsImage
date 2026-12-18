@@ -64,7 +64,10 @@ function label(text: string) {
       }
       continue
     }
-    const match = /^(\w+)\s*=\s*(?:"([^"]*)"|([^"]+))$/u.exec(row)
+    // An unquoted value may contain spaces, as in LastUpdated. It must start
+    // with a non-space so the regex cannot split spaces two ways and backtrack
+    // quadratically on a long line.
+    const match = /^(\w+)\s*=\s*(?:"([^"]*)"|([^"\s][^"]*))$/u.exec(row)
     const key = match?.[1],
       value = match?.[2] ?? match?.[3]
     if (!key || !value || values.has(key)) throw invalidInput('Invalid or duplicate ERS field')

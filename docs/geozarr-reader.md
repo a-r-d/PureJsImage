@@ -188,13 +188,19 @@ and do not establish conformance to newer conventions.
 For ERA5 pass `selection: { kind: 'cf-latlon', variables: ['2m_temperature'] }`
 to `openGeoZarrHttp` with
 `https://storage.googleapis.com/gcp-public-data-arco-era5/ar/full_37-1h-0p25deg-chunk-1.zarr-v3/.zgroup`.
-The objects use Zarr v2 despite the URL suffix. The reader checks every
-longitude and latitude value for exact, regular spacing in angular units.
-It keeps sample centers, axis direction and longitude convention, and leaves
-the datum unresolved. Supported dimensions are latitude and longitude with
-optional leading time. Select time by index. Coordinate values are read on
-demand. A small crop can require an entire compressed global slab at that
-time. The reader does not load adjacent time steps.
+The objects use Zarr v2 despite the URL suffix. The reader checks that the
+longitude and latitude vectors use angular units and that every value lies
+on an even grid from the first value to the last. A value may be off that
+grid by at most 16 × 2^-24 of the largest coordinate for float32 vectors, or
+16 × 2^-53 for float64 vectors. Near 180 degrees in float32 that is about
+0.0002 degrees, so a float32 0.1 degree axis passes and a value moved by 1%
+of a cell fails. The step is the span from the first value to the last
+divided by the number of steps. The reader keeps sample centers, axis
+direction and longitude convention, and leaves the datum unresolved.
+Supported dimensions are latitude and longitude with optional leading time.
+Select time by index. Coordinate values are read on demand. A small crop
+can require an entire compressed global slab at that time. The reader does
+not load adjacent time steps.
 
 Selections retain native samples. Exclude missing values before applying
 band scale and offset. Keep the original metadata and all selected chunks

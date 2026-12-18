@@ -959,22 +959,35 @@ describe('selected cloud grids', () => {
     await expect(open()).rejects.toThrow('Conflicting pyramid time')
   })
   const cf = { kind: 'cf-latlon', variables: ['air'] } as const
-  const climate = (lon = [0, 1, 2]) => {
+  const climate = (
+    lon: readonly number[] = [0, 1, 2],
+    lat: readonly number[] = [90, 89],
+    coordinateType: '<f4' | '<f8' = '<f4',
+  ) => {
     const files: Record<string, Uint8Array> = { '.zgroup': encodeZarrJson({ zarr_format: 2 }) }
-    for (const [name, dimensions, shape, unit, data] of [
-      ['latitude', ['latitude'], [2], 'degrees_north', [90, 89]],
-      ['longitude', ['longitude'], [3], 'degrees_east', lon],
-      ['air', ['latitude', 'longitude'], [2, 3], 'K', [258, 271, 244, 255, 289, 293]],
+    for (const [name, dimensions, shape, chunks, unit, data] of [
+      ['latitude', ['latitude'], [lat.length], [lat.length], 'degrees_north', lat],
+      ['longitude', ['longitude'], [lon.length], [lon.length], 'degrees_east', lon],
+      // Only the first 2 by 3 chunk of air is written and read.
+      [
+        'air',
+        ['latitude', 'longitude'],
+        [lat.length, lon.length],
+        [2, 3],
+        'K',
+        [258, 271, 244, 255, 289, 293],
+      ],
     ] as const) {
+      const type = name === 'air' ? '<f4' : coordinateType
       files[name + '/.zattrs'] = encodeZarrJson({ _ARRAY_DIMENSIONS: dimensions, units: unit })
       files[name + '/.zarray'] = zarrV2ArrayMetadata({
         shape,
-        chunks: shape,
-        dtype: '<f4',
+        chunks,
+        dtype: type,
         fillValue: 'NaN',
       })
       files[name + (name === 'air' ? '/0/0' : '/0')] = new Uint8Array(
-        Float32Array.from(data).buffer,
+        (type === '<f4' ? Float32Array.from(data) : Float64Array.from(data)).buffer,
       )
     }
     return files
@@ -1060,5 +1073,39 @@ describe('selected cloud grids', () => {
         limits: { maxCoordinateValues: 2 },
       }),
     ).rejects.toThrow('maxCoordinateValues')
+  })
+  it('accepts rounded regular 0.1 degree axes and rejects a sample off the grid', async () => {
+    const lon = Array.from({ length: 3600 }, (_, i) => -179.95 + i * 0.1)
+    const lat = Array.from({ length: 1800 }, (_, i) => 89.95 - i * 0.1)
+    const grid = async (files: Record<string, Uint8Array>) => {
+      const doc = await openGeoZarrObjectStore(memoryStore(files), {
+        selection: cf,
+        primaryName: '.zgroup',
+      })
+      try {
+        return (await doc.openDataset('air')).descriptor.grid
+      } finally {
+        await doc.close?.()
+      }
+    }
+    const x = await grid(climate(lon))
+    expect(x.width).toBe(3600)
+    expect(x.pixelToWorld[0]).toBeCloseTo(0.1, 8)
+    expect(x.pixelToWorld[2]).toBe(Math.fround(-179.95))
+    const y = await grid(climate(undefined, lat))
+    expect(y.height).toBe(1800)
+    expect(y.pixelToWorld[4]).toBeCloseTo(-0.1, 8)
+    expect(y.pixelToWorld[5]).toBe(Math.fround(89.95))
+    // Decimal float64 values are not exact multiples of the first step either.
+    const decimal = lon.map((v) => Number(v.toFixed(2)))
+    expect((await grid(climate(decimal, undefined, '<f8'))).pixelToWorld[2]).toBe(-179.95)
+    for (const coordinateType of ['<f4', '<f8'] as const) {
+      const shifted = [...lon]
+      shifted[1800] = (shifted[1800] ?? 0) + 0.001
+      await expect(grid(climate(shifted, undefined, coordinateType))).rejects.toThrow('irregular')
+      const bent = [...lat]
+      bent[900] = (bent[900] ?? 0) - 0.001
+      await expect(grid(climate(undefined, bent, coordinateType))).rejects.toThrow('irregular')
+    }
   })
 })
