@@ -1,7 +1,14 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted, waitForPromise } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
-import type { ImageSource } from '../../source.ts'
+import {
+  type ImageSource,
+  isSessionManagedSource,
+  localPageBytes,
+  localPageReads,
+  sourceSessionEnd,
+  sourceSessionStart,
+} from '../../source.ts'
 import {
   readHdf5Attributes,
   type Hdf5Attribute,
@@ -289,21 +296,25 @@ const selectedChunkBytes = (
 }
 
 class Hdf5FileImplementation implements Hdf5File {
+  readonly #source: ImageSource
   readonly #layer: Hdf5FileLayer
   readonly #graph: Hdf5ObjectGraph
   readonly #datasetLimits: Readonly<Hdf5DatasetMetadataLimits>
   readonly #attributeLimits: Readonly<Hdf5AttributeLimits>
   readonly #readLimits: ResolvedReadLimits
   readonly #datasets = new Map<bigint, Promise<Hdf5DatasetMetadata>>()
+  readonly #pausedReads = new Set<() => void>()
   #closed = false
 
   constructor(
+    source: ImageSource,
     layer: Hdf5FileLayer,
     graph: Hdf5ObjectGraph,
     datasetLimits: Readonly<Hdf5DatasetMetadataLimits>,
     attributeLimits: Readonly<Hdf5AttributeLimits>,
     readLimits: ResolvedReadLimits,
   ) {
+    this.#source = source
     this.#layer = layer
     this.#graph = graph
     this.#datasetLimits = datasetLimits
@@ -453,12 +464,38 @@ class Hdf5FileImplementation implements Hdf5File {
   close(): void {
     if (this.#closed) return
     this.#closed = true
+    for (const stop of this.#pausedReads) stop()
     this.#datasets.clear()
     this.#layer.close()
   }
 
   #assertOpen(): void {
     if (this.#closed) throw invalidInput('HDF5 file is closed')
+  }
+
+  #startSelection(signal: AbortSignal | undefined) {
+    const source = this.#source
+    if (!isSessionManagedSource(source)) return
+    throwIfAborted(signal)
+    this.#assertOpen()
+    source[sourceSessionStart]()
+    // An iterator can be left at a yield indefinitely. Close and abort must
+    // release its handle even if the consumer never requests another block.
+    let ending: Promise<void> | undefined
+    const release = () => {
+      if (!ending) {
+        this.#pausedReads.delete(stop)
+        signal?.removeEventListener('abort', stop)
+        ending = source[sourceSessionEnd]()
+      }
+      return ending
+    }
+    // These notifications are synchronous. The iterator awaits the same
+    // promise on exit and reports cleanup failures after a successful read.
+    const stop = () => void release().catch(() => undefined)
+    this.#pausedReads.add(stop)
+    signal?.addEventListener('abort', stop, { once: true })
+    return release
   }
 
   async #describeObject(
@@ -543,22 +580,52 @@ class Hdf5FileImplementation implements Hdf5File {
       'HDF5 dataset output block elements',
     )
     const prefixCoordinates = new Array<number>(prefixShape.length).fill(0)
-    for (let operation = 0; operation < operations; operation += 1) {
-      throwIfAborted(signal)
-      const start = selection.start.map((value, axis) => value + (prefixCoordinates[axis] ?? 0))
-      const elementOffset = rowMajorOffset(start, dimensions)
-      const data = await readHdf5DatasetElementRange(
-        this.#layer,
-        metadata,
-        { offset: elementOffset, count: blockElements },
-        {
-          maxReadBytes: this.#readLimits.maxOutputBlockBytes,
-          objectPath: object.path,
-          ...(signal === undefined ? {} : { signal }),
-        },
-      )
-      yield Object.freeze({ start: Object.freeze(start), shape: Object.freeze(blockShape), data })
-      incrementCoordinates(prefixCoordinates, prefixShape)
+    // A fixed detector channel can require one tiny range per pixel. Keep
+    // the span within the local cache size and average at most 1 KiB per range.
+    const elementBytes = metadata.datatype.byteLength
+    let nearby = false
+    if (
+      operations >= 4 &&
+      metadata.layout.kind === 'contiguous' &&
+      this.#readLimits.maxInputBlockBytes >= localPageBytes &&
+      blockElements * elementBytes <= 64
+    ) {
+      const last = selection.shape.map((length) => length - 1)
+      const span = (rowMajorOffset(last, dimensions) + 1) * elementBytes
+      nearby = span <= Math.min(4 * localPageBytes, operations * 1024)
+    }
+    const readOptions = {
+      maxReadBytes: this.#readLimits.maxOutputBlockBytes,
+      objectPath: object.path,
+      ...(signal === undefined ? {} : { signal }),
+      ...(nearby ? { [localPageReads]: true } : {}),
+    }
+    const release =
+      operations > 1 && metadata.layout.kind === 'contiguous'
+        ? this.#startSelection(signal)
+        : undefined
+    let failed = false
+    try {
+      for (let operation = 0; operation < operations; operation += 1) {
+        throwIfAborted(signal)
+        const start = selection.start.map((value, axis) => value + (prefixCoordinates[axis] ?? 0))
+        const elementOffset = rowMajorOffset(start, dimensions)
+        const data = await readHdf5DatasetElementRange(
+          this.#layer,
+          metadata,
+          { offset: elementOffset, count: blockElements },
+          readOptions,
+        )
+        yield Object.freeze({ start: Object.freeze(start), shape: Object.freeze(blockShape), data })
+        incrementCoordinates(prefixCoordinates, prefixShape)
+      }
+    } catch (error) {
+      failed = true
+      throw error
+    } finally {
+      // Keep the original read error if cleanup also fails.
+      if (failed) await release?.().catch(() => undefined)
+      else if (release) await release()
     }
   }
 
@@ -752,6 +819,7 @@ export const openHdf5File = async (
       ...(options.signal === undefined ? {} : { signal: options.signal }),
     })
     return new Hdf5FileImplementation(
+      source,
       layer,
       graph,
       Object.freeze({ ...(options.dataset ?? {}) }),

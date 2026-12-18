@@ -30,6 +30,9 @@ All notable changes to PureJsImage are documented in this file.
 
 ### Fixed
 
+- Reuse the file handle and up to 64 KiB of local file pages for nearby
+  detector samples in contiguous HDF5 arrays, including NCEM EMD.
+  HTTP range selection and cache settings stay the same.
 - Detect supported HyperSpy experiments with generic HDF5 names, large NDPI
   slides and ODIM radar files within the default scientific probe limits.
 - Stop waiting when a STAC search, asset signer or initial range request is

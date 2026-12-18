@@ -1,7 +1,7 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
-import type { ImageSourceReadOptions } from '../../source.ts'
+import { type ImageSourceReadOptions, localPageReads } from '../../source.ts'
 import {
   defaultHdf5FillValue,
   type Hdf5DatasetLayout,
@@ -161,6 +161,7 @@ export interface Hdf5DatasetElementRange {
 }
 
 export interface Hdf5DatasetRawReadOptions extends AbortOptions {
+  readonly [localPageReads]?: boolean
   readonly maxReadBytes?: number
   readonly objectPath?: string
 }
@@ -1257,8 +1258,9 @@ export const readHdf5DatasetElementRange = async (
   if (metadata.layout.address === undefined) {
     return materializeHdf5FillBytes(metadata, byteLength, label)
   }
-  const readOptions: Readonly<ImageSourceReadOptions> =
-    options.signal === undefined ? {} : { signal: options.signal }
   const address = metadata.layout.address + BigInt(byteOffset)
-  return file.readRaw(address, byteLength, readOptions)
+  return file.readRaw(address, byteLength, {
+    ...(options.signal === undefined ? {} : { signal: options.signal }),
+    ...(options[localPageReads] ? { [localPageReads]: true } : {}),
+  })
 }

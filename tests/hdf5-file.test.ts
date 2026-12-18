@@ -1,4 +1,7 @@
 import { createHash } from 'node:crypto'
+import { mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   createGeneratedChunkedLayoutMessage,
@@ -17,10 +20,17 @@ import {
   type GeneratedHdf5ObjectMessage,
 } from '../benchmark/hdf5/generated-object-fixture.ts'
 import { independentHdf5ChunkIndexFixture } from '../benchmark/hdf5/independent-chunk-fixture.ts'
+import { FileSource } from '../src/node-source.ts'
 import { openHdf5File, type Hdf5Block } from '../src/scientific/formats/hdf5-file.ts'
 import type { ImageSource, ImageSourceReadOptions } from '../src/source.ts'
-import { MemorySource } from '../src/source.ts'
+import {
+  localPageReads,
+  MemorySource,
+  sourceSessionEnd,
+  sourceSessionStart,
+} from '../src/source.ts'
 import { HttpRangeSource } from '../src/sources/http-range.ts'
+import { stridedHdf5Bytes, stridedPlane } from './helpers/strided-hdf5.ts'
 
 const datasetMessages = (
   dimensions: readonly bigint[],
@@ -137,6 +147,213 @@ class CountingSource implements ImageSource {
     return this.#bytes.slice(offset, offset + length)
   }
 }
+
+async function remoteFixture(bytes: Uint8Array<ArrayBuffer>, blockBytes = 4096) {
+  const requests: string[] = []
+  const fetchRange: typeof fetch = async (_input, init): Promise<Response> => {
+    const range = new Headers(init?.headers).get('range') ?? ''
+    requests.push(range)
+    const match = range.match(/^bytes=(\d+)-(\d+)$/)
+    if (match === null) return new Response(null, { status: 416 })
+    const start = Number(match[1])
+    const end = Math.min(Number(match[2]), bytes.byteLength - 1)
+    return new Response(bytes.slice(start, end + 1), {
+      status: 206,
+      headers: {
+        'content-range': `bytes ${start}-${end}/${bytes.byteLength}`,
+        etag: '"hdf5-d6"',
+      },
+    })
+  }
+  const remoteSource = await HttpRangeSource.open('https://example.test/huge.h5', {
+    blockBytes,
+    maxCacheBytes: 8_192,
+    fetch: fetchRange,
+  })
+  return { remoteSource, requests }
+}
+
+class StridedSource extends CountingSource {
+  starts = 0
+  ends = 0
+  failClose = false
+
+  constructor() {
+    super(stridedHdf5Bytes())
+  }
+
+  [sourceSessionStart]() {
+    this.starts++
+  }
+
+  async [sourceSessionEnd]() {
+    this.ends++
+    if (this.failClose) throw new Error('close failed')
+  }
+}
+
+describe('strided HDF5 file reads', () => {
+  it.each([
+    { channels: 4, maxInputBlockBytes: 16384, expectedReads: [8192] },
+    { channels: 4, maxInputBlockBytes: 1024, expectedReads: [2, 2, 2, 2, 2, 2, 2, 2] },
+    { channels: 1024, maxInputBlockBytes: 16384, expectedReads: [2, 2, 2, 2, 2, 2, 2, 2] },
+  ])(
+    'bounds local pages for $channels channels and a $maxInputBlockBytes byte input limit',
+    async ({ channels, maxInputBlockBytes, expectedReads }) => {
+      const directory = await mkdtemp(join(tmpdir(), 'pji-detector-'))
+      try {
+        const path = join(directory, 'detector.h5')
+        const bytes = stridedHdf5Bytes(channels)
+        await writeFile(path, bytes)
+        const source = await FileSource.open(path)
+        const file = await openHdf5File(source, { reads: { maxInputBlockBytes } })
+        try {
+          await file.get('/')
+          const lengths: number[] = []
+          const read = source.read.bind(source)
+          source.read = (offset, length, options) => {
+            if (!options?.[localPageReads]) lengths.push(length)
+            return read(offset, length, options)
+          }
+          for (const channel of [2, 3]) {
+            const blocks = await collect(
+              file.readDataset('/', { start: [0, 1, channel], shape: stridedPlane.shape }),
+            )
+            expect(
+              blocks.map(({ data }) =>
+                new DataView(data.buffer, data.byteOffset, 2).getUint16(0, true),
+              ),
+            ).toEqual([1, 2, 4, 5].map((i) => 256 + i * channels + channel))
+          }
+          expect(lengths).toEqual(expectedReads)
+          // A cache hit must still validate the current file, even at the same size.
+          const replacement = join(directory, 'replacement.h5')
+          await writeFile(replacement, bytes)
+          await rename(replacement, path)
+          await expect(collect(file.readDataset('/', stridedPlane))).rejects.toThrow(/file changed/)
+        } finally {
+          file.close()
+        }
+      } finally {
+        await rm(directory, { recursive: true, force: true })
+      }
+    },
+  )
+
+  it('keeps the HTTP block size when nearby local samples would use a page', async () => {
+    const { remoteSource, requests } = await remoteFixture(stridedHdf5Bytes(), 512)
+    const file = await openHdf5File(remoteSource)
+    try {
+      await file.get('/')
+      requests.length = 0
+      const blocks = await collect(file.readDataset('/', stridedPlane))
+      expect(blocks.map((b) => [...b.data])).toEqual([
+        [6, 1],
+        [10, 1],
+        [18, 1],
+        [22, 1],
+      ])
+      expect(requests).toEqual(['bytes=4096-4607'])
+    } finally {
+      file.close()
+    }
+  })
+
+  it('checks the operation limit before borrowing a session', async () => {
+    const source = new StridedSource()
+    const file = await openHdf5File(source, { reads: { maxReadOperations: 3 } })
+    await expect(collect(file.readDataset('/', stridedPlane))).rejects.toThrow(/read operations/)
+    expect([source.starts, source.ends]).toEqual([0, 0])
+    file.close()
+  })
+
+  it('releases the session after a payload error without replacing the cause', async () => {
+    const source = new StridedSource()
+    const file = await openHdf5File(source)
+    await file.get('/')
+    const cause = new Error('failed range read')
+    source.read = async () => {
+      throw cause
+    }
+    source.failClose = true
+    await expect(collect(file.readDataset('/', stridedPlane))).rejects.toBe(cause)
+    expect([source.starts, source.ends]).toEqual([1, 1])
+    file.close()
+  })
+
+  it('shares one session while preserving sparse reads, block order and bytes', async () => {
+    const source = new StridedSource()
+    const file = await openHdf5File(source)
+    await file.get('/')
+    source.reads.length = 0
+    const blocks = await collect(file.readDataset('/', stridedPlane))
+    expect(source.reads).toEqual([6, 10, 18, 22].map((i) => ({ offset: 4096 + i * 2, length: 2 })))
+    expect(blocks.map((b) => b.start)).toEqual([
+      [0, 1, 2],
+      [0, 2, 2],
+      [1, 1, 2],
+      [1, 2, 2],
+    ])
+    expect(blocks.map((b) => [...b.data])).toEqual([
+      [6, 1],
+      [10, 1],
+      [18, 1],
+      [22, 1],
+    ])
+    expect([source.starts, source.ends]).toEqual([1, 1])
+    await collect(file.readDataset('/', { start: [0, 0, 0], shape: [1, 3, 4] }))
+    expect([source.starts, source.ends]).toEqual([1, 1])
+    file.close()
+  })
+
+  it('releases on early return without fetching another element', async () => {
+    const source = new StridedSource()
+    const file = await openHdf5File(source)
+    await file.get('/')
+    source.reads.length = 0
+    for await (const block of file.readDataset('/', stridedPlane)) {
+      expect(block.data).toEqual(Uint8Array.of(6, 1))
+      break
+    }
+    expect(source.reads).toHaveLength(1)
+    expect([source.starts, source.ends]).toEqual([1, 1])
+    file.close()
+  })
+
+  it('releases paused selections on file close, even before their iterators return', async () => {
+    const source = new StridedSource()
+    const file = await openHdf5File(source)
+    const first = file.readDataset('/', stridedPlane)[Symbol.asyncIterator]()
+    const second = file.readDataset('/', stridedPlane)[Symbol.asyncIterator]()
+    await first.next()
+    await second.next()
+    expect([source.starts, source.ends]).toEqual([2, 0])
+    file.close()
+    file.close()
+    expect([source.starts, source.ends]).toEqual([2, 2])
+    await first.return?.()
+    await expect(second.next()).rejects.toThrow(/closed/)
+    expect(source.ends).toBe(2)
+  })
+
+  it('preserves the abort reason if cleanup also fails and surfaces cleanup errors on success', async () => {
+    const source = new StridedSource()
+    const file = await openHdf5File(source)
+    source.failClose = true
+    const controller = new AbortController()
+    const iterator = file
+      .readDataset('/', stridedPlane, { signal: controller.signal })
+      [Symbol.asyncIterator]()
+    await iterator.next()
+    controller.abort(new Error('stop'))
+    expect(source.ends).toBe(1)
+    await expect(iterator.next()).rejects.toBe(controller.signal.reason)
+    expect([source.starts, source.ends]).toEqual([1, 1])
+    await expect(collect(file.readDataset('/', stridedPlane))).rejects.toThrow('close failed')
+    expect([source.starts, source.ends]).toEqual([2, 2])
+    file.close()
+  })
+})
 
 class PausableSource implements ImageSource {
   readonly size: number
@@ -597,27 +814,7 @@ describe('HDF5 D6 low-level file API', () => {
       { offset: 4_096, length: 1_024 },
     ])
 
-    const requests: string[] = []
-    const fetchRange: typeof fetch = async (_input, init): Promise<Response> => {
-      const range = new Headers(init?.headers).get('range') ?? ''
-      requests.push(range)
-      const match = range.match(/^bytes=(\d+)-(\d+)$/)
-      if (match === null) return new Response(null, { status: 416 })
-      const start = Number(match[1])
-      const end = Math.min(Number(match[2]), bytes.byteLength - 1)
-      return new Response(bytes.slice(start, end + 1), {
-        status: 206,
-        headers: {
-          'content-range': `bytes ${start}-${end}/${bytes.byteLength}`,
-          etag: '"hdf5-d6"',
-        },
-      })
-    }
-    const remoteSource = await HttpRangeSource.open('https://example.test/huge.h5', {
-      blockBytes: 4_096,
-      maxCacheBytes: 8_192,
-      fetch: fetchRange,
-    })
+    const { remoteSource, requests } = await remoteFixture(bytes)
     const remote = await openHdf5File(remoteSource)
     const remoteBlocks = await collect(remote.readDataset('/', { start: [4, 5], shape: [1, 1] }))
     expect(remoteBlocks).toEqual(localBlocks)

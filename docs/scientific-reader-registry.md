@@ -92,6 +92,14 @@ try {
 ```
 
 In a browser, pass the source from `createScientificFileContext(file)` instead.
+
+For a strided detector plane in a contiguous array, the Node file source
+reuses a handle until the selection ends. For nearby samples it can read
+ahead and keep up to four 16 KiB pages per source. Set
+`reads.maxInputBlockBytes` below 16 KiB to disable this read-ahead.
+HTTP and custom sources still receive the selected ranges. If you pause
+an iterator, close the file or cancel the read to release its handle.
+
 The HDF5 layer can also decode LZ4 (32004) and bitshuffle with LZ4 (32008,
 compressor 2). The default rejects external links. Pass
 `allowExternalLinkMetadata: true` to `openHdf5File` to list their target names

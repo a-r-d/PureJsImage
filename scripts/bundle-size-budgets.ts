@@ -31,7 +31,8 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // 2026-12-16: owner approved 1,000 more bytes for AVIF sample depth and animation handling.
   // 2026-12-16: owner approved another 1,000 bytes for the AVIF grid worker adapter.
   // 2026-12-16: owner approved the shared AVIF grid decode and alpha worker adapters.
-  'core-execution': { maxMinifiedBytes: 102_000 },
+  // 2026-12-18: allow 1,000 more bytes for bounded local HDF5 pages in the Node file adapter.
+  'core-execution': { maxMinifiedBytes: 103_000 },
   // 2026-12-02: raised from 680,000 to 682,000 bytes, owner approved. HDR Surgery bundles the AVIF
   // codec, whose encoder now writes lossy AVIF (about 44 KB), and the `text()` hook in core.
   // 2026-12-16: owner approved 2,000 more bytes for the shared AV1 prediction and filtering code.
@@ -138,7 +139,8 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   'scientific-reader-ncem-emd': { maxMinifiedBytes: 195_000 },
   // 2026-12-17: owner approved 10,000 bytes for bounded ZIP extraction and EMD stream planes.
   // The shared HDF5 dense attribute reader adds a further 2,000 bytes of headroom under the owner-approved format budget policy.
-  'scientific-reader-velox-emd': { maxMinifiedBytes: 212_000 },
+  // 2026-12-18: allow 1,000 more bytes for strided HDF5 session reuse and cleanup.
+  'scientific-reader-velox-emd': { maxMinifiedBytes: 213_000 },
   'scientific-reader-tiff': { baselineMinifiedBytes: 262_942, maxMinifiedBytes: 341_825 },
   'scientific-reader-ome-tiff': { baselineMinifiedBytes: 267_489, maxMinifiedBytes: 350_000 },
   'scientific-reader-ome-zarr': { maxMinifiedBytes: 220_000 },

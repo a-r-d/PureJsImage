@@ -7,6 +7,10 @@ repeat a dead end without new evidence.
 
 ## Current state
 
+- December 18, [strided NCEM EMD planes](#strided-ncem-emd-planes-december-18-2026).
+  Reuse a file handle during a strided HDF5 selection. Keep the exact
+  requested byte ranges, read order and emitted blocks.
+
 - December 16, [JPEG graphics and opaque PNG](#jpeg-graphics-and-opaque-png-december-16-2026).
   Shorter Huffman codes and grouped alpha compositing cut the logo JPEG
   by 22.03% and time by 16.25% paired. A second compression stream cut the
@@ -19139,3 +19143,132 @@ Firefox and WebKit 60 focused cases passed. The three optional captures
 were skipped. The common web bundle grew by 5,458 minified bytes (2,006
 gzip). Only the JPEG XL website tools needed a higher limit. Their
 1,202,886 bytes fit a 1,205,000-byte budget, up from 1,200,000.
+
+## Strided NCEM EMD planes, December 18, 2026
+
+**EMD-001, 20:25 UTC.** Speed of `scientific/ncem-emd/si100` on Node 26.15.0,
+Linux x64. The built-in scaling profile has no NCEM EMD workload. The small
+`ncem-emd-plane` correctness check reads a different selection. Use the
+matching corpus (`cf9af4d3`) for the timing comparison. The input SHA-256 is
+`eea3f9bb5a3bdbca0a3f4c498c3c866aafec2ced06de1964cf0b904a48cab1c1`.
+
+The default full decode fixes each of 208 detector channels in turn for
+three 7 by 7 arrays. A Node FS trace of opening the document and iterating
+these planes showed 30,592 opens, status checks and closes, including 16
+metadata reads. The first candidate in `src/scientific/formats/hdf5-file.ts`
+uses the session hooks in `src/source.ts` for each multi-range linear selection.
+The scientific registry now uses the same session predicate. This left 640
+opens, 640 status checks and 640 closes. Each build emitted the same 30,576
+four-byte blocks and requested exactly 122,304 payload bytes. Batching
+neighboring channels would change the selection's I/O cost.
+
+Run this command from the prepared corpus for each trial, swapping the same
+path between clean builds of `22f210a7` and the candidate. Alternate first
+runner over seven pairs. The worker includes metadata, a numerical region
+and the full decode. The separate FS trace is outside the timed runs.
+
+```sh
+npm run report:purejsimage -- --offline --case scientific/ncem-emd/si100 \
+  --library /tmp/emd-trial --output /tmp/emd-result
+```
+
+Local results in `.tmp/hillclimb/emd-01/` compare the base with build
+`187bfd70`. Median worker time fell from 2,200 to 1,062 ms (MAD 28 and 16 ms,
+IQR 45 and 24.5 ms, CV 2.36% and 2.48%). Paired improvement was 51.35%
+(median, 7/7 wins). Median peak worker RSS went from 133,584 to 132,484 KiB
+(MAD 588 and 860 KiB, paired improvement 1.26%). All numerical checks and
+full-decode digests matched. Material speed improvement, retained.
+
+**EMD-002, 20:29 UTC.** Retained the speed improvement with an extra
+lifetime guard in `src/scientific/formats/hdf5-file.ts`. A test with two
+paused iterators showed both handles could outlive file close in EMD-001.
+The file and abort signal now also trigger release. The iterator waits for
+that same cleanup on exit. The trace still shows 640 opens, with the same
+byte counts, blocks and digests as EMD-001.
+
+Seven new pairs against the original `22f210a7` used the same command and
+selection. Build `a842aede` reduced median worker time from 2,265 to 1,117 ms
+(MAD 25 and 15 ms, IQR 41 and 24 ms, CV 1.82% and 1.54%). Paired improvement
+was 50.40% (MAD 0.51 percentage points, 7/7 wins). Median peak RSS rose
+from 132,504 to 132,884 KiB (MAD 468 and 1,056 KiB, paired increase 0.29%).
+All numerical checks passed. Material speed improvement with similar peak
+memory. Retain EMD-002. Results are in `.tmp/hillclimb/emd-02/`.
+
+**EMD-003, 20:30 UTC.** Adjacent 4D-STEM control with the EMD-002 patch.
+`npm run bench:hillclimb -- --suite scientific --workload scaling-dm-medium-warm-diffraction-regions --goal speed --base-ref 22f210a7`
+tested the shared registry on DigitalMicrograph data. It does not exercise
+HDF5. Across seven pairs, median time went from 12.58 to 12.94 ms (MAD
+0.32 and 0.29 ms, IQR 0.62 and 0.72 ms, CV 7.34% and 3.30%, paired gain
+0.25%, 4/7 wins). Median peak RSS went from 127,692,800 to 127,778,816
+bytes (MAD 745,472 and 483,328 bytes, paired gain 0.22%, 5/7 wins).
+Output hashes and I/O matched. No material change. Retain EMD-002.
+Results are in `.tmp/hillclimb/2026-12-18T20-29-50-419Z/`.
+
+**EMD-004, 20:33 UTC.** Kept the EMD-002 lifetime guard and simplified
+error handling in `src/scientific/formats/hdf5-file.ts`. The lint check
+flagged a throw inside a finally block. A failing close still rejects a
+successful read and preserves an earlier read error. Seven alternating
+pairs against `22f210a7` with the EMD-001 command and input confirmed the
+final build `e981a6b9` improved median time from 2,208 to 1,097 ms
+(MAD 20 and 19 ms, IQR 51.5 and 32 ms, CV 2.32% and 2.13%). Median paired
+gain was 50.63% (MAD 1.23 percentage points, 7/7 wins). Median peak RSS
+rose from 132,756 to 133,248 KiB (MAD 92 and 548 KiB, IQR 426 and 874 KiB,
+CV 0.65% and 1.07%, paired increase 0.30%). The trace still showed 640
+opens. All 30,576 samples, 122,304 requested bytes and the output hash
+matched. Retain this version. Results are in `.tmp/hillclimb/emd-04/`.
+
+**EMD-005, 20:40 UTC.** EMD-004 passed four concurrent replays on four
+CPUs (1,708 to 1,784 ms). Under heavier load, running one baseline and one
+candidate worker alongside the fast test tier on the same 12 CPUs made
+both exceed the 7,000 ms deadline. The trace still showed one filesystem
+read per sample. Test a small local page cache in `src/node-source.ts`.
+Pass an internal hint through the linear HDF5 path for nearby short
+ranges. Use the existing four-slot buffer with 16 KiB pages. The Node
+file adapter checks the opened file before serving cached samples.
+HTTP and custom sources still receive the original offset and length.
+
+The same seven-pair comparison with `22f210a7` measured 2,218 to 641 ms
+(MAD 21 and 14 ms, IQR 57.5 and 22.5 ms, CV 2.09% and 4.63%). The median
+paired gain was 70.96% (MAD 1.20 percentage points, 7/7 wins). Peak RSS
+medians were 132,280 and 133,380 KiB (MAD 628 and 656 KiB, paired increase
+0.98%). The FS trace counted 25 reads including metadata. The nine local
+page fills used 141,760 bytes for 122,304 bytes of samples. The output hash
+matched. Keep the approach and check sparse selections and stale file
+handling. Build `9bdd2122`, results in `.tmp/hillclimb/emd-05/`.
+
+**EMD-006, 20:41 UTC.** Restricted the local hint to short blocks with
+at least four ranges spanning at most 64 KiB and averaging at most 1 KiB
+per range. This avoids paging widely spaced samples. A smaller input
+block limit than the 16 KiB page also keeps exact reads. Regression cases
+cover offsets, byte order, page reuse, same-size path replacement, early
+return, cancellation, concurrent iterators, error precedence and HTTP
+block size. The page test uses real Node files.
+
+Seven alternating pairs against `22f210a7` using the original workload
+gave 2,215 to 632 ms (MAD 40 and 20 ms, IQR 54 and 36 ms, CV 3.30% and
+3.40%). The median paired reduction was 71.26% (MAD 0.54 percentage
+points, 7/7 wins). Peak RSS medians were 133,372 and 133,280 KiB
+(MAD 632 and 240 KiB, IQR 1,076 and 768 KiB, CV 0.56% and 0.57%,
+paired increase 0.54%). The FS trace matched EMD-005, including 640
+opens and 25 reads. The nine page fills accounted for 19,456 extra
+local bytes. All samples and hashes matched. Retain `619eacc7` for
+the speed gain with similar peak memory. Reports are in
+`.tmp/hillclimb/emd-06/`.
+
+**EMD-007, 20:49 UTC.** Stress check for EMD-006 with the original
+7,000 ms worker deadline. Ran the same single-case command for both
+builds simultaneously in separate corpus checkouts on the 12 CPUs
+running the test suite (`taskset -c 0-11`). During the fast tier the
+baseline timed out and the candidate passed in 2,289 ms. During the slow
+tier both passed, in 4,240 and 1,219 ms respectively. Four candidate
+workers sharing four other CPUs during the fast tier passed in 2,009 to
+2,666 ms. All completed reads had the reference digest. These single
+contention checks are separate from the isolated speed and RSS estimates
+above. They do not guarantee a deadline under arbitrary load.
+
+The five smoke workloads `container-hdf5`, `ncem-emd-plane`,
+`velox-emd-plane`, `velox-complex-plane` and `container-velox-stream`
+passed. A separate h5py comparison reproduced all 30,576 float32 values
+with the channel axis horizontal and the default output hash in block
+order. The Node adapter and shared reader add 148 minified bytes to core,
+67 to the execution chunk and 622 to each of the NCEM and Velox readers.
