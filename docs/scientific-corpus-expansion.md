@@ -8,10 +8,10 @@ The [roadmap](scientific-roadmap-progress.md) tracks a separate set of 60 target
 | Domain | Baseline passes | Current passes | Unsupported |
 | --- | ---: | ---: | ---: |
 | Scientific | 421 | 497 | 0 |
-| Geospatial | 39 | 94 | 13 |
+| Geospatial | 39 | 95 | 12 |
 | Ordinary images | 63 | 63 | 0 |
 | Expected rejections | 15 | 15 | 0 |
-| **Total** | **538** | **669** | **13** |
+| **Total** | **538** | **670** | **12** |
 
 All runs had zero failures, crashes, timeouts and missing inputs. The scientific registry grew from
 106 to 135 reader entries, including ordinary image adapters. The 29 new readers and two
@@ -80,6 +80,10 @@ for all 19,176 signed samples and masks across eight themes. A separate
 comparison covered 500 windows in this file and four GDAL-generated layouts,
 including signed extremes and changes in band order.
 
+The [Northwood GRC grid](geo-tiled-rasters.md#northwood-grc) matched GDAL
+for all 47,965 class codes and masks, all four palette entries and labels,
+and the transform derived from the outer cell centers.
+
 ## What was measured
 
 Each of the 76 cases has one independent reference selection. The corpus records
@@ -144,6 +148,7 @@ minified bytes and 999 gzip bytes to that entry. The shared row reader
 added 576 minified bytes and 262 gzip bytes to the ER Mapper import.
 PCRaster added 1,738 minified bytes and 546 gzip bytes to the combined geo entry.
 FARSITE LCP added 2,039 minified bytes and 761 gzip bytes to that entry.
+Northwood GRC added 2,518 minified bytes and 849 gzip bytes.
 
 ## Limits and next checks
 
@@ -151,7 +156,7 @@ Consult the [capability manifest](../capabilities/manifest.json) for individual 
 Small single-file instrument readers that use the shared array parser buffer up to
 32 MiB of input and accept up to 8,388,608 array samples. Compressed members have
 separate decoded limits. MINC1 and DATX support selected reads from the source.
-The remaining 13 geospatial cases use a separate API. See the
+The remaining 12 geospatial cases use a separate API. See the
 [terrain verification notes](geo-terrain-grids.md#remaining-work) for the next groups.
 
 For stronger coverage, add a nonzero ARINA acquisition with explicit scan geometry,

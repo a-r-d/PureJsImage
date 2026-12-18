@@ -1,6 +1,44 @@
 // Rasterio 1.5.2 with GDAL 3.12.2. See docs/geo-tiled-rasters.md.
 export const tiledReferences = [
   {
+    name: 'nwt_grc.grc',
+    reader: 'nwt-grc',
+    input: '57689aa5f0c247509d1ba3828749fc1dd8de8e50cc5713c3bd94a45005b70c97',
+    expected: ['13172691686427dbc18fef6edab2e54cda24d2832459672f0378a6e4db03fe11'],
+    width: 265,
+    height: 181,
+    type: 'uint8',
+    noData: 0.0,
+    transform: [0.010000000000000002, 0.0, -121.55499999999999, 0.0, -0.010000000000000002, 47.625],
+    categories: [
+      { value: 0, label: 'No Data', color: '#ffffff00' },
+      { value: 1, label: 'one', color: '#ff0000ff' },
+      { value: 2, label: 'two', color: '#ff00ffff' },
+      { value: 3, label: 'thre', color: '#800000ff' },
+    ],
+    windows: [
+      { x: 0, y: 0, width: 4, height: 2, values: [0, 0, 0, 0, 0, 0, 0, 0] },
+      { x: 15, y: 53, width: 5, height: 3, values: [0, 0, 3, 3, 3, 0, 0, 3, 3, 3, 0, 0, 3, 1, 1] },
+      {
+        x: 161,
+        y: 83,
+        width: 6,
+        height: 5,
+        values: [
+          3, 2, 2, 0, 0, 0, 2, 2, 2, 2, 0, 0, 2, 2, 2, 2, 2, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+        ],
+      },
+      {
+        x: 261,
+        y: 154,
+        width: 4,
+        height: 4,
+        values: [2, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      },
+      { x: 262, y: 179, width: 3, height: 2, values: [0, 0, 0, 0, 0, 0] },
+    ],
+  },
+  {
     name: 'test_USGS_LFNM_Alb83.lcp',
     reader: 'lcp',
     input: 'df08a6b8bb010e629541f99db85b08c99012a97cec6e5e967a53c49d85ff3073',

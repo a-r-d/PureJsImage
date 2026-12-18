@@ -39,6 +39,7 @@ are not treated as complete support.
 | ERDAS LAN | Tested [evidence](#test-lan) | Fixture-limited [evidence](#test-lan) | Tested [evidence](#test-lan) | Tested [evidence](#test-lan) | Unavailable | Unavailable | Tested [evidence](#test-lan) | Unavailable | Tested [evidence](#test-lan) | Tested [evidence](#test-lan) | Unavailable | Unavailable | Unavailable | Unavailable | Fixture-limited [evidence](#test-grid) | Unavailable | Out of scope [evidence](#policy-geo) |
 | PCRaster | Tested [evidence](#test-pcraster) | Fixture-limited [evidence](#test-pcraster) | Tested [evidence](#test-pcraster) | Tested [evidence](#test-pcraster) | Unavailable | Unavailable | Tested [evidence](#test-pcraster) | Unavailable | Tested [evidence](#test-pcraster) | Tested [evidence](#test-pcraster) | Unavailable | Unavailable | Tested [evidence](#test-pcraster) | Unavailable | Fixture-limited [evidence](#test-grid) | Unavailable | Out of scope [evidence](#policy-geo) |
 | FARSITE LCP | Tested [evidence](#test-lcp) | Fixture-limited [evidence](#test-lcp) | Tested [evidence](#test-lcp) | Tested [evidence](#test-lcp) | Unavailable | Unavailable | Tested [evidence](#test-lcp) | Unavailable | Tested [evidence](#test-lcp) | Tested [evidence](#test-lcp) | Unavailable | Unavailable | Unavailable | Tested [evidence](#test-lcp) | Fixture-limited [evidence](#test-grid) | Unavailable | Out of scope [evidence](#policy-geo) |
+| Northwood GRC | Tested [evidence](#test-nwt-grc) | Fixture-limited [evidence](#test-nwt-grc) | Tested [evidence](#test-nwt-grc) | Tested [evidence](#test-nwt-grc) | Unavailable | Unavailable | Tested [evidence](#test-nwt-grc) | Unavailable | Tested [evidence](#test-nwt-grc) | Tested [evidence](#test-nwt-grc) | Unavailable | Unavailable | Tested [evidence](#test-nwt-grc) | Unavailable | Fixture-limited [evidence](#test-grid) | Unavailable | Out of scope [evidence](#policy-geo) |
 | DTED Level 0 | Tested [evidence](#test-terrain-grids) | Fixture-limited [evidence](#test-terrain-grids) | Unavailable | Tested [evidence](#test-terrain-grids) | Unavailable | Unavailable | Unavailable | Tested [evidence](#test-terrain-grids) | Unavailable | Unavailable | Unavailable | Unavailable | Tested [evidence](#test-terrain-grids) | Unavailable | Fixture-limited [evidence](#test-grid) | Fixture-limited [evidence](#test-grid) | Out of scope [evidence](#policy-geo) |
 
 ## State definitions
@@ -96,6 +97,8 @@ are not treated as complete support.
 - **test-pcraster:** [tests/geo-pcraster.test.ts](../../tests/geo-pcraster.test.ts) (test). CSF 2 direction codes, masks, exact row spans, byte order, corner registration and unsupported encodings.
 <a id="test-lcp"></a>
 - **test-lcp:** [tests/geo-lcp.test.ts](../../tests/geo-lcp.test.ts) (test). Checks native theme order, signed samples, unit multipliers, all-valid masks, registration, bounded row spans and invalid headers.
+<a id="test-nwt-grc"></a>
+- **test-nwt-grc:** [tests/geo-nwt-grc.test.ts](../../tests/geo-nwt-grc.test.ts) (test). Checks indexed windows, labels, RGBA colors, missing class zero, cell centers, bounded source reads and unsupported layouts.
 <a id="test-lan"></a>
 - **test-lan:** [tests/geo-lan.test.ts](../../tests/geo-lan.test.ts) (test). LAN header byte orders, packed nibbles, band order, native masks, unregistered arrays and exact window reads.
 <a id="test-pcidsk"></a>

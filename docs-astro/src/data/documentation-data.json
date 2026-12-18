@@ -206,9 +206,9 @@
   },
   "sizes": {
     "allGeoReaders": {
-      "brotliBytes": 226589,
-      "gzipBytes": 280268,
-      "minifiedBytes": 912779
+      "brotliBytes": 227494,
+      "gzipBytes": 281117,
+      "minifiedBytes": 915297
     },
     "allReaders": {
       "brotliBytes": 465170,
@@ -236,7 +236,7 @@
       "minifiedBytes": 142471
     },
     "installedPackage": {
-      "bytes": 14107266,
+      "bytes": 14112459,
       "productionPackageCount": 1
     },
     "packageVersion": "0.26.0",

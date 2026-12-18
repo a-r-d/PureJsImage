@@ -109,8 +109,8 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // adapter adds the shared HDF5 and dimension-scale readers to this entry.
   // Owner approved reader growth for RMF tiles and embedded JPEG coefficients.
   // 2026-12-18: owner approved reader growth for new formats including ER Mapper.
-  // Owner approved further geo reader growth for PCRaster and landscape grids.
-  'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 915_000 },
+  // Owner approved further geo reader growth for PCRaster, landscape and Northwood grids.
+  'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 920_000 },
   'scientific-reader-gsf': { baselineMinifiedBytes: 37_864, maxMinifiedBytes: 50_000 },
   'scientific-reader-envi': { baselineMinifiedBytes: 56_958, maxMinifiedBytes: 75_000 },
   // 2026-12-12: owner approved the single FITS reader with compressed images and tables.

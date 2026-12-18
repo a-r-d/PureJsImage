@@ -230,6 +230,25 @@ Opening the file reads the 7,316-byte header. A window reads all themes
 for just the selected pixels, then returns the requested bands in order.
 The reader limits each block to 32 rows and 64 MiB.
 
+## Northwood GRC
+
+Use `nwtGrcReader` from `purejsimage/geo/readers/nwt-grc` for version 2
+`HGPC8` classified grids. Band 0 of `grid` returns one unsigned byte per
+cell. Look up the code in `descriptor.bands[0].categories` to get its
+label and `#rrggbbaa` color. Zero means missing and has transparent white
+as its color. An unknown class raises an error when you read that cell.
+
+The grid bounds locate the outer cell centers. The reader shifts by half
+a cell to give the upper-left corner. It preserves the MapInfo coordinate
+string in `metadata.projection` and leaves the CRS unresolved. It does
+not read a companion `.tab` file.
+
+The reader checks the 1,024-byte header and at most 67,326 bytes of class
+records at the end of the file, then reads just the requested row spans.
+It supports square cells, 1 to 255 consecutive RGB classes starting at
+one and printable ASCII labels up to 255 bytes. Packed codes, sparse tables
+and single-row or single-column grids are unsupported.
+
 ## Check real files
 
 Use the [paired corpus revision](scientific-corpus-expansion.md#reproduce).
@@ -239,22 +258,30 @@ and run the checks from adjacent checkouts, use the following commands.
 ```sh
 cd ../PureJsImage-corpus
 npm run --silent corpus -- list --domain geo |
-  awk '$2 ~ /^(rmf|hfa|bag|nitf|pcidsk|bsb|lan|pcraster|lcp)$/ { print $1 }' |
+  awk '$2 ~ /^(rmf|hfa|bag|nitf|pcidsk|bsb|lan|pcraster|lcp|nwt-grc)$/ { print $1 }' |
   while read -r id; do npm run corpus -- sync --case "$id" || exit 1; done
 cd ../PureJsImage
 node scripts/check-tiled-rasters.ts ../PureJsImage-corpus
 PUREJSIMAGE_CORPUS=../PureJsImage-corpus npm run browser:test -- browser-tests/geo-tiled-rasters.pw.ts
 ```
 
-The [reference digests](../tests/helpers/tiled-references.ts) cover 1,080,053 native
-samples in 43 bands across six RMF, five HFA, four BAG, three PCIDSK, three BSB,
-two LAN, one PCRaster and one LCP file.
+The [reference digests](../tests/helpers/tiled-references.ts) cover 1,128,018 native
+samples in 44 bands across six RMF, five HFA, four BAG, three PCIDSK, three BSB,
+two LAN, one PCRaster, one LCP and one Northwood GRC file.
 For each band, use `read(i)` in
 Rasterio 1.5.2 with GDAL 3.12.2. Serialize samples in row-major order with
 big-endian byte order, then append the bytes of `read_masks(i)` and take SHA-256.
 Compare every band exactly, including the JPEG tiles. Record the dimensions,
 sample type, scalar no-data marker and affine separately. For the six files
 without a map transform the checker requires pixel arrays.
+
+For [Northwood GRC](https://gdal.org/en/stable/drivers/raster/nwtgrd.html),
+use GDAL's `GetRasterCategoryNames` for labels and Rasterio's `colormap(1)`
+for colors. The last label is `thre` in the file. There are 22,164 missing
+cells and three classes with 12,203, 6,237 and 7,361 cells. Compare all
+six affine terms and five windows, including class boundaries. Reopen the
+[generated 5 by 3 grid](../tests/helpers/northwood.ts) with the same driver
+to check labels, colors, mask and the center of the first cell at (-12, 43.5).
 
 For LCP, compare all eight `descriptions`, band unit codes, masks and corner
 coordinates. The first cell center is (-1328130, 2961720). For the

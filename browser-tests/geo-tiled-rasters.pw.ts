@@ -5,6 +5,7 @@ import { chartBytes } from '../tests/helpers/bsb.ts'
 import { lanBytes } from '../tests/helpers/lan.ts'
 import { lcpBytes } from '../tests/helpers/lcp.ts'
 import { nitfReferences } from '../tests/helpers/nitf-references.ts'
+import { grcBytes } from '../tests/helpers/northwood.ts'
 import { pciBytes } from '../tests/helpers/pcidsk.ts'
 import { pcrasterBytes } from '../tests/helpers/pcraster.ts'
 import { rmfBytes } from '../tests/helpers/rmf.ts'
@@ -22,6 +23,38 @@ declare const bag: typeof import('../src/geo/readers/bag.ts')
 declare const rmf: typeof import('../src/geo/readers/rmf.ts')
 declare const sources: typeof import('../src/source.ts')
 declare const pcraster: typeof import('../src/geo/readers/pcraster.ts')
+declare const grc: typeof import('../src/geo/readers/nwt-grc.ts')
+
+test('Northwood GRC returns palette codes and transparent missing cells from a Blob', async ({
+  page,
+}) => {
+  await loadBundles(page, { grc: 'src/geo/readers/nwt-grc.ts', sources: 'src/source.ts' })
+  const result = await page.evaluate(async (data) => {
+    const doc = await grc.nwtGrcReader.open({
+      primary: { id: 'map', source: new sources.BlobSource(new Blob([Uint8Array.from(data)])) },
+    })
+    const ds = await doc.openDataset('grid')
+    const view = ds.createView({
+      levelId: ds.descriptor.primaryLevelId,
+      spatialDimensions: ['x', 'y'],
+      nonSpatial: [],
+      sourceBands: [0],
+    })
+    const values: number[] = []
+    for await (const t of view.readPixelRegion({ region: { x: 2, y: 1, width: 3, height: 2 } })) {
+      try {
+        values.push(...Array.from(t.data, Number))
+      } finally {
+        t.release()
+      }
+    }
+    return { values, colors: ds.descriptor.bands[0]?.categories?.map((c) => c.color) }
+  }, Array.from(grcBytes()))
+  expect(result).toEqual({
+    values: [1, 2, 0, 2, 0, 3],
+    colors: ['#ffffff00', '#1020f0ff', '#11d229ff', '#c7000dff'],
+  })
+})
 
 test('FARSITE reads ground themes without crown themes and retains signed elevations', async ({
   page,

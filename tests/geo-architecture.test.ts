@@ -34,6 +34,7 @@ import * as geoNetCdfReaderApi from '../src/geo/readers/netcdf.ts'
 import { geoNetCdf4Reader } from '../src/geo/readers/netcdf4.ts'
 import { nitfReader } from '../src/geo/readers/nitf.ts'
 import { ntv2Reader } from '../src/geo/readers/ntv2.ts'
+import { nwtGrcReader } from '../src/geo/readers/nwt-grc.ts'
 import { pcidskReader } from '../src/geo/readers/pcidsk.ts'
 import { pcrasterReader } from '../src/geo/readers/pcraster.ts'
 import { rmfReader } from '../src/geo/readers/rmf.ts'
@@ -210,6 +211,7 @@ describe('geo architecture boundaries', () => {
       lanReader,
       pcrasterReader,
       lcpReader,
+      nwtGrcReader,
       dtedReader,
     ])
     expect(Object.keys(geoTiffReaderApi).sort()).toEqual([

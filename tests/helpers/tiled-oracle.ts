@@ -34,7 +34,30 @@ export async function verifyRaster(file: Blob, ref: (typeof tiledReferences)[num
       )
         fail('grid metadata')
       const marker = grid.noData
-      if (ref.reader === 'pcidsk' || ref.reader === 'lan' || ref.reader === 'pcraster') {
+      if (
+        ref.reader === 'pcidsk' ||
+        ref.reader === 'lan' ||
+        ref.reader === 'pcraster' ||
+        ref.reader === 'nwt-grc'
+      ) {
+        if (ref.reader === 'nwt-grc') {
+          const entries = bands[0]?.categories
+          if (
+            !bands[0]?.categorical ||
+            entries?.length !== ref.categories.length ||
+            mapped.descriptor.spatialReference.state !== 'unknown' ||
+            doc.metadata.projection !== 'CoordSys Earth Projection 1, 0' ||
+            marker.kind !== 'scalar' ||
+            marker.value !== 0 ||
+            ref.categories.some(
+              ({ value, label, color }, i) =>
+                entries[i]?.value !== value ||
+                entries[i]?.label !== label ||
+                entries[i]?.color !== color,
+            )
+          )
+            fail('Northwood classes, palette or validity')
+        }
         if (
           ref.reader === 'pcraster' &&
           (!bands[0]?.categorical ||
@@ -60,9 +83,9 @@ export async function verifyRaster(file: Blob, ref: (typeof tiledReferences)[num
             fail('LAN sample depth, registration or coordinate system')
         }
         if (
-          (ref.reader !== 'pcraster' && marker.kind !== 'none') ||
+          (ref.noData === null && marker.kind !== 'none') ||
           transform.some((value, i) => grid.pixelToWorld[i] !== value) ||
-          bands[0]?.colorInterpretation !== 'undefined' ||
+          bands[0]?.colorInterpretation !== (ref.reader === 'nwt-grc' ? 'palette' : 'undefined') ||
           bands[0]?.noData !== (ref.noData ?? undefined) ||
           bands[0]?.sourceComponentIndex !== 0
         )

@@ -1099,6 +1099,11 @@
       "import": "./dist/geo/readers/lcp.js",
       "default": "./dist/geo/readers/lcp.js"
     },
+    "./geo/readers/nwt-grc": {
+      "types": "./dist/geo/readers/nwt-grc.d.ts",
+      "import": "./dist/geo/readers/nwt-grc.js",
+      "default": "./dist/geo/readers/nwt-grc.js"
+    },
     "./geo/readers/dted": {
       "types": "./dist/geo/readers/dted.d.ts",
       "import": "./dist/geo/readers/dted.js",

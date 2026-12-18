@@ -143,6 +143,12 @@
       "note": "Checks native theme order, signed samples, unit multipliers, all-valid masks, registration, bounded row spans and invalid headers."
     },
     {
+      "id": "test-nwt-grc",
+      "path": "tests/geo-nwt-grc.test.ts",
+      "kind": "test",
+      "note": "Checks indexed windows, labels, RGBA colors, missing class zero, cell centers, bounded source reads and unsupported layouts."
+    },
+    {
       "id": "test-lan",
       "path": "tests/geo-lan.test.ts",
       "kind": "test",
@@ -2960,6 +2966,99 @@
         "writer": {
           "state": "intentionally-out-of-scope",
           "detail": "The FARSITE LCP reader is read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "nwt-grc",
+      "name": "Northwood GRC",
+      "publicEntry": "purejsimage/geo/readers/nwt-grc",
+      "boundary": "Northwood v2 HGPC8 byte grids with square cells, sequential RGB classes and printable ASCII labels. No numeric grids, packed indices or external tables.",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "Northwood v2 HGPC8 byte grids with square cells, sequential RGB classes and printable ASCII labels. No numeric grids, packed indices or external tables.",
+          "evidence": ["test-nwt-grc", "oracle-tiled"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can supply a range source. Verification uses local bytes.",
+          "evidence": ["test-nwt-grc"]
+        },
+        "range-access": {
+          "state": "implemented-tested",
+          "detail": "Reads the fixed header and bounded class table before requesting only the selected row spans.",
+          "evidence": ["test-nwt-grc", "oracle-tiled"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "Returns the original class codes as unsigned bytes.",
+          "evidence": ["test-nwt-grc", "oracle-tiled"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "implemented-tested",
+          "detail": "Converts the outer cell centers to north-up grid edges.",
+          "evidence": ["test-nwt-grc", "oracle-tiled"]
+        },
+        "pixel-is-point": {
+          "state": "unavailable",
+          "detail": "No point registration is assigned.",
+          "evidence": []
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "Retains the embedded MapInfo coordinate string without assigning a datum.",
+          "evidence": ["test-nwt-grc", "oracle-tiled"]
+        },
+        "bands": {
+          "state": "implemented-tested",
+          "detail": "One categorical band includes class names and RGBA colors.",
+          "evidence": ["test-nwt-grc", "oracle-tiled"]
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "implemented-tested",
+          "detail": "Class zero is missing and has transparent white as its palette color.",
+          "evidence": ["test-nwt-grc", "oracle-tiled"]
+        },
+        "scale-offset": {
+          "state": "unavailable",
+          "detail": "No additional scaling is applied.",
+          "evidence": []
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-nwt-grc"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "The source CRS is unknown.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The Northwood GRC reader is read-only.",
           "evidence": ["policy-geo"]
         }
       }
