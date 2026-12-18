@@ -61,6 +61,14 @@ const landsat = {
   temperature: 'ST_B10',
   quality: 'QA_PIXEL',
 }
+const thematic = {
+  blue: 'SR_B1',
+  green: 'SR_B2',
+  red: 'SR_B3',
+  nir: 'SR_B4',
+  temperature: 'ST_B6',
+  quality: 'QA_PIXEL',
+}
 const sentinel = { red: 'B04', green: 'B03', blue: 'B02', nir: 'B08', quality: 'SCL_20m' }
 
 function validateGrid(base: GeoRasterDescriptor, other: GeoRasterDescriptor, factor: number) {
@@ -146,6 +154,7 @@ async function cloudMask(
   ds: GeoRasterDataset,
   region: GeoPixelRegion,
   s2: boolean,
+  legacy: boolean,
   signal: AbortSignal | undefined,
 ) {
   const band = ds.descriptor.bands[0]
@@ -156,8 +165,8 @@ async function cloudMask(
     const words = await readPlane(ds, region, false, signal)
     for (let i = 0; i < words.length; i++) {
       const word = words[i] ?? 0
-      // Collection 2 QA_PIXEL bits 1 through 4: dilation, cirrus, cloud, shadow.
-      mask[i] = word & 1 ? 255 : word & 30 ? 1 : 0
+      // QA_PIXEL bits 1, 3 and 4 flag dilation, cloud and shadow. Only OLI uses bit 2 for cirrus.
+      mask[i] = word & 1 ? 255 : word & (legacy ? 26 : 30) ? 1 : 0
     }
     return mask
   }
@@ -203,7 +212,7 @@ function composite(red: Float64Array, green: Float64Array, blue: Float64Array) {
   return result
 }
 
-/** Analyze a bounded native-resolution window of a Sentinel-2 L2A or Landsat 8/9 L2 product.
+/** Analyze a bounded native-resolution window of a Sentinel-2 L2A or Landsat TM, ETM+ or OLI L2 product.
  * Missing measurements are NaN. Mask codes are 0 unflagged, 1 cloud or shadow, 255 unavailable.
  * Composites contain interleaved linear RGB reflectance without display stretching.
  */
@@ -240,7 +249,8 @@ export async function analyzeSatelliteRegion(
   const region = normalizeRasterTileRegion(request.region)
   if (region.width * region.height > maxPixels)
     throw limitExceeded('Satellite window exceeds 1,048,576 pixels')
-  const ids: Partial<Record<Role, string>> = s2 ? sentinel : landsat
+  const legacy = !s2 && (document.metadata.sensor === 'TM' || document.metadata.sensor === 'ETM')
+  const ids: Partial<Record<Role, string>> = s2 ? sentinel : legacy ? thematic : landsat
   const selected = new Map<Role, GeoRasterDataset>()
   let base: GeoRasterDescriptor | undefined
   for (const role of roles) {
@@ -266,7 +276,7 @@ export async function analyzeSatelliteRegion(
   for (const [role, ds] of selected)
     validateGrid(base, ds.descriptor, s2 && role === 'quality' ? 2 : 1)
   const quality = selected.get('quality')
-  const mask = quality ? await cloudMask(quality, region, s2, signal) : undefined
+  const mask = quality ? await cloudMask(quality, region, s2, legacy, signal) : undefined
   const planes = new Map<Role, Float64Array>()
   for (const [role, ds] of selected) {
     if (role === 'quality') continue

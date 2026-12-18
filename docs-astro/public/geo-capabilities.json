@@ -3610,11 +3610,11 @@
       "id": "landsat",
       "name": "Landsat Collection 2 Level-2",
       "publicEntry": "purejsimage/geo/readers/landsat",
-      "boundary": "Landsat 8 or 9 Tier 1 or 2 MTL text with 30 m reflectance GeoTIFFs, optional quality flags and L2SP surface temperature and intermediate bands. Checks corner centers, dimensions and UTM zone. Excludes Level-1 calibration.",
+      "boundary": "Landsat 4/5 TM, 7 ETM+ or 8/9 OLI Tier 1 or 2 MTL text with 30 m reflectance GeoTIFFs, QA_PIXEL and L2SP surface temperature and intermediate bands. Checks corner centers, dimensions and UTM zone. Excludes Level-1 calibration.",
       "capabilities": {
         "local-open": {
           "state": "implemented-fixture-limited",
-          "detail": "Landsat 8 or 9 Tier 1 or 2 MTL text with 30 m reflectance GeoTIFFs, optional quality flags and L2SP surface temperature and intermediate bands. Checks corner centers, dimensions and UTM zone. Excludes Level-1 calibration.",
+          "detail": "Landsat 4/5 TM, 7 ETM+ or 8/9 OLI Tier 1 or 2 MTL text with 30 m reflectance GeoTIFFs, QA_PIXEL and L2SP surface temperature and intermediate bands. Checks corner centers, dimensions and UTM zone. Excludes Level-1 calibration.",
           "evidence": ["test-optical", "browser-optical"]
         },
         "remote-open": {

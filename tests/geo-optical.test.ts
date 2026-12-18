@@ -323,3 +323,58 @@ describe('satellite reflectance products', () => {
     }
   })
 })
+it.each(['LT04', 'LT05', 'LE07'])(
+  'uses TM/ETM+ red and NIR with checked sensor identity for %s',
+  async (platform) => {
+    const { analyzeSatelliteRegion } = await import('../src/geo/index.ts')
+    const number = platform[3],
+      name = mtl.replace('LC08', platform)
+    const original = readFileSync(root + mtl, 'utf8')
+    const sensor = platform === 'LE07' ? 'ETM' : 'TM'
+    const text = original
+      .replaceAll('LC08', platform)
+      .replace(
+        'SPACECRAFT_ID = "LANDSAT_8"',
+        `SPACECRAFT_ID = "LANDSAT_${number}"\n    SENSOR_ID = "${sensor}"`,
+      )
+      .replaceAll('BAND_4', 'BAND_3')
+      .replaceAll('BAND_5', 'BAND_4')
+      .replaceAll('SR_B4', 'SR_B3')
+      .replaceAll('SR_B5', 'SR_B4')
+    const { MemorySource } = await import('../src/source.ts')
+    const primary = (t: string) => ({
+      id: name,
+      name,
+      source: new MemorySource(new TextEncoder().encode(t)),
+    })
+    const context: ScientificOpenContext = {
+      primary: primary(text),
+      companions: {
+        async resolve(req) {
+          if (req.kind !== 'relative-name') throw Error()
+          const band = req.name.endsWith('_B3.TIF') ? 4 : 5
+          const data = readFileSync(root + mtl.replace('MTL.txt', `SR_B${band}.TIF`))
+          return { name: req.name, id: req.name, source: new MemorySource(data) }
+        },
+      },
+    }
+    const doc = await landsatReader.open(context)
+    expect(doc.datasets.map((d) => d.descriptor.bands[0]?.colorInterpretation)).toEqual([
+      'red',
+      'nir',
+    ])
+    const modern = await landsatReader.open(setup(mtl).context)
+    try {
+      const request = { products: ['ndvi'] as const, region: { x: 18, y: 17, width: 3, height: 2 } }
+      expect((await analyzeSatelliteRegion(doc, request)).layers).toEqual(
+        (await analyzeSatelliteRegion(modern, request)).layers,
+      )
+      await expect(
+        landsatReader.open({ ...context, primary: primary(text.replace(`"${sensor}"`, '"OLI"')) }),
+      ).rejects.toThrow()
+    } finally {
+      await doc.close?.()
+      await modern.close?.()
+    }
+  },
+)

@@ -199,6 +199,19 @@ const specs: readonly BandSpec[] = [
     calibration: { scale: 0.01, offset: 0, unit: 'K' },
   },
 ]
+// Thematic Mapper and ETM+ have no coastal band. Six is the thermal band.
+const thematic: readonly BandSpec[] = [
+  ...[1, 2, 3, 4, 5, 7].map(
+    (i, j): BandSpec => ({
+      id: `SR_B${i}`,
+      key: `BAND_${i}`,
+      type: 'uint16',
+      color: colors[j + 1] ?? 'swir',
+    }),
+  ),
+  { id: 'ST_B6', key: 'BAND_ST_B6', type: 'uint16', color: 'other' },
+  ...specs.filter((b) => b.id === 'QA_PIXEL' || (b.id.startsWith('ST_') && b.id !== 'ST_B10')),
+]
 const reader: GeoRasterReader = {
   descriptor,
   async probe(context) {
@@ -214,17 +227,25 @@ const reader: GeoRasterReader = {
     const product = (key: string) => field('PRODUCT_CONTENTS', key)
     const projection = (key: string) => field('PROJECTION_ATTRIBUTES', key)
     const id = product('LANDSAT_PRODUCT_ID')
-    const match = /^LC0([89])_(L2SP|L2SR)_\d{6}_\d{8}_\d{8}_02_T[12]$/u.exec(id ?? '')
+    const match = /^(LC0[89]|LT0[45]|LE07)_(L2SP|L2SR)_\d{6}_\d{8}_\d{8}_02_T[12]$/u.exec(id ?? '')
+    const platform = match?.[1]
+    const legacy = platform === 'LT04' || platform === 'LT05' || platform === 'LE07'
     if (
       !id ||
       !match ||
       context.primary.name?.split('/').pop() !== `${id}_MTL.txt` ||
       product('PROCESSING_LEVEL') !== match[2] ||
       product('COLLECTION_NUMBER') !== '02' ||
-      field('IMAGE_ATTRIBUTES', 'SPACECRAFT_ID') !== `LANDSAT_${match[1]}` ||
+      field('IMAGE_ATTRIBUTES', 'SPACECRAFT_ID') !== `LANDSAT_${platform?.[3]}` ||
+      (legacy && field('IMAGE_ATTRIBUTES', 'SENSOR_ID') !== (platform === 'LE07' ? 'ETM' : 'TM')) ||
+      (legacy &&
+        (product('FILE_NAME_BAND_6') !== undefined ||
+          product('FILE_NAME_BAND_ST_B10') !== undefined)) ||
       product('OUTPUT_FORMAT') !== 'GEOTIFF'
     )
-      throw unsupportedOperation('Expected Landsat 8 or 9 Collection 2 Level-2 GeoTIFF bands')
+      throw unsupportedOperation(
+        'Expected Landsat TM, ETM+ or OLI Collection 2 Level-2 GeoTIFF bands',
+      )
     const zone = decimal(projection('UTM_ZONE'))
     if (
       projection('MAP_PROJECTION') !== 'UTM' ||
@@ -246,7 +267,7 @@ const reader: GeoRasterReader = {
     let epsg: number | undefined
     let registration: OpticalBand['registration']
     try {
-      for (const spec of specs) {
+      for (const spec of legacy ? thematic : specs) {
         const { id: bandId, key, type, color } = spec
         const reflectance = bandId.startsWith('SR_B')
         const filename = product(`FILE_NAME_${key}`)
@@ -268,7 +289,7 @@ const reader: GeoRasterReader = {
           throw invalidInput('Landsat thermal grid disagrees with product')
         const noData = color === 'mask' ? undefined : type === 'int16' ? -9999 : 0
         let calibration = spec.calibration
-        if (reflectance || bandId === 'ST_B10') {
+        if (reflectance || bandId === 'ST_B10' || bandId === 'ST_B6') {
           const quantity = reflectance ? 'REFLECTANCE' : 'TEMPERATURE'
           const group = `LEVEL2_SURFACE_${quantity}_PARAMETERS`
           const scale = decimal(field(group, `${quantity}_MULT_${key}`))
@@ -351,7 +372,12 @@ const reader: GeoRasterReader = {
         context,
         descriptor,
         bands,
-        { productId: id, valueDomain: 'raw digital numbers', calibrationApplied: false },
+        {
+          productId: id,
+          ...(legacy ? { sensor: platform === 'LE07' ? 'ETM' : 'TM' } : {}),
+          valueDomain: 'raw digital numbers',
+          calibrationApplied: false,
+        },
         close,
       )
     } catch (error) {

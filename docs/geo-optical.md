@@ -167,8 +167,16 @@ used to establish registration.
 ## Landsat Collection 2 Level-2
 
 Use `landsatReader` from `purejsimage/geo/readers/landsat` with the product's
-`_MTL.txt` file. The profile covers Landsat 8 and 9 L2SP or L2SR Tier 1 and 2.
-Choose an available band from `SR_B1` through `SR_B7`. The reader checks all four
+`_MTL.txt` file. The profile covers Landsat 4/5 TM, 7 ETM+ and 8/9 OLI
+L2SP or L2SR Tier 1 and 2. Landsat 6 has no operational imagery.
+
+For TM and ETM+, blue, green, red and near infrared use `SR_B1` through
+`SR_B4`. Shortwave infrared uses `SR_B5` and `SR_B7`. The thermal product
+uses `ST_B6`. Cloud screening uses QA_PIXEL bits 1, 3 and 4. Bit 2 is
+unused on these sensors. The QA_RADSAT, aerosol and cirrus helpers below
+are for OLI only. Scan line gaps remain missing.
+
+For Landsat 8 and 9, choose an available band from `SR_B1` through `SR_B7`. The reader checks all four
 MTL pixel centers against the 30 m UTM GeoTIFF. For a point grid the origin
 locates the first center. For an area grid the origin locates the outer corner.
 The reader preserves that registration and exposes the native
