@@ -139,7 +139,13 @@ const buildSubband = (
   y0: number,
   x1: number,
   y1: number,
-  resolution: { precinctColumns: number; precinctWidth: number; precinctHeight: number },
+  resolution: {
+    precinctColumns: number
+    precinctWidth: number
+    precinctHeight: number
+    firstPrecinctX: number
+    firstPrecinctY: number
+  },
   codeBlockWidthExponent: number,
   codeBlockHeightExponent: number,
   nonzeroResolution: boolean,
@@ -177,8 +183,10 @@ const buildSubband = (
       const clippedX1 = Math.min(x1, (blockX + 1) * blockWidth)
       const clippedY1 = Math.min(y1, (blockY + 1) * blockHeight)
       if (clippedX0 >= clippedX1 || clippedY0 >= clippedY1) continue
-      const precinctX = Math.floor((clippedX0 - x0) / bandPrecinctWidth)
-      const precinctY = Math.floor((clippedY0 - y0) / bandPrecinctHeight)
+      // The precinct lattice starts at the image origin. Only the packet
+      // indices restart at a tile boundary, which can bisect a precinct.
+      const precinctX = Math.floor(clippedX0 / bandPrecinctWidth) - resolution.firstPrecinctX
+      const precinctY = Math.floor(clippedY0 / bandPrecinctHeight) - resolution.firstPrecinctY
       const precinctIndex = precinctY * resolution.precinctColumns + precinctX
       temporary.push({
         x: blockX,
@@ -256,7 +264,13 @@ const buildResolutions = (
     if (blockWidthExponent < 0 || blockHeightExponent < 0) {
       throw invalidInput('JPEG 2000 code-block exponent is incompatible with precinct size')
     }
-    const geometry = { precinctColumns, precinctWidth, precinctHeight }
+    const geometry = {
+      precinctColumns,
+      precinctWidth,
+      precinctHeight,
+      firstPrecinctX: Math.floor(x0 / precinctWidth),
+      firstPrecinctY: Math.floor(y0 / precinctHeight),
+    }
     const bands: Subband[] = []
     if (level === 0) {
       bands.push(

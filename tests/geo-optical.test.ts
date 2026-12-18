@@ -212,6 +212,14 @@ describe('satellite reflectance products', () => {
       }),
     ).rejects.toThrow('companion')
   })
+  it('keeps precincts on the image lattice when a tile starts inside a precinct', async () => {
+    const mission = missions.find((m) => m.reader === sentinel2Reader)
+    if (!mission) throw Error('Missing Sentinel-2 control')
+    const { context } = setup(xml, (file, b) =>
+      file === b2 ? readFileSync(`${root}precinct.jp2`) : b,
+    )
+    expect(await checkOptical(mission, context)).toBe(59040)
+  })
   it('checks 15-bit samples across split tiles and verifies every PLT length', async () => {
     const band = b2.replace('_B02_', '_B08_')
     const split = readFileSync(`${root}split.jp2`)

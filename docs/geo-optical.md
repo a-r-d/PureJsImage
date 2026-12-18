@@ -100,6 +100,9 @@ are test labels. No satellite acquisition or complete archive is represented.
    requested block sizes of 64 by 64. For `split.jp2`, repeat B08 with
    `NBITS=15`, `PLT=YES` and `TILEPARTS=RESOLUTIONS`. The browser test
    uses it in place of B08 and compares the same reference digest.
+   For `precinct.jp2`, use B02 with 15 bits, PLT, 96 by 80 tiles, 16 by 16
+   code blocks and `PRECINCTS={64,64},{32,32},{16,16}`. The tile boundaries
+   cut through precincts. The same B02 digest must still match.
    Write SR_B4 and SR_B5 using tiled Deflate
    GTiff with 16 by 16 blocks, EPSG:32610, origin (500000, 4200000), pixel steps
    (30, -30) and no-data zero.
