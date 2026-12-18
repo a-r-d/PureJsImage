@@ -8,10 +8,10 @@ The [roadmap](scientific-roadmap-progress.md) tracks a separate set of 60 target
 | Domain | Baseline passes | Current passes | Unsupported |
 | --- | ---: | ---: | ---: |
 | Scientific | 421 | 497 | 0 |
-| Geospatial | 39 | 72 | 35 |
+| Geospatial | 39 | 76 | 31 |
 | Ordinary images | 63 | 63 | 0 |
 | Expected rejections | 15 | 15 | 0 |
-| **Total** | **538** | **647** | **35** |
+| **Total** | **538** | **651** | **31** |
 
 All runs had zero failures, crashes, timeouts and missing inputs. The scientific registry grew from
 106 to 135 reader entries, including ordinary image adapters. The 29 new readers and two
@@ -36,6 +36,11 @@ matched Rasterio, including all four bands in the two NTv2 grids.
 All six [RMF and five ERDAS IMAGINE files](geo-tiled-rasters.md) passed, including
 raw and compressed tiles. A separate check compares all 570,049 RMF and 158,090
 HFA samples and their validity with Rasterio in Node and three browser engines.
+
+The four [BAG files](geo-tiled-rasters.md#bathymetric-attributed-grid) add four
+base grids. All 7,780 samples and masks in nine bands matched Rasterio. A
+separate h5py comparison checked the southern row first, the fill value of
+each surface and the reversal needed for a north-first view.
 
 ## What was measured
 
@@ -90,7 +95,7 @@ to the combined geo entry, 131 to the scientific NetCDF-4 reader and 133 to the 
 scientific entry. Most of the geo increase comes from including the shared HDF5 reader.
 The datum grid batch added 4,409 minified bytes to the combined geo entry and
 168 bytes to the base geo entry. RMF added 10,202 minified bytes and HFA
-added 6,952 to the combined geo entry.
+added 6,952 to the combined geo entry. BAG added 7,303 bytes to that entry.
 
 ## Limits and next checks
 
@@ -98,7 +103,7 @@ Consult the [capability manifest](../capabilities/manifest.json) for individual 
 Small single-file instrument readers that use the shared array parser buffer up to
 32 MiB of input and accept up to 8,388,608 array samples. Compressed members have
 separate decoded limits. MINC1 and DATX support selected reads from the source.
-The remaining 35 geospatial cases use a separate API. See the
+The remaining 31 geospatial cases use a separate API. See the
 [terrain verification notes](geo-terrain-grids.md#remaining-work) for the next groups.
 
 For stronger coverage, add a nonzero ARINA acquisition with explicit scan geometry,

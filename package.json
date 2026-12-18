@@ -1054,6 +1054,11 @@
       "import": "./dist/geo/readers/hfa.js",
       "default": "./dist/geo/readers/hfa.js"
     },
+    "./geo/readers/bag": {
+      "types": "./dist/geo/readers/bag.d.ts",
+      "import": "./dist/geo/readers/bag.js",
+      "default": "./dist/geo/readers/bag.js"
+    },
     "./geo/readers/dted": {
       "types": "./dist/geo/readers/dted.d.ts",
       "import": "./dist/geo/readers/dted.js",

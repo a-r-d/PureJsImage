@@ -28,16 +28,30 @@ export async function verifyRaster(file: Blob, ref: (typeof tiledReferences)[num
         grid.height !== height ||
         type !== sampleType ||
         bands.length !== expected.length ||
-        grid.pixelRegistration !== 'pixel-is-area' ||
-        (grid.noData.kind === 'scalar' ? grid.noData.value : null) !== noData
+        grid.pixelRegistration !== (ref.reader === 'bag' ? 'pixel-is-point' : 'pixel-is-area')
       )
         fail('grid metadata')
+      const marker = grid.noData
+      if (ref.reader === 'bag') {
+        if (
+          marker.kind !== 'components' ||
+          marker.values.length !== bands.length ||
+          bands.some(
+            (band, i) =>
+              band.name !== ref.bands[i] ||
+              band.noData !== ref.noData[i] ||
+              marker.values[i] !== ref.noData[i],
+          )
+        )
+          fail('surface name or per-band no-data')
+      } else if ((marker.kind === 'scalar' ? marker.value : null) !== noData) fail('no-data')
       for (const [i, v] of transform.entries())
         if (!(Math.abs((grid.pixelToWorld[i] ?? NaN) - v) < 1e-8)) fail('affine')
     } else if (doc.datasets.length || doc.pixelSpace?.datasets.length !== expected.length)
       fail('expected pixel arrays only')
     const bytes = type === 'uint8' ? 1 : type === 'float64' ? 8 : 4
     for (const [band, hash] of expected.entries()) {
+      const sentinel = ref.reader === 'bag' ? ref.noData[band] : ref.noData
       const count = width * height
       const output = new Uint8Array(count * (bytes + 1))
       const values = new DataView(output.buffer)
@@ -51,7 +65,7 @@ export async function verifyRaster(file: Blob, ref: (typeof tiledReferences)[num
         else if (type === 'float64') values.setFloat64(8 * p, n)
         else if (type === 'float32') values.setFloat32(4 * p, n)
         else values.setInt32(4 * p, n)
-        mask[p] = n === noData ? 1 : 255
+        mask[p] = n === sentinel ? 1 : 255
         seen++
       }
       if (mapped) {

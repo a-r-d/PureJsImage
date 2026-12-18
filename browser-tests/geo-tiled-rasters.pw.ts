@@ -7,6 +7,7 @@ import { loadBundles } from './load-bundles.ts'
 
 declare const verify: typeof import('../tests/helpers/tiled-oracle.ts')
 declare const hfa: typeof import('../src/geo/readers/hfa.ts')
+declare const bag: typeof import('../src/geo/readers/bag.ts')
 declare const rmf: typeof import('../src/geo/readers/rmf.ts')
 declare const sources: typeof import('../src/source.ts')
 
@@ -66,6 +67,35 @@ test('HFA reads a padded float block from a Blob', async ({ page }) => {
     values: [-0.75, -0.5, -0.5, -0.5],
     affine: [2, 0, 500000, 0, -3, 4900000],
   })
+})
+
+test('BAG reads north-first uncertainty from a chunked Blob', async ({ page }) => {
+  await loadBundles(page, { bag: 'src/geo/readers/bag.ts', sources: 'src/source.ts' })
+  const file = readFileSync('tests/fixtures/geo/synthetic-grid.bag')
+  const values = await page.evaluate(async (bytes) => {
+    const source = new sources.BlobSource(new Blob([Uint8Array.from(bytes)]))
+    const doc = await bag.bagReader.open({ primary: { id: 'test.bag', source } })
+    try {
+      const ds = await doc.openDataset('grid')
+      const view = ds.createView({
+        levelId: ds.descriptor.primaryLevelId,
+        spatialDimensions: ['x', 'y'],
+        nonSpatial: [],
+        sourceBands: [1],
+      })
+      const result: number[] = []
+      for await (const tile of view.readPixelRegion({
+        region: { x: 1, y: 1, width: 3, height: 2 },
+      })) {
+        result.push(...Array.from(tile.data, Number))
+        tile.release()
+      }
+      return result
+    } finally {
+      await doc.close?.()
+    }
+  }, Array.from(file))
+  expect(values).toEqual([1.375, 1.5, 1.625, 0.75, 0.875, 1e6])
 })
 
 const corpus = process.env.PUREJSIMAGE_CORPUS

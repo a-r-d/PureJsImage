@@ -125,7 +125,7 @@ The [unit tests](../tests/geo-terrain-grids.test.ts) and
 
 ## Remaining work
 
-After the [RMF and HFA changes](geo-tiled-rasters.md), 35 geospatial datasets
-remain unsupported. The largest groups are NITF (five) and BAG (four). Three NetCDF-4 files
+After the [RMF, HFA and BAG changes](geo-tiled-rasters.md), 31 geospatial datasets
+remain unsupported. The largest group is NITF (five). Three NetCDF-4 files
 still need work. Two have data in subgroups without the dimension ID links used
 by the reader. The older grouped file lacks `_NCProperties`.

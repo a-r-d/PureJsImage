@@ -1,4 +1,4 @@
-# Tiled map and elevation rasters
+# Map, elevation and bathymetry rasters
 
 A registered file exposes a geo dataset named `grid`. The reader keeps its
 affine and leaves the CRS unresolved. An unregistered file has an empty
@@ -53,6 +53,31 @@ decodes one intersecting tile at a time, with up to 1,048,576 samples per tile.
 Input is limited to 8 MiB plus a 13-byte header. Output and a partial crop
 can each take up to 4 MiB.
 
+## Bathymetric Attributed Grid
+
+Import `bagReader` from `purejsimage/geo/readers/bag`. It reads the base grid
+of BAG 1.x files with float32 elevation and uncertainty surfaces. Select band
+0 for elevation and band 1 for uncertainty. Band 2 is nominal elevation when
+present. The reader returns metres and keeps the explicit HDF5 fill value of
+each surface in `descriptor.bands[i].noData`. Test each band separately.
+
+The [BAG specification, section 4.2](https://www.ngdc.noaa.gov/mgg/bathymetry/noshdb/ons_fsd.pdf#page=23)
+places the first stored node at the southwest corner. The reader reverses rows
+to match the [GDAL base grid](https://gdal.org/en/stable/drivers/raster/bag.html).
+For a north-first view, pixel (0, 0) is at the western coordinate and
+`south + (height - 1) * rowSpacing`. The reader reports `source-bounds-differ`
+if the northeast XML coordinate conflicts with the dimensions and spacing.
+This occurs in `true_n_nominal.bag`.
+
+The reader requires point geometry, two named dimensions and GML corner
+coordinates in the embedded XML. Detection checks the initial HDF5 signature
+and looks for `BAG_root` within 4 KiB. XML is limited to 4 MiB. Each region
+reads all base surfaces in blocks of up to 262,144 nodes, then selects the
+requested bands. Interleaved output takes up to 3 MiB per block. HDF5
+decompression can require a complete chunk, capped at 16 MiB decoded.
+Variable-resolution refinements and tracking lists are excluded.
+`metadata.hasVariableResolution` indicates that refinement records are present.
+
 ## Check real files
 
 Use the [paired corpus revision](scientific-corpus-expansion.md#reproduce).
@@ -62,20 +87,32 @@ and run the checks from adjacent checkouts, use the following commands.
 ```sh
 cd ../PureJsImage-corpus
 npm run --silent corpus -- list --domain geo |
-  awk '$2 == "rmf" || $2 == "hfa" { print $1 }' |
+  awk '$2 == "rmf" || $2 == "hfa" || $2 == "bag" { print $1 }' |
   while read -r id; do npm run corpus -- sync --case "$id" || exit 1; done
 cd ../PureJsImage
 node scripts/check-tiled-rasters.ts ../PureJsImage-corpus
 PUREJSIMAGE_CORPUS=../PureJsImage-corpus npm run browser:test -- browser-tests/geo-tiled-rasters.pw.ts
 ```
 
-The [reference digests](../tests/helpers/tiled-references.ts) cover 728,139 native
-samples in 17 bands across six RMF and five HFA files. For each band, use `read(i)` in
+The [reference digests](../tests/helpers/tiled-references.ts) cover 735,919 native
+samples in 26 bands across six RMF, five HFA and four BAG files. For each band, use `read(i)` in
 Rasterio 1.5.2 with GDAL 3.12.2. Serialize samples in row-major order with
 big-endian byte order, then append the bytes of `read_masks(i)` and take SHA-256.
 Compare every band exactly, including the JPEG tiles. Record the dimensions,
 sample type, scalar no-data marker and affine separately. For the five files
 without a map transform the checker requires pixel arrays.
+
+For BAG, open the file with its `.bag` extension and confirm the driver is
+`BAG`. Use `xy(0, 0)` to compare the origin of the point grid. Check each
+Rasterio band against its HDF5 dataset with reversed rows and compare
+`nodatavals[i - 1]` with the dataset fill value. In the southern hemisphere
+sample, all 3,692 uncertainty nodes are missing and every elevation is valid.
+
+The synthetic BAG is a 5 by 4 h5py grid with 2 by 3 gzip chunks. For a stored
+row-major index `i`, use `-i - 0.5` for elevation, `i / 8` for big-endian
+uncertainty and `i + 20` for nominal elevation. Set indices 12, 8 and 6
+respectively to the fill values 1,000,000, 1,000,000 and 0. The southwest
+node is (100, 200) and the column and row intervals are 2 and 3.
 
 The offline JPEG test uses a separate synthetic tile. NumPy 2.5.5 generated
 `default_rng(37).integers(10, 246, size=(69, 84, 3), dtype="u1")`. Pillow 13.0.0

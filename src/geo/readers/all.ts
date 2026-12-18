@@ -1,3 +1,4 @@
+import { bagReader } from './bag.ts'
 import { bynReader } from './byn.ts'
 import { dtedReader } from './dted.ts'
 import { geoEnviReader } from './envi.ts'
@@ -43,5 +44,6 @@ export const geoReaders: readonly GeoRasterReader[] = Object.freeze([
   ntv2Reader,
   rmfReader,
   hfaReader,
+  bagReader,
   dtedReader,
 ])

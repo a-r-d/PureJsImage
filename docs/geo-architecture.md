@@ -68,6 +68,10 @@ uses the `scientific/readers/netcdf4-bridge.ts` adapter to reuse HDF5 storage an
 discovery. It exposes regular root grids and preserves native band values. The
 [NetCDF and CF guide](./netcdf-cf.md) records the supported metadata and grid rules.
 
+The [BAG reader](./geo-tiled-rasters.md#bathymetric-attributed-grid) uses
+`scientific/readers/bag-bridge.ts` for the HDF5 surface arrays and XML bytes.
+The geo adapter checks node spacing and places the northern row first.
+
 ### Native arrays without an affine grid
 
 Look in `document.pixelSpace?.datasets` for GeoTIFF images with ground control points but no pixel
@@ -285,7 +289,7 @@ in this guide. OME-Zarr keeps its existing microscopy semantics under
 - `purejsimage/geo/readers` exports the geo reader type boundary.
 - `purejsimage/geo/readers/all` exports the explicit `geoReaders` set containing GeoTIFF, GeoZarr,
   world-file image, ENVI, Esri ASCII Grid, SRTM HGT, classic NetCDF, NetCDF-4,
-  [RMF and ERDAS IMAGINE](./geo-tiled-rasters.md) and the
+  [RMF, ERDAS IMAGINE and BAG](./geo-tiled-rasters.md) and the
   [eleven terrain and datum grid readers](./geo-terrain-grids.md).
 - `purejsimage/geo/readers/geotiff` exports the GeoTIFF adapter and structural report contracts.
 - `purejsimage/geo/readers/geozarr` exports the portable GeoZarr reader, caller-supplied object-store

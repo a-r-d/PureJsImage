@@ -1913,6 +1913,97 @@
       }
     },
     {
+      "id": "bag",
+      "publicEntry": "purejsimage/geo/readers/bag",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "BAG 1.x base grids with float32 elevation, uncertainty and optional nominal elevation. Requires explicit scalar fill values and point grid XML. Excludes variable-resolution refinements and tracking lists.",
+          "evidence": ["test-bag", "oracle-tiled"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can supply a range source. Verification uses local bytes.",
+          "evidence": ["test-bag"]
+        },
+        "range-access": {
+          "state": "implemented-tested",
+          "detail": "Reads selected regions from HDF5 surface arrays. Compressed inputs require chunk decoding.",
+          "evidence": ["test-bag", "oracle-tiled"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "Returns native float32 values in north-to-south order.",
+          "evidence": ["test-bag", "oracle-tiled"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "unavailable",
+          "detail": "The base surface is a point grid.",
+          "evidence": []
+        },
+        "pixel-is-point": {
+          "state": "implemented-tested",
+          "detail": "Uses the southwest node, grid dimensions and row and column spacing.",
+          "evidence": ["test-bag", "oracle-tiled"]
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "The grid uses source coordinates with an unresolved CRS.",
+          "evidence": ["test-bag", "oracle-tiled"]
+        },
+        "bands": {
+          "state": "implemented-tested",
+          "detail": "Select elevation, uncertainty or nominal elevation when present.",
+          "evidence": ["test-bag", "oracle-tiled"]
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "implemented-tested",
+          "detail": "Uses each HDF5 surface fill value independently.",
+          "evidence": ["test-bag", "oracle-tiled"]
+        },
+        "scale-offset": {
+          "state": "unavailable",
+          "detail": "No additional scaling is applied.",
+          "evidence": []
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-bag"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "The source CRS is unknown.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The BAG reader is read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
       "id": "dted",
       "publicEntry": "purejsimage/geo/readers/dted",
       "capabilities": {

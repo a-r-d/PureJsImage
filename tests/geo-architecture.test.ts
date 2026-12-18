@@ -10,6 +10,7 @@ import type {
 } from '../src/geo/index.ts'
 import * as geoApi from '../src/geo/index.ts'
 import * as allGeoReaders from '../src/geo/readers/all.ts'
+import { bagReader } from '../src/geo/readers/bag.ts'
 import { bynReader } from '../src/geo/readers/byn.ts'
 import { dtedReader } from '../src/geo/readers/dted.ts'
 import * as geoEnviReaderApi from '../src/geo/readers/envi.ts'
@@ -81,6 +82,7 @@ describe('geo architecture boundaries', () => {
       'scientific/readers/tiff.ts',
       'scientific/readers/tiff-bridge.ts',
       'scientific/readers/netcdf4-bridge.ts',
+      'scientific/readers/bag-bridge.ts',
       'scientific/readers/envi.ts',
       // Terrain adapters use the shared strided array dataset for bounded row reads.
       'scientific/readers/interchange-shared.ts',
@@ -191,6 +193,7 @@ describe('geo architecture boundaries', () => {
       ntv2Reader,
       rmfReader,
       hfaReader,
+      bagReader,
       dtedReader,
     ])
     expect(Object.keys(geoTiffReaderApi).sort()).toEqual([
