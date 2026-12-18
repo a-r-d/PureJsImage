@@ -1,12 +1,12 @@
-import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { deflateRawSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 
 import { crc32 } from '../src/codecs/crc32.ts'
 import { rasterSampleBytes } from '../src/raster.ts'
 import type { ScientificDataset } from '../src/scientific/dataset.ts'
-import { openZipArchive, normalizeZipPath } from '../src/scientific/formats/zip.ts'
+import { normalizeZipPath, openZipArchive } from '../src/scientific/formats/zip.ts'
 import { createDigitalSurfReader } from '../src/scientific/readers/digital-surf.ts'
 import { createIgorBinaryWaveReader } from '../src/scientific/readers/igor-binary-wave.ts'
 import { createNanonisSxmReader } from '../src/scientific/readers/nanonis-sxm.ts'
@@ -179,7 +179,7 @@ const zip64Stored = (name: string, value: Uint8Array): Uint8Array<ArrayBuffer> =
 
 const digitalSurfFixture = (
   options: Readonly<{
-    readonly objectType: 1 | 2 | 5
+    readonly objectType: 1 | 2 | 5 | 10 | 12 | 20 | 21
     readonly width: number
     readonly height: number
     readonly layers?: number
@@ -239,8 +239,8 @@ const digitalSurfFixture = (
   f32(0.5)
   f32(0.75)
   f32(2)
-  text('X', 16)
-  text('Y', 16)
+  text(options.objectType === 20 ? 'Wavelength' : 'X', 16)
+  text(options.objectType === 20 ? 'Scan row' : 'Y', 16)
   text('Z', 16)
   text('mm', 16)
   text('mm', 16)
@@ -263,10 +263,10 @@ const digitalSurfFixture = (
   f32(1)
   f32(2)
   f32(1)
-  f32(0)
-  f32(0)
-  text('', 13)
-  text('', 13)
+  f32(options.objectType === 21 ? 0.5 : 0)
+  f32(options.objectType === 21 ? 550 : 0)
+  text(options.objectType === 21 ? 'Wavelength' : '', 13)
+  text(options.objectType === 21 ? 'nm' : '', 13)
   if (offset !== 512) throw new Error(`Generated Digital Surf header used ${offset} bytes`)
   for (let index = 0; index < options.values.length; index += 1) {
     view.setInt16(512 + index * 2, options.values[index] ?? 0, true)
@@ -482,13 +482,24 @@ describe('Igor Binary Wave v5 scientific reader', () => {
     expect(source.reads.slice(before)).toHaveLength(1)
   })
 
-  it('rejects rank-1 v5 waves, invalid checksums, and complex samples', async () => {
+  it('reads a rank-1 v5 wave as a series and rejects bad checksums and complex samples', async () => {
     const reader = createIgorBinaryWaveReader()
-    await expect(
-      reader.open({
-        primary: { id: 'rank1', source: new MemorySource(fixture('igor-win-v5-rank1.ibw')) },
-      }),
-    ).rejects.toThrow('2D through 4D')
+    const doc = await reader.open({
+      primary: { id: 'rank1', source: new MemorySource(fixture('igor-win-v5-rank1.ibw')) },
+    })
+    const ds = await doc.openDataset('wave')
+    if (!ds.readSeries) throw Error('Missing wave series')
+    const samples: number[] = []
+    for await (const block of ds.readSeries({
+      axisId: 'x',
+      fixedIndices: [],
+      start: 1,
+      length: 3,
+    })) {
+      const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
+      for (let i = 0; i < block.length; i++) samples.push(view.getFloat32(4 * i))
+    }
+    expect(samples).toEqual([4, 3, 2])
     const invalid = fixture('asylum-afm-v5.ibw')
     invalid[2] = (invalid[2] ?? 0) ^ 1
     await expect(
@@ -554,6 +565,64 @@ describe('Digital Surf and X3P surface readers', () => {
     expect(await firstValues(await document.openDataset(summary.id), 2)).toEqual([
       418.8810366748985, 451.24627585728376,
     ])
+  })
+
+  it('selects the requested RGB plane instead of the first stored record', async () => {
+    const bytes = Buffer.concat(
+      [10, 12, 14].map((v, i) =>
+        digitalSurfFixture({
+          objectType: i === 0 ? 12 : 10,
+          width: 2,
+          height: 1,
+          objects: 3,
+          values: [v, v + 1],
+        }),
+      ),
+    )
+    const doc = await createDigitalSurfReader().open({
+      primary: { id: 'rgb', source: new MemorySource(bytes) },
+    })
+    expect(doc.datasets).toHaveLength(1)
+    const dataset = await doc.openDataset('object-0')
+    expect(dataset.descriptor.sampleType).toBe('int64')
+    expect(await firstValues(dataset, 2, [{ axisId: 'axis0', index: 2 }])).toEqual([9, 11])
+  })
+
+  it.each([20, 21] as const)('selects spectra in Digital Surf type %i', async (objectType) => {
+    const map = objectType === 21
+    const bytes = digitalSurfFixture({
+      objectType,
+      width: map ? 1 : 3,
+      height: 2,
+      layers: map ? 3 : 1,
+      values: [10, 11, 12, 15, 16, 17],
+    })
+    const doc = await createDigitalSurfReader().open({
+      primary: { id: 'spectra', source: new MemorySource(bytes) },
+    })
+    const dataset = await doc.openDataset('object-0')
+    expect(dataset.descriptor.axes.map((a) => a.id)).toEqual(
+      map ? ['wavelength', 'width', 'height'] : ['wavelength', 'scan-row'],
+    )
+    if (!dataset.readSeries) throw Error('Missing spectra')
+    const fixedIndices = map
+      ? [
+          { axisId: 'width', index: 0 },
+          { axisId: 'height', index: 1 },
+        ]
+      : [{ axisId: 'scan-row', index: 1 }]
+    const values: number[] = []
+    for await (const block of dataset.readSeries({
+      axisId: 'wavelength',
+      fixedIndices,
+      start: 1,
+      length: 2,
+    })) {
+      const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
+      for (let i = 0; i < block.length; i++) values.push(view.getFloat64(i * 8))
+      block.release?.()
+    }
+    expect(values).toEqual([13, 15])
   })
 
   it('enumerates Digital Surf objects and addresses multilayer, profile, and special-point samples', async () => {

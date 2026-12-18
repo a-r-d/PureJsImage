@@ -15,6 +15,20 @@ const open = (source: ImageSource = new MemorySource(fixture), reader = veloxEmd
     primary: { id: 'scan', name: 'spectrum.emd', source },
   })
 
+it('opens a ZIP through a bounded probe and honors the requested EMD member', async () => {
+  const source = new MemorySource(
+    readFileSync('tests/fixtures/scientific-containers/velox-stream.zip'),
+  )
+  const context = { primary: { id: 'archive', name: 'scan.zip', source } }
+  const doc = await new ScientificReaderRegistry([veloxEmdReader]).open(context)
+  expect(doc.datasets.map((d) => d.id)).toContain(first)
+  expect(doc.metadata).toMatchObject({ archiveMember: 'folder/stream.emd' })
+  await doc.close?.()
+  await expect(
+    createVeloxEmdReader({ archiveMember: 'missing.emd' }).open(context),
+  ).rejects.toThrow(/Missing Velox EMD archive member/)
+})
+
 const plane = async (
   dataset: ScientificDataset,
   frame: number,
@@ -112,6 +126,27 @@ describe('Velox EMD SpectrumStream datasets', () => {
     await doc.close?.()
   })
 
+  it('reads a cropped energy by X section in pixel order including the unterminated final pixel', async () => {
+    const doc = await open()
+    const ds = await doc.openDataset(second)
+    const rows: number[][] = []
+    for await (const b of ds.readPlane({
+      displayAxes: ['energy', 'x'],
+      fixedIndices: [
+        { axisId: 'frame', index: 1 },
+        { axisId: 'y', index: 1 },
+      ],
+      x: 1,
+      y: 0,
+      width: 6,
+      height: 2,
+    })) {
+      const view = new DataView(b.data.buffer, b.data.byteOffset, b.data.byteLength)
+      rows.push(Array.from({ length: b.width }, (_, i) => view.getUint32(4 * i)))
+    }
+    expect(rows).toEqual([await point(ds, 1, 0, 1, 1, 6), [0, 0, 0, 0, 1, 0]])
+    await doc.close?.()
+  })
   it('maps a calibrated inclusive energy range without summing adjacent frames', async () => {
     const doc = await open()
     const map = reduceSpectralRange(await doc.openDataset(first), {

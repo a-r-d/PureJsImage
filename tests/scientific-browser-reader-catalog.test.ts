@@ -1,15 +1,15 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { parseCapabilityManifest } from '../scripts/capability-manifest.ts'
-import { BufferedSource, MemorySource } from '../src/source.ts'
-import { ScientificReaderRegistry } from '../src/scientific/reader.ts'
-import { selectScientificBrowserReaders } from '../src/scientific/browser-reader-catalog.ts'
 import {
   candidateScientificBrowserReaders,
   loadCandidateScientificBrowserReaders,
   loadScientificBrowserReader,
   scientificBrowserReaderCatalog,
 } from '../src/scientific/browser.ts'
+import { selectScientificBrowserReaders } from '../src/scientific/browser-reader-catalog.ts'
+import { ScientificReaderRegistry } from '../src/scientific/reader.ts'
+import { BufferedSource, MemorySource } from '../src/source.ts'
 
 const manifest = parseCapabilityManifest(
   JSON.parse(readFileSync('capabilities/manifest.json', 'utf8')),
@@ -68,6 +68,7 @@ describe('generated browser scientific reader catalog', () => {
     for (const [file, name, mediaType, id] of [
       ['stack.lsm', 'renamed.tif', 'image/tiff', 'lsm'],
       ['height.jpk', 'capture', 'image/x-tiff', 'jpk'],
+      ['velox-stream.zip', 'scan.zip', 'application/zip', 'velox-emd'],
       ['velox-stream.emd', 'renamed.h5', 'application/x-hdf5', 'velox-emd'],
       ['camera.flir.jpg', 'capture.jpe', 'application/octet-stream', 'flir'],
       ['anatomy.mgz', 'scan.MGH.GZ', 'application/gzip', 'mgh'],

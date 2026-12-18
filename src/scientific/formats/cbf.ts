@@ -1,13 +1,13 @@
 import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } from '../../errors.ts'
 import type { ImageLimitOptions, ImageLimits } from '../../limits.ts'
 import { resolveLimits, validateImageDimensions } from '../../limits.ts'
-import { rasterSampleBytes, type RasterBlock, type RasterSampleType } from '../../raster.ts'
+import { type RasterBlock, type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
 import {
   createImageSource,
-  readExactly,
   type ImageInput,
   type ImageSource,
   type ImageSourceReadOptions,
+  readExactly,
 } from '../../source.ts'
 import type {
   MultidimensionalRasterDataset,
@@ -84,50 +84,6 @@ class CountingSource implements ImageSource {
     const data = await this.#source.read(offset, length, options)
     this.bytesRead += data.byteLength
     return data
-  }
-}
-
-class BoundedByteReader {
-  readonly #source: ImageSource
-  readonly #end: number
-  readonly #signal: AbortSignal | undefined
-  #buffer: Uint8Array<ArrayBufferLike> = new Uint8Array()
-  #bufferStart = 0
-  position: number
-
-  constructor(source: ImageSource, start: number, end: number, signal: AbortSignal | undefined) {
-    this.#source = source
-    this.position = start
-    this.#end = end
-    this.#signal = signal
-  }
-
-  async read(length: number): Promise<Uint8Array> {
-    if (!Number.isSafeInteger(length) || length < 0) {
-      throw invalidInput('CBF compressed read length is invalid')
-    }
-    if (this.position + length > this.#end) {
-      throw truncatedInput('CBF byte-offset escape sequence is truncated')
-    }
-    const bufferOffset = this.position - this.#bufferStart
-    if (bufferOffset >= 0 && bufferOffset + length <= this.#buffer.byteLength) {
-      const result = this.#buffer.subarray(bufferOffset, bufferOffset + length)
-      this.position += length
-      return result
-    }
-    const amount = Math.min(this.#end - this.position, Math.max(length, 65_536))
-    this.#bufferStart = this.position
-    this.#buffer = await readExactly(this.#source, this.position, amount, {
-      ...(this.#signal === undefined ? {} : { signal: this.#signal }),
-    })
-    const result = this.#buffer.subarray(0, length)
-    this.position += length
-    return result
-  }
-
-  async readSignedByte(): Promise<number> {
-    const data = await this.read(1)
-    return new DataView(data.buffer, data.byteOffset, 1).getInt8(0)
   }
 }
 
@@ -388,26 +344,16 @@ const parseCbf = async (source: ImageSource, maxHeaderBytes: number): Promise<Pa
   }
 }
 
-const sampleRange = (sampleType: RasterSampleType): readonly [bigint, bigint] => {
-  if (sampleType === 'int8') return [-128n, 127n]
-  if (sampleType === 'uint8') return [0n, 255n]
-  if (sampleType === 'int16') return [-32_768n, 32_767n]
-  if (sampleType === 'uint16') return [0n, 65_535n]
-  if (sampleType === 'int32') return [-2_147_483_648n, 2_147_483_647n]
-  return [0n, 4_294_967_295n]
-}
-
-const decodeDelta = async (reader: BoundedByteReader): Promise<bigint> => {
-  const first = await reader.readSignedByte()
-  if (first !== -128) return BigInt(first)
-  const shortBytes = await reader.read(2)
-  const short = new DataView(shortBytes.buffer, shortBytes.byteOffset, 2).getInt16(0, true)
-  if (short !== -32_768) return BigInt(short)
-  const intBytes = await reader.read(4)
-  const integer = new DataView(intBytes.buffer, intBytes.byteOffset, 4).getInt32(0, true)
-  if (integer !== -2_147_483_648) return BigInt(integer)
-  const longBytes = await reader.read(8)
-  return new DataView(longBytes.buffer, longBytes.byteOffset, 8).getBigInt64(0, true)
+// A delta occupies 1, 3, 7 or 15 bytes. Keep a complete escape in the
+// current window so decoding never allocates or awaits per sample.
+const maxDeltaBytes = 15
+const sampleRange = (sampleType: RasterSampleType): readonly [number, number] => {
+  if (sampleType === 'int8') return [-128, 127]
+  if (sampleType === 'uint8') return [0, 255]
+  if (sampleType === 'int16') return [-32_768, 32_767]
+  if (sampleType === 'uint16') return [0, 65_535]
+  if (sampleType === 'int32') return [-2_147_483_648, 2_147_483_647]
+  return [0, 4_294_967_295]
 }
 
 const validateRequest = (
@@ -504,20 +450,51 @@ class CbfRasterDataset implements CbfDataset {
       this.#rowsPerBlock,
       Math.max(1, Math.floor(this.#limits.maxDecodedBytes / rowBytes)),
     )
-    const reader = new BoundedByteReader(
-      this.#source,
-      this.binarySectionOffset,
-      this.#binarySectionEnd,
-      request.signal,
-    )
     const [minimum, maximum] = sampleRange(this.sampleType)
-    let base = 0n
+    let base = 0
+    let window: DataView = new DataView(new ArrayBuffer(0))
+    let start = this.binarySectionOffset
+    let cursor = 0
     let output: Uint8Array | undefined
     let outputView: DataView | undefined
     let outputStartY = 0
     let outputHeight = 0
     for (let index = 0; index < this.#elementCount; index += 1) {
-      base += await decodeDelta(reader)
+      if (
+        cursor + maxDeltaBytes > window.byteLength &&
+        (window.byteLength === 0 || start + window.byteLength < this.#binarySectionEnd)
+      ) {
+        start += cursor
+        const size = Math.min(65_536, this.#binarySectionEnd - start)
+        const bytes = await readExactly(
+          this.#source,
+          start,
+          size,
+          request.signal === undefined ? {} : { signal: request.signal },
+        )
+        window = new DataView(bytes.buffer, bytes.byteOffset, size)
+        cursor = 0
+      }
+      if (cursor >= window.byteLength) throw truncatedInput('CBF byte-offset data is truncated')
+      let delta = window.getInt8(cursor++)
+      if (delta === -128) {
+        if (cursor + 2 > window.byteLength) throw truncatedInput('CBF short escape is truncated')
+        delta = window.getInt16(cursor, true)
+        cursor += 2
+        if (delta === -32_768) {
+          if (cursor + 4 > window.byteLength)
+            throw truncatedInput('CBF integer escape is truncated')
+          delta = window.getInt32(cursor, true)
+          cursor += 4
+          if (delta === -2_147_483_648) {
+            if (cursor + 8 > window.byteLength) throw truncatedInput('CBF long escape is truncated')
+            // Any valid difference of two 32-bit samples is exactly representable.
+            delta = Number(window.getBigInt64(cursor, true))
+            cursor += 8
+          }
+        }
+      }
+      base += delta
       if (base < minimum || base > maximum) {
         throw invalidInput('CBF byte-offset value exceeds the declared element type')
       }
@@ -538,7 +515,7 @@ class CbfRasterDataset implements CbfDataset {
         outputView = new DataView(output.buffer)
       }
       const target = (y - outputStartY) * rowBytes + (x - region.x) * bytesPerSample
-      writeRasterSample(outputView, target, this.sampleType, Number(base))
+      writeRasterSample(outputView, target, this.sampleType, base)
       if (x === region.x + region.width - 1 && y === outputStartY + outputHeight - 1) {
         yield {
           x: region.x,
@@ -554,7 +531,7 @@ class CbfRasterDataset implements CbfDataset {
       }
     }
     if (output !== undefined) throw invalidInput('CBF selected output rows are incomplete')
-    if (reader.position !== this.#binarySectionEnd) {
+    if (start + cursor !== this.#binarySectionEnd) {
       throw invalidInput('CBF compressed byte count does not match the declared element count')
     }
   }

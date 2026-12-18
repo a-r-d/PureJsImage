@@ -55,7 +55,7 @@ export const generatedScientificSignatures: readonly [number, number[], string[]
   [344,[110,43,49],["purejsimage/nifti"]],
   [4,[110,43,50],["purejsimage/nifti"]],
   [0,[31,139,8],["purejsimage/nifti","purejsimage/fits","purejsimage/mgh"]],
-  [0,[80,75,3,4],["purejsimage/npz","purejsimage/x3p","purejsimage/ome-zarr","purejsimage/zspy"]],
+  [0,[80,75,3,4],["purejsimage/npz","purejsimage/x3p","purejsimage/ome-zarr","purejsimage/zspy","purejsimage/velox-emd"]],
   [0,[73,73,42,0],["purejsimage/eer","purejsimage/ventana","purejsimage/jpk","purejsimage/micro-manager","purejsimage/philips-tiff","purejsimage/scanimage","purejsimage/lsm","purejsimage/scn","purejsimage/tiff","purejsimage/ome-tiff","purejsimage/aperio-svs","purejsimage/ndpi"]],
   [0,[77,77,0,42],["purejsimage/eer","purejsimage/ventana","purejsimage/jpk","purejsimage/micro-manager","purejsimage/philips-tiff","purejsimage/scanimage","purejsimage/lsm","purejsimage/scn","purejsimage/tiff","purejsimage/ome-tiff","purejsimage/aperio-svs","purejsimage/ndpi"]],
   [0,[73,73,43,0],["purejsimage/eer","purejsimage/ventana","purejsimage/jpk","purejsimage/micro-manager","purejsimage/philips-tiff","purejsimage/scanimage","purejsimage/lsm","purejsimage/scn","purejsimage/tiff","purejsimage/ome-tiff","purejsimage/aperio-svs","purejsimage/ndpi"]],
@@ -119,10 +119,11 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
     "resourceModel": "single",
     "datasetKinds": [
       "image",
-      "volume"
+      "volume",
+      "spectrum"
     ],
     "directRangeReads": true,
-    "boundary": "Numeric IBW v5 waves with two through four contiguous dimensions, endian and checksum validation, linear axes, units, notes, labels, and selected XY regions; complex, text, formula-dependent, and private-option waves are rejected."
+    "boundary": "Numeric IBW v5 waves with one through four contiguous dimensions, endian and checksum validation, linear axes, units, notes, labels, and one-dimensional series and selected XY regions; complex, text, formula-dependent, and private-option waves are rejected."
   },
   {
     "id": "purejsimage/digital-surf",
@@ -138,10 +139,13 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
     ],
     "resourceModel": "single",
     "datasetKinds": [
-      "surface"
+      "surface",
+      "spectrum",
+      "spectrum-image",
+      "image"
     ],
     "directRangeReads": false,
-    "boundary": "Digital Surf integer surface, multilayer, and profile records with bounded stored or zlib-stream payloads, exact scale/offset conversion, special-point masks, physical axes, units, object enumeration, comments, and private-zone bounds; spectral maps are rejected."
+    "boundary": "Read Digital Surf SUR/PRO integer surfaces, multilayers, profiles, RGB layers, spectra and spectral maps. Validate stored and zlib payloads, private zones, special-point masks, physical axes, scales and offsets. Compressed streams are decoded in memory."
   },
   {
     "id": "purejsimage/x3p",
@@ -304,7 +308,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "image"
     ],
     "directRangeReads": false,
-    "boundary": "One 2D detector image using the documented byte-offset encoding subset."
+    "boundary": "Read one 2D detector image with byte-offset encoding. Region reads scan the encoded differences in bounded windows and validate all samples."
   },
   {
     "id": "purejsimage/png",
@@ -574,7 +578,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "spectrum"
     ],
     "directRangeReads": true,
-    "boundary": "NCEM EMD 0.2 numeric groups below /data or /signals or an application root when both are absent. Read signed int64 samples, calibrated coordinate vectors and scalar dimension sizes. Direct Electron .de5 and later revisions remain unsupported."
+    "boundary": "NCEM EMD 0.2 numeric groups below /data or /signals or an application root when both are absent. Read signed int64 samples, calibrated coordinate vectors and scalar dimension sizes. Also read 4DSTEM_simulation 0.5 realslices and datacubes with indexed string dimensions. Direct Electron .de5 remains unsupported."
   },
   {
     "id": "purejsimage/velox-emd",
@@ -595,7 +599,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "spectrum-image"
     ],
     "directRangeReads": true,
-    "boundary": "Read rank-3 numeric images, diffraction patterns, dense maps, DPC complex data and positive-half FFT arrays. Detector datasets and frame axes stay separate. Read dense rank-2 Spectrum arrays with one shared metadata column. Preserve native samples and use eV calibration when the detector is unambiguous. Read uint16 SpectrumStream events as separate detector datasets. Read one XY plane per energy bin or one point spectrum by scanning from the selected frame start. Detector identity, scan dimensions and energy calibration must stay consistent across frames."
+    "boundary": "Read rank-3 numeric images, diffraction patterns, dense maps, DPC complex data and positive-half FFT arrays. Detector datasets and frame axes stay separate. Read dense rank-2 Spectrum arrays with one shared metadata column. Preserve native samples and use eV calibration when the detector is unambiguous. Read uint16 SpectrumStream events as separate detector datasets. Read an XY plane per energy bin, an energy by X plane per row or one point spectrum by scanning from the selected frame start. Detector identity, scan dimensions and energy calibration must stay consistent across frames. Open ZIP archives starting with an EMD file. Use archiveMember to select a specific EMD path. The selected member is held in memory, up to 64 MiB."
   },
   {
     "id": "purejsimage/rpl",
@@ -739,7 +743,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "spectrum"
     ],
     "directRangeReads": true,
-    "boundary": "Read numeric arrays by absolute path, in storage order. List links and compact attributes, inspect shapes and read rectangular selections from compact, contiguous and chunked datasets. Supports Deflate, LZ4, bitshuffle with LZ4, Shuffle, Fletcher32 and lossless Scale-Offset for little-endian 8, 16 and 32-bit integers. External links are never followed. No dense attributes, virtual datasets or lossy filters."
+    "boundary": "Read numeric arrays by absolute path, in storage order. Read tightly packed real and imaginary float pairs and unsigned RGB or RGBA components. List links and compact attributes, inspect shapes and read rectangular selections from compact, contiguous and chunked datasets. Supports Deflate, LZ4, bitshuffle with LZ4, Shuffle, Fletcher32 and lossless Scale-Offset for little-endian 8, 16 and 32-bit integers. External links are never followed. No dense attributes, virtual datasets or lossy filters."
   },
   {
     "id": "purejsimage/npz",
@@ -881,7 +885,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "spectrum"
     ],
     "directRangeReads": true,
-    "boundary": "Read numeric NeXus NXdata signals identified by NX_class and a scalar signal name. Axes retain array indices. External links and legacy signal flags are unsupported."
+    "boundary": "Read NXdata signals identified by NX_class and a scalar signal name. Also read legacy data arrays with a comma-separated axes list and matching coordinate lengths. Axis values remain indices. No external links or legacy signal flags."
   },
   {
     "id": "purejsimage/ndpi",
@@ -983,7 +987,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "spectrum"
     ],
     "directRangeReads": true,
-    "boundary": "Read dense numeric HyperSpy HDF5 experiments with uniform axes, including 1.0 to 1.2 single-axis spectra without navigation flags. Preserve scale, offset, units and navigation and signal axis IDs. Ragged data, functional axes and nonuniform coordinates are unsupported."
+    "boundary": "Read dense numeric HyperSpy HDF5 experiments with uniform axes, including unversioned single-axis spectra and 1.0 to 1.2 spectra and packed color images without navigation flags. Preserve scale, offset, units and navigation and signal axis IDs. Ragged data, functional axes and nonuniform coordinates are unsupported."
   },
   {
     "id": "purejsimage/zspy",
@@ -1157,7 +1161,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "image"
     ],
     "directRangeReads": true,
-    "boundary": "Read uncompressed 2D EDF frames as separate datasets, including mixed dimensions, sample types and byte orders. Headers use 512-byte blocks and accept indexed CIF names and detector units with slashes. Supports 8-, 16- and 32-bit integers and 32- and 64-bit floats. No external payloads, volumes or compression."
+    "boundary": "Read uncompressed 2D EDF frames as separate datasets, including mixed dimensions, sample types and byte orders. Headers use 512-byte blocks and accept indexed CIF names and detector units with slashes. Supports 8-, 16- and 32-bit integers and 32- and 64-bit floats. A single sized zlib or gzip frame can be decoded in memory up to 64 MiB compressed and expanded. No external payloads or volumes."
   },
   {
     "id": "purejsimage/smv",
@@ -1555,7 +1559,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "surface"
     ],
     "directRangeReads": true,
-    "boundary": "Experimental raw counts only. Read complete Ciao AFM images in tested 5.31, 9.30, 9.70 and 10.00 layouts. Keep trace and retrace separate in stored order with scan-local XY pitch. No calibrated heights, force curves, volumes or QNM interpretation."
+    "boundary": "Read trace and retrace counts in file order with scan-local XY pitch for tested Ciao AFM layouts from 5.12 through 10.00. Selected 5.12, 5.31, 7.20 and 10.00 height channels with zero offset and explicit sensitivity also expose a bottom-up height plane in nm. No force curves, volumes or QNM interpretation."
   },
   {
     "id": "purejsimage/micro-manager",
@@ -1712,7 +1716,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "image"
     ],
     "directRangeReads": true,
-    "boundary": "Read regular latitude/longitude grids with simple packing up to 32 bits, including column-major and alternating scans. Preserve forecast times, pressure or height levels and ensemble identity. Explicit and reused bitmaps mark missing cells as NaN. Supports point-in-time product templates 4.0 and 4.1. No projected grids, calendar leads or complex packing."
+    "boundary": "Read regular latitude/longitude grids and projected templates 3.10, 3.20, 3.30 and 3.31 with local metre offsets. Supports simple packing, IEEE floats, constant JPEG 2000 fields, selected 5.2 groups and grayscale PNG. Group and PNG payloads expand in memory up to 32 MiB total. Read products 4.0 and 4.1, forecast times, levels, ensembles and bitmaps. No reprojection or calendar leads."
   },
   {
     "id": "purejsimage/vicar",
@@ -1732,7 +1736,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "image"
     ],
     "directRangeReads": true,
-    "boundary": "Read uncompressed BYTE, HALF, FULL, REAL and DOUB images. Resolve BSQ, BIL and BIP records, binary headers and record prefixes. Keep signed integers and IEEE floats in either byte order. No complex or VAX floats."
+    "boundary": "Read uncompressed BYTE, HALF, FULL, REAL DOUB and COMP images. Resolve BSQ, BIL and BIP records, binary headers and record prefixes. Keep signed integers and IEEE floats in either byte order. Read VAX F and D floats and real and imaginary components. Reject reserved operands."
   },
   {
     "id": "purejsimage/dsn6",
@@ -2017,10 +2021,11 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
     ],
     "resourceModel": "single",
     "datasetKinds": [
-      "spectrum-image"
+      "spectrum-image",
+      "spectrum"
     ],
     "directRangeReads": true,
-    "boundary": "Read complete rectangular Raman maps with X-fast or Y-fast scans, spatial planes and calibrated point spectra. Use a single WDF1 header, WMAP flags 0 or 2, XY positions and Raman shifts or wavelength with laser calibration. No white-light registration, interrupted scans or irregular grids."
+    "boundary": "Read Raman maps with X-fast or Y-fast scans, point spectra, time and Z series, FocusTrack and straight line scans. Preserve counts and pair each value with its shift or wavelength. No interrupted scans, irregular maps or white-light registration."
   },
   {
     "id": "purejsimage/empad",
@@ -2078,7 +2083,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "spectrum-image"
     ],
     "directRangeReads": false,
-    "boundary": "Read Bruker SFS 2.6 and 2.8 embedded uint16 images and summed uint32 EDS spectra. Complete single-detector SpectrumData0 grids also support spatial maps, energy by X planes and point spectra. Load each member into memory up to 16 MiB before and after decompression. AACS zlib blocks require DecompressionStream. No EBSD."
+    "boundary": "Read Bruker SFS 2.6 and 2.8 embedded uint16 images and summed uint32 EDS spectra. Complete single-detector SpectrumData0 grids also support spatial maps, energy by X planes and point spectra. Load each member into memory up to 16 MiB before and after decompression. AACS zlib blocks require DecompressionStream. Follow linked directory pages. Only fall back to vendor-flagged images with complete line counters when no valid plane exists. Preserve the flag. No EBSD pattern decoding."
   },
   {
     "id": "purejsimage/npy",

@@ -1,6 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
-import { readExactly } from '../../source.ts'
+import { MemorySource, readExactly } from '../../source.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
@@ -35,6 +35,7 @@ type Entry = { id: string; name: string; dataset: ScientificDataset }
 const fields = async (context: Readonly<ScientificOpenContext>) => {
   const { source, id: resourceId } = context.primary
   const entries: Entry[] = []
+  let expandedBudget = 32 * 1024 * 1024
   let bitmapBudget = 16 * 1024 * 1024
   let cursor = 0
   let message = 0
@@ -60,16 +61,18 @@ const fields = async (context: Readonly<ScientificOpenContext>) => {
       cursor += length
       return { offset, length }
     }
-    const fixed = async (number: number, length: number) => {
+    const fixed = async (number: number, ...lengths: number[]) => {
       const info = await section(number)
-      if (info.length !== length)
+      if (!lengths.includes(info.length))
         throw unsupportedOperation(`Unsupported GRIB2 section ${number} length`)
-      return view(await readExactly(source, info.offset, length, context))
+      // Section 5 can outlive subsequent bitmap and data reads on a borrowing source.
+      const bytes = await readExactly(source, info.offset, info.length, context)
+      return view(number === 5 && info.length === 47 ? Uint8Array.from(bytes) : bytes)
     }
     const identity = gribIdentification(await fixed(1, 21))
     if (cursor + 5 <= end && (await readExactly(source, cursor + 4, 1, context))[0] === 2)
       await section(2)
-    const grid = gribGrid(await fixed(3, 72))
+    const grid = gribGrid(await fixed(3, 72, 65, 81))
     const count = grid.width * grid.height
     let previous: ReturnType<typeof gribBitmap> | undefined
     do {
@@ -83,7 +86,8 @@ const fields = async (context: Readonly<ScientificOpenContext>) => {
         productInfo.length,
         identity.referenceTime,
       )
-      const packing = gribPacking(await fixed(5, 21))
+      const representation = await fixed(5, 21, 12, 23, 47)
+      const packing = gribPacking(representation)
       const mask = await section(6)
       if (mask.length < 6) throw invalidInput('Truncated GRIB2 bitmap')
       const indicator = view(await readExactly(source, mask.offset + 5, 1, context)).getUint8(0)
@@ -105,45 +109,74 @@ const fields = async (context: Readonly<ScientificOpenContext>) => {
         throw invalidInput('GRIB2 packed count disagrees with grid or bitmap')
       const data = await section(7)
       const bits = packing.count * packing.bits
-      if (data.length !== 5 + Math.ceil(bits / 8))
+      let fieldSource = source
+      let fieldOffset = data.offset + 5
+      let fieldPacking = packing
+      let missing: number | undefined
+      if ((packing.template === 41 && packing.bits > 0) || packing.template === 2) {
+        expandedBudget -= packing.template === 2 ? packing.count * 8 : bits / 8
+        if (expandedBudget < 0 || data.length > 16777216)
+          throw limitExceeded('GRIB2 compressed field exceeds limits')
+        const encoded = await readExactly(source, fieldOffset, data.length - 5, context)
+        if (packing.template === 41) {
+          if (bitmap || grid.columnMajor)
+            throw unsupportedOperation('GRIB2 PNG requires complete row-major coverage')
+          const { decodeGridPng } = await import('../formats/grib2-compressed.ts')
+          fieldSource = new MemorySource(
+            await decodeGridPng(encoded, grid.width, grid.height, packing.bits, context.signal),
+          )
+        } else {
+          const { complexGrid } = await import('../formats/grib2-compressed.ts')
+          const result = complexGrid(encoded, representation, packing)
+          fieldSource = new MemorySource(result.bytes)
+          fieldPacking = { ...packing, bits: 64, template: 4 }
+          missing = result.missing
+        }
+        fieldOffset = 0
+      } else if (data.length !== 5 + Math.ceil(bits / 8))
         throw invalidInput('Invalid GRIB2 packed data length')
-      if (bits % 8) {
+      else if (bits % 8) {
         const tail = (await readExactly(source, cursor - 1, 1, context))[0] ?? 0
         if (tail & ((1 << (8 - (bits % 8))) - 1)) throw invalidInput('Nonzero GRIB2 data padding')
       }
       const code = `${discipline}.${product.parameterCategory}.${product.parameterNumber}`
       const parameter = parameters.get(code)
       const name = parameter?.name ?? `GRIB2 parameter ${code}`
+      const projected = grid.gridTemplate !== 0
       const calibration = {
         kind: 'embedded',
         resourceId,
-        locator: `Message ${message + 1}, grid template 3.0`,
+        locator: `Message ${message + 1}, grid template 3.${grid.gridTemplate}`,
       }
       const descriptor = normalizeScientificDatasetDescriptor({
         schemaVersion: 1,
         axes: [
           {
-            id: 'longitude',
+            id: projected ? 'x' : 'longitude',
             length: grid.width,
             kind: 'space',
-            unit: 'degrees_east',
+            unit: projected ? 'm' : 'degrees_east',
             calibration,
-            coordinates: { type: 'linear', origin: grid.longitude, step: grid.dx },
+            coordinates: { type: 'linear', origin: projected ? 0 : grid.longitude, step: grid.dx },
           },
           {
-            id: 'latitude',
+            id: projected ? 'y' : 'latitude',
             length: grid.height,
             kind: 'space',
-            unit: 'degrees_north',
+            unit: projected ? 'm' : 'degrees_north',
             calibration,
-            coordinates: { type: 'linear', origin: grid.latitude, step: grid.dy },
+            coordinates: { type: 'linear', origin: projected ? 0 : grid.latitude, step: grid.dy },
           },
         ],
         sampleType: 'float64',
         components: [
           { id: 'value', name, kind: 'scalar', ...(parameter ? { unit: parameter.unit } : {}) },
         ],
-        ...(bitmap ? { noDataValue: Number.NaN } : {}),
+        ...(bitmap
+          ? { noDataValue: Number.NaN }
+          : missing === undefined
+            ? {}
+            : { noDataValue: missing }),
         metadata: {
           grib2: {
             message,
@@ -151,6 +184,7 @@ const fields = async (context: Readonly<ScientificOpenContext>) => {
             ...identity,
             ...grid,
             ...product,
+            dataRepresentationTemplateNumber: packing.template,
             bitmapIndicator: indicator,
             numberOfMissing: count - packing.count,
             numberOfValues: packing.count,
@@ -163,14 +197,17 @@ const fields = async (context: Readonly<ScientificOpenContext>) => {
         capabilities: {
           regionReads: true,
           resolutionLevels: false,
-          planeReads: { kind: 'ordered-axis-pairs', pairs: [['longitude', 'latitude']] },
+          planeReads: {
+            kind: 'ordered-axis-pairs',
+            pairs: [projected ? ['x', 'y'] : ['longitude', 'latitude']],
+          },
         },
       })
       const dataset: ScientificDataset = {
         descriptor,
         readPlane(request) {
           const selected = normalizeScientificPlaneReadRequest(descriptor, request)
-          return readGribPlane(source, data.offset + 5, grid, packing, bitmap, selected)
+          return readGribPlane(fieldSource, fieldOffset, grid, fieldPacking, bitmap, selected)
         },
       }
       entries.push({ id: `field/${entries.length}`, name, dataset })

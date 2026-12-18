@@ -66,6 +66,52 @@ const spectrum = async (
 }
 
 describe('Renishaw WiRE WDF', () => {
+  it('reverses descending time-series spectra together with their Raman shifts', async () => {
+    const header = fixture().subarray(0, 512)
+    header.writeUInt32LE(2, 132)
+    header.writeUInt32LE(3, 60)
+    header.writeUInt32LE(3, 88)
+    header.writeUInt32LE(1, 92)
+    header.writeBigUInt64LE(2n, 64)
+    header.writeBigUInt64LE(2n, 72)
+    const block = (name: string, size: number) => {
+      const buf = Buffer.alloc(size + 16)
+      buf.write(name)
+      buf.writeBigUInt64LE(BigInt(buf.length), 8)
+      return buf
+    }
+    const origins = block('ORGN', 44)
+    origins.writeUInt32LE(1, 16)
+    origins.writeUInt32LE(11, 20)
+    origins.writeUInt32LE(24, 24)
+    origins.writeBigUInt64LE(12500000n, 52)
+    const data = block('DATA', 24)
+    const list = block('XLST', 20)
+    list.writeUInt32LE(1, 16)
+    list.writeUInt32LE(1, 20)
+    for (let i = 0; i < 3; i++) list.writeFloatLE(300 - 100 * i, 24 + i * 4)
+    for (let i = 0; i < 6; i++) data.writeFloatLE(i + 1, 16 + i * 4)
+    const source = new MemorySource(Buffer.concat([header, origins, list, data]))
+    const doc = await wdfReader.open({ primary: { id: 'trace', source } })
+    const ds = await doc.openDataset('spectra')
+    expect(ds.descriptor.axes).toMatchObject([
+      { id: 'shift', coordinates: { values: [100, 200, 300] } },
+      { id: 'time', coordinates: { values: [0, 1.25] } },
+    ])
+    const values = []
+    for await (const b of ds.readPlane({
+      displayAxes: ['shift', 'time'],
+      fixedIndices: [],
+      x: 1,
+      width: 2,
+    })) {
+      const view = new DataView(b.data.buffer, b.data.byteOffset, b.data.byteLength)
+      for (let i = 0; i < b.data.byteLength; i += 4) values.push(view.getFloat32(i))
+      b.release?.()
+    }
+    expect(values).toEqual([2, 1, 5, 4])
+  })
+
   it('uses physical coordinates and native float values for Y-fast maps and point spectra', async () => {
     const data = fixture()
     const dataset = await open(new MemorySource(data))

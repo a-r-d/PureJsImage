@@ -1,7 +1,8 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
-import { readExactly } from '../../source.ts'
+import { MemorySource, readExactly } from '../../source.ts'
+import { inflateBlock } from '../formats/deflate-block.ts'
 import { detectorAxis, detectorFields, detectorInteger } from '../formats/edf-smv.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
@@ -60,8 +61,6 @@ const readHeader = async (context: ScientificOpenContext, offset: number, budget
     if (fields.has(key)) throw invalidInput(`Duplicate EDF header field ${name}`)
     if (/^dim_(?!1$|2$)|^edf_(?:binaryfile|generalheader)|^external/u.test(key))
       throw unsupportedOperation('EDF requires inline two-dimensional frames')
-    if ((key === 'compression' || key === 'edf_compression') && !/^none$/iu.test(value))
-      throw unsupportedOperation('Compressed EDF frames are unsupported')
     fields.set(key, value)
     original.set(name, value)
   }
@@ -110,14 +109,56 @@ const frame = async (
     (declaredBinary === payloadBytes || declaredBinary === padded)
   if (declaredHeader !== undefined && declaredHeader !== headerBytes && !standalone)
     throw invalidInput('EDF header size disagrees with its terminator')
+  const compression = (
+    fields.get('compression') ??
+    fields.get('edf_compression') ??
+    'none'
+  ).toLowerCase()
+  if (fields.has('compression') && fields.has('edf_compression'))
+    throw invalidInput('Ambiguous EDF compression')
+  const compressed = compression === 'zcompression' || compression === 'gzipcompression'
+  // Standalone FabIO exports can retain the original Oxford TY1 acquisition
+  // flag on an unpacked, exact-size int32 image.
+  if (
+    !compressed &&
+    compression !== 'none' &&
+    compression !== 'false' &&
+    !(
+      compression === 'ty1' &&
+      standalone &&
+      sampleType === 'int32' &&
+      declaredBinary === payloadBytes
+    )
+  )
+    throw unsupportedOperation('Unsupported EDF compression')
+  if (compressed && (size === undefined || offset !== 0 || dataOffset + size !== source.size))
+    throw unsupportedOperation('Compressed EDF requires a single sized frame')
   const binaryBytes = standalone ? payloadBytes : (declaredBinary ?? size ?? payloadBytes)
   if (
-    (binaryBytes !== payloadBytes && binaryBytes !== padded) ||
+    (!compressed && binaryBytes !== payloadBytes && binaryBytes !== padded) ||
     (size !== undefined && size !== binaryBytes && size !== payloadBytes) ||
     dataOffset > source.size - binaryBytes
   )
     throw invalidInput('Invalid EDF binary extent')
-  if (binaryBytes > payloadBytes) {
+  let raster = source
+  if (compressed) {
+    if (binaryBytes > 67108864 || payloadBytes > 67108864)
+      throw limitExceeded('Compressed EDF exceeds 64 MiB')
+    if (binaryBytes !== size) throw invalidInput('Inconsistent EDF compressed size')
+    const encoded = Uint8Array.from(await readExactly(source, dataOffset, binaryBytes, context))
+    const output = new Uint8Array(payloadBytes)
+    const encoding = compression === 'gzipcompression' ? 'gzip' : 'deflate'
+    let end = encoded.length
+    if (end % 512 === 0) while (end > encoded.length - 511 && encoded[end - 1] === 32) end--
+    // A checksum can itself end with 0x20. Try the full stream first.
+    try {
+      await inflateBlock('EDF', encoded, output, context.signal, encoding)
+    } catch (error) {
+      if (end === encoded.length || context.signal?.aborted) throw error
+      await inflateBlock('EDF', encoded.subarray(0, end), output, context.signal, encoding)
+    }
+    raster = new MemorySource(output)
+  } else if (binaryBytes > payloadBytes) {
     const padding = await readExactly(
       source,
       dataOffset + payloadBytes,
@@ -131,8 +172,8 @@ const frame = async (
   // A later error or mask frame need not share the image's calibration.
   const saxs = fields.has('saxsdataversion')
   const dataset = createContiguousArrayDataset({
-    source,
-    dataOffset,
+    source: raster,
+    dataOffset: compressed ? 0 : dataOffset,
     sourceSampleType: sampleType,
     sourceLittleEndian: order === 'lowbytefirst',
     axes: [

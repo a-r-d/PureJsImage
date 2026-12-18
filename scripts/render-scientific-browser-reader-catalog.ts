@@ -116,7 +116,7 @@ add('MAP ', ['mrc'], 208)
 add('n+1', ['nifti'], 344)
 add('n+2', ['nifti'], 4)
 add([31, 139, 8], ['nifti', 'fits', 'mgh'])
-add([80, 75, 3, 4], ['npz', 'x3p', 'ome-zarr', 'zspy'])
+add([80, 75, 3, 4], ['npz', 'x3p', 'ome-zarr', 'zspy', 'velox-emd'])
 const tiff = [
   'eer',
   'ventana',

@@ -152,6 +152,15 @@ describe('CBF X-ray detector images', () => {
     expect(await collect(dataset)).toEqual(values)
   })
 
+  it('reads long escapes straddling a window and validates values beyond the ROI', async () => {
+    const values = Array<number>(65_535).fill(0)
+    values.push(-2_147_483_648, 2_147_483_647, 0)
+    const frame = await openCbf(fixture({ width: values.length, height: 1, values }))
+    expect(await collect(frame, { x: 65_534, width: 4 })).toEqual(values.slice(-4))
+    const overflow = await openCbf(fixture({ width: 2, height: 1, values: [1, 2_147_483_648] }))
+    await expect(collect(overflow, { width: 1 })).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+  })
+
   it('extracts common miniCBF acquisition comments when CIF fields are absent', async () => {
     const dataset = await openCbf(fixture({ commentMetadata: true }))
     expect(dataset.detector).toEqual({

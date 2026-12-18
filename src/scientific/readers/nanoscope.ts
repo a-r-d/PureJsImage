@@ -118,6 +118,14 @@ const storage = (version: string, file: Parameters, image: Parameters) => {
   const nominal = integer(image.get('bytes/pixel'))
   const outer = required(file, 'start context')
   const inner = required(image, 'start context')
+  if (
+    inner === 'OL' &&
+    nominal === 2 &&
+    ((version === '0x05310001' && outer === 'OL2') ||
+      (outer === 'OL2BIG' && (version === '0x05120000' || version === '0x07200000')))
+  )
+    return 2
+  if (inner === 'OL' && nominal === 4 && outer === 'OL2BIG' && version === '0x10000102') return 4
   if (version === '0x05310001' && outer === 'OL' && inner === 'OL' && nominal === 2) return 2
   if (
     outer === 'OL2BIG' &&
@@ -172,6 +180,8 @@ const scaleMetadata = (image: Parameters, scanner: Parameters, scan: Parameters)
   const scale = required(image, '@2:z scale')
   const offset = required(image, '@2:z offset')
   const reference = /^V \[(Sens\. [^\]]+)\] \(/u.exec(scale)?.[1]
+  if (!reference && scale.startsWith('V (') && offset.startsWith('V (') && scale.includes('º/LSB)'))
+    return { scale, offset, reference: null, sensitivity: '', applied: false }
   if (!reference || !offset.startsWith(`V [${reference}] (`))
     throw invalidInput('Missing or inconsistent NanoScope sensitivity reference')
   const key = `@${reference.toLowerCase()}`
@@ -216,7 +226,12 @@ export const nanoscopeReader: ScientificReader = Object.freeze({
       next = dataOffset + dataLength
       if (
         image.get('data type') !== 'AFM' ||
-        image.get('scan line') !== 'Main' ||
+        (image.get('scan line') !== 'Main' &&
+          !(
+            image.get('scan line') === 'Interleave' &&
+            (version === '0x07200000' ||
+              (version === '0x05310001' && file.get('start context') === 'OL2'))
+          )) ||
         (image.get('capture start line') ?? '0') !== '0' ||
         (image.get('invalid data flag') ?? 'None') !== 'None' ||
         (image.get('invalid data fill') ?? 'None') !== 'None' ||
@@ -242,12 +257,52 @@ export const nanoscopeReader: ScientificReader = Object.freeze({
       if (names.has(name)) throw invalidInput('Duplicate NanoScope channel and direction')
       names.add(name)
       const extent = scanSize(image, scan)
+      const z = scaleMetadata(image, scanner, scan)
+      const sourceSampleType = bytes === 2 ? 'int16' : 'int32'
+      const axes = [axis('x', width, extent, resourceId), axis('y', height, extent, resourceId)]
+      // The full-scale voltage spans the signed ADC range. Keep raw channels
+      // in storage order alongside the bottom-up SurfaceTopography convention.
+      if (
+        (channel === 'Height' || channel === 'Height Sensor') &&
+        image.get('start context') === 'OL' &&
+        file.get('start context') !== 'OL' &&
+        ['0x05120000', '0x05310001', '0x07200000', '0x10000102'].includes(version)
+      ) {
+        const volts = Number(/\)\s+([\d.]+) V$/u.exec(z.scale)?.[1])
+        const sensitivity = Number(/^V ([\d.]+) nm\/V$/u.exec(z.sensitivity)?.[1])
+        const scale = (volts * sensitivity) / 2 ** (8 * bytes)
+        if (Number.isFinite(scale) && scale > 0 && /\)\s+0(?:\.0+)? V$/u.test(z.offset)) {
+          const calibrated = createContiguousArrayDataset({
+            source,
+            dataOffset: dataOffset + (height - 1) * width * bytes,
+            sourceSampleType,
+            sourceLittleEndian: true,
+            axes,
+            axisStrides: [1, -width],
+            components: [{ id: 'height', kind: 'scalar', unit: 'nm' }],
+            transform: { scale, offset: 0 },
+            limits: microscopyLimits,
+            metadata: {
+              nanoscope: {
+                version,
+                label,
+                lineDirection,
+                frameDirection,
+                rawChannel: `channel/${index}`,
+                z: { ...z, applied: true, scaleNm: scale },
+                rowsReversed: true,
+              },
+            },
+          })
+          datasets.push({ id: `height/${index}`, name: `${name} nm`, dataset: calibrated })
+        }
+      }
       const dataset = createContiguousArrayDataset({
         source,
         dataOffset,
-        sourceSampleType: bytes === 2 ? 'int16' : 'int32',
+        sourceSampleType,
         sourceLittleEndian: true,
-        axes: [axis('x', width, extent, resourceId), axis('y', height, extent, resourceId)],
+        axes,
         components: [{ id: 'counts', kind: 'scalar', name: channel, unit: 'counts' }],
         limits: microscopyLimits,
         metadata: {
@@ -261,7 +316,7 @@ export const nanoscopeReader: ScientificReader = Object.freeze({
             dataLength,
             nominalBytes: integer(image.get('bytes/pixel')),
             storedBytes: bytes,
-            z: scaleMetadata(image, scanner, scan),
+            z,
           },
         },
       })

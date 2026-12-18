@@ -96,7 +96,7 @@ already stores as a histogram.
 
 | # | Target and regression test | Check | Reference | Chromium bytes |
 | --- | --- | --- | --- | ---: |
-| 06 | [Bruker NanoScope raw images](../tests/scientific-nanoscope.test.ts) | Distinguish trace and retrace counts. Leave height conversion to a verified calibration. | [nanoscope](../benchmark/scientific-readers/references/surfaces.ts) | 41,228–81,240 |
+| 06 | [Bruker NanoScope images](../tests/scientific-nanoscope.test.ts) | Distinguish trace and retrace counts. Check calibrated height separately on supported layouts. | [nanoscope](../benchmark/scientific-readers/references/surfaces.ts) | 41,228–81,240 |
 | 07 | [Gwyddion GWY](../tests/scientific-gwy.test.ts) | Match a saved field and its mask, including offsets and SI units. | [gwy](../benchmark/scientific-readers/references/surfaces.ts) | 1,694–3,160 |
 | 08 | [Nanosurf NID](../tests/scientific-nid.test.ts) | Check both scan directions against a feature away from the center. | [nid](../benchmark/scientific-readers/references/metrology.ts) | 31,768 |
 | 09 | [JPK image TIFF](../tests/scientific-jpk.test.ts) | Compare stored counts with values after the channel scaling chain. | [jpk](../benchmark/scientific-readers/references/metrology.ts) | 24,072 |

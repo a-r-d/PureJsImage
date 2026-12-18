@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { deflateSync, gzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import type { ScientificDataset } from '../src/scientific/dataset.ts'
 import { rasterBlockToNumericTile } from '../src/scientific/numeric-tile.ts'
@@ -37,6 +38,23 @@ const values = async (dataset: ScientificDataset, x = 0, y = 0, signal?: AbortSi
 }
 
 describe('ESRF EDF', () => {
+  it('inflates sized zlib and gzip frames with checked extents', async () => {
+    for (const [method, encode] of [
+      ['ZCompression', deflateSync],
+      ['GzipCompression', gzipSync],
+    ] as const) {
+      const body = encode(Buffer.from([7, 1]))
+      const fields = `Compression=${method};Size=512;`
+      const padded = Buffer.alloc(512, 32)
+      padded.set(body)
+      const doc = await read(onePixel('UnsignedShort', padded.toString('hex'), fields))
+      expect(await values(await doc.openDataset('frame/0'))).toEqual([263])
+      padded[0] = 0
+      await expect(
+        read(onePixel('UnsignedShort', padded.toString('hex'), fields)),
+      ).rejects.toThrow()
+    }
+  })
   it('indexes consecutive frames independently across changes of geometry, byte order and sample type', async () => {
     const doc = await read(fixture())
     expect(doc.metadata.frameCount).toBe(2)

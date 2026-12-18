@@ -704,7 +704,7 @@
       "extensions": ["ibw"],
       "mediaTypes": ["application/x-igor-binary-wave"],
       "resourceModel": "single",
-      "datasetKinds": ["image", "volume"],
+      "datasetKinds": ["image", "volume", "spectrum"],
       "directRangeReads": true,
       "evidence": ["tests/scientific-surface-formats.test.ts"],
       "fixtures": [
@@ -720,7 +720,7 @@
       "extensions": ["sur", "pro"],
       "mediaTypes": ["application/x-digitalsurf-sur"],
       "resourceModel": "single",
-      "datasetKinds": ["surface"],
+      "datasetKinds": ["surface", "spectrum", "spectrum-image", "image"],
       "directRangeReads": false,
       "evidence": ["tests/scientific-surface-formats.test.ts"],
       "fixtures": ["tests/fixtures/scientific-surface/digital-surf-compressed.sur"]
@@ -880,7 +880,7 @@
       "resourceModel": "single",
       "datasetKinds": ["image"],
       "directRangeReads": false,
-      "evidence": ["tests/scientific-format-readers.test.ts"],
+      "evidence": ["tests/cbf.test.ts", "tests/scientific-format-readers.test.ts"],
       "fixtures": ["tests/scientific-format-readers.test.ts"]
     },
     {
@@ -1114,11 +1114,14 @@
       "datasetKinds": ["image", "volume", "spectrum-image", "spectrum"],
       "directRangeReads": true,
       "evidence": [
+        "browser-tests/scientific.pw.ts",
+        "tests/scientific-containers.test.ts",
         "tests/ncem-emd-reader.test.ts",
         "tests/ncem-emd.test.ts",
         "tests/scientific-delmic.test.ts"
       ],
       "fixtures": [
+        "tests/fixtures/scientific-containers/simulation.emd",
         "tests/fixtures/scientific-containers/scalar-axis.emd",
         "benchmark/ncem-emd/corpus.json",
         "benchmark/ncem-emd/generated-fixture.ts",
@@ -1136,6 +1139,7 @@
       "datasetKinds": ["image", "volume", "spectrum", "spectrum-image"],
       "directRangeReads": true,
       "evidence": [
+        "tests/scientific-browser-reader-catalog.test.ts",
         "tests/velox-emd-reader.test.ts",
         "tests/velox-emd-spectra.test.ts",
         "browser-tests/scientific-velox.pw.ts",
@@ -1143,6 +1147,7 @@
         "browser-tests/scientific.pw.ts"
       ],
       "fixtures": [
+        "tests/fixtures/scientific-containers/velox-stream.zip",
         "benchmark/velox-emd/generated-fixture.ts",
         "benchmark/velox-emd/generated-spectrum-fixture.ts",
         "benchmark/velox-emd/corpus.json",
@@ -1267,6 +1272,7 @@
         "tests/hdf5-filters.test.ts"
       ],
       "fixtures": [
+        "tests/fixtures/scientific-containers/packed.hspy",
         "tests/fixtures/scientific-containers/signal.nxs",
         "tests/fixtures/scientific-containers/scaled.bdv.h5"
       ]
@@ -1393,7 +1399,10 @@
       "datasetKinds": ["image", "volume", "spectrum"],
       "directRangeReads": true,
       "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
-      "fixtures": ["tests/fixtures/scientific-containers/signal.nxs"]
+      "fixtures": [
+        "tests/fixtures/scientific-containers/packed.hspy",
+        "tests/fixtures/scientific-containers/signal.nxs"
+      ]
     },
     {
       "id": "purejsimage/ndpi",
@@ -1475,6 +1484,7 @@
         "browser-tests/scientific.pw.ts"
       ],
       "fixtures": [
+        "tests/fixtures/scientific-containers/packed.hspy",
         "tests/fixtures/scientific-containers/spectra.hspy",
         "tests/fixtures/scientific-containers/legacy.hspy"
       ]
@@ -2293,7 +2303,7 @@
       "extensions": ["wdf"],
       "mediaTypes": ["application/x-renishaw-wdf"],
       "resourceModel": "single",
-      "datasetKinds": ["spectrum-image"],
+      "datasetKinds": ["spectrum-image", "spectrum"],
       "directRangeReads": true,
       "evidence": ["tests/scientific-wdf.test.ts", "browser-tests/scientific.pw.ts"],
       "fixtures": ["tests/fixtures/scientific-containers/raman.wdf"]

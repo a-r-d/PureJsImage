@@ -35,19 +35,66 @@ export const gribIdentification = (section: DataView) => {
 // Grid definition template 3.0. Keep the direction of the first row and column
 // in the coordinate steps. Alternating lines are reversed during decoding.
 export const gribGrid = (section: DataView) => {
-  if (
-    section.getUint8(5) !== 0 ||
-    section.getUint8(10) !== 0 ||
-    section.getUint8(11) !== 0 ||
-    section.getUint16(12) !== 0
-  )
+  if (section.getUint8(5) !== 0 || section.getUint8(10) !== 0 || section.getUint8(11) !== 0)
     throw unsupportedOperation('GRIB2 requires an explicit regular latitude/longitude grid')
   const width = section.getUint32(30)
   const height = section.getUint32(34)
   if (!width || !height || width * height !== section.getUint32(6))
     throw invalidInput('Invalid GRIB2 grid dimensions')
-  const scanningMode = section.getUint8(71)
+  const gridTemplate = section.getUint16(12)
+  const mercator = gridTemplate === 10
+  const conic = gridTemplate === 30 || gridTemplate === 31
+  if (
+    (gridTemplate !== 0 && !mercator && !conic && gridTemplate !== 20) ||
+    section.byteLength !== (conic ? 81 : gridTemplate === 20 ? 65 : 72)
+  )
+    throw unsupportedOperation(
+      'Expected regular latitude/longitude or supported projected GRIB2 grid',
+    )
+  const scanningMode = section.getUint8(gridTemplate === 0 ? 71 : mercator ? 59 : 64)
   if (scanningMode & 15) throw unsupportedOperation('Staggered GRIB2 grids are unsupported')
+  if (gridTemplate !== 0) {
+    // Projected axes measure distance from the first sample along the grid.
+    // Retain its geodetic location and projection parameters independently.
+    const latitude = signedInt(section.getUint32(38)) * 1e-6
+    const longitude = signedInt(section.getUint32(42)) * 1e-6
+    const x = section.getUint32(mercator ? 64 : 55),
+      y = section.getUint32(mercator ? 68 : 59)
+    if (
+      !x ||
+      !y ||
+      x === 0xffffffff ||
+      y === 0xffffffff ||
+      Math.abs(latitude) > 90 ||
+      Math.abs(longitude) > 360
+    )
+      throw invalidInput('Invalid projected GRIB2 grid')
+    return {
+      gridTemplate,
+      width,
+      height,
+      latitude,
+      longitude,
+      dx: x * (scanningMode & 128 ? -0.001 : 0.001),
+      dy: y * (scanningMode & 64 ? 0.001 : -0.001),
+      columnMajor: !!(scanningMode & 32),
+      alternate: !!(scanningMode & 16),
+      scanningMode,
+      shapeOfEarth: section.getUint8(14),
+      resolutionAndComponentFlags: section.getUint8(46),
+      latitudeOfTrueScale: signedInt(section.getUint32(47)) * 1e-6,
+      orientation: signedInt(section.getUint32(mercator ? 60 : 51)) * 1e-6,
+      ...(mercator ? {} : { projectionCentreFlag: section.getUint8(63) }),
+      ...(conic
+        ? {
+            standardParallels: [
+              signedInt(section.getUint32(65)) * 1e-6,
+              signedInt(section.getUint32(69)) * 1e-6,
+            ],
+          }
+        : {}),
+    }
+  }
   const flags = section.getUint8(54)
   if ((flags & 48) !== 48) throw unsupportedOperation('GRIB2 requires explicit grid increments')
   const basic = section.getUint32(38)
@@ -96,6 +143,7 @@ export const gribGrid = (section: DataView) => {
   )
     throw invalidInput('GRIB2 grid endpoints disagree with scan direction or increments')
   return {
+    gridTemplate,
     width,
     height,
     dx,

@@ -41,9 +41,9 @@
       "extensions": ["ibw"],
       "mediaTypes": ["application/x-igor-binary-wave"],
       "resourceModel": "single",
-      "datasetKinds": ["image", "volume"],
+      "datasetKinds": ["image", "volume", "spectrum"],
       "directRangeReads": true,
-      "boundary": "Numeric IBW v5 waves with two through four contiguous dimensions, endian and checksum validation, linear axes, units, notes, labels, and selected XY regions; complex, text, formula-dependent, and private-option waves are rejected.",
+      "boundary": "Numeric IBW v5 waves with one through four contiguous dimensions, endian and checksum validation, linear axes, units, notes, labels, and one-dimensional series and selected XY regions; complex, text, formula-dependent, and private-option waves are rejected.",
       "evidence": ["tests/scientific-surface-formats.test.ts"],
       "fixtures": [
         "tests/fixtures/scientific-surface/asylum-afm-v5.ibw",
@@ -58,9 +58,9 @@
       "extensions": ["sur", "pro"],
       "mediaTypes": ["application/x-digitalsurf-sur"],
       "resourceModel": "single",
-      "datasetKinds": ["surface"],
+      "datasetKinds": ["surface", "spectrum", "spectrum-image", "image"],
       "directRangeReads": false,
-      "boundary": "Digital Surf integer surface, multilayer, and profile records with bounded stored or zlib-stream payloads, exact scale/offset conversion, special-point masks, physical axes, units, object enumeration, comments, and private-zone bounds; spectral maps are rejected.",
+      "boundary": "Read Digital Surf SUR/PRO integer surfaces, multilayers, profiles, RGB layers, spectra and spectral maps. Validate stored and zlib payloads, private zones, special-point masks, physical axes, scales and offsets. Compressed streams are decoded in memory.",
       "evidence": ["tests/scientific-surface-formats.test.ts"],
       "fixtures": ["tests/fixtures/scientific-surface/digital-surf-compressed.sur"]
     },
@@ -226,8 +226,8 @@
       "resourceModel": "single",
       "datasetKinds": ["image"],
       "directRangeReads": false,
-      "boundary": "One 2D detector image using the documented byte-offset encoding subset.",
-      "evidence": ["tests/scientific-format-readers.test.ts"],
+      "boundary": "Read one 2D detector image with byte-offset encoding. Region reads scan the encoded differences in bounded windows and validate all samples.",
+      "evidence": ["tests/cbf.test.ts", "tests/scientific-format-readers.test.ts"],
       "fixtures": ["tests/scientific-format-readers.test.ts"]
     },
     {
@@ -472,13 +472,16 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "volume", "spectrum-image", "spectrum"],
       "directRangeReads": true,
-      "boundary": "NCEM EMD 0.2 numeric groups below /data or /signals or an application root when both are absent. Read signed int64 samples, calibrated coordinate vectors and scalar dimension sizes. Direct Electron .de5 and later revisions remain unsupported.",
+      "boundary": "NCEM EMD 0.2 numeric groups below /data or /signals or an application root when both are absent. Read signed int64 samples, calibrated coordinate vectors and scalar dimension sizes. Also read 4DSTEM_simulation 0.5 realslices and datacubes with indexed string dimensions. Direct Electron .de5 remains unsupported.",
       "evidence": [
+        "browser-tests/scientific.pw.ts",
+        "tests/scientific-containers.test.ts",
         "tests/ncem-emd-reader.test.ts",
         "tests/ncem-emd.test.ts",
         "tests/scientific-delmic.test.ts"
       ],
       "fixtures": [
+        "tests/fixtures/scientific-containers/simulation.emd",
         "tests/fixtures/scientific-containers/scalar-axis.emd",
         "benchmark/ncem-emd/corpus.json",
         "benchmark/ncem-emd/generated-fixture.ts",
@@ -495,8 +498,9 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "volume", "spectrum", "spectrum-image"],
       "directRangeReads": true,
-      "boundary": "Read rank-3 numeric images, diffraction patterns, dense maps, DPC complex data and positive-half FFT arrays. Detector datasets and frame axes stay separate. Read dense rank-2 Spectrum arrays with one shared metadata column. Preserve native samples and use eV calibration when the detector is unambiguous. Read uint16 SpectrumStream events as separate detector datasets. Read one XY plane per energy bin or one point spectrum by scanning from the selected frame start. Detector identity, scan dimensions and energy calibration must stay consistent across frames.",
+      "boundary": "Read rank-3 numeric images, diffraction patterns, dense maps, DPC complex data and positive-half FFT arrays. Detector datasets and frame axes stay separate. Read dense rank-2 Spectrum arrays with one shared metadata column. Preserve native samples and use eV calibration when the detector is unambiguous. Read uint16 SpectrumStream events as separate detector datasets. Read an XY plane per energy bin, an energy by X plane per row or one point spectrum by scanning from the selected frame start. Detector identity, scan dimensions and energy calibration must stay consistent across frames. Open ZIP archives starting with an EMD file. Use archiveMember to select a specific EMD path. The selected member is held in memory, up to 64 MiB.",
       "evidence": [
+        "tests/scientific-browser-reader-catalog.test.ts",
         "tests/velox-emd-reader.test.ts",
         "tests/velox-emd-spectra.test.ts",
         "browser-tests/scientific-velox.pw.ts",
@@ -504,6 +508,7 @@
         "browser-tests/scientific.pw.ts"
       ],
       "fixtures": [
+        "tests/fixtures/scientific-containers/velox-stream.zip",
         "benchmark/velox-emd/generated-fixture.ts",
         "benchmark/velox-emd/generated-spectrum-fixture.ts",
         "benchmark/velox-emd/corpus.json",
@@ -628,13 +633,14 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "volume", "spectrum"],
       "directRangeReads": true,
-      "boundary": "Read numeric arrays by absolute path, in storage order. List links and compact attributes, inspect shapes and read rectangular selections from compact, contiguous and chunked datasets. Supports Deflate, LZ4, bitshuffle with LZ4, Shuffle, Fletcher32 and lossless Scale-Offset for little-endian 8, 16 and 32-bit integers. External links are never followed. No dense attributes, virtual datasets or lossy filters.",
+      "boundary": "Read numeric arrays by absolute path, in storage order. Read tightly packed real and imaginary float pairs and unsigned RGB or RGBA components. List links and compact attributes, inspect shapes and read rectangular selections from compact, contiguous and chunked datasets. Supports Deflate, LZ4, bitshuffle with LZ4, Shuffle, Fletcher32 and lossless Scale-Offset for little-endian 8, 16 and 32-bit integers. External links are never followed. No dense attributes, virtual datasets or lossy filters.",
       "evidence": [
         "tests/scientific-containers.test.ts",
         "browser-tests/scientific.pw.ts",
         "tests/hdf5-filters.test.ts"
       ],
       "fixtures": [
+        "tests/fixtures/scientific-containers/packed.hspy",
         "tests/fixtures/scientific-containers/signal.nxs",
         "tests/fixtures/scientific-containers/scaled.bdv.h5"
       ]
@@ -766,9 +772,12 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "volume", "spectrum"],
       "directRangeReads": true,
-      "boundary": "Read numeric NeXus NXdata signals identified by NX_class and a scalar signal name. Axes retain array indices. External links and legacy signal flags are unsupported.",
+      "boundary": "Read NXdata signals identified by NX_class and a scalar signal name. Also read legacy data arrays with a comma-separated axes list and matching coordinate lengths. Axis values remain indices. No external links or legacy signal flags.",
       "evidence": ["tests/scientific-containers.test.ts", "browser-tests/scientific.pw.ts"],
-      "fixtures": ["tests/fixtures/scientific-containers/signal.nxs"]
+      "fixtures": [
+        "tests/fixtures/scientific-containers/packed.hspy",
+        "tests/fixtures/scientific-containers/signal.nxs"
+      ]
     },
     {
       "id": "purejsimage/ndpi",
@@ -848,13 +857,14 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "volume", "spectrum"],
       "directRangeReads": true,
-      "boundary": "Read dense numeric HyperSpy HDF5 experiments with uniform axes, including 1.0 to 1.2 single-axis spectra without navigation flags. Preserve scale, offset, units and navigation and signal axis IDs. Ragged data, functional axes and nonuniform coordinates are unsupported.",
+      "boundary": "Read dense numeric HyperSpy HDF5 experiments with uniform axes, including unversioned single-axis spectra and 1.0 to 1.2 spectra and packed color images without navigation flags. Preserve scale, offset, units and navigation and signal axis IDs. Ragged data, functional axes and nonuniform coordinates are unsupported.",
       "evidence": [
         "tests/scientific-containers.test.ts",
         "tests/scientific-delmic.test.ts",
         "browser-tests/scientific.pw.ts"
       ],
       "fixtures": [
+        "tests/fixtures/scientific-containers/packed.hspy",
         "tests/fixtures/scientific-containers/spectra.hspy",
         "tests/fixtures/scientific-containers/legacy.hspy"
       ]
@@ -1008,7 +1018,7 @@
       "resourceModel": "single",
       "datasetKinds": ["image"],
       "directRangeReads": true,
-      "boundary": "Read uncompressed 2D EDF frames as separate datasets, including mixed dimensions, sample types and byte orders. Headers use 512-byte blocks and accept indexed CIF names and detector units with slashes. Supports 8-, 16- and 32-bit integers and 32- and 64-bit floats. No external payloads, volumes or compression.",
+      "boundary": "Read uncompressed 2D EDF frames as separate datasets, including mixed dimensions, sample types and byte orders. Headers use 512-byte blocks and accept indexed CIF names and detector units with slashes. Supports 8-, 16- and 32-bit integers and 32- and 64-bit floats. A single sized zlib or gzip frame can be decoded in memory up to 64 MiB compressed and expanded. No external payloads or volumes.",
       "evidence": ["tests/scientific-edf.test.ts", "browser-tests/scientific.pw.ts"],
       "fixtures": ["tests/fixtures/scientific-containers/frames.edf"]
     },
@@ -1331,7 +1341,7 @@
       "resourceModel": "single",
       "datasetKinds": ["surface"],
       "directRangeReads": true,
-      "boundary": "Experimental raw counts only. Read complete Ciao AFM images in tested 5.31, 9.30, 9.70 and 10.00 layouts. Keep trace and retrace separate in stored order with scan-local XY pitch. No calibrated heights, force curves, volumes or QNM interpretation.",
+      "boundary": "Read trace and retrace counts in file order with scan-local XY pitch for tested Ciao AFM layouts from 5.12 through 10.00. Selected 5.12, 5.31, 7.20 and 10.00 height channels with zero offset and explicit sensitivity also expose a bottom-up height plane in nm. No force curves, volumes or QNM interpretation.",
       "evidence": ["tests/scientific-nanoscope.test.ts", "browser-tests/scientific.pw.ts"],
       "fixtures": ["tests/fixtures/scientific-containers/trace.spm"]
     },
@@ -1462,7 +1472,7 @@
       "resourceModel": "single",
       "datasetKinds": ["image"],
       "directRangeReads": true,
-      "boundary": "Read regular latitude/longitude grids with simple packing up to 32 bits, including column-major and alternating scans. Preserve forecast times, pressure or height levels and ensemble identity. Explicit and reused bitmaps mark missing cells as NaN. Supports point-in-time product templates 4.0 and 4.1. No projected grids, calendar leads or complex packing.",
+      "boundary": "Read regular latitude/longitude grids and projected templates 3.10, 3.20, 3.30 and 3.31 with local metre offsets. Supports simple packing, IEEE floats, constant JPEG 2000 fields, selected 5.2 groups and grayscale PNG. Group and PNG payloads expand in memory up to 32 MiB total. Read products 4.0 and 4.1, forecast times, levels, ensembles and bitmaps. No reprojection or calendar leads.",
       "evidence": ["tests/scientific-grib2.test.ts", "browser-tests/scientific.pw.ts"],
       "fixtures": ["tests/fixtures/scientific-containers/weather.grib2"]
     },
@@ -1476,7 +1486,7 @@
       "resourceModel": "single",
       "datasetKinds": ["image"],
       "directRangeReads": true,
-      "boundary": "Read uncompressed BYTE, HALF, FULL, REAL and DOUB images. Resolve BSQ, BIL and BIP records, binary headers and record prefixes. Keep signed integers and IEEE floats in either byte order. No complex or VAX floats.",
+      "boundary": "Read uncompressed BYTE, HALF, FULL, REAL DOUB and COMP images. Resolve BSQ, BIL and BIP records, binary headers and record prefixes. Keep signed integers and IEEE floats in either byte order. Read VAX F and D floats and real and imaginary components. Reject reserved operands.",
       "evidence": ["tests/scientific-vicar.test.ts", "browser-tests/scientific.pw.ts"],
       "fixtures": ["tests/fixtures/scientific-containers/multiband.vic"]
     },
@@ -1726,9 +1736,9 @@
       "mediaTypes": ["application/x-renishaw-wdf"],
       "packageExport": "purejsimage/scientific/readers/wdf",
       "resourceModel": "single",
-      "datasetKinds": ["spectrum-image"],
+      "datasetKinds": ["spectrum-image", "spectrum"],
       "directRangeReads": true,
-      "boundary": "Read complete rectangular Raman maps with X-fast or Y-fast scans, spatial planes and calibrated point spectra. Use a single WDF1 header, WMAP flags 0 or 2, XY positions and Raman shifts or wavelength with laser calibration. No white-light registration, interrupted scans or irregular grids.",
+      "boundary": "Read Raman maps with X-fast or Y-fast scans, point spectra, time and Z series, FocusTrack and straight line scans. Preserve counts and pair each value with its shift or wavelength. No interrupted scans, irregular maps or white-light registration.",
       "evidence": ["tests/scientific-wdf.test.ts", "browser-tests/scientific.pw.ts"],
       "fixtures": ["tests/fixtures/scientific-containers/raman.wdf"]
     },
@@ -1773,7 +1783,7 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "spectrum", "spectrum-image"],
       "directRangeReads": false,
-      "boundary": "Read Bruker SFS 2.6 and 2.8 embedded uint16 images and summed uint32 EDS spectra. Complete single-detector SpectrumData0 grids also support spatial maps, energy by X planes and point spectra. Load each member into memory up to 16 MiB before and after decompression. AACS zlib blocks require DecompressionStream. No EBSD.",
+      "boundary": "Read Bruker SFS 2.6 and 2.8 embedded uint16 images and summed uint32 EDS spectra. Complete single-detector SpectrumData0 grids also support spatial maps, energy by X planes and point spectra. Load each member into memory up to 16 MiB before and after decompression. AACS zlib blocks require DecompressionStream. Follow linked directory pages. Only fall back to vendor-flagged images with complete line counters when no valid plane exists. Preserve the flag. No EBSD pattern decoding.",
       "evidence": [
         "tests/scientific-bcf.test.ts",
         "tests/scientific-bcf-map.test.ts",

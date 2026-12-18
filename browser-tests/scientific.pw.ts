@@ -874,6 +874,23 @@ test('places ODIM rays north up with separate undetected, missing and acquired g
   await expect(sweep).toBeVisible()
 })
 
+for (const [name, reader] of [
+  ['packed.hspy', 'hspy'],
+  ['simulation.emd', 'ncem-emd'],
+  ['velox-stream.zip', 'velox-emd'],
+] as const) {
+  test(`renders the scientific compatibility fixture ${name}`, async ({ page }) => {
+    await openScientificFiles(page, name)
+    await expect(page.locator('#scientific-metric-physical')).toContainText(`purejsimage/${reader}`)
+    if (name === 'velox-stream.zip') {
+      const datasets = page.locator('#scientific-dataset')
+      await expect(datasets.locator('option[value^="SpectrumStream/"]')).toHaveCount(2)
+      await datasets.selectOption('SpectrumStream/generated-stream')
+      await expect(page.locator('#scientific-spectral-label')).toContainText('eV')
+    }
+  })
+}
+
 test('maps Velox SpectrumStream events independently by frame and detector', async ({ page }) => {
   await openScientificFiles(page, 'velox-stream.emd')
   const datasets = page.locator('#scientific-dataset')

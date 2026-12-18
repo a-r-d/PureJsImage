@@ -6,15 +6,38 @@ import type { NormalizedScientificPlaneReadRequest } from '../dataset.ts'
 import { type gribGrid, gribSignedShort } from './grib2-metadata.ts'
 
 export const gribPacking = (section: DataView) => {
-  if (section.getUint16(9) !== 0)
-    throw unsupportedOperation('GRIB2 requires simple packing template 5.0')
+  const template = section.getUint16(9)
   const count = section.getUint32(5)
+  if (template === 4 && section.byteLength === 12) {
+    const precision = section.getUint8(11)
+    if (precision !== 1 && precision !== 2)
+      throw unsupportedOperation('Unsupported GRIB2 IEEE precision')
+    return {
+      template,
+      count,
+      bits: precision * 32,
+      reference: 0,
+      binary: 1,
+      decimal: 1,
+      binaryScaleFactor: 0,
+      decimalScaleFactor: 0,
+    }
+  }
+  if (
+    ![0, 2, 40, 41].includes(template) ||
+    section.byteLength !== (template === 2 ? 47 : template === 40 ? 23 : 21)
+  )
+    throw unsupportedOperation('Unsupported GRIB2 simple packing or representation template')
   const reference = section.getFloat32(11)
   const binaryScaleFactor = gribSignedShort(section.getUint16(15))
   const decimalScaleFactor = gribSignedShort(section.getUint16(17))
   const bits = section.getUint8(19)
   if (bits > 32 || section.getUint8(20) > 1)
     throw unsupportedOperation('GRIB2 requires simple integer codes up to 32 bits')
+  if (template === 40 && bits)
+    throw unsupportedOperation('JPEG 2000 GRIB2 is limited to constant fields')
+  if (template === 41 && bits !== 0 && bits !== 8 && bits !== 16)
+    throw unsupportedOperation('Expected 8 or 16 bit GRIB2 PNG')
   // For a zero-bit constant field ecCodes reports the reference itself.
   const binary = bits ? 2 ** binaryScaleFactor : 1
   const decimal = bits ? 10 ** -decimalScaleFactor : 1
@@ -25,7 +48,16 @@ export const gribPacking = (section: DataView) => {
     !Number.isFinite((reference + (2 ** bits - 1) * binary) * decimal)
   )
     throw invalidInput('Invalid GRIB2 reference or scale factor')
-  return { count, bits, reference, binary, decimal, binaryScaleFactor, decimalScaleFactor }
+  return {
+    template,
+    count,
+    bits,
+    reference,
+    binary,
+    decimal,
+    binaryScaleFactor,
+    decimalScaleFactor,
+  }
 }
 
 const ones = new Uint8Array(256)
@@ -73,6 +105,19 @@ const unpack = (
   const view = new DataView(output.buffer)
   const step = reverse ? -8 : 8
   let dest = reverse ? output.length - 8 : 0
+  if (packing.template === 4) {
+    const values = new DataView(input.buffer, input.byteOffset, input.byteLength)
+    let byte = 0
+    for (let i = start; i < start + total; i++, dest += step) {
+      if (mask && !((mask[i >>> 3] ?? 0) & (128 >>> (i & 7)))) {
+        view.setFloat64(dest, Number.NaN)
+        continue
+      }
+      view.setFloat64(dest, bits === 32 ? values.getFloat32(byte) : values.getFloat64(byte))
+      byte += bits / 8
+    }
+    return output
+  }
   let available = skip === 0 ? 0 : 8 - skip
   let bucket = (input[0] ?? 0) & ((1 << available) - 1)
   let pos = skip === 0 ? 0 : 1
