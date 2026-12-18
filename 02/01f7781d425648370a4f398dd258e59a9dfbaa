@@ -1,0 +1,44 @@
+tests/scientific-iw.test.ts
+  s_ed89003ae1de69::t_14ddbe2b43b135 1-53
+browser-tests/geo-missions.pw.ts
+  s_ed89003ae1de69::t_14ddbe2b43b135 44-54
+tests/helpers/iw.ts
+  s_ed89003ae1de69::t_14ddbe2b43b135 1-89
+src/scientific/readers/sentinel1.ts
+  s_ed89003ae1de69::t_63257049138581 2,4,11-16,82,87,97-100,102,105,128,152,172-173,175-176,178-182,192,205-209,266-275,293,295-296,299,301-308,312,314,331,333-351,354,357,359-360,363-373,384,391-402,404-405,408-409,411-420,425-548
+  s_ed89003ae1de69::t_1e7fb480bc287a 403,406-407,410,421-424
+src/scientific/formats/sentinel1.ts
+  s_ed89003ae1de69::t_63257049138581 169-173,292-296,298,301-318,322,324,329-349,351-375
+  s_ed89003ae1de69::t_1e7fb480bc287a 319-321
+  s_ed89003ae1de69::t_42cbd50cba9d84 163
+  s_ed89003ae1de69::t_6a42e9b4007db2 8,119-120,124,127,132,137-140,155-162,168,174,291,297,299-300,323,326-328,350,376
+  s_ed89003ae1de69::t_3cd1f77a694553 325
+capabilities/manifest.json
+  s_ed89003ae1de69::t_0a55eb077c5da0 1692,1694-1695
+docs-astro/public/capabilities.json
+  s_ed89003ae1de69::t_9e8813650b9cfb 9730,9732-9733
+docs/scientific-reader-registry.md
+  s_ed89003ae1de69::t_ce4f5b66af5362 361,370-397
+docs/scientific-roadmap-progress.md
+  s_ed89003ae1de69::t_1939888841aa53 38-43
+src/scientific/browser-reader-catalog.generated.ts
+  s_ed89003ae1de69::t_20a67a8e99c94f 1989
+tests/generated/capability-expectations.json
+  s_ed89003ae1de69::t_dfced0efd23be1 2273-2274
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0201f7781d425648370a4f398dd258e59a9dfbaa",
+  "prompts": {},
+  "sessions": {
+    "s_ed89003ae1de69": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28536-854b-71d0-a5a5-120f41ff4fa9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
