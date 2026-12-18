@@ -1,0 +1,83 @@
+scripts/bundle-size-budgets.ts
+  s_ed89003ae1de69::t_183a42f65b323f 118,174
+browser-tests/geo-compression.pw.ts
+  s_ed89003ae1de69::t_506a1bbd1306bd 11
+  s_ed89003ae1de69::t_62a834032fb671 1-4,7-10,12-22
+  s_ed89003ae1de69::t_6ddad9001562e7 5-6,23
+src/codecs/tiff-gray-segment.ts
+  s_ed89003ae1de69::t_e469018b3b89f3 1-21,28,31-32,35-39,59,67-72,78-81,83,85,87-94
+  s_ed89003ae1de69::t_62a834032fb671 22-27,29-30,33-34,40-58,60-66,73-77,82,84,86
+src/codecs/tiff.ts
+  s_ed89003ae1de69::t_8d819a31ebcd88 31
+  s_ed89003ae1de69::t_62a834032fb671 53-59
+scripts/jpegxl-showcase-assets.ts
+  s_ed89003ae1de69::t_ca03306d1220fc 243
+docs/codecs/tiff-codec-support.md
+  s_ed89003ae1de69::t_93c950714ebc36 92-93
+capabilities/manifest.json
+  s_ed89003ae1de69::t_1f25acc2f9f33f 3315-3316,3427-3428
+tests/tiff.test.ts
+  s_ed89003ae1de69::t_a146e139dc8a6c 1464-1465
+scripts/render-tiff-cog-support.ts
+  s_ed89003ae1de69::t_e0eec249ec52c9 81
+  s_ed89003ae1de69::t_5f5061edc293dd 62-80,82-84
+src/codecs/tiff-lerc.ts
+  s_ed89003ae1de69::t_62a834032fb671 863-867
+  s_ed89003ae1de69::t_94f223f9acb1b6 870-871,918,924-925
+docs-astro/public/capabilities.json
+  s_ed89003ae1de69::t_93c950714ebc36 1922-1923,2248-2252
+tests/helpers/geo-compression.ts
+  s_ed89003ae1de69::t_62a834032fb671 1-3,5-15,17-20,22-33,35-52,54-58,60,62-64
+  s_ed89003ae1de69::t_45c6b890939172 4,16,21,34,59,61,65
+  s_ed89003ae1de69::t_506a1bbd1306bd 53
+docs/tiff-cog-compatibility.md
+  s_ed89003ae1de69::t_93c950714ebc36 33-35,37,46-64,66-67
+  s_ed89003ae1de69::t_e0eec249ec52c9 65
+  s_ed89003ae1de69::t_70004ec77c0b9a 68
+tests/tiff-cog.test.ts
+  s_ed89003ae1de69::t_d5d56f13686b6b 266,270
+  s_ed89003ae1de69::t_62a834032fb671 252-253
+src/tiff/compressions.ts
+  s_ed89003ae1de69::t_62a834032fb671 166-167
+  s_ed89003ae1de69::t_6ca2e334977f68 136-138,143,145,150,164-165
+tests/geo-compression.test.ts
+  s_ed89003ae1de69::t_8760fa74690f17 7,10,48-49,59,69,94
+  s_ed89003ae1de69::t_506a1bbd1306bd 9,25,27-29,42-43,47
+  s_ed89003ae1de69::t_5082e77d6755b6 23-24,26,30-34,36,44-46
+  s_ed89003ae1de69::t_c2e350e4207dcd 60-64
+  s_ed89003ae1de69::t_62a834032fb671 1-6,8,11-22,35,37-41,50-58,65-68,70-93
+docs/jpegxl-showcase-handoff.md
+  s_ed89003ae1de69::t_ca03306d1220fc 59
+src/tiff/types.ts
+  s_ed89003ae1de69::t_769309367c0423 75-76
+src/codecs/tiff-read.ts
+  s_ed89003ae1de69::t_827ade98dfa6a9 81,106,131-132,210,1160,1176-1177,2226,2229,5086
+  s_ed89003ae1de69::t_62a834032fb671 1153-1157,1494-1506,2227-2228,2807-2822,5089
+  s_ed89003ae1de69::t_28e5c2f671b085 1507
+tests/generated/capability-expectations.json
+  s_ed89003ae1de69::t_93c950714ebc36 155-156
+README.md
+  s_ed89003ae1de69::t_488608e31dfe18 1843,1845,1847,1862,1864
+benchmark/generated/package-metrics.json
+  s_ed89003ae1de69::t_7c35bbdfea0894 179,1612,1617,1620,1623,1992,1995,1998,2007,2010,2013,2037,2040,2043,2457,2460,2463,2472,2475,2478,2577,2580,2583,2607,2610,2613,3027,3030,3033,3147,3150,3153,3162,3165,3168,3177,3180,3183,3727,3732,3735,3738,3762,3765,3768,3837,3840,3843,4034,4037,4040,4079,4082,4085
+docs-astro/src/data/documentation-data.json
+  s_ed89003ae1de69::t_4ba70e6801fa62 209-211,214-216,219-221,239
+docs-astro/src/data/package-metrics.json
+  s_ed89003ae1de69::t_d43147bfcb45fb 179,1612,1617,1620,1623,1992,1995,1998,2007,2010,2013,2037,2040,2043,2457,2460,2463,2472,2475,2478,2577,2580,2583,2607,2610,2613,3027,3030,3033,3147,3150,3153,3162,3165,3168,3177,3180,3183,3727,3732,3735,3738,3762,3765,3768,3837,3840,3843,4034,4037,4040,4079,4082,4085
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "73e3023c292fb114e9dfc3522250d537dfd8f142",
+  "prompts": {},
+  "sessions": {
+    "s_ed89003ae1de69": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28536-854b-71d0-a5a5-120f41ff4fa9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
