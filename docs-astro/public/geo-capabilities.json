@@ -3610,11 +3610,11 @@
       "id": "landsat",
       "name": "Landsat Collection 2 Level-2",
       "publicEntry": "purejsimage/geo/readers/landsat",
-      "boundary": "Landsat 8 or 9 Tier 1 or 2 MTL text with 30 m surface reflectance GeoTIFFs. Checks corner centers, dimensions and UTM zone. Excludes QA, thermal bands and Level-1 calibration.",
+      "boundary": "Landsat 8 or 9 Tier 1 or 2 MTL text with 30 m surface reflectance GeoTIFFs. Checks corner centers, dimensions and UTM zone. Reads optional QA_PIXEL flags. Excludes thermal bands and Level-1 calibration.",
       "capabilities": {
         "local-open": {
           "state": "implemented-fixture-limited",
-          "detail": "Landsat 8 or 9 Tier 1 or 2 MTL text with 30 m surface reflectance GeoTIFFs. Checks corner centers, dimensions and UTM zone. Excludes QA, thermal bands and Level-1 calibration.",
+          "detail": "Landsat 8 or 9 Tier 1 or 2 MTL text with 30 m surface reflectance GeoTIFFs. Checks corner centers, dimensions and UTM zone. Reads optional QA_PIXEL flags. Excludes thermal bands and Level-1 calibration.",
           "evidence": ["test-optical", "browser-optical"]
         },
         "remote-open": {
@@ -3639,7 +3639,7 @@
         },
         "rotated-affine": {
           "state": "recognized-unsupported",
-          "detail": "Requires an axis-aligned area grid in a known WGS84 UTM zone.",
+          "detail": "Requires an axis-aligned grid in a known WGS84 UTM zone.",
           "evidence": ["test-optical"]
         },
         "pixel-is-area": {
@@ -3648,18 +3648,18 @@
           "evidence": ["test-optical", "browser-optical"]
         },
         "pixel-is-point": {
-          "state": "recognized-unsupported",
-          "detail": "Requires an axis-aligned area grid in a known WGS84 UTM zone.",
-          "evidence": ["test-optical"]
+          "state": "implemented-fixture-limited",
+          "detail": "Preserves point registration and checks the four corner centers against the MTL.",
+          "evidence": ["test-optical", "browser-optical"]
         },
         "unknown-crs": {
           "state": "recognized-unsupported",
-          "detail": "Requires an axis-aligned area grid in a known WGS84 UTM zone.",
+          "detail": "Requires an axis-aligned grid in a known WGS84 UTM zone.",
           "evidence": ["test-optical"]
         },
         "bands": {
           "state": "implemented-fixture-limited",
-          "detail": "One named dataset per supplied native reflectance band.",
+          "detail": "One dataset per native reflectance band and a separate QA_PIXEL dataset when supplied.",
           "evidence": ["test-optical", "browser-optical"]
         },
         "time-dimension": {
@@ -3674,7 +3674,7 @@
         },
         "nodata": {
           "state": "implemented-fixture-limited",
-          "detail": "Zero marks missing pixels. No cloud screening.",
+          "detail": "Reflectance code zero is missing. QA_PIXEL retains all flag words, including zero.",
           "evidence": ["test-optical", "browser-optical"]
         },
         "scale-offset": {

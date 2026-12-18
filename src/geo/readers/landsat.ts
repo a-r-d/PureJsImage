@@ -27,7 +27,7 @@ const list = (v: unknown): v is readonly unknown[] => Array.isArray(v)
 
 // Collection 2 coefficients describe original DNs, not a display rendering
 // or downsampled overview. Keep only the native plane.
-function nativePlane(image: ScientificDataset): ScientificDataset {
+function nativePlane(image: ScientificDataset, quality: boolean): ScientificDataset {
   const d = image.descriptor
   const info = d.metadata?.['purejsimage:tiff']
   const pages = record(info) ? info.pages : undefined
@@ -45,7 +45,7 @@ function nativePlane(image: ScientificDataset): ScientificDataset {
     axes: d.axes,
     sampleType: 'uint16',
     components: d.components,
-    noDataValue: 0,
+    ...(quality ? {} : { noDataValue: 0 }),
     capabilities: {
       regionReads: true,
       resolutionLevels: false,
@@ -103,6 +103,26 @@ function fields(text: string) {
   return (id: string, key: string) => groups.get(id)?.get(key)
 }
 
+/** Interpret the raw Collection 2 Landsat 8/9 QA_PIXEL flags. Confidence fields retain their two-bit codes. */
+export function decodeLandsatPixelQuality(word: number) {
+  if (!Number.isInteger(word) || word < 0 || word > 65535)
+    throw invalidInput('Expected a uint16 Landsat QA_PIXEL sample')
+  return {
+    fill: Boolean(word & 1),
+    dilatedCloud: Boolean(word & 2),
+    cirrus: Boolean(word & 4),
+    cloud: Boolean(word & 8),
+    cloudShadow: Boolean(word & 16),
+    snow: Boolean(word & 32),
+    clear: Boolean(word & 64),
+    water: Boolean(word & 128),
+    cloudConfidence: (word >>> 8) & 3,
+    cloudShadowConfidence: (word >>> 10) & 3,
+    snowConfidence: (word >>> 12) & 3,
+    cirrusConfidence: word >>> 14,
+  }
+}
+
 const colors: readonly GeoColorInterpretation[] = [
   'other',
   'blue',
@@ -111,6 +131,7 @@ const colors: readonly GeoColorInterpretation[] = [
   'nir',
   'swir',
   'swir',
+  'mask',
 ]
 const reader: GeoRasterReader = {
   descriptor,
@@ -157,21 +178,30 @@ const reader: GeoRasterReader = {
     }
     const bands: OpticalBand[] = []
     let epsg: number | undefined
+    let registration: OpticalBand['registration']
     try {
       for (const [index, color] of colors.entries()) {
         const n = index + 1
-        const filename = product(`FILE_NAME_BAND_${n}`)
+        const quality = color === 'mask'
+        const bandId = quality ? 'QA_PIXEL' : `SR_B${n}`
+        const filename = product(quality ? 'FILE_NAME_QUALITY_L1_PIXEL' : `FILE_NAME_BAND_${n}`)
         if (filename === undefined) continue
-        if (filename !== `${id}_SR_B${n}.TIF`)
+        if (filename !== `${id}_${bandId}.TIF`)
           throw invalidInput('Landsat band name disagrees with product')
-        const scale = decimal(
-          field('LEVEL2_SURFACE_REFLECTANCE_PARAMETERS', `REFLECTANCE_MULT_BAND_${n}`),
-        )
-        const offset = decimal(
-          field('LEVEL2_SURFACE_REFLECTANCE_PARAMETERS', `REFLECTANCE_ADD_BAND_${n}`),
-        )
-        if (!(scale > 0)) throw invalidInput('Invalid Landsat reflectance scale')
-        const file = await resolve(filename)
+        const file = await resolve(filename, quality)
+        if (!file) continue
+        let calibration: OpticalBand['calibration']
+        if (!quality) {
+          const scale = decimal(
+            field('LEVEL2_SURFACE_REFLECTANCE_PARAMETERS', `REFLECTANCE_MULT_BAND_${n}`),
+          )
+          const offset = decimal(
+            field('LEVEL2_SURFACE_REFLECTANCE_PARAMETERS', `REFLECTANCE_ADD_BAND_${n}`),
+          )
+          if (!(scale > 0)) throw invalidInput('Invalid Landsat reflectance scale')
+          calibration = { scale, offset }
+        } else if (product('DATA_TYPE_QUALITY_L1_PIXEL') !== 'UINT16')
+          throw invalidInput('Expected Landsat uint16 QA_PIXEL')
         const doc = await geoTiffReader.open({
           primary: file,
           ...(context.signal ? { signal: context.signal } : {}),
@@ -196,9 +226,10 @@ const reader: GeoRasterReader = {
           sampleType !== 'uint16' ||
           channels.length !== 1 ||
           axes.length ||
-          grid.pixelRegistration !== 'pixel-is-area' ||
+          grid.pixelRegistration === 'unknown' ||
+          (registration !== undefined && registration !== grid.pixelRegistration) ||
           (grid.noData.kind !== 'none' &&
-            (grid.noData.kind !== 'scalar' || grid.noData.value !== 0))
+            (quality || grid.noData.kind !== 'scalar' || grid.noData.value !== 0))
         )
           throw invalidInput('Landsat band layout disagrees with metadata')
         const code = spatialReference.code
@@ -209,6 +240,8 @@ const reader: GeoRasterReader = {
         )
           throw invalidInput('Landsat UTM zone mismatch')
         epsg = code
+        registration = grid.pixelRegistration
+        const shift = registration === 'pixel-is-point' ? 0 : 0.5
         const [a, b, c, d, e, f] = grid.pixelToWorld
         if (a !== 30 || b !== 0 || d !== 0 || e !== -30)
           throw invalidInput('Invalid Landsat pixel steps')
@@ -221,22 +254,22 @@ const reader: GeoRasterReader = {
           const coordinate = (axis: string) =>
             decimal(projection(`CORNER_${corner}_PROJECTION_${axis}_PRODUCT`))
           if (
-            Math.abs(coordinate('X') - (c + 30 * (x + 0.5))) > 0.001 ||
-            Math.abs(coordinate('Y') - (f - 30 * (y + 0.5))) > 0.001
+            Math.abs(coordinate('X') - (c + 30 * (x + shift))) > 0.001 ||
+            Math.abs(coordinate('Y') - (f - 30 * (y + shift))) > 0.001
           )
             throw invalidInput('Landsat MTL centers disagree with GeoTIFF edges')
         }
         const ds = await doc.openDataset(first.id)
         bands.push({
-          id: `SR_B${n}`,
-          dataset: nativePlane(ds.scientificDataset),
+          id: bandId,
+          dataset: nativePlane(ds.scientificDataset, quality),
           resources: [context.primary, file],
           spatialReference,
           transform: grid.pixelToWorld,
           storage: level.storage,
           color,
-          scale,
-          offset,
+          registration,
+          ...(calibration ? { calibration } : {}),
         })
       }
       return await opticalDocument(

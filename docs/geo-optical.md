@@ -72,11 +72,20 @@ used to establish registration.
 
 Use `landsatReader` from `purejsimage/geo/readers/landsat` with the product's
 `_MTL.txt` file. The profile covers Landsat 8 and 9 L2SP or L2SR Tier 1 and 2.
-Choose an available band from `SR_B1` through `SR_B7`. The reader checks 30 m UTM
-GeoTIFF grid edges against all four MTL pixel centers. It exposes the native
+Choose an available band from `SR_B1` through `SR_B7`. The reader checks all four
+MTL pixel centers against the 30 m UTM GeoTIFF. For a point grid the origin
+locates the first center. For an area grid the origin locates the outer corner.
+The reader preserves that registration and exposes the native
 unsigned 16-bit plane and reads each band's coefficients from the Level-2 surface
 reflectance group. See the [USGS scale factor guide](https://www.usgs.gov/faqs/how-do-i-use-scale-factor-landsat-level-2-science-products).
-Thermal, QA, Level-1 and polar grids are outside this profile.
+When the MTL lists a companion `QA_PIXEL` file and the resolver supplies it,
+open dataset `QA_PIXEL` on the same grid. Its categorical uint16 values have
+no reflectance coefficients or numeric no-data marker. Import
+`decodeLandsatPixelQuality` from `purejsimage/geo/readers/landsat` and pass a
+single word. Check `fill` before interpreting `cloud`, `cloudShadow`, `clear`
+or `water`. The four confidence fields retain the [USGS two-bit codes](https://www.usgs.gov/landsat-missions/landsat-collection-2-quality-assessment-bands).
+The reader does not filter the reflectance plane. Other quality bands,
+thermal, Level-1 and polar grids are outside this profile.
 
 ## Reproduce the independent checks
 
@@ -104,3 +113,10 @@ are test labels. No satellite acquisition or complete archive is represented.
    [reference table](../tests/helpers/optical.ts) covers 64,800 samples.
    Boundary tests also check selective reads, cancellation, metadata conflicts
    and malformed tile indexes. These tests do not measure live network traffic.
+
+For the [point grid control](../tests/fixtures/landsat-point), repeat the
+30 m GeoTIFF settings with Rasterio's `AREA_OR_POINT=Point` tag and a
+nearest-neighbor overview at factor two. Write zero-based row-major indices
+for SR_B4. Repeat 1, 0, 21952, 55052, 23826 and 22280 along each QA_PIXEL
+row with no no-data tag. These words exercise fill, clear water, cirrus,
+cloud and shadow with the same center coordinates as the area grid.

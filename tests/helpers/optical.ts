@@ -1,4 +1,5 @@
-import { landsatReader } from '../../src/geo/readers/landsat.ts'
+import { landsatReader, decodeLandsatPixelQuality } from '../../src/geo/readers/landsat.ts'
+import { northwoodWindow } from './northwood.ts'
 import { sentinel2Reader } from '../../src/geo/readers/sentinel2.ts'
 import type { ScientificOpenContext } from '../../src/scientific/reader.ts'
 
@@ -6,6 +7,42 @@ export const missions = [
   { reader: landsatReader, primary: 'LC08_L2SP_044034_20250304_20250308_02_T1_MTL.txt' },
   { reader: sentinel2Reader, primary: 'MTD_MSIL2A.xml' },
 ]
+export async function checkPointProduct(context: ScientificOpenContext) {
+  const doc = await landsatReader.open(context)
+  try {
+    const sr = await doc.openDataset('SR_B4')
+    const qa = await doc.openDataset('QA_PIXEL')
+    for (const { descriptor } of [sr, qa]) {
+      if (
+        descriptor.grid.pixelRegistration !== 'pixel-is-point' ||
+        descriptor.grid.pixelToWorld.join() !== '30,0,500015,0,-30,4199985' ||
+        descriptor.levels.length !== 1
+      )
+        throw Error('Landsat center or native level mismatch')
+    }
+    const band = qa.descriptor.bands[0]
+    if (
+      !band?.categorical ||
+      band.colorInterpretation !== 'mask' ||
+      band.noData !== undefined ||
+      band.scale !== undefined ||
+      band.offset !== undefined ||
+      qa.descriptor.grid.noData.kind !== 'none' ||
+      sr.descriptor.bands[0]?.scale !== 0.0000275
+    )
+      throw Error('Invalid QA or reflectance metadata')
+    const window = { x: 0, y: 0, width: 6, height: 1 }
+    const words = await northwoodWindow(qa, [0], window)
+    if (
+      words.join() !== '1,0,21952,55052,23826,22280' ||
+      (await northwoodWindow(sr, [0], window)).join() !== '0,1,2,3,4,5'
+    )
+      throw Error('Incorrect quality or DN samples')
+    return words.map(decodeLandsatPixelQuality)
+  } finally {
+    await doc.close?.()
+  }
+}
 // Rasterio/GDAL SHA-256 digests of little-endian uint16 arrays. See docs/geo-optical.md.
 const reference = new Map<string, readonly [number, number, string, number, string]>([
   [

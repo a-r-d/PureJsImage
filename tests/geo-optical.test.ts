@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
-import { landsatReader } from '../src/geo/readers/landsat.ts'
+import { landsatReader, decodeLandsatPixelQuality } from '../src/geo/readers/landsat.ts'
 import { sentinel2Reader } from '../src/geo/readers/sentinel2.ts'
 import { createScientificPathContext } from '../src/scientific/node.ts'
 import type { ScientificOpenContext } from '../src/scientific/reader.ts'
-import { checkOptical, missions } from './helpers/optical.ts'
+import { checkOptical, checkPointProduct, missions } from './helpers/optical.ts'
 import { northwoodWindow } from './helpers/northwood.ts'
 
 const root = 'tests/fixtures/optical/'
@@ -42,6 +42,56 @@ function setup(primary = xml, modify?: (file: string, b: Buffer) => Buffer) {
   return { context, reads }
 }
 describe('satellite reflectance products', () => {
+  it('preserves PixelIsPoint and distinguishes QA flags from missing reflectance', async () => {
+    const flags = await checkPointProduct(
+      await createScientificPathContext(`tests/fixtures/landsat-point/${mtl}`),
+    )
+    expect(flags[0]).toMatchObject({ fill: true, clear: false })
+    expect(flags[1]).toMatchObject({ fill: false, clear: false })
+    expect(flags[2]).toMatchObject({ water: true, clear: true, cloud: false, cloudConfidence: 1 })
+    expect(flags[3]).toMatchObject({
+      cloud: true,
+      cirrus: true,
+      cloudConfidence: 3,
+      cirrusConfidence: 3,
+    })
+    expect(flags[4]).toMatchObject({
+      dilatedCloud: true,
+      cloudShadow: true,
+      cloudShadowConfidence: 3,
+    })
+    expect(decodeLandsatPixelQuality(0x3020)).toMatchObject({ snow: true, snowConfidence: 3 })
+    for (const value of [-1, 65536, 3.5, NaN])
+      expect(() => decodeLandsatPixelQuality(value)).toThrow('uint16')
+  })
+  it('keeps QA optional but rejects a mismatched filename', async () => {
+    const input = await createScientificPathContext(`tests/fixtures/landsat-point/${mtl}`)
+    const doc = await landsatReader.open({
+      ...input,
+      companions: {
+        async resolve(request) {
+          return request.kind === 'relative-name' && request.name.endsWith('QA_PIXEL.TIF')
+            ? undefined
+            : input.companions?.resolve(request)
+        },
+      },
+    })
+    expect(doc.datasets.map((item) => item.id)).toEqual(['SR_B4'])
+    await doc.close?.()
+    const { context } = setup(mtl, (name, b) =>
+      name === mtl
+        ? Buffer.from(
+            b
+              .toString()
+              .replace(
+                '  END_GROUP = PRODUCT_CONTENTS',
+                '    FILE_NAME_QUALITY_L1_PIXEL = "other.TIF"\n  END_GROUP = PRODUCT_CONTENTS',
+              ),
+          )
+        : b,
+    )
+    await expect(landsatReader.open(context)).rejects.toThrow('name disagrees')
+  })
   for (const mission of missions)
     it(`checks ${mission.primary} from disk against GDAL`, async () => {
       const input = await createScientificPathContext(root + mission.primary)

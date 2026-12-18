@@ -35,10 +35,16 @@ export function productFiles(context: ScientificOpenContext) {
   const path = normalizeScientificRelativeName(primary.name)
   const prefix = path.slice(0, path.lastIndexOf('/') + 1)
   const seen = new Set([primary.id])
-  return async (relative: string) => {
+  async function resolve(relative: string): Promise<ScientificResource>
+  async function resolve(
+    relative: string,
+    optional: boolean,
+  ): Promise<ScientificResource | undefined>
+  async function resolve(relative: string, optional = false) {
     throwIfAborted(context.signal)
     const name = normalizeScientificRelativeName(prefix + relative)
     const resource = await companions?.resolve({ kind: 'relative-name', name }, context)
+    if (!resource && optional) return undefined
     if (
       !resource ||
       seen.has(resource.id) ||
@@ -50,6 +56,7 @@ export function productFiles(context: ScientificOpenContext) {
     seen.add(resource.id)
     return resource
   }
+  return resolve
 }
 
 export interface OpticalBand {
@@ -59,8 +66,8 @@ export interface OpticalBand {
   readonly storage: GeoRasterLevel['storage']
   readonly spatialReference: GeoSpatialReference
   readonly transform: GeoAffineTransform
-  readonly scale: number
-  readonly offset: number
+  readonly registration?: 'pixel-is-area' | 'pixel-is-point'
+  readonly calibration?: { readonly scale: number; readonly offset: number }
   readonly color: GeoColorInterpretation
 }
 
@@ -73,7 +80,8 @@ export async function opticalDocument(
   metadata: ScientificMetadataObject,
   close?: () => Promise<void>,
 ): Promise<GeoRasterDocument> {
-  if (!bands.length) throw invalidInput('No supported reflectance bands')
+  if (!bands.some((band) => band.color !== 'mask'))
+    throw invalidInput('No supported reflectance bands')
   const arrays = await arrayDocument(
     context,
     descriptor,
@@ -84,26 +92,26 @@ export async function opticalDocument(
   const grids = new Map<string, ReturnType<typeof createGeoDatasetFromScientific>>()
   const datasets = []
   for (const band of bands) {
-    const { id, scale, offset, spatialReference, storage } = band
+    const { id, calibration, spatialReference, storage } = band
+    const mask = band.color === 'mask'
+    if (mask === Boolean(calibration)) throw invalidInput('Invalid optical band calibration')
     const grid = createGeoDatasetFromScientific(await arrays.openDataset(id), {
       id,
       pixelToWorld: band.transform,
-      pixelRegistration: 'pixel-is-area',
+      pixelRegistration: band.registration ?? 'pixel-is-area',
       spatialReference,
       storage,
       sourceFormat: { id: descriptor.id, name: descriptor.format },
-      noData: { kind: 'scalar', value: 0 },
-      formatEvidence: { ...metadata, band: id, scale, offset },
+      noData: mask ? { kind: 'none' } : { kind: 'scalar', value: 0 },
+      formatEvidence: { ...metadata, band: id, ...calibration },
       bands: [
         {
           sourceComponentIndex: 0,
           name: id,
           dataType: 'uint16',
           colorInterpretation: band.color,
-          categorical: false,
-          noData: 0,
-          scale,
-          offset,
+          categorical: mask,
+          ...(mask ? {} : { noData: 0, ...calibration }),
         },
       ],
     })
@@ -125,7 +133,7 @@ export async function opticalDocument(
     async openDataset(id: string, options?: { readonly signal?: AbortSignal }) {
       throwIfAborted(options?.signal ?? context.signal)
       const grid = grids.get(id)
-      if (!grid) throw invalidInput('Unknown reflectance band')
+      if (!grid) throw invalidInput('Unknown optical band')
       return grid
     },
     ...(close ? { close } : {}),

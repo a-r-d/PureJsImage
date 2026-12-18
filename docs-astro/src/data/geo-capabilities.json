@@ -955,7 +955,7 @@
         "multiscale": "none",
         "rotated-affine": "unsupported",
         "pixel-is-area": "limited",
-        "pixel-is-point": "unsupported",
+        "pixel-is-point": "limited",
         "unknown-crs": "unsupported",
         "bands": "limited",
         "time-dimension": "none",

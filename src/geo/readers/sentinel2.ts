@@ -211,8 +211,7 @@ const reader: GeoRasterReader = {
         spatialReference,
         transform: [res, 0, x, 0, -res, y],
         color,
-        scale: 1 / q,
-        offset: raw / q,
+        calibration: { scale: 1 / q, offset: raw / q },
       })
     }
     return opticalDocument(context, descriptor, bands, {
