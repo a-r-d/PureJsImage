@@ -306,3 +306,6 @@ const reader: GeoRasterReader = {
   },
 }
 export const sentinel2Reader = Object.freeze(reader)
+
+export type { Sentinel2StacSceneOptions } from './sentinel2-stac.ts'
+export { openSentinel2StacScene } from './sentinel2-stac.ts'

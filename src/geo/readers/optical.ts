@@ -1,6 +1,11 @@
 import { throwIfAborted } from '../../abort.ts'
-import { invalidInput, limitExceeded } from '../../errors.ts'
-import type { ScientificDataset, ScientificMetadataObject } from '../../scientific/dataset.ts'
+import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import {
+  normalizeScientificDatasetDescriptor,
+  normalizeScientificPlaneReadRequest,
+  type ScientificDataset,
+  type ScientificMetadataObject,
+} from '../../scientific/dataset.ts'
 import {
   arrayDocument,
   normalizeScientificRelativeName,
@@ -58,6 +63,49 @@ export function productFiles(context: ScientificOpenContext) {
     return resource
   }
   return resolve
+}
+
+const objectRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** Expose only the native top-left BlackIsZero plane of a one-page TIFF band. Product
+ * coefficients describe original samples, not overviews or display renderings. */
+export function nativeOpticalPlane(
+  image: ScientificDataset,
+  noData: number | undefined,
+  product: string,
+): ScientificDataset {
+  const d = image.descriptor
+  const info = d.metadata?.['purejsimage:tiff']
+  const pages = objectRecord(info) ? info.pages : undefined
+  const page = Array.isArray(pages) && pages.length === 1 ? pages[0] : undefined
+  if (!objectRecord(page) || page.photometric !== 1 || !Array.isArray(page.tags))
+    throw unsupportedOperation(`Expected one BlackIsZero ${product} image`)
+  for (const tag of page.tags) {
+    if (!objectRecord(tag) || tag.tag !== 274) continue
+    const values = objectRecord(tag.value) ? tag.value.values : undefined
+    if (!Array.isArray(values) || values.length !== 1 || values[0] !== 1)
+      throw unsupportedOperation(`Expected top-left ${product} orientation`)
+  }
+  const descriptor = normalizeScientificDatasetDescriptor({
+    schemaVersion: 1,
+    axes: d.axes,
+    sampleType: d.sampleType,
+    components: d.components,
+    ...(noData === undefined ? {} : { noDataValue: noData }),
+    capabilities: {
+      regionReads: true,
+      resolutionLevels: false,
+      planeReads: { kind: 'ordered-axis-pairs', pairs: [['x', 'y']] },
+    },
+    ...(d.metadata ? { metadata: d.metadata } : {}),
+  })
+  return {
+    descriptor,
+    readPlane(request) {
+      return image.readPlane(normalizeScientificPlaneReadRequest(descriptor, request))
+    },
+  }
 }
 
 export interface OpticalBand {

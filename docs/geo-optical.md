@@ -79,6 +79,10 @@ The first NDVI is about 0.445. The first true-color pixel is
 to the request. This example's first class is missing, so screening gives
 `NaN` at that pixel and a transparent display pixel.
 
+For a Sentinel-2 scene found with STAC, open its band COGs with
+`openSentinel2StacScene` from `purejsimage/geo/readers/sentinel2`. See
+[Calculate NDVI or a cloud mask from a STAC item](satellite-archives.md#calculate-ndvi-or-a-cloud-mask-from-a-stac-item).
+
 Select one or more products. The function reads each required band once per
 window. It checks registration and applies each band's scale and offset after
 excluding fill. Index calculations use double precision. Inputs can have

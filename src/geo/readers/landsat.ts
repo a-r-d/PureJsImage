@@ -1,14 +1,15 @@
 import { invalidInput, unsupportedOperation } from '../../errors.ts'
-import {
-  normalizeScientificDatasetDescriptor,
-  normalizeScientificPlaneReadRequest,
-  type ScientificDataset,
-} from '../../scientific/dataset.ts'
 import { readExactly } from '../../source.ts'
 import type { GeoColorInterpretation } from '../contracts.ts'
 import { geoTiffReader } from './geotiff.ts'
 import type { GeoRasterDocument, GeoRasterReader } from './index.ts'
-import { metadataText, type OpticalBand, opticalDocument, productFiles } from './optical.ts'
+import {
+  metadataText,
+  nativeOpticalPlane,
+  type OpticalBand,
+  opticalDocument,
+  productFiles,
+} from './optical.ts'
 import { decimal } from './terrain-grid.ts'
 
 const descriptor = Object.freeze({
@@ -21,45 +22,6 @@ const descriptor = Object.freeze({
 })
 const root = 'LANDSAT_METADATA_FILE'
 
-const record = (v: unknown): v is Record<string, unknown> =>
-  typeof v === 'object' && v !== null && !Array.isArray(v)
-const list = (v: unknown): v is readonly unknown[] => Array.isArray(v)
-
-// Collection 2 coefficients describe original DNs, not a display rendering
-// or downsampled overview. Keep only the native plane.
-function nativePlane(image: ScientificDataset, noData: number | undefined): ScientificDataset {
-  const d = image.descriptor
-  const info = d.metadata?.['purejsimage:tiff']
-  const pages = record(info) ? info.pages : undefined
-  const page = list(pages) && pages.length === 1 ? pages[0] : undefined
-  if (!record(page) || page.photometric !== 1 || !list(page.tags))
-    throw unsupportedOperation('Expected one BlackIsZero Landsat image')
-  for (const tag of page.tags) {
-    if (!record(tag) || tag.tag !== 274) continue
-    const values = record(tag.value) ? tag.value.values : undefined
-    if (!list(values) || values.length !== 1 || values[0] !== 1)
-      throw unsupportedOperation('Expected top-left Landsat orientation')
-  }
-  const descriptor = normalizeScientificDatasetDescriptor({
-    schemaVersion: 1,
-    axes: d.axes,
-    sampleType: d.sampleType,
-    components: d.components,
-    ...(noData === undefined ? {} : { noDataValue: noData }),
-    capabilities: {
-      regionReads: true,
-      resolutionLevels: false,
-      planeReads: { kind: 'ordered-axis-pairs', pairs: [['x', 'y']] },
-    },
-    ...(d.metadata ? { metadata: d.metadata } : {}),
-  })
-  return {
-    descriptor,
-    readPlane(request) {
-      return image.readPlane(normalizeScientificPlaneReadRequest(descriptor, request))
-    },
-  }
-}
 // The same keywords also occur in the Level-1 groups. Never take a scale
 // or file name from an unqualified global key search.
 function fields(text: string) {
@@ -357,7 +319,7 @@ const reader: GeoRasterReader = {
         const ds = await doc.openDataset(first.id)
         bands.push({
           id: bandId,
-          dataset: nativePlane(ds.scientificDataset, noData),
+          dataset: nativeOpticalPlane(ds.scientificDataset, noData, 'Landsat'),
           ...(noData === undefined ? {} : { noData }),
           resources: [context.primary, file],
           spatialReference,

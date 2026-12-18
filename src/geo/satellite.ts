@@ -51,7 +51,9 @@ const recipes = {
   'surface-temperature': ['temperature'],
   'cloud-mask': ['quality'],
 } as const
-type Role = (typeof recipes)[SatelliteProduct][number]
+export type Role = (typeof recipes)[SatelliteProduct][number]
+/** Reader ID of `openSentinel2StacScene`. Defined here so `purejsimage/geo` never imports that module. */
+export const sentinel2StacReaderId = 'purejsimage/geo/sentinel2-stac'
 
 const landsat = {
   red: 'SR_B4',
@@ -69,7 +71,34 @@ const thematic = {
   temperature: 'ST_B6',
   quality: 'QA_PIXEL',
 }
-const sentinel = { red: 'B04', green: 'B03', blue: 'B02', nir: 'B08', quality: 'SCL_20m' }
+export const sentinel: Partial<Record<Role, string>> = {
+  red: 'B04',
+  green: 'B03',
+  blue: 'B02',
+  nir: 'B08',
+  quality: 'SCL_20m',
+}
+
+/** Check a product selection and list the input roles it needs. */
+export function satelliteRoles(products: readonly SatelliteProduct[], maskClouds: boolean) {
+  if (
+    !Array.isArray(products) ||
+    products.length < 1 ||
+    products.length > 6 ||
+    typeof maskClouds !== 'boolean'
+  )
+    throw invalidInput('Expected one to six satellite products')
+  const selected: readonly SatelliteProduct[] = [...products]
+  if (new Set(selected).size !== selected.length) throw invalidInput('Duplicate satellite product')
+  const roles = new Set<Role>()
+  for (const product of selected) {
+    if (typeof product !== 'string' || !Object.hasOwn(recipes, product))
+      throw invalidInput('Unknown satellite product')
+    for (const role of recipes[product]) roles.add(role)
+  }
+  if (maskClouds) roles.add('quality')
+  return roles
+}
 
 function validateGrid(base: GeoRasterDescriptor, other: GeoRasterDescriptor, factor: number) {
   const a = base.grid,
@@ -213,6 +242,7 @@ function composite(red: Float64Array, green: Float64Array, blue: Float64Array) {
 }
 
 /** Analyze a bounded native-resolution window of a Sentinel-2 L2A or Landsat TM, ETM+ or OLI L2 product.
+ * Sentinel-2 can come from a SAFE folder or from `openSentinel2StacScene`.
  * Missing measurements are NaN. Mask codes are 0 unflagged, 1 cloud or shadow, 255 unavailable.
  * Composites contain interleaved linear RGB reflectance without display stretching.
  */
@@ -222,7 +252,9 @@ export async function analyzeSatelliteRegion(
 ): Promise<SatelliteRegion> {
   const { signal, maskClouds = false } = request
   throwIfAborted(signal)
-  const s2 = document.reader.id === 'purejsimage/geo/sentinel2'
+  const s2 =
+    document.reader.id === 'purejsimage/geo/sentinel2' ||
+    document.reader.id === sentinel2StacReaderId
   if (
     (!s2 && document.reader.id !== 'purejsimage/geo/landsat') ||
     document.metadata.calibrationApplied !== false
@@ -230,22 +262,8 @@ export async function analyzeSatelliteRegion(
     throw unsupportedOperation(
       'Expected an unscaled Sentinel-2 Level-2A or Landsat Level-2 product',
     )
-  if (
-    !Array.isArray(request.products) ||
-    request.products.length < 1 ||
-    request.products.length > 6 ||
-    typeof maskClouds !== 'boolean'
-  )
-    throw invalidInput('Expected one to six satellite products')
+  const roles = satelliteRoles(request.products, maskClouds)
   const products: readonly SatelliteProduct[] = [...request.products]
-  if (new Set(products).size !== products.length) throw invalidInput('Duplicate satellite product')
-  const roles = new Set<Role>()
-  for (const product of products) {
-    if (typeof product !== 'string' || !Object.hasOwn(recipes, product))
-      throw invalidInput('Unknown satellite product')
-    for (const role of recipes[product]) roles.add(role)
-  }
-  if (maskClouds) roles.add('quality')
   const region = normalizeRasterTileRegion(request.region)
   if (region.width * region.height > maxPixels)
     throw limitExceeded('Satellite window exceeds 1,048,576 pixels')

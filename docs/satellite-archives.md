@@ -52,6 +52,79 @@ The reader limits above admit the source dimensions and file size. They do
 not request a full raster. The search box selects scenes. The window uses
 native pixel indices and does not clip to the search box.
 
+## Calculate NDVI or a cloud mask from a STAC item
+
+`openSentinel2StacScene` from `purejsimage/geo/readers/sentinel2` opens an
+Earth Search `sentinel-2-l2a` item for
+[`analyzeSatelliteRegion`](geo-optical.md#analyze-a-satellite-window). It
+works in Node and in browsers. It opens the `blue`, `green`, `red`, `nir`
+and `scl` band files with `openStacAsset`, so it takes the same
+`allowedOrigins`, `sign`, `fetch`, `openSignal`, `lifetimeSignal` and
+`allowHeadSizeFallback` options. List the products you plan to calculate in
+`products`. Only the files those products need are opened. Without
+`products`, all five are opened.
+
+```ts
+import { analyzeSatelliteRegion, renderSatelliteLayer } from 'purejsimage/geo'
+import { searchStacItems } from 'purejsimage/geo/browser'
+import { openSentinel2StacScene } from 'purejsimage/geo/readers/sentinel2'
+
+const [item] = await searchStacItems({
+  endpoint: 'https://earth-search.aws.element84.com/v1/search',
+  collections: ['sentinel-2-l2a'],
+  bbox: [-122.45, 37.7, -122.44, 37.71],
+  datetime: '2024-06-27T00:00:00Z/2024-06-27T23:59:59Z',
+  limit: 1,
+})
+if (item?.id !== 'S2B_10SEG_20240627_0_L2A') throw Error('Check the scene ID')
+const scene = await openSentinel2StacScene(item, {
+  allowedOrigins: ['https://sentinel-cogs.s3.us-west-2.amazonaws.com'],
+  products: ['ndvi', 'cloud-mask'],
+})
+try {
+  const result = await analyzeSatelliteRegion(scene, {
+    region: { x: 4901, y: 2691, width: 5, height: 3 },
+    products: ['ndvi', 'cloud-mask'],
+  })
+  const [ndvi, mask] = result.layers
+  if (!ndvi || !mask) throw Error('Missing layers')
+  console.log(ndvi.data[0], mask.data[0])
+  const rgba = renderSatelliteLayer(ndvi)
+  console.log(rgba.slice(0, 4))
+} finally {
+  await scene.close?.()
+}
+```
+
+The first NDVI was about 0.40236 and the first mask code was 0. The item
+declares scale 0.0001 and offset -0.1 for both bands, so red 1456 is
+reflectance 0.0456 and near infrared 2070 is 0.107. Then
+(0.107 - 0.0456) / (0.107 + 0.0456) is 0.40236. Dark pixels can have negative
+reflectance after the offset, so NDVI can fall outside -1 to 1. Several
+pixels in this window do.
+
+- Each band uses the `scale`, `offset` and `nodata` from its own
+  `raster:bands` entry. The function needs exactly one entry per band, with
+  `nodata` 0, `data_type` `uint16` and a positive scale and an offset. `scl`
+  must be unscaled `uint8` codes. A missing or different value raises an
+  error before any file is requested. Nothing is inferred from the
+  processing baseline.
+- A band file that reports another sample type, nodata value, scale or offset
+  than its STAC entry is rejected when it is opened.
+- The scene uses the same dataset IDs as the [SAFE reader](geo-optical.md#sentinel-2-level-2a):
+  `B02`, `B03`, `B04`, `B08` and `SCL_20m`. Results use the 10 m grid. The
+  analysis checks that the 10 m bands share one CRS, transform and size, and
+  that `scl` has the same origin at 20 m. Each 10 m pixel gets the class of
+  the 20 m pixel that contains it.
+- Windows, outputs, the 1,048,576 pixel limit and `signal` work as described
+  in [Analyze a satellite window](geo-optical.md#analyze-a-satellite-window).
+  A request for a layer that was not opened raises an error that names it.
+  For example, `maskClouds: true` needs `cloud-mask` in `products`. A scene
+  for `cloud-mask` alone also opens `red` to set the 10 m grid.
+- Only the `sentinel-2-l2a` collection is accepted. Surface temperature is
+  not available for Sentinel-2. Each opened file keeps its own range cache.
+  Close the scene when you are done.
+
 ## Limits
 
 - [STAC Item Search](https://api.stacspec.org/v1.0.0/item-search/) uses one

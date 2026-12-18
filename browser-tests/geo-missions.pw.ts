@@ -104,3 +104,14 @@ test('stops waiting for a pending STAC asset signature', async ({ page }) => {
     }),
   ).toBe(true)
 })
+
+declare const s2: typeof import('../tests/helpers/sentinel2-stac-example.ts')
+test('calculates NDVI from Sentinel-2 STAC band files', async ({ page }) => {
+  const { sentinel2StacExample } = await import('../tests/helpers/sentinel2-stac-example.ts')
+  await loadBundles(page, { s2: 'tests/helpers/sentinel2-stac-example.ts' })
+  const browser = await page.evaluate(() => s2.sentinel2StacExample())
+  const node = await sentinel2StacExample()
+  expect(browser).toEqual(node)
+  expect(browser.files).toEqual(['/nir.tif', '/red.tif'])
+  expect(browser.ndvi[0]).toBeCloseTo(0.70577, 5)
+})
