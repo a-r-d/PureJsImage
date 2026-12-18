@@ -1,0 +1,53 @@
+docs-astro/src/data/documentation-data.json
+  s_ed89003ae1de69::t_836a3079eaa3c5 214-216,239,2170
+src/scientific/formats/grib2-metadata.ts
+  s_ed89003ae1de69::t_d2a014cbf9573d 8-14,25-28,35,196,199-200,202,215-229,238-239
+capabilities/manifest.json
+  s_ed89003ae1de69::t_d2a014cbf9573d 1480-1489
+  s_ed89003ae1de69::t_fed2b91c5d7783 1479
+src/scientific/readers/grib2.ts
+  s_ed89003ae1de69::t_d2a014cbf9573d 29,71,85,90,117-120,137-139,195-198
+src/scientific/formats/grib2-compressed.ts
+  s_ed89003ae1de69::t_d2a014cbf9573d 51,61-64,66,90-104,116-119,132-150,158-159
+  s_ed89003ae1de69::t_0e50810ff10dbd 65
+README.md
+  s_ed89003ae1de69::t_836a3079eaa3c5 1847
+  s_ed89003ae1de69::t_a0a642d388d9ba 1866
+src/scientific/formats/grib2-packing.ts
+  s_ed89003ae1de69::t_d2a014cbf9573d 27-28,41-44
+tests/fixtures/scientific-containers/README.md
+  s_ed89003ae1de69::t_d2a014cbf9573d 288-297
+browser-tests/scientific-grib2.pw.ts
+  s_ed89003ae1de69::t_d2a014cbf9573d 1-31
+tests/scientific-grib2.test.ts
+  s_ed89003ae1de69::t_d2a014cbf9573d 300-301,319-365
+  s_ed89003ae1de69::t_c7a2e9c8e7379a 366
+benchmark/generated/package-metrics.json
+  s_ed89003ae1de69::t_ae9f47a9e357db 179,2967,2970,2973,3762,3765,3768
+docs-astro/public/capabilities.json
+  s_ed89003ae1de69::t_8e80b9d1f02136 9517-9527
+docs-astro/src/data/package-metrics.json
+  s_ed89003ae1de69::t_43d921aae325e8 179,2967,2970,2973,3762,3765,3768
+docs/scientific-roadmap-progress.md
+  s_ed89003ae1de69::t_4ec654640a74cd 200
+src/scientific/browser-reader-catalog.generated.ts
+  s_ed89003ae1de69::t_55e9a880cbf1b1 1735
+tests/generated/capability-expectations.json
+  s_ed89003ae1de69::t_87c0f1a31adf62 2072-2081
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9c33fd0aa3fce323e4adf456886d7590f8c4b989",
+  "prompts": {},
+  "sessions": {
+    "s_ed89003ae1de69": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28536-854b-71d0-a5a5-120f41ff4fa9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
