@@ -1,0 +1,72 @@
+docs/geo-tiled-rasters.md
+  s_ed89003ae1de69::t_f51fb1f2602059 6,32-55,65,72-73,77,84-90
+src/geo/readers/hfa.ts
+  s_ed89003ae1de69::t_fb3294ec666036 1-9,11-19,23-31,34-73,76-81,83-257
+  s_ed89003ae1de69::t_640d40f3b8db6b 10,20-22,32-33,74-75,82
+docs/geo-architecture.md
+  s_ed89003ae1de69::t_d8dd5bb25845f7 288
+capabilities/geo-manifest.json
+  s_ed89003ae1de69::t_8674477d41b0e4 114-119,1983-2063,2065,2067-2068,2075
+  s_ed89003ae1de69::t_5f5e701a2ed577 2064,2066,2069-2074
+src/geo/readers/hfa-block.ts
+  s_ed89003ae1de69::t_640d40f3b8db6b 1-57
+  s_ed89003ae1de69::t_ada830ba3a396d 58-81
+docs/geo-terrain-grids.md
+  s_ed89003ae1de69::t_332e492c3d68a3 128-129
+tests/geo-hfa.test.ts
+  s_ed89003ae1de69::t_34747c71810b9e 1-105
+  s_ed89003ae1de69::t_96f913434e8f01 106-134
+docs/scientific-corpus-expansion.md
+  s_ed89003ae1de69::t_91046be0e74fb8 11,14,36-38,92-93,101,111,113,121-122
+browser-tests/geo-tiled-rasters.pw.ts
+  s_ed89003ae1de69::t_0bfb6e0c141d7e 9,43-63
+  s_ed89003ae1de69::t_c670f9bbb43769 64-70
+README.md
+  s_ed89003ae1de69::t_9736ac718d27b8 19,81,95,1755,1834
+docs-astro/src/data/documentation-data.json
+  s_ed89003ae1de69::t_9736ac718d27b8 209-211,239
+benchmark/generated/package-metrics.json
+  s_ed89003ae1de69::t_ba72d58f82d72a 179,1617,1620,1623
+docs-astro/public/geo-capabilities.json
+  s_ed89003ae1de69::t_baf3a9321dd1a6 114-119,1983-2075
+docs-astro/src/data/format-overview.json
+  s_ed89003ae1de69::t_de34ab4b713d1d 339
+docs-astro/src/data/geo-capabilities.json
+  s_ed89003ae1de69::t_3e076362451972 562-585
+docs-astro/src/data/package-metrics.json
+  s_ed89003ae1de69::t_3242ccfb44646d 179,1617,1620,1623
+docs/generated/geo-compatibility.md
+  s_ed89003ae1de69::t_6551626a7f96cf 32,80-81
+package.json
+  s_ed89003ae1de69::t_ebe3c251caef86 1052-1056
+scripts/check-package-types.ts
+  s_ed89003ae1de69::t_e77e76c7524ae5 377,557,800
+src/geo/readers/all.ts
+  s_ed89003ae1de69::t_03dbc261c475f0 10,45
+tests/generated/geo-capability-expectations.json
+  s_ed89003ae1de69::t_d92272e5c622e3 1824-1914
+tests/geo-architecture.test.ts
+  s_ed89003ae1de69::t_300c1394a5f223 22,193
+tests/helpers/tiled-references.ts
+  s_ed89003ae1de69::t_9e55fd035827e4 83-139
+tests/project-contract.test.ts
+  s_ed89003ae1de69::t_82c1da750d88ce 1487
+tsconfig.json
+  s_ed89003ae1de69::t_e876f9343e41b5 74
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "13b03b26616ff237e6737c32cd4b55195fda7e47",
+  "prompts": {},
+  "sessions": {
+    "s_ed89003ae1de69": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28536-854b-71d0-a5a5-120f41ff4fa9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
