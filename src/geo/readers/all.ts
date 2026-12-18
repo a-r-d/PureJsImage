@@ -1,10 +1,18 @@
+import { dtedReader } from './dted.ts'
 import { geoEnviReader } from './envi.ts'
 import { esriAsciiGridReader } from './esri-ascii-grid.ts'
 import { geoTiffReader } from './geotiff.ts'
 import { geoZarrReader } from './geozarr/index.ts'
+import { grassAsciiReader } from './grass-ascii.ts'
+import { gxfReader } from './gxf.ts'
 import type { GeoRasterReader } from './index.ts'
+import { isgReader } from './isg.ts'
+import { jdemReader } from './jdem.ts'
+import { levellerReader } from './leveller.ts'
 import { geoNetCdfReader } from './netcdf.ts'
 import { srtmHgtReader } from './srtm-hgt.ts'
+import { surferReader } from './surfer.ts'
+import { terragenReader } from './terragen.ts'
 import { worldFileReader } from './world-file.ts'
 
 /** Explicit geo reader set. Importing the base geo namespace does not register readers. */
@@ -16,4 +24,12 @@ export const geoReaders: readonly GeoRasterReader[] = Object.freeze([
   esriAsciiGridReader,
   srtmHgtReader,
   geoNetCdfReader,
+  surferReader,
+  grassAsciiReader,
+  gxfReader,
+  isgReader,
+  levellerReader,
+  terragenReader,
+  jdemReader,
+  dtedReader,
 ])

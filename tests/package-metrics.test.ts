@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import packageMetricsJson from '../benchmark/generated/package-metrics.json' with { type: 'json' }
+import geoManifestJson from '../capabilities/geo-manifest.json' with { type: 'json' }
 import capabilityManifestJson from '../capabilities/manifest.json' with { type: 'json' }
 import packageJson from '../package.json' with { type: 'json' }
 import {
@@ -54,7 +55,11 @@ describe('generated package metrics contract', () => {
       '| [Web images](#image-codecs) | 6 | JPEG, PNG, WebP, AVIF, JPEG XL, GIF |',
     )
     expect(table).toContain('| [Experimental](#image-codecs) | 1 | HEIF / HEIC |')
-    expect(table).toContain('| 7 | GeoTIFF, GeoZarr, Image plus world file, ENVI,')
+    // COG is a profile of the GeoTIFF reader.
+    const geoFormats = geoManifestJson.formats.filter(({ id }) => id !== 'cog')
+    expect(table).toContain(
+      `| ${geoFormats.length} | ${geoFormats.map((f) => f.name).join(', ')} |`,
+    )
     for (const reader of manifest.scientificReaders) expect(table).toContain(reader.format)
     expect(table).toContain('| Format | Read | Write | Animation | Optional WASM |')
     for (const codec of publicCodecs) {

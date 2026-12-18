@@ -323,6 +323,14 @@
     "ENVI",
     "Esri ASCII Grid",
     "SRTM HGT",
-    "Classic NetCDF / CF"
+    "Classic NetCDF / CF",
+    "Golden Software Surfer",
+    "GRASS ASCII Grid",
+    "GXF",
+    "ISG geoid grid",
+    "Leveller",
+    "Terragen",
+    "Japanese DEM",
+    "DTED Level 0"
   ]
 }

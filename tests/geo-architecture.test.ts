@@ -10,13 +10,21 @@ import type {
 } from '../src/geo/index.ts'
 import * as geoApi from '../src/geo/index.ts'
 import * as allGeoReaders from '../src/geo/readers/all.ts'
+import { dtedReader } from '../src/geo/readers/dted.ts'
 import * as geoEnviReaderApi from '../src/geo/readers/envi.ts'
 import * as asciiGridReaderApi from '../src/geo/readers/esri-ascii-grid.ts'
 import * as geoTiffReaderApi from '../src/geo/readers/geotiff.ts'
 import * as geoZarrReaderApi from '../src/geo/readers/geozarr/index.ts'
+import { grassAsciiReader } from '../src/geo/readers/grass-ascii.ts'
+import { gxfReader } from '../src/geo/readers/gxf.ts'
 import * as geoReaderApi from '../src/geo/readers/index.ts'
+import { isgReader } from '../src/geo/readers/isg.ts'
+import { jdemReader } from '../src/geo/readers/jdem.ts'
+import { levellerReader } from '../src/geo/readers/leveller.ts'
 import * as geoNetCdfReaderApi from '../src/geo/readers/netcdf.ts'
 import * as hgtReaderApi from '../src/geo/readers/srtm-hgt.ts'
+import { surferReader } from '../src/geo/readers/surfer.ts'
+import { terragenReader } from '../src/geo/readers/terragen.ts'
 import * as worldFileReaderApi from '../src/geo/readers/world-file.ts'
 import type { ScientificDataset } from '../src/scientific/dataset.ts'
 
@@ -67,6 +75,8 @@ describe('geo architecture boundaries', () => {
       'scientific/readers/tiff.ts',
       'scientific/readers/tiff-bridge.ts',
       'scientific/readers/envi.ts',
+      // Terrain adapters use the shared strided array dataset for bounded row reads.
+      'scientific/readers/interchange-shared.ts',
       'scientific/readers/jpeg.ts',
       'scientific/readers/png.ts',
       'scientific/node.ts',
@@ -161,6 +171,14 @@ describe('geo architecture boundaries', () => {
       asciiGridReaderApi.esriAsciiGridReader,
       hgtReaderApi.srtmHgtReader,
       geoNetCdfReaderApi.geoNetCdfReader,
+      surferReader,
+      grassAsciiReader,
+      gxfReader,
+      isgReader,
+      levellerReader,
+      terragenReader,
+      jdemReader,
+      dtedReader,
     ])
     expect(Object.keys(geoTiffReaderApi).sort()).toEqual([
       'createGeoTiffReader',

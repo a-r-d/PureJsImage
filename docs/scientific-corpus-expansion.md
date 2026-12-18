@@ -8,14 +8,18 @@ The [roadmap](scientific-roadmap-progress.md) tracks a separate set of 60 target
 | Domain | Baseline passes | Current passes | Unsupported |
 | --- | ---: | ---: | ---: |
 | Scientific | 421 | 497 | 0 |
-| Geospatial | 39 | 39 | 68 |
+| Geospatial | 39 | 51 | 56 |
 | Ordinary images | 63 | 63 | 0 |
 | Expected rejections | 15 | 15 | 0 |
-| **Total** | **538** | **614** | **68** |
+| **Total** | **538** | **626** | **56** |
 
-Both runs had zero failures, crashes, timeouts and missing inputs. The registry grew from
+All runs had zero failures, crashes, timeouts and missing inputs. The scientific registry grew from
 106 to 135 reader entries, including ordinary image adapters. The 29 new readers and two
-extensions to existing readers account for all 76 changes.
+extensions to existing readers account for all 76 scientific changes.
+
+The first batch reached 614 passes. The [terrain grid readers](geo-terrain-grids.md)
+added 12 passes across eight geospatial formats. The corpus checks selected regions.
+A separate comparison against Rasterio covers all 37,170 cells in those 12 files.
 
 ## What was measured
 
@@ -61,7 +65,7 @@ are needed for performance comparisons.
 
 ## Bundle sizes
 
-The minified all-readers entry grew from 1,831,898 to 1,878,899 bytes. Its gzip
+The minified scientific all-readers entry grew from 1,831,898 to 1,878,899 bytes. Its gzip
 size grew from 573,833 to 591,428 bytes. The core and base scientific entries stayed
 at 28,520 and 253,653 minified bytes. Import individual readers to load only the
 formats an application needs. The [package measurements](../benchmark/generated/package-metrics.json)
@@ -73,7 +77,8 @@ Consult the [capability manifest](../capabilities/manifest.json) for individual 
 Small single-file instrument readers that use the shared array parser buffer up to
 32 MiB of input and accept up to 8,388,608 array samples. Compressed members have
 separate decoded limits. MINC1 and DATX support selected reads from the source.
-The remaining 68 geospatial cases use a separate API. This run makes no change to them.
+The remaining 56 geospatial cases use a separate API. See the
+[terrain verification notes](geo-terrain-grids.md#remaining-work) for the next groups.
 
 For stronger coverage, add a nonzero ARINA acquisition with explicit scan geometry,
 compare LEXT invalid-pixel masks and corrected distances, and test MINC1 intensity

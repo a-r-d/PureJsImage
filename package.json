@@ -989,6 +989,46 @@
       "import": "./dist/geo/readers/netcdf.js",
       "default": "./dist/geo/readers/netcdf.js"
     },
+    "./geo/readers/surfer": {
+      "types": "./dist/geo/readers/surfer.d.ts",
+      "import": "./dist/geo/readers/surfer.js",
+      "default": "./dist/geo/readers/surfer.js"
+    },
+    "./geo/readers/grass-ascii": {
+      "types": "./dist/geo/readers/grass-ascii.d.ts",
+      "import": "./dist/geo/readers/grass-ascii.js",
+      "default": "./dist/geo/readers/grass-ascii.js"
+    },
+    "./geo/readers/gxf": {
+      "types": "./dist/geo/readers/gxf.d.ts",
+      "import": "./dist/geo/readers/gxf.js",
+      "default": "./dist/geo/readers/gxf.js"
+    },
+    "./geo/readers/isg": {
+      "types": "./dist/geo/readers/isg.d.ts",
+      "import": "./dist/geo/readers/isg.js",
+      "default": "./dist/geo/readers/isg.js"
+    },
+    "./geo/readers/leveller": {
+      "types": "./dist/geo/readers/leveller.d.ts",
+      "import": "./dist/geo/readers/leveller.js",
+      "default": "./dist/geo/readers/leveller.js"
+    },
+    "./geo/readers/terragen": {
+      "types": "./dist/geo/readers/terragen.d.ts",
+      "import": "./dist/geo/readers/terragen.js",
+      "default": "./dist/geo/readers/terragen.js"
+    },
+    "./geo/readers/jdem": {
+      "types": "./dist/geo/readers/jdem.d.ts",
+      "import": "./dist/geo/readers/jdem.js",
+      "default": "./dist/geo/readers/jdem.js"
+    },
+    "./geo/readers/dted": {
+      "types": "./dist/geo/readers/dted.d.ts",
+      "import": "./dist/geo/readers/dted.js",
+      "default": "./dist/geo/readers/dted.js"
+    },
     "./geo/conventions/geozarr": {
       "types": "./dist/geo/conventions/geozarr/index.d.ts",
       "import": "./dist/geo/conventions/geozarr/index.js",
