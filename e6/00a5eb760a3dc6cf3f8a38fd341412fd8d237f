@@ -1,0 +1,32 @@
+src/geo/satellite.ts
+  s_ed89003ae1de69::t_603bfb7c0ff7e9 64-71,157,168-169,215,252-253,279
+src/geo/readers/landsat.ts
+  s_ed89003ae1de69::t_603bfb7c0ff7e9 202-208,211-212,214,230-232,239-243,246,248,270,292,375-378,380
+  s_ed89003ae1de69::t_cefc63fd2deedd 209-210,213,247,379
+capabilities/geo-manifest.json
+  s_ed89003ae1de69::t_603bfb7c0ff7e9 3613,3617
+docs-astro/public/geo-capabilities.json
+  s_ed89003ae1de69::t_f39b34e5721408 3613,3617
+docs/geo-optical.md
+  s_ed89003ae1de69::t_391ec56f22fb7e 170-179
+tests/generated/geo-capability-expectations.json
+  s_ed89003ae1de69::t_80eb6d582c875f 3292
+tests/geo-optical.test.ts
+  s_ed89003ae1de69::t_9755e1ea5f10d2 326-380
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e600a5eb760a3dc6cf3f8a38fd341412fd8d237f",
+  "prompts": {},
+  "sessions": {
+    "s_ed89003ae1de69": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28536-854b-71d0-a5a5-120f41ff4fa9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
