@@ -57,6 +57,12 @@ export interface HttpRangeSourceOptions {
   readonly allowNotFound?: boolean
   /** Optional caller-owned execution evidence. No collector is created by default. */
   readonly evidence?: EvidenceContext
+  /**
+   * URL recorded in source identity and evidence in place of the request URL. Requests still go
+   * to the URL passed to `open()`. Use it when that URL carries a signed query token. It must have
+   * the same origin and path as the request URL.
+   */
+  readonly identityUrl?: string | URL
   /** Explicit bounded policy. Fixed remains the default. */
   readonly rangePolicy?:
     | { readonly kind: 'fixed' }
@@ -231,6 +237,17 @@ const exactResponseBytes = async (
 const resolveOpenSignal = (options: Readonly<HttpRangeSourceOptions>): AbortSignal | undefined =>
   options.openSignal ?? options.signal
 
+// Error text leaves out user info, query and fragment because they can carry access tokens.
+const displayUrl = (url: URL): string => `${url.origin}${url.pathname}`
+
+const parseAbsoluteUrl = (value: string, name: string): URL => {
+  try {
+    return new URL(value)
+  } catch {
+    throw invalidInput(`${name} must be an absolute URL`)
+  }
+}
+
 export class HttpRangeSource implements ImageSource {
   readonly size: number
   readonly [stableSourceBuffers] = true
@@ -263,6 +280,7 @@ export class HttpRangeSource implements ImageSource {
 
   private constructor(
     url: string,
+    identityUrl: string,
     size: number,
     options: Readonly<HttpRangeSourceOptions>,
     fetcher: typeof fetch,
@@ -306,7 +324,7 @@ export class HttpRangeSource implements ImageSource {
       kind: 'remote',
       strength: strong ? 'strong' : 'weak',
       stability: strong ? 'versioned' : 'best-effort',
-      url: this.#url,
+      url: identityUrl,
       size,
       ...(identityValidator === undefined ? {} : { validator: identityValidator }),
     })
@@ -360,6 +378,16 @@ export class HttpRangeSource implements ImageSource {
     // this closure so both the probe and later range reads call it as a plain function.
     const fetcher: typeof fetch = (input, init) => configuredFetch(input, init)
     const href = String(url)
+    const requestUrl = parseAbsoluteUrl(href, 'HTTP range source URL')
+    const identityUrl =
+      options.identityUrl === undefined
+        ? requestUrl
+        : parseAbsoluteUrl(String(options.identityUrl), 'HTTP range identity URL')
+    if (identityUrl.origin !== requestUrl.origin || identityUrl.pathname !== requestUrl.pathname) {
+      throw invalidInput(
+        'HTTP range identity URL must have the same origin and path as the request',
+      )
+    }
     const openSignal = resolveOpenSignal(options)
     let response: Response
     const probeStarted = options.evidence?.nowMicroseconds() ?? 0
@@ -374,7 +402,11 @@ export class HttpRangeSource implements ImageSource {
       })
     } catch (cause) {
       throwIfAborted(openSignal)
-      throw new ImageError('INVALID_INPUT', `HTTP range probe failed for ${href}`, { cause })
+      throw new ImageError(
+        'INVALID_INPUT',
+        `HTTP range probe failed for ${displayUrl(requestUrl)}`,
+        { cause },
+      )
     }
     if (options.allowNotFound === true && (response.status === 404 || response.status === 410)) {
       cancelResponse(response)
@@ -415,7 +447,11 @@ export class HttpRangeSource implements ImageSource {
       } catch (cause) {
         throwIfAborted(openSignal)
         cancelResponse(response)
-        throw new ImageError('INVALID_INPUT', `HTTP size probe failed for ${href}`, { cause })
+        throw new ImageError(
+          'INVALID_INPUT',
+          `HTTP size probe failed for ${displayUrl(requestUrl)}`,
+          { cause },
+        )
       }
       if (head.status !== 200) {
         cancelResponse(response)
@@ -460,6 +496,7 @@ export class HttpRangeSource implements ImageSource {
             : Object.freeze({ header: 'last-modified', value: lastModified })
     const source = new HttpRangeSource(
       href,
+      identityUrl.href,
       size,
       options,
       fetcher,

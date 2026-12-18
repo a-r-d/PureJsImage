@@ -39,7 +39,7 @@ export interface WorldFileReaderOptions {
 }
 
 export interface OpenWorldFileHttpOptions extends WorldFileReaderOptions, AbortOptions {
-  readonly http?: Omit<HttpRangeSourceOptions, 'allowNotFound' | 'openSignal'>
+  readonly http?: Omit<HttpRangeSourceOptions, 'allowNotFound' | 'openSignal' | 'identityUrl'>
 }
 
 export interface WorldFileReader extends GeoRasterReader {

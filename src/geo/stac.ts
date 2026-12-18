@@ -40,23 +40,37 @@ function https(url: string) {
   return parsed
 }
 
-// Custom transports may ignore AbortSignal. Release a late response even if
-// the caller has already stopped waiting for it.
+// A response URL that names another object means the transport followed a redirect.
+// An empty URL is allowed because constructed responses have none.
+function sameObject(responseUrl: string, requested: URL): boolean {
+  if (responseUrl === '') return true
+  if (!URL.canParse(responseUrl)) return false
+  const actual = new URL(responseUrl)
+  return actual.origin === requested.origin && actual.pathname === requested.pathname
+}
+
+// Custom transports may ignore AbortSignal or `redirect: 'error'`. Release a late or
+// redirected response even if the caller has already stopped waiting for it.
 function stacFetch(client: typeof fetch, input: RequestInfo | URL, init: RequestInit = {}) {
   const signal = init.signal ?? undefined
   throwIfAborted(signal)
-  const request = client(input, { ...init, credentials: 'omit', redirect: 'error' })
-  if (!signal) return request
-  return waitForPromise(
-    request.then((response) => {
-      if (signal.aborted) {
+  const requested = new URL(
+    typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
+  )
+  const request = client(input, { ...init, credentials: 'omit', redirect: 'error' }).then(
+    (response) => {
+      if (signal?.aborted) {
         void response.body?.cancel().catch(() => undefined)
         signal.throwIfAborted()
       }
+      if (response.redirected || !sameObject(response.url, requested)) {
+        void response.body?.cancel().catch(() => undefined)
+        throw invalidInput('STAC response was redirected')
+      }
       return response
-    }),
-    signal,
+    },
   )
+  return waitForPromise(request, signal)
 }
 
 // Cap the decoded stream too. Content-Length can be absent or describe compressed bytes.
@@ -221,6 +235,8 @@ export async function openStacAsset(
     ...(openSignal ? { openSignal } : {}),
     ...(lifetimeSignal ? { lifetimeSignal } : {}),
     ...(allowHeadSizeFallback ? { allowHeadSizeFallback } : {}),
+    // Identity, evidence and errors use the unsigned asset URL so signed tokens stay private.
+    identityUrl: url,
     fetch: (input, init) => stacFetch(client, input, init),
   })
   if (size !== undefined && source.size !== size)

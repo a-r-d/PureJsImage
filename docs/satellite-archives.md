@@ -63,9 +63,12 @@ native pixel indices and does not clip to the search box.
   reads. Canceling stops the wait for a custom signer, which may keep running.
 - Select absolute HTTPS assets. For archives that require temporary signed
   queries, provide an application-owned `sign(href)` function that keeps the
-  same origin and path. Keep signed URLs out of logs. A browser requires
-  compatible CORS and visible Content-Range headers or explicit
-  `allowHeadSizeFallback`. Whole-file HTTP 200 responses are rejected.
+  same origin and path. PureJsImage records the unsigned asset URL as the
+  source identity and leaves query strings out of its errors. Keep signed URLs
+  out of your own logs too. A browser requires compatible CORS and visible
+  Content-Range headers or explicit `allowHeadSizeFallback`. Whole-file
+  HTTP 200 responses are rejected.
+- Redirects are rejected, including when a custom `fetch` follows them.
 - The source works with other readers. STAC extension metadata is exposed in
   `asset.fields`. A raw GeoTIFF window has no implied reflectance correction.
   See [optical products](geo-optical.md) for calibration from product metadata.

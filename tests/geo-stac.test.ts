@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest'
+import { ImageError } from '../src/errors.ts'
 import { openStacAsset, type StacSearch, searchStacItems } from '../src/geo/browser.ts'
+import { getImageSourceIdentity, imageSourceIdentity } from '../src/source-identity.ts'
 
 const origin = 'https://cogs.example'
 const feature = {
@@ -178,4 +180,140 @@ it('cancels an in-flight range probe and releases a late response', async () => 
   await result
   expect(first).toBe(ac.signal.reason)
   expect(late.bodyUsed).toBe(true)
+})
+
+const errorText = (error: unknown): string => {
+  const messages: string[] = []
+  let current = error
+  for (let depth = 0; depth < 8 && current instanceof Error; depth += 1) {
+    messages.push(current.message)
+    current = current.cause
+  }
+  return messages.join('\n')
+}
+const signWithSecret = async (href: string) => `${href}?sig=SECRET`
+
+it('keeps a signed query token out of probe and size probe errors', async () => {
+  const item = await selected()
+  const requested: string[] = []
+  const probeError = await openStacAsset(item, 'red', {
+    allowedOrigins: [origin],
+    sign: signWithSecret,
+    fetch: async (input) => {
+      requested.push(String(input))
+      throw new TypeError('network down')
+    },
+  }).catch((error: unknown) => error)
+  expect(probeError).toBeInstanceOf(ImageError)
+  expect(errorText(probeError)).toContain(`HTTP range probe failed for ${origin}/red.tif`)
+  expect(errorText(probeError)).toContain('network down')
+  expect(errorText(probeError)).not.toContain('SECRET')
+
+  const sizeError = await openStacAsset(item, 'red', {
+    allowedOrigins: [origin],
+    allowHeadSizeFallback: true,
+    sign: signWithSecret,
+    fetch: async (input, init) => {
+      requested.push(String(input))
+      if (init?.method === 'HEAD') throw new TypeError('network down')
+      return new Response(new Uint8Array([1]), { status: 206 })
+    },
+  }).catch((error: unknown) => error)
+  expect(sizeError).toBeInstanceOf(ImageError)
+  expect(errorText(sizeError)).toContain(`HTTP size probe failed for ${origin}/red.tif`)
+  expect(errorText(sizeError)).not.toContain('SECRET')
+  expect(requested).toEqual(Array(3).fill(`${origin}/red.tif?sig=SECRET`))
+})
+
+it('reports the unsigned asset URL as source identity while reading the signed URL', async () => {
+  const item = await selected()
+  const requested: string[] = []
+  const source = await openStacAsset(item, 'red', {
+    allowedOrigins: [origin],
+    blockBytes: 2,
+    sign: signWithSecret,
+    fetch: async (input, init) => {
+      requested.push(String(input))
+      const range = new Headers(init?.headers).get('range')
+      return new Response(new Uint8Array(range === 'bytes=0-0' ? [1] : [3, 4]), {
+        status: 206,
+        headers: {
+          'content-range': range === 'bytes=0-0' ? 'bytes 0-0/6' : 'bytes 2-3/6',
+          etag: '"v1"',
+        },
+      })
+    },
+  })
+  expect(await source.read(2, 2)).toEqual(new Uint8Array([3, 4]))
+  expect(requested).toEqual(Array(2).fill(`${origin}/red.tif?sig=SECRET`))
+  expect(source[imageSourceIdentity]()).toMatchObject({
+    url: `${origin}/red.tif`,
+    strength: 'strong',
+    validator: { kind: 'etag', value: '"v1"' },
+  })
+  expect(JSON.stringify(await getImageSourceIdentity(source))).not.toContain('SECRET')
+})
+
+it.each([
+  ['a redirected response', { redirected: true }],
+  ['a response from another origin', { url: 'https://elsewhere.example/v1/search' }],
+  ['a response from another path', { url: 'https://example.com/v2/search' }],
+])('rejects %s from an injected search transport', async (_name, override) => {
+  const response = Response.json(page)
+  Object.defineProperties(
+    response,
+    Object.fromEntries(Object.entries(override).map(([key, value]) => [key, { value }])),
+  )
+  await expect(searchStacItems({ ...query, fetch: async () => response })).rejects.toThrow(
+    'STAC response was redirected',
+  )
+})
+
+it.each([
+  ['a redirected response', { redirected: true }],
+  ['a response from another origin', { url: 'https://elsewhere.example/red.tif' }],
+  ['a response from another path', { url: `${origin}/blue.tif?sig=SECRET` }],
+])('rejects %s from an injected asset transport', async (_name, override) => {
+  const item = await selected()
+  const response = new Response(new Uint8Array([1]), {
+    status: 206,
+    headers: { 'content-range': 'bytes 0-0/6' },
+  })
+  Object.defineProperties(
+    response,
+    Object.fromEntries(Object.entries(override).map(([key, value]) => [key, { value }])),
+  )
+  const error = await openStacAsset(item, 'red', {
+    allowedOrigins: [origin],
+    sign: signWithSecret,
+    fetch: async () => response,
+  }).catch((cause: unknown) => cause)
+  expect(error).toBeInstanceOf(ImageError)
+  expect(errorText(error)).toContain('STAC response was redirected')
+  expect(errorText(error)).not.toContain('SECRET')
+})
+
+it('rejects a redirected range read after a direct probe', async () => {
+  const item = await selected()
+  const source = await openStacAsset(item, 'red', {
+    allowedOrigins: [origin],
+    blockBytes: 2,
+    fetch: async (_input, init) => {
+      const range = new Headers(init?.headers).get('range')
+      if (range === 'bytes=0-0') {
+        return new Response(new Uint8Array([1]), {
+          status: 206,
+          headers: { 'content-range': 'bytes 0-0/6' },
+        })
+      }
+      const moved = new Response(new Uint8Array([3, 4]), {
+        status: 206,
+        headers: { 'content-range': 'bytes 2-3/6' },
+      })
+      Object.defineProperty(moved, 'url', { value: 'https://elsewhere.example/red.tif' })
+      return moved
+    },
+  })
+  const error = await source.read(2, 2).catch((cause: unknown) => cause)
+  expect(errorText(error)).toContain('STAC response was redirected')
 })

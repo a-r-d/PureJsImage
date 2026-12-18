@@ -20,6 +20,8 @@ All notable changes to PureJsImage are documented in this file.
   and read geographic windows across the antimeridian.
 - Read [CDF-5 and curvilinear grids](docs/netcdf-cf.md), additional GRIB2 packing
   modes and selected [cloud GeoZarr arrays](docs/geozarr-reader.md#selecting-cloud-arrays).
+- `HttpRangeSource.open` accepts `identityUrl`, the URL to record in source
+  identity and evidence when the request URL carries a signed token.
 
 ### Compatibility
 
@@ -37,6 +39,10 @@ All notable changes to PureJsImage are documented in this file.
   slides and ODIM radar files within the default scientific probe limits.
 - Stop waiting when a STAC search, asset signer or initial range request is
   canceled. Recognize selected cloud groups from their Zarr metadata filenames.
+- Keep signed URL tokens private. HTTP range errors leave out query strings and
+  fragments, and `openStacAsset` records the unsigned asset URL as the source
+  identity. STAC search and asset reads reject redirected responses even when a
+  custom `fetch` follows redirects.
 
 ## [0.26.0] - 2026-12-17
 
