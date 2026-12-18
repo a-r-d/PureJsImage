@@ -249,7 +249,8 @@ describe('Cloud Optimized GeoTIFF compatibility corpus', () => {
 
   it('keeps the compression audit synchronized and names unsupported IDs explicitly', async () => {
     const implementedIds = [
-      1, 2, 3, 4, 5, 6, 7, 8, 32773, 32946, 33003, 33005, 34676, 34677, 34887, 50000, 50001,
+      1, 2, 3, 4, 5, 6, 7, 8, 32773, 32946, 33003, 33005, 34676, 34677, 34712, 34887, 50000, 50001,
+      50002,
     ]
     expect(
       tiffCompressionCapabilities
@@ -262,18 +263,16 @@ describe('Cloud Optimized GeoTIFF compatibility corpus', () => {
     })
     expect(tiffCompressionCapability(34712)).toMatchObject({
       name: 'JPEG 2000',
-      status: 'not-implemented',
+      status: 'fully-tested',
     })
     expect(tiffCompressionCapability(50002)).toMatchObject({
       name: 'JPEG XL',
-      status: 'not-implemented',
+      status: 'fully-tested',
     })
 
     const base = await fixture('classic-packbits-gray.tif')
     for (const [id, name] of [
       [32809, 'ThunderScan'],
-      [34712, 'JPEG 2000'],
-      [50002, 'JPEG XL'],
       [65000, 'Unknown TIFF compression'],
     ] as const) {
       const document = await openTiffDocument(new MemorySource(setClassicCompression(base, id)))

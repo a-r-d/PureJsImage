@@ -1,6 +1,6 @@
 import type { AbortOptions } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
-import { rasterSampleBytes, type RasterSampleType } from '../../raster.ts'
+import { type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
 import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
@@ -13,7 +13,7 @@ import {
 import { readRasterSample } from '../samples.ts'
 import { type Hdf5Attribute, hdf5StringAttributeValue } from './hdf5-attributes.ts'
 import type { Hdf5File } from './hdf5-file.ts'
-import { hdf5SampleType, type Hdf5ScientificDataset } from './hdf5-raster.ts'
+import { type Hdf5ScientificDataset, hdf5SampleType } from './hdf5-raster.ts'
 import { attributeMap, hdf5NumericArrays } from './hdf5-reader.ts'
 
 type Attributes = ReadonlyMap<string, Hdf5Attribute>
@@ -180,7 +180,7 @@ const dimension = (value: number) => {
   return value
 }
 
-const coordinateAxis = async (
+export const netcdf4CoordinateAxis = async (
   raw: Hdf5ScientificDataset,
   path: string,
   resourceId: string,
@@ -235,7 +235,7 @@ const coordinateAxis = async (
   }
 }
 
-export const netcdf4CFVariables = async (
+export const netcdf4VariableLayouts = async (
   file: Hdf5File,
   resourceId: string,
   maximum: number,
@@ -243,6 +243,7 @@ export const netcdf4CFVariables = async (
 ) => {
   const entries = await hdf5NumericArrays(file, 'netcdf4', options)
   const dimensions = new Map<number, ScientificAxisDescriptor>()
+  const rootScales = new Map<bigint, ScientificAxisDescriptor>()
   const variables = []
   let lookupValues = 0
   let remaining = maximum
@@ -252,6 +253,8 @@ export const netcdf4CFVariables = async (
       id,
       [
         'CLASS',
+        'NAME',
+        'DIMENSION_LIST',
         '_Netcdf4Coordinates',
         '_Netcdf4Dimid',
         'axis',
@@ -279,17 +282,52 @@ export const netcdf4CFVariables = async (
         remaining -= dataset.descriptor.axes[0]?.length ?? 0
         if (remaining < 0)
           throw limitExceeded('NetCDF-4 coordinate data exceeds maxCoordinateValues')
-        dimensions.set(key, await coordinateAxis(dataset, id, resourceId, attrs, packing, options))
+        dimensions.set(
+          key,
+          await netcdf4CoordinateAxis(dataset, id, resourceId, attrs, packing, options),
+        )
         ids = [key]
+      } else if (
+        !ids &&
+        dataset.descriptor.axes.length === 1 &&
+        !id.slice(1).includes('/') &&
+        text(attrs, 'NAME') === id.slice(1)
+      ) {
+        // Older CF writers omit dimension IDs but attach real coordinate
+        // scales by object reference. A placeholder NAME is not a vector.
+        const object = await file.get(id, options)
+        if (object?.kind !== 'dataset' || rootScales.has(object.address))
+          throw invalidInput('Invalid NetCDF-4 root coordinate scale')
+        remaining -= dataset.descriptor.axes[0]?.length ?? 0
+        if (remaining < 0)
+          throw limitExceeded('NetCDF-4 coordinate data exceeds maxCoordinateValues')
+        rootScales.set(
+          object.address,
+          await netcdf4CoordinateAxis(dataset, id, resourceId, attrs, packing, options),
+        )
       }
     }
-    variables.push({ id, dataset, unit: text(attrs, 'units'), packing, ids })
+    const refs =
+      !ids && !id.slice(1).includes('/') ? attrs.get('DIMENSION_LIST')?.dimensionScales : undefined
+    variables.push({ id, dataset, unit: text(attrs, 'units'), packing, ids, refs })
   }
   // Never guess a coordinate by comparing lengths. Latitude and longitude often have equal sizes.
-  return variables.map(({ id, dataset, unit, packing, ids }) => {
+  const layouts = variables.map(({ id, dataset, unit, packing, ids, refs }) => {
+    const linked =
+      refs?.length === dataset.descriptor.axes.length &&
+      new Set(refs).size === refs.length &&
+      refs.every((ref) => ref !== undefined && rootScales.has(ref))
+        ? refs
+        : undefined
     const axes = dataset.descriptor.axes.map((axis, index) => {
       const key = ids?.[index]
-      const scale = key === undefined ? undefined : dimensions.get(key)
+      const ref = linked?.[index]
+      const scale =
+        key !== undefined
+          ? dimensions.get(key)
+          : ref === undefined
+            ? undefined
+            : rootScales.get(ref)
       if (!scale) return axis
       if (scale.length !== axis.length)
         throw invalidInput(`NetCDF-4 dimension length mismatch for ${id}`)
@@ -302,6 +340,23 @@ export const netcdf4CFVariables = async (
       }
       return { ...scale, id: axis.id }
     })
-    return { id, name: id, dataset: cfDataset(dataset, axes, unit, packing) }
+    return { id, dataset, axes, unit, packing, hasDimensionIds: ids !== undefined }
   })
+  return { variables: layouts, remaining }
 }
+
+export const netcdf4CFVariables = async (
+  file: Hdf5File,
+  resourceId: string,
+  maximum: number,
+  options: AbortOptions,
+) => {
+  const { variables } = await netcdf4VariableLayouts(file, resourceId, maximum, options)
+  return variables.map(({ id, dataset, axes, unit, packing }) => ({
+    id,
+    name: id,
+    dataset: cfDataset(dataset, axes, unit, packing),
+  }))
+}
+
+export { numbers as netcdf4AttributeNumbers }

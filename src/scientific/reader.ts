@@ -6,6 +6,7 @@ import {
   drainSourceEvidenceDependencies,
   type ImageSource,
   type ImageSourceReadOptions,
+  isSessionManagedSource,
   readExactly,
   sourceSessionEnd,
   sourceSessionStart,
@@ -262,17 +263,6 @@ interface RegisteredReader {
   readonly descriptor: ScientificReaderDescriptor
   readonly implementation: ScientificReader
 }
-
-interface SessionManagedSource extends ImageSource {
-  [sourceSessionStart](): void
-  [sourceSessionEnd](): Promise<void>
-}
-
-const isSessionManagedSource = (source: ImageSource): source is SessionManagedSource =>
-  sourceSessionStart in source &&
-  typeof source[sourceSessionStart] === 'function' &&
-  sourceSessionEnd in source &&
-  typeof source[sourceSessionEnd] === 'function'
 
 const requiredString = (value: unknown, label: string): string => {
   if (typeof value !== 'string' || value.trim().length === 0) {

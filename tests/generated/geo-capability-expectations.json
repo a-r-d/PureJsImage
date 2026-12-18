@@ -8,7 +8,7 @@
         "local-open": {
           "state": "implemented-tested",
           "detail": "Opens byte-backed and local sources.",
-          "evidence": ["test-geotiff", "fixture-geo-corpus"]
+          "evidence": ["test-geotiff", "fixture-geo-corpus", "test-mission-windows"]
         },
         "remote-open": {
           "state": "implemented-tested",
@@ -23,7 +23,14 @@
         "region-read": {
           "state": "implemented-tested",
           "detail": "Native strips and tiles satisfy bounded pixel regions.",
-          "evidence": ["test-geotiff"]
+          "evidence": [
+            "test-geotiff",
+            "test-complex-geotiff",
+            "oracle-complex-geotiff",
+            "test-rpc-geotiff",
+            "test-positioning",
+            "oracle-rpc-geotiff"
+          ]
         },
         "multiscale": {
           "state": "implemented-tested",
@@ -52,8 +59,8 @@
         },
         "bands": {
           "state": "implemented-tested",
-          "detail": "RGB, four-band, signed, and floating samples retain component metadata.",
-          "evidence": ["test-geotiff"]
+          "detail": "RGB, four-band, signed, and floating samples retain component metadata. Supported complex rasters use band 0 for real and band 1 for imaginary values.",
+          "evidence": ["test-geotiff", "test-complex-geotiff", "oracle-complex-geotiff"]
         },
         "time-dimension": {
           "state": "unavailable",
@@ -189,18 +196,18 @@
       "capabilities": {
         "local-open": {
           "state": "implemented-tested",
-          "detail": "Local directory and ZIP stores are supported.",
+          "detail": "Local directory and ZIP stores are supported. The pixel-only profile is tested with directory objects and Blobs.",
           "evidence": ["test-geozarr", "fixture-geozarr", "fixture-geo-corpus"]
         },
         "remote-open": {
           "state": "implemented-tested",
           "detail": "HTTP object-store roots open without unbounded enumeration.",
-          "evidence": ["test-geozarr"]
+          "evidence": ["test-geozarr", "test-geozarr-cloud"]
         },
         "range-access": {
           "state": "implemented-tested",
           "detail": "Metadata, chunks, and shards use bounded object reads.",
-          "evidence": ["test-geozarr", "benchmark-geo"]
+          "evidence": ["test-geozarr", "test-geozarr-cloud", "benchmark-geo"]
         },
         "region-read": {
           "state": "implemented-tested",
@@ -229,7 +236,7 @@
         },
         "unknown-crs": {
           "state": "implemented-tested",
-          "detail": "Missing or incomplete CRS is explicit in descriptors and diagnostics.",
+          "detail": "Missing or incomplete CRS is explicit in descriptors and diagnostics. Pixel-only arrays keep the original crs and transform attributes as unverified metadata.",
           "evidence": ["test-geozarr"]
         },
         "bands": {
@@ -644,7 +651,7 @@
       "capabilities": {
         "local-open": {
           "state": "implemented-tested",
-          "detail": "Local CDF-1 and CDF-2 sources open without scanning variable data.",
+          "detail": "Local CDF-1, CDF-2 and CDF-5 sources open without scanning variable data.",
           "evidence": ["test-netcdf", "fixture-netcdf", "fixture-geo-corpus"]
         },
         "remote-open": {
@@ -659,7 +666,7 @@
         },
         "region-read": {
           "state": "implemented-tested",
-          "detail": "Fixed-index views read bounded rows from selected variables.",
+          "detail": "Fixed-index views read bounded rows. Pixel-space arrays keep native values and named dimensions without assigning an affine.",
           "evidence": ["test-netcdf"]
         },
         "multiscale": {
@@ -726,6 +733,2645 @@
           "state": "intentionally-out-of-scope",
           "detail": "NetCDF writing and NetCDF4 are outside this read-only reader.",
           "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "netcdf4",
+      "publicEntry": "purejsimage/geo/readers/netcdf4",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "Opens root grids by name, supported subgroup grids by absolute path and legacy rank-two or rank-three arrays by name through pixelSpace.",
+          "evidence": ["test-netcdf4", "test-mission-windows"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can supply a range source. Verification uses local files.",
+          "evidence": ["test-netcdf4"]
+        },
+        "range-access": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared HDF5 engine reads metadata, dimension scales and chunks intersecting a selection.",
+          "evidence": ["test-netcdf4"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "Reads native stored samples across chunk boundaries and selects nonspatial indices by name.",
+          "evidence": ["test-netcdf4"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "Each variable provides one resolution.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only separate one-dimensional X and Y coordinate vectors are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "unavailable",
+          "detail": "Coordinate vectors specify sample positions.",
+          "evidence": []
+        },
+        "pixel-is-point": {
+          "state": "implemented-tested",
+          "detail": "The first node and the signed steps define a point grid.",
+          "evidence": ["test-netcdf4"]
+        },
+        "unknown-crs": {
+          "state": "implemented-fixture-limited",
+          "detail": "The reader keeps coordinates without assigning a datum when CRS evidence is incomplete. Legacy arrays expose index axes without a CRS or transform.",
+          "evidence": ["test-netcdf4"]
+        },
+        "bands": {
+          "state": "unavailable",
+          "detail": "Each variable exposes one scalar component.",
+          "evidence": []
+        },
+        "time-dimension": {
+          "state": "implemented-tested",
+          "detail": "Named time coordinates retain their numeric values and units.",
+          "evidence": ["test-netcdf4"]
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "Extra dimensions can be selected by index without vertical interpretation.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "implemented-tested",
+          "detail": "Raw samples retain the scalar fill marker. Legacy arrays require the default netCDF fill value and expose it through noDataValue.",
+          "evidence": ["test-netcdf4"]
+        },
+        "scale-offset": {
+          "state": "implemented-tested",
+          "detail": "The band carries the scale and offset separately from stored values.",
+          "evidence": ["test-netcdf4"]
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The dataset uses the common target-grid sampler.",
+          "evidence": ["test-grid", "test-netcdf4"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "The reader does not resolve a complete projection from CF metadata.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The NetCDF-4 grid reader is read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "surfer",
+      "publicEntry": "purejsimage/geo/readers/surfer",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "One unrotated DSAA, DSBB or DSRB version 1 grid. Binary grids must end with the sample array.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can provide a remote byte source. DSBB and DSRB read selected rows. DSAA buffers the grid.",
+          "evidence": ["test-terrain-grids"]
+        },
+        "range-access": {
+          "state": "implemented-fixture-limited",
+          "detail": "DSBB and DSRB read selected rows. DSAA buffers the grid.",
+          "evidence": ["test-terrain-grids"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "The grid returns a selected rectangle of one band. DSBB and DSRB read selected rows. DSAA buffers the grid.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "implemented-tested",
+          "detail": "The affine maps pixel corners.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "pixel-is-point": {
+          "state": "unavailable",
+          "detail": "The reader uses cell registration.",
+          "evidence": []
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "The grid remains usable with an unknown coordinate reference.",
+          "evidence": ["test-terrain-grids"]
+        },
+        "bands": {
+          "state": "unavailable",
+          "detail": "Only one band is available.",
+          "evidence": []
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "implemented-tested",
+          "detail": "The native blank sentinel is exposed for equality comparisons.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "scale-offset": {
+          "state": "unavailable",
+          "detail": "The reader supplies no separate band calibration.",
+          "evidence": []
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-terrain-grids"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "The source CRS is unknown.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The terrain readers are read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "grass-ascii",
+      "publicEntry": "purejsimage/geo/readers/grass-ascii",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "Single integer grid with north, south, east, west, rows and cols headers in that order.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can provide a remote byte source. The reader buffers a bounded text grid before serving crops.",
+          "evidence": ["test-terrain-grids"]
+        },
+        "range-access": {
+          "state": "unavailable",
+          "detail": "The reader buffers a bounded text grid before serving crops.",
+          "evidence": []
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "The grid returns a selected rectangle of one band. The reader buffers a bounded text grid before serving crops.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "implemented-tested",
+          "detail": "The affine maps pixel corners.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "pixel-is-point": {
+          "state": "unavailable",
+          "detail": "The reader uses cell registration.",
+          "evidence": []
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "The grid remains usable with an unknown coordinate reference.",
+          "evidence": ["test-terrain-grids"]
+        },
+        "bands": {
+          "state": "unavailable",
+          "detail": "Only one band is available.",
+          "evidence": []
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "unavailable",
+          "detail": "No explicit nodata mask is provided.",
+          "evidence": []
+        },
+        "scale-offset": {
+          "state": "unavailable",
+          "detail": "The reader supplies no separate band calibration.",
+          "evidence": []
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-terrain-grids"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "The source CRS is unknown.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The terrain readers are read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "gxf",
+      "publicEntry": "purejsimage/geo/readers/gxf",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "Plain numeric grids or fixed-width base-90 codes in the default scan order. Rotation, custom dummy codes and other scan orders are unsupported.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can provide a remote byte source. The reader buffers a bounded text grid before serving crops.",
+          "evidence": ["test-terrain-grids"]
+        },
+        "range-access": {
+          "state": "unavailable",
+          "detail": "The reader buffers a bounded text grid before serving crops.",
+          "evidence": []
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "The grid returns a selected rectangle of one band. The reader buffers a bounded text grid before serving crops.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "implemented-tested",
+          "detail": "The affine maps pixel corners.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "pixel-is-point": {
+          "state": "unavailable",
+          "detail": "The reader uses cell registration.",
+          "evidence": []
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "The grid remains usable with an unknown coordinate reference.",
+          "evidence": ["test-terrain-grids"]
+        },
+        "bands": {
+          "state": "unavailable",
+          "detail": "Only one band is available.",
+          "evidence": []
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "unavailable",
+          "detail": "No explicit nodata mask is provided.",
+          "evidence": []
+        },
+        "scale-offset": {
+          "state": "unavailable",
+          "detail": "The reader supplies no separate band calibration.",
+          "evidence": []
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-terrain-grids"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "The source CRS is unknown.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The terrain readers are read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "isg",
+      "publicEntry": "purejsimage/geo/readers/isg",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "Regular gravimetric ISG 1.0 grids in meters with cell bounds and an exact float32 missing value.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can provide a remote byte source. The reader buffers a bounded text grid before serving crops.",
+          "evidence": ["test-terrain-grids"]
+        },
+        "range-access": {
+          "state": "unavailable",
+          "detail": "The reader buffers a bounded text grid before serving crops.",
+          "evidence": []
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "The grid returns a selected rectangle of one band. The reader buffers a bounded text grid before serving crops.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "implemented-tested",
+          "detail": "The affine maps pixel corners.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "pixel-is-point": {
+          "state": "unavailable",
+          "detail": "The reader uses cell registration.",
+          "evidence": []
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "The grid remains usable with an unknown coordinate reference.",
+          "evidence": ["test-terrain-grids"]
+        },
+        "bands": {
+          "state": "unavailable",
+          "detail": "Only one band is available.",
+          "evidence": []
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "implemented-tested",
+          "detail": "The declared nodata value is preserved.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "scale-offset": {
+          "state": "unavailable",
+          "detail": "The reader supplies no separate band calibration.",
+          "evidence": []
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-terrain-grids"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "The source CRS is unknown.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The terrain readers are read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "leveller",
+      "publicEntry": "purejsimage/geo/readers/leveller",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "Version 6 with world spacing and a final float32 height field.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can provide a remote byte source. The reader fetches selected row spans after the header.",
+          "evidence": ["test-terrain-grids"]
+        },
+        "range-access": {
+          "state": "implemented-tested",
+          "detail": "The reader fetches selected row spans after the header.",
+          "evidence": ["test-terrain-grids"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "The grid returns a selected rectangle of one band. The reader fetches selected row spans after the header.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "unavailable",
+          "detail": "Samples are points.",
+          "evidence": []
+        },
+        "pixel-is-point": {
+          "state": "implemented-tested",
+          "detail": "The affine maps sample positions.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "The grid remains usable with an unknown coordinate reference.",
+          "evidence": ["test-terrain-grids"]
+        },
+        "bands": {
+          "state": "unavailable",
+          "detail": "Only one band is available.",
+          "evidence": []
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "unavailable",
+          "detail": "No explicit nodata mask is provided.",
+          "evidence": []
+        },
+        "scale-offset": {
+          "state": "implemented-tested",
+          "detail": "The height band carries the grid spacing as a scale.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-terrain-grids"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "The source CRS is unknown.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The terrain readers are read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "terragen",
+      "publicEntry": "purejsimage/geo/readers/terragen",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "Square SIZE, SCAL and ALTW terrain with signed 16-bit heights.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can provide a remote byte source. The reader fetches selected row spans after the header.",
+          "evidence": ["test-terrain-grids"]
+        },
+        "range-access": {
+          "state": "implemented-tested",
+          "detail": "The reader fetches selected row spans after the header.",
+          "evidence": ["test-terrain-grids"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "The grid returns a selected rectangle of one band. The reader fetches selected row spans after the header.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "unavailable",
+          "detail": "Samples are points.",
+          "evidence": []
+        },
+        "pixel-is-point": {
+          "state": "implemented-tested",
+          "detail": "The affine maps sample positions.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "The grid remains usable with an unknown coordinate reference.",
+          "evidence": ["test-terrain-grids"]
+        },
+        "bands": {
+          "state": "unavailable",
+          "detail": "Only one band is available.",
+          "evidence": []
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "unavailable",
+          "detail": "No explicit nodata mask is provided.",
+          "evidence": []
+        },
+        "scale-offset": {
+          "state": "implemented-tested",
+          "detail": "Multiply raw heights by the vertical increment and add the base height.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-terrain-grids"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "The source CRS is unknown.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The terrain readers are read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "jdem",
+      "publicEntry": "purejsimage/geo/readers/jdem",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "Fixed-length mesh records with packed geographic bounds and heights in decimeters.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can provide a remote byte source. The reader buffers a bounded text grid before serving crops.",
+          "evidence": ["test-terrain-grids"]
+        },
+        "range-access": {
+          "state": "unavailable",
+          "detail": "The reader buffers a bounded text grid before serving crops.",
+          "evidence": []
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "The grid returns a selected rectangle of one band. The reader buffers a bounded text grid before serving crops.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "implemented-tested",
+          "detail": "The affine maps pixel corners.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "pixel-is-point": {
+          "state": "unavailable",
+          "detail": "The reader uses cell registration.",
+          "evidence": []
+        },
+        "unknown-crs": {
+          "state": "unavailable",
+          "detail": "The reader supplies a geographic datum.",
+          "evidence": []
+        },
+        "bands": {
+          "state": "unavailable",
+          "detail": "Only one band is available.",
+          "evidence": []
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "unavailable",
+          "detail": "No explicit nodata mask is provided.",
+          "evidence": []
+        },
+        "scale-offset": {
+          "state": "unavailable",
+          "detail": "The reader supplies no separate band calibration.",
+          "evidence": []
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-terrain-grids"]
+        },
+        "reprojection": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can supply a coordinate transformer.",
+          "evidence": ["test-grid", "test-terrain-grids"]
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The terrain readers are read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "byn",
+      "publicEntry": "purejsimage/geo/readers/byn",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "Regional point grids with integer arcsecond coordinates, signed 16-bit or 32-bit data and a positive scale factor. Only unspecified values and geoid heights are supported.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can provide a remote byte source. The reader fetches selected row spans after the header.",
+          "evidence": ["test-terrain-grids"]
+        },
+        "range-access": {
+          "state": "implemented-tested",
+          "detail": "The reader fetches selected row spans after the header.",
+          "evidence": ["test-terrain-grids"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "The grid returns a selected rectangle of one band. The reader fetches selected row spans after the header.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "unavailable",
+          "detail": "Samples are points.",
+          "evidence": []
+        },
+        "pixel-is-point": {
+          "state": "implemented-tested",
+          "detail": "The affine maps sample positions.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "The source gives geographic coordinates. The reference frame remains incomplete.",
+          "evidence": ["test-terrain-grids"]
+        },
+        "bands": {
+          "state": "unavailable",
+          "detail": "Only one band is available.",
+          "evidence": []
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "implemented-tested",
+          "detail": "The integer marker depends on the sample width and factor.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "scale-offset": {
+          "state": "implemented-tested",
+          "detail": "Divide stored values by the header factor after excluding missing cells.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-terrain-grids"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "The grid does not provide a resolved coordinate transformation.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The terrain readers are read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "gtx",
+      "publicEntry": "purejsimage/geo/readers/gtx",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "One big-endian float32 vertical offset grid with increasing node coordinates.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can provide a remote byte source. The reader fetches selected row spans after the header.",
+          "evidence": ["test-terrain-grids"]
+        },
+        "range-access": {
+          "state": "implemented-tested",
+          "detail": "The reader fetches selected row spans after the header.",
+          "evidence": ["test-terrain-grids"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "The grid returns a selected rectangle of one band. The reader fetches selected row spans after the header.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "unavailable",
+          "detail": "Samples are points.",
+          "evidence": []
+        },
+        "pixel-is-point": {
+          "state": "implemented-tested",
+          "detail": "The affine maps sample positions.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "The source gives geographic coordinates. The reference frame remains incomplete.",
+          "evidence": ["test-terrain-grids"]
+        },
+        "bands": {
+          "state": "unavailable",
+          "detail": "Only one band is available.",
+          "evidence": []
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "implemented-tested",
+          "detail": "Retains the decimal marker and compares float32 samples at storage precision.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "scale-offset": {
+          "state": "unavailable",
+          "detail": "No additional scale is applied.",
+          "evidence": []
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-terrain-grids"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "The grid does not provide a resolved coordinate transformation.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The terrain readers are read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "ntv2",
+      "publicEntry": "purejsimage/geo/readers/ntv2",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "One arcsecond subgrid with four float32 bands, 16-byte records and an END record. Both byte orders are supported.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can provide a remote byte source. The reader fetches selected row spans after the header.",
+          "evidence": ["test-terrain-grids"]
+        },
+        "range-access": {
+          "state": "implemented-tested",
+          "detail": "The reader fetches selected row spans after the header.",
+          "evidence": ["test-terrain-grids"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "Reads selected spans of interleaved node records, reversing both storage directions.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "unavailable",
+          "detail": "Samples are points.",
+          "evidence": []
+        },
+        "pixel-is-point": {
+          "state": "implemented-tested",
+          "detail": "The affine maps sample positions.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "The source gives geographic coordinates. The reference frame remains incomplete.",
+          "evidence": ["test-terrain-grids"]
+        },
+        "bands": {
+          "state": "implemented-tested",
+          "detail": "Read latitude and longitude offsets and errors as separate bands in arcseconds.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "unavailable",
+          "detail": "No explicit nodata mask is provided.",
+          "evidence": []
+        },
+        "scale-offset": {
+          "state": "unavailable",
+          "detail": "No additional scale is applied.",
+          "evidence": []
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-terrain-grids"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "The grid does not provide a resolved coordinate transformation.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The terrain readers are read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "rmf",
+      "publicEntry": "purejsimage/geo/readers/rmf",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "Primary RSW 1-bit and 4-bit palette indices, 24-bit BGR, 32-bit BGRX and raw float64 MTW. Selected LZW and 4:2:0 JPEG tiles. Unregistered maps expose native pixel arrays.",
+          "evidence": ["test-rmf", "oracle-tiled"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can supply a range source. Verification uses local bytes.",
+          "evidence": ["test-rmf"]
+        },
+        "range-access": {
+          "state": "implemented-tested",
+          "detail": "Reads the directory and fetches complete tiles intersecting the request.",
+          "evidence": ["test-rmf", "oracle-tiled"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "Returns native values, including unexpanded palette indices.",
+          "evidence": ["test-rmf", "oracle-tiled"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "implemented-tested",
+          "detail": "Registered files expose a corner-based affine.",
+          "evidence": ["test-rmf", "oracle-tiled"]
+        },
+        "pixel-is-point": {
+          "state": "unavailable",
+          "detail": "No point registration is assigned.",
+          "evidence": []
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "A missing map transform leaves the array in pixel space. Mapped grids retain an unresolved CRS.",
+          "evidence": ["test-rmf", "oracle-tiled"]
+        },
+        "bands": {
+          "state": "implemented-tested",
+          "detail": "RGB is selectable by source band on grids and by channel name on pixel arrays.",
+          "evidence": ["test-rmf", "oracle-tiled"]
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "implemented-tested",
+          "detail": "Scalar no-data metadata is preserved without replacing native values.",
+          "evidence": ["test-rmf", "oracle-tiled"]
+        },
+        "scale-offset": {
+          "state": "unavailable",
+          "detail": "No additional scaling is applied.",
+          "evidence": []
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-rmf"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "The source CRS is unknown.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The tiled raster reader is read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "hfa",
+      "publicEntry": "purejsimage/geo/readers/hfa",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "One embedded HFA layer with unsigned bytes, signed int32 or float32. Supports raw blocks and selected HFA compression. No external spill files or overviews.",
+          "evidence": ["test-hfa", "oracle-tiled"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can supply a range source. Verification uses local bytes.",
+          "evidence": ["test-hfa"]
+        },
+        "range-access": {
+          "state": "implemented-tested",
+          "detail": "Reads the directory and fetches complete tiles intersecting the request.",
+          "evidence": ["test-hfa", "oracle-tiled"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "Returns native values, including unexpanded palette indices.",
+          "evidence": ["test-hfa", "oracle-tiled"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "implemented-tested",
+          "detail": "Registered files expose a corner-based affine.",
+          "evidence": ["test-hfa", "oracle-tiled"]
+        },
+        "pixel-is-point": {
+          "state": "unavailable",
+          "detail": "No point registration is assigned.",
+          "evidence": []
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "A missing map transform leaves the array in pixel space. Mapped grids retain an unresolved CRS.",
+          "evidence": ["test-hfa", "oracle-tiled"]
+        },
+        "bands": {
+          "state": "unavailable",
+          "detail": "Only one band is available.",
+          "evidence": []
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "implemented-tested",
+          "detail": "Scalar no-data metadata is preserved without replacing native values.",
+          "evidence": ["test-hfa", "oracle-tiled"]
+        },
+        "scale-offset": {
+          "state": "unavailable",
+          "detail": "No additional scaling is applied.",
+          "evidence": []
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-hfa"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "The source CRS is unknown.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The tiled raster reader is read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "bag",
+      "publicEntry": "purejsimage/geo/readers/bag",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "BAG 1.x base grids with float32 elevation, uncertainty and optional nominal elevation. Requires explicit scalar fill values and point grid XML. Excludes variable-resolution refinements and tracking lists.",
+          "evidence": ["test-bag", "oracle-tiled"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can supply a range source. Verification uses local bytes.",
+          "evidence": ["test-bag"]
+        },
+        "range-access": {
+          "state": "implemented-tested",
+          "detail": "Reads selected regions from HDF5 surface arrays. Compressed inputs require chunk decoding.",
+          "evidence": ["test-bag", "oracle-tiled"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "Returns native float32 values in north-to-south order.",
+          "evidence": ["test-bag", "oracle-tiled"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "unavailable",
+          "detail": "The base surface is a point grid.",
+          "evidence": []
+        },
+        "pixel-is-point": {
+          "state": "implemented-tested",
+          "detail": "Uses the southwest node, grid dimensions and row and column spacing.",
+          "evidence": ["test-bag", "oracle-tiled"]
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "The grid uses source coordinates with an unresolved CRS.",
+          "evidence": ["test-bag", "oracle-tiled"]
+        },
+        "bands": {
+          "state": "implemented-tested",
+          "detail": "Select elevation, uncertainty or nominal elevation when present.",
+          "evidence": ["test-bag", "oracle-tiled"]
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "implemented-tested",
+          "detail": "Uses each HDF5 surface fill value independently.",
+          "evidence": ["test-bag", "oracle-tiled"]
+        },
+        "scale-offset": {
+          "state": "unavailable",
+          "detail": "No additional scaling is applied.",
+          "evidence": []
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-bag"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "The source CRS is unknown.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The BAG reader is read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "nitf",
+      "publicEntry": "purejsimage/geo/readers/nitf",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "NITF 2.1 raw byte RGB and grayscale, single-block float32 SAR I/Q and selected single-block 8-bit grayscale C3 JPEG and C8 JPEG 2000 images. NITF 2.0 support is limited to one unregistered C1 2DH block with the checked Group 3 framing, up to 1024 × 1024. No encryption or masked blocks.",
+          "evidence": ["test-nitf", "oracle-tiled"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can supply a range source. Verification uses local bytes.",
+          "evidence": ["test-nitf"]
+        },
+        "range-access": {
+          "state": "implemented-tested",
+          "detail": "Reads segment headers and selected blocks. Compressed image segments require a complete bounded codestream.",
+          "evidence": ["test-nitf", "oracle-tiled"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "Returns RGB, grayscale or interleaved unscaled SAR I/Q components. C1 returns native 0 and 1 bytes after a full packed block decode. Each unregistered image is a separate array.",
+          "evidence": ["test-nitf", "oracle-tiled"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "implemented-tested",
+          "detail": "A single registered image can use an affine from four north-up geographic pixel centers.",
+          "evidence": ["test-nitf", "oracle-tiled"]
+        },
+        "pixel-is-point": {
+          "state": "unavailable",
+          "detail": "No point registration is assigned.",
+          "evidence": []
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "Preserves pixel coordinates when corners are missing or repeated. The CRS is unresolved.",
+          "evidence": ["test-nitf", "oracle-tiled"]
+        },
+        "bands": {
+          "state": "implemented-tested",
+          "detail": "Select native RGB bands on a registered grid.",
+          "evidence": ["test-nitf", "oracle-tiled"]
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "unavailable",
+          "detail": "No mask or no-data interpretation.",
+          "evidence": []
+        },
+        "scale-offset": {
+          "state": "unavailable",
+          "detail": "No additional scaling is applied.",
+          "evidence": []
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-nitf"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "The source CRS is unknown.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The NITF reader is read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "pcidsk",
+      "publicEntry": "purejsimage/geo/readers/pcidsk",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "North-up PCIDSK byte rasters with one to four contiguous BAND planes or a single uncompressed internal TILEV1.1 or TILEV2 layer. No external images, overviews, sparse tiles or compression.",
+          "evidence": ["test-pcidsk", "oracle-tiled"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can supply a range source. Verification uses local bytes.",
+          "evidence": ["test-pcidsk"]
+        },
+        "range-access": {
+          "state": "implemented-tested",
+          "detail": "Reads bounded row spans or selected tiles through the internal block directory.",
+          "evidence": ["test-pcidsk", "oracle-tiled"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "Returns native uint8 samples without tile padding.",
+          "evidence": ["test-pcidsk", "oracle-tiled"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "implemented-tested",
+          "detail": "Uses embedded north-up polynomial or projection coefficients.",
+          "evidence": ["test-pcidsk", "oracle-tiled"]
+        },
+        "pixel-is-point": {
+          "state": "unavailable",
+          "detail": "No point registration is assigned.",
+          "evidence": []
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "Preserves the projection label and affine with an unresolved CRS.",
+          "evidence": ["test-pcidsk", "oracle-tiled"]
+        },
+        "bands": {
+          "state": "implemented-tested",
+          "detail": "Select and reorder up to four native byte bands in BAND layout.",
+          "evidence": ["test-pcidsk", "oracle-tiled"]
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "unavailable",
+          "detail": "Only files without explicit missing-value metadata are supported.",
+          "evidence": []
+        },
+        "scale-offset": {
+          "state": "unavailable",
+          "detail": "No additional scaling is applied.",
+          "evidence": []
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-pcidsk"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "The source CRS is unknown.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The PCIDSK reader is read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "bsb",
+      "publicEntry": "purejsimage/geo/readers/bsb",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "Selected BSB 2.0 and 3.0 KAP charts with 3-bit or 7-bit indices and a default RGB palette. Uses pixel space without control points. Fits approximate affine grids for selected Lambert conformal conic and transverse Mercator charts. Unsuitable for navigation.",
+          "evidence": ["test-bsb", "oracle-tiled"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can supply a range source. Verification uses local bytes.",
+          "evidence": ["test-bsb"]
+        },
+        "range-access": {
+          "state": "implemented-tested",
+          "detail": "Reads indexed rows directly or scans up to 8 MiB of unindexed data once to locate rows.",
+          "evidence": ["test-bsb", "oracle-tiled"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "Returns zero-based palette indices. Use renderBsbRgba to apply the default RGB table.",
+          "evidence": ["test-bsb", "oracle-tiled"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "implemented-tested",
+          "detail": "A fit from three or four control points may include rotation or shear.",
+          "evidence": ["test-bsb", "oracle-tiled"]
+        },
+        "pixel-is-area": {
+          "state": "implemented-tested",
+          "detail": "Uses the fitted grid with the source pixel positions.",
+          "evidence": ["test-bsb", "oracle-tiled"]
+        },
+        "pixel-is-point": {
+          "state": "unavailable",
+          "detail": "No point registration is assigned.",
+          "evidence": []
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "Preserves the geographic control points, projected coordinates and maximum residual with an unresolved CRS.",
+          "evidence": ["test-bsb", "oracle-tiled"]
+        },
+        "bands": {
+          "state": "implemented-tested",
+          "detail": "One categorical byte band.",
+          "evidence": ["test-bsb", "oracle-tiled"]
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "unavailable",
+          "detail": "Only files without explicit missing-value metadata are supported.",
+          "evidence": []
+        },
+        "scale-offset": {
+          "state": "unavailable",
+          "detail": "No additional scaling is applied.",
+          "evidence": []
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-bsb"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "The source CRS is unknown.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The BSB reader is read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "ehdr",
+      "publicEntry": "purejsimage/geo/readers/ehdr",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "Single-band float32 Esri BIL with a matching HDR label, explicit byte order and tightly packed rows. Supports lower-left corners and upper-left cell centers. Missing geometry exposes pixel indices only.",
+          "evidence": ["test-ehdr", "oracle-terrain-grids"]
+        },
+        "remote-open": {
+          "state": "implemented-tested",
+          "detail": "A 3 by 2 corner window over HTTP ranges with an 8 KiB payload cache. The label is supplied separately. Tests cover cancellation and retry.",
+          "evidence": ["test-ehdr", "test-ranges", "browser-ranges"]
+        },
+        "range-access": {
+          "state": "implemented-tested",
+          "detail": "Reads the header and optional PRJ, then only selected BIL row spans.",
+          "evidence": ["test-ehdr", "oracle-terrain-grids"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "Returns unscaled float32 samples in both byte orders.",
+          "evidence": ["test-ehdr", "oracle-terrain-grids"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "implemented-tested",
+          "detail": "Converts a lower-left corner or upper-left cell center to a north-up corner affine.",
+          "evidence": ["test-ehdr", "oracle-terrain-grids"]
+        },
+        "pixel-is-point": {
+          "state": "unavailable",
+          "detail": "No point registration is assigned.",
+          "evidence": []
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "Preserves PRJ text when present and leaves an absent CRS unknown.",
+          "evidence": ["test-ehdr", "oracle-terrain-grids"]
+        },
+        "bands": {
+          "state": "implemented-tested",
+          "detail": "One native float32 band.",
+          "evidence": ["test-ehdr", "oracle-terrain-grids"]
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "implemented-tested",
+          "detail": "Preserves a finite scalar NODATA or NODATA_VALUE marker. Mask comparisons use float32 precision.",
+          "evidence": ["test-ehdr"]
+        },
+        "scale-offset": {
+          "state": "unavailable",
+          "detail": "No additional scaling is applied.",
+          "evidence": []
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-ehdr"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "The source CRS is unknown.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The EHdr reader is read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "ers",
+      "publicEntry": "purejsimage/geo/readers/ers",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "ERStorage rasters with an ERS header and a same-stem binary file. Reads signed 8-bit Red, Green and Blue bands or one big-endian float32 band. Requires an unrotated grid with a supported coordinate space.",
+          "evidence": ["test-ers", "oracle-terrain-grids"]
+        },
+        "remote-open": {
+          "state": "implemented-tested",
+          "detail": "A 3 by 2 corner window over HTTP ranges with an 8 KiB payload cache. The label is supplied separately. Tests cover cancellation and retry.",
+          "evidence": ["test-ers", "test-ranges", "browser-ranges"]
+        },
+        "range-access": {
+          "state": "implemented-tested",
+          "detail": "Reads the label, then the requested columns in each stored band. Band selection follows interleaving.",
+          "evidence": ["test-ers", "oracle-terrain-grids"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "Preserves int8 or float32 values, including cropped and reordered bands.",
+          "evidence": ["test-ers", "oracle-terrain-grids"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "implemented-tested",
+          "detail": "Uses the upper-left corner of cell (0, 0). Geographic coordinates convert from degrees, minutes and seconds.",
+          "evidence": ["test-ers", "oracle-terrain-grids"]
+        },
+        "pixel-is-point": {
+          "state": "unavailable",
+          "detail": "No point registration is assigned.",
+          "evidence": []
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "Preserves GDA94 geographic coordinates without an authority code. Other unresolved coordinate spaces are unsupported.",
+          "evidence": ["test-ers", "oracle-terrain-grids"]
+        },
+        "bands": {
+          "state": "implemented-tested",
+          "detail": "Three named signed bands in BIL order or a single float32 band.",
+          "evidence": ["test-ers", "oracle-terrain-grids"]
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "implemented-tested",
+          "detail": "Float32 rasters may declare a finite NullCellValue marker.",
+          "evidence": ["test-ers", "oracle-terrain-grids"]
+        },
+        "scale-offset": {
+          "state": "unavailable",
+          "detail": "No additional scaling is applied.",
+          "evidence": []
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-ers"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "This reader supplies no datum transformation.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The ERS reader is read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "lan",
+      "publicEntry": "purejsimage/geo/readers/lan",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "ERDAS HEAD74 images with one to seven bands in line order. Reads unsigned bytes and even-width packed 4-bit rows in either header byte order. Missing cell sizes expose pixel arrays.",
+          "evidence": ["test-lan", "oracle-tiled"]
+        },
+        "remote-open": {
+          "state": "implemented-tested",
+          "detail": "A 3 by 2 corner window over HTTP ranges with an 8 KiB payload cache. Tests cover cancellation and retry.",
+          "evidence": ["test-lan", "test-ranges", "browser-ranges"]
+        },
+        "range-access": {
+          "state": "implemented-tested",
+          "detail": "Reads only the requested byte spans in each row, including the two boundary nibbles where needed.",
+          "evidence": ["test-lan", "oracle-tiled"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "Returns uint8 values without stretching 4-bit samples. Crops may begin or end on either nibble.",
+          "evidence": ["test-lan", "oracle-tiled"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "implemented-tested",
+          "detail": "Converts the first cell center to the upper-left outer corner for map type zero.",
+          "evidence": ["test-lan", "oracle-tiled"]
+        },
+        "pixel-is-point": {
+          "state": "unavailable",
+          "detail": "No point registration is assigned.",
+          "evidence": []
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "Preserves the map type and leaves the CRS unresolved. Missing cell sizes give pixel coordinates only.",
+          "evidence": ["test-lan", "oracle-tiled"]
+        },
+        "bands": {
+          "state": "implemented-tested",
+          "detail": "Select and reorder up to seven bands. Multiband coverage uses generated files checked with Rasterio.",
+          "evidence": ["test-lan", "oracle-tiled"]
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "unavailable",
+          "detail": "Only files without explicit missing-value metadata are supported.",
+          "evidence": []
+        },
+        "scale-offset": {
+          "state": "unavailable",
+          "detail": "No additional scaling is applied.",
+          "evidence": []
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-lan"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "The source CRS is unknown.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The ERDAS LAN reader is read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "pcraster",
+      "publicEntry": "purejsimage/geo/readers/pcraster",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "CSF 2 local drain direction grids with unsigned byte codes, unrotated north-up registration and either header byte order. No attribute tables or value scale conversion.",
+          "evidence": ["test-pcraster", "oracle-tiled"]
+        },
+        "remote-open": {
+          "state": "implemented-tested",
+          "detail": "A 3 by 2 corner window over HTTP ranges with an 8 KiB payload cache. Tests cover cancellation and retry.",
+          "evidence": ["test-pcraster", "test-ranges", "browser-ranges"]
+        },
+        "range-access": {
+          "state": "implemented-tested",
+          "detail": "Reads the 256-byte header and only requested row spans. Direction validation is local to the read.",
+          "evidence": ["test-pcraster", "oracle-tiled"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "Returns native keypad codes 1 to 9 and missing value 255.",
+          "evidence": ["test-pcraster", "oracle-tiled"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "implemented-tested",
+          "detail": "Uses the upper-left outer corner and positive square cell size.",
+          "evidence": ["test-pcraster", "oracle-tiled"]
+        },
+        "pixel-is-point": {
+          "state": "unavailable",
+          "detail": "No point registration is assigned.",
+          "evidence": []
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "The header gives row direction and grid location. The CRS stays unknown.",
+          "evidence": ["test-pcraster", "oracle-tiled"]
+        },
+        "bands": {
+          "state": "implemented-tested",
+          "detail": "One categorical band with eight flow directions and pit code 5.",
+          "evidence": ["test-pcraster", "oracle-tiled"]
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "implemented-tested",
+          "detail": "Code 255 is missing. Direction and pit codes remain valid.",
+          "evidence": ["test-pcraster", "oracle-tiled"]
+        },
+        "scale-offset": {
+          "state": "unavailable",
+          "detail": "No additional scaling is applied.",
+          "evidence": []
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-pcraster"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "The source CRS is unknown.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The PCRaster reader is read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "lcp",
+      "publicEntry": "purejsimage/geo/readers/lcp",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "FARSITE v4 little-endian landscapes with 5, 7, 8 or 10 signed themes and the default GDAL metric options. No projection sidecars, custom fuels or unit conversion.",
+          "evidence": ["test-lcp", "oracle-tiled"]
+        },
+        "remote-open": {
+          "state": "implemented-tested",
+          "detail": "A 3 by 2 corner window over HTTP ranges with an 8 KiB payload cache. Tests cover cancellation and retry.",
+          "evidence": ["test-lcp", "test-ranges", "browser-ranges"]
+        },
+        "range-access": {
+          "state": "implemented-tested",
+          "detail": "Reads the 7,316-byte header and only the pixel spans in the window. Each pixel contains all active themes.",
+          "evidence": ["test-lcp", "oracle-tiled"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "Returns signed int16 samples in the requested theme order.",
+          "evidence": ["test-lcp", "oracle-tiled"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "implemented-tested",
+          "detail": "Uses the western and northern edges with independent cell sizes in metres.",
+          "evidence": ["test-lcp", "oracle-tiled"]
+        },
+        "pixel-is-point": {
+          "state": "unavailable",
+          "detail": "No point registration is assigned.",
+          "evidence": []
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "Retains the grid without inferring a projection from its latitude.",
+          "evidence": ["test-lcp", "oracle-tiled"]
+        },
+        "bands": {
+          "state": "implemented-tested",
+          "detail": "Select and reorder terrain, fuel and canopy themes, including optional crown and ground groups.",
+          "evidence": ["test-lcp", "oracle-tiled"]
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "unavailable",
+          "detail": "Only files without explicit missing-value metadata are supported.",
+          "evidence": []
+        },
+        "scale-offset": {
+          "state": "implemented-tested",
+          "detail": "Reports the header multipliers for height, bulk density and duff. Samples retain their stored integer values.",
+          "evidence": ["test-lcp", "oracle-tiled"]
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-lcp"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "The source CRS is unknown.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The FARSITE LCP reader is read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "nwt-grc",
+      "publicEntry": "purejsimage/geo/readers/nwt-grc",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "Northwood v2 HGPC8 byte grids with square cells, sequential RGB classes and printable ASCII labels. No numeric grids, packed indices or external tables.",
+          "evidence": ["test-nwt-grc", "oracle-tiled"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can supply a range source. Verification uses local bytes.",
+          "evidence": ["test-nwt-grc"]
+        },
+        "range-access": {
+          "state": "implemented-tested",
+          "detail": "Reads the fixed header and bounded class table before requesting only the selected row spans.",
+          "evidence": ["test-nwt-grc", "oracle-tiled"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "Returns the original class codes as unsigned bytes.",
+          "evidence": ["test-nwt-grc", "oracle-tiled"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "implemented-tested",
+          "detail": "Converts the outer cell centers to north-up grid edges.",
+          "evidence": ["test-nwt-grc", "oracle-tiled"]
+        },
+        "pixel-is-point": {
+          "state": "unavailable",
+          "detail": "No point registration is assigned.",
+          "evidence": []
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "Retains the embedded MapInfo coordinate string without assigning a datum.",
+          "evidence": ["test-nwt-grc", "oracle-tiled"]
+        },
+        "bands": {
+          "state": "implemented-tested",
+          "detail": "One categorical band includes class names and RGBA colors.",
+          "evidence": ["test-nwt-grc", "oracle-tiled"]
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "implemented-tested",
+          "detail": "Class zero is missing and has transparent white as its palette color.",
+          "evidence": ["test-nwt-grc", "oracle-tiled"]
+        },
+        "scale-offset": {
+          "state": "unavailable",
+          "detail": "No additional scaling is applied.",
+          "evidence": []
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-nwt-grc"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "The source CRS is unknown.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The Northwood GRC reader is read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "nwt-grd",
+      "publicEntry": "purejsimage/geo/readers/nwt-grd",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "Northwood v2 HGPC1 square grids with 16-bit codes and a full-range color ramp of 2 to 32 stops. The display rounds half levels up. Other encodings, clipped ranges and overlapping color bins are unsupported.",
+          "evidence": ["test-nwt-grd", "oracle-tiled"]
+        },
+        "remote-open": {
+          "state": "implemented-tested",
+          "detail": "A 3 by 2 corner window over HTTP ranges with an 8 KiB payload cache. Tests cover cancellation and retry.",
+          "evidence": ["test-nwt-grd", "test-ranges", "browser-ranges"]
+        },
+        "range-access": {
+          "state": "implemented-tested",
+          "detail": "Reads the header, trailer and requested 16-bit row spans.",
+          "evidence": ["test-nwt-grd", "oracle-tiled"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "Returns numeric float32 values, raw unsigned 16-bit codes or rendered RGB.",
+          "evidence": ["test-nwt-grd", "oracle-tiled"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "implemented-tested",
+          "detail": "Converts the outer cell centers to the upper-left corner.",
+          "evidence": ["test-nwt-grd", "oracle-tiled"]
+        },
+        "pixel-is-point": {
+          "state": "unavailable",
+          "detail": "No point registration is assigned.",
+          "evidence": []
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "Resolves explicit WGS 84 UTM parameters. Missing or unrecognized projections stay unresolved.",
+          "evidence": ["test-nwt-grd", "oracle-tiled"]
+        },
+        "bands": {
+          "state": "implemented-tested",
+          "detail": "The grid and codes datasets each have one band. The display dataset supports RGB selection and reordering.",
+          "evidence": ["test-nwt-grd", "oracle-tiled"]
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "implemented-tested",
+          "detail": "Missing code zero maps to float32 -1e37. Display colors have no marker.",
+          "evidence": ["test-nwt-grd", "oracle-tiled"]
+        },
+        "scale-offset": {
+          "state": "implemented-tested",
+          "detail": "The codes band reports scale and offset. The grid dataset already contains the converted values.",
+          "evidence": ["test-nwt-grd", "oracle-tiled"]
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-nwt-grd"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "No GRD-specific reprojection support is claimed.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The Northwood GRD reader is read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "iris",
+      "publicEntry": "purejsimage/geo/readers/iris",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "Little-endian IRIS product v8 with configuration v6. Reads one unextended CAPPI byte reflectivity plane on a northern spherical Mercator grid. Pixel registration is unknown.",
+          "evidence": ["test-iris", "oracle-iris"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can supply a range source. Verification uses local bytes.",
+          "evidence": ["test-iris"]
+        },
+        "range-access": {
+          "state": "implemented-tested",
+          "detail": "Reads the 640-byte header and one requested span per row.",
+          "evidence": ["test-iris", "oracle-iris"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "Returns north-first float32 reflectivity in dBZ.",
+          "evidence": ["test-iris", "oracle-iris"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "unavailable",
+          "detail": "No area registration is declared.",
+          "evidence": []
+        },
+        "pixel-is-point": {
+          "state": "unavailable",
+          "detail": "No point registration is declared.",
+          "evidence": []
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "Keeps the projected metre grid and identifies the sphere without assigning a datum or EPSG code.",
+          "evidence": ["test-iris", "oracle-iris"]
+        },
+        "bands": {
+          "state": "unavailable",
+          "detail": "Only one reflectivity band is supported.",
+          "evidence": []
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "implemented-tested",
+          "detail": "Codes 0 and 255 map to -9999. Code 254 marks a valid lower bound of 95 dBZ.",
+          "evidence": ["test-iris", "oracle-iris"]
+        },
+        "scale-offset": {
+          "state": "unavailable",
+          "detail": "Reflectivity is already in dBZ. No further band scale is needed.",
+          "evidence": []
+        },
+        "target-grid-read": {
+          "state": "unavailable",
+          "detail": "Target-grid sampling requires known pixel registration.",
+          "evidence": []
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "The datum is unresolved.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The IRIS reader is read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "usgsdem",
+      "publicEntry": "purejsimage/geo/readers/usgsdem",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "Level 1 rectangular northern UTM point grids in whole metres. Each column occupies one 1024-byte record with an optional LF or CRLF. No rotations, local elevation offsets, continuation records or accuracy records.",
+          "evidence": ["test-usgsdem", "oracle-terrain-grids"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can supply a range source. Verification uses local bytes.",
+          "evidence": ["test-usgsdem"]
+        },
+        "range-access": {
+          "state": "implemented-tested",
+          "detail": "Reads the header, then at most 64 requested column records per source read.",
+          "evidence": ["test-usgsdem", "oracle-terrain-grids"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "Returns signed int16 elevations in north-to-south rows.",
+          "evidence": ["test-usgsdem", "oracle-terrain-grids"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "unavailable",
+          "detail": "Samples are points.",
+          "evidence": []
+        },
+        "pixel-is-point": {
+          "state": "implemented-tested",
+          "detail": "Maps each sample to its posting, including the aligned northern origin.",
+          "evidence": ["test-usgsdem", "oracle-terrain-grids"]
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "Retains the point transform when the horizontal datum or zone lacks a supported EPSG mapping.",
+          "evidence": ["test-usgsdem", "oracle-terrain-grids"]
+        },
+        "bands": {
+          "state": "unavailable",
+          "detail": "One elevation band is available.",
+          "evidence": []
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "implemented-tested",
+          "detail": "The value -32767 marks void samples and cells outside each column profile.",
+          "evidence": ["test-usgsdem", "oracle-terrain-grids"]
+        },
+        "scale-offset": {
+          "state": "unavailable",
+          "detail": "No additional scaling is applied.",
+          "evidence": []
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-usgsdem"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "No USGS DEM-specific reprojection is claimed.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The USGS DEM reader is read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "dted",
+      "publicEntry": "purejsimage/geo/readers/dted",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "121 by 121 elevation posts on WGS 72 or WGS 84 with checksummed profiles. Sparse columns are supported.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can provide a remote byte source. The reader checks and buffers all available profiles.",
+          "evidence": ["test-terrain-grids"]
+        },
+        "range-access": {
+          "state": "unavailable",
+          "detail": "The reader checks and buffers all available profiles.",
+          "evidence": []
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "The grid returns a selected rectangle of one band. The reader checks and buffers all available profiles.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "unavailable",
+          "detail": "Samples are points.",
+          "evidence": []
+        },
+        "pixel-is-point": {
+          "state": "implemented-tested",
+          "detail": "The affine maps sample positions.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "unknown-crs": {
+          "state": "unavailable",
+          "detail": "The reader supplies a geographic datum.",
+          "evidence": []
+        },
+        "bands": {
+          "state": "unavailable",
+          "detail": "Only one band is available.",
+          "evidence": []
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "implemented-tested",
+          "detail": "Missing profiles and voids use -32767.",
+          "evidence": ["test-terrain-grids", "oracle-terrain-grids"]
+        },
+        "scale-offset": {
+          "state": "unavailable",
+          "detail": "The reader supplies no separate band calibration.",
+          "evidence": []
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-terrain-grids"]
+        },
+        "reprojection": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can supply a coordinate transformer.",
+          "evidence": ["test-grid", "test-terrain-grids"]
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The terrain readers are read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "sentinel2",
+      "publicEntry": "purejsimage/geo/readers/sentinel2",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "One extracted compact granule with explicit BOA offsets. Reads native spectral bands, AOT, WVP, scene classes and cloud and snow probabilities from reversible JP2 with up to 16 contiguous parts. Excludes resampled spectral copies and mosaics.",
+          "evidence": ["test-optical", "browser-optical"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "Caller-provided range sources can resolve companions. Product fixtures use local bytes.",
+          "evidence": ["test-optical", "browser-optical"]
+        },
+        "range-access": {
+          "state": "implemented-fixture-limited",
+          "detail": "Indexes the selected band by tile-part length and fetches only requested tile bodies.",
+          "evidence": ["test-optical", "browser-optical"]
+        },
+        "region-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "Native 8-bit and unsigned 15- or 16-bit windows at the band resolution.",
+          "evidence": ["test-optical", "browser-optical"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "Native grids are exposed separately. No product pyramid is assembled.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "recognized-unsupported",
+          "detail": "Requires an axis-aligned area grid in a known WGS84 UTM zone.",
+          "evidence": ["test-optical"]
+        },
+        "pixel-is-area": {
+          "state": "implemented-fixture-limited",
+          "detail": "Uses the tile metadata origin as the upper left edge.",
+          "evidence": ["test-optical", "browser-optical"]
+        },
+        "pixel-is-point": {
+          "state": "recognized-unsupported",
+          "detail": "Requires an axis-aligned area grid in a known WGS84 UTM zone.",
+          "evidence": ["test-optical"]
+        },
+        "unknown-crs": {
+          "state": "recognized-unsupported",
+          "detail": "Requires an axis-aligned area grid in a known WGS84 UTM zone.",
+          "evidence": ["test-optical"]
+        },
+        "bands": {
+          "state": "implemented-fixture-limited",
+          "detail": "Separate grids for native reflectance and each supplied auxiliary layer.",
+          "evidence": ["test-optical", "browser-optical"]
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "Only the two spatial dimensions are exposed.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "Only the two spatial dimensions are exposed.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "implemented-fixture-limited",
+          "detail": "Zero is fill in image bands and a valid probability in quality layers. No automatic cloud screening.",
+          "evidence": ["test-optical", "browser-optical"]
+        },
+        "scale-offset": {
+          "state": "metadata-only",
+          "detail": "Reports reflectance, optical thickness, water vapor and probability coefficients. Reads preserve digital numbers.",
+          "evidence": ["test-optical", "browser-optical"]
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample each band individually.",
+          "evidence": ["test-grid", "test-optical"]
+        },
+        "reprojection": {
+          "state": "implemented-fixture-limited",
+          "detail": "Requires a caller-supplied coordinate transform.",
+          "evidence": ["test-grid"]
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "Product writing is outside this reader.",
+          "evidence": []
+        }
+      }
+    },
+    {
+      "id": "landsat",
+      "publicEntry": "purejsimage/geo/readers/landsat",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "Landsat 4/5 TM, 7 ETM+ or 8/9 OLI Tier 1 or 2 MTL text with 30 m reflectance GeoTIFFs, QA_PIXEL and L2SP surface temperature and intermediate bands. Checks corner centers, dimensions and UTM zone. Excludes Level-1 calibration.",
+          "evidence": ["test-optical", "browser-optical"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "Caller-provided range sources can resolve companions. Product fixtures use local bytes.",
+          "evidence": ["test-optical", "browser-optical"]
+        },
+        "range-access": {
+          "state": "implemented-fixture-limited",
+          "detail": "Each GeoTIFF uses its own range cache. Small files can fit in one block.",
+          "evidence": ["test-optical", "browser-optical"]
+        },
+        "region-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "Native uint8, uint16 and int16 windows on the 30 m grid.",
+          "evidence": ["test-optical", "browser-optical"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "Native grids are exposed separately. No product pyramid is assembled.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "recognized-unsupported",
+          "detail": "Requires an axis-aligned grid in a known WGS84 UTM zone.",
+          "evidence": ["test-optical"]
+        },
+        "pixel-is-area": {
+          "state": "implemented-fixture-limited",
+          "detail": "Cross-checks pixel center coordinates against all four corners of the GeoTIFF grid.",
+          "evidence": ["test-optical", "browser-optical"]
+        },
+        "pixel-is-point": {
+          "state": "implemented-fixture-limited",
+          "detail": "Preserves point registration and checks the four corner centers against the MTL.",
+          "evidence": ["test-optical", "browser-optical"]
+        },
+        "unknown-crs": {
+          "state": "recognized-unsupported",
+          "detail": "Requires an axis-aligned grid in a known WGS84 UTM zone.",
+          "evidence": ["test-optical"]
+        },
+        "bands": {
+          "state": "implemented-fixture-limited",
+          "detail": "One dataset per reflectance, temperature, intermediate or quality band.",
+          "evidence": ["test-optical", "browser-optical"]
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "Only the two spatial dimensions are exposed.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "Only the two spatial dimensions are exposed.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "implemented-fixture-limited",
+          "detail": "Fill is zero for reflectance and temperature and -9999 for signed thermal layers. Quality flags retain all codes.",
+          "evidence": ["test-optical", "browser-optical"]
+        },
+        "scale-offset": {
+          "state": "metadata-only",
+          "detail": "Band coefficients describe reflectance and thermal products. Reads preserve digital numbers.",
+          "evidence": ["test-optical", "browser-optical"]
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample each band individually.",
+          "evidence": ["test-grid", "test-optical"]
+        },
+        "reprojection": {
+          "state": "implemented-fixture-limited",
+          "detail": "Requires a caller-supplied coordinate transform.",
+          "evidence": ["test-grid"]
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "Product writing is outside this reader.",
+          "evidence": []
         }
       }
     }

@@ -8,9 +8,14 @@ import type {
   PreservedMetadata,
   MetadataPreservationOptions,
 } from '../codec.ts'
+import {
+  decodeCcittModifiedHuffman,
+  decodeCcittGroup3,
+  decodeCcittGroup4,
+} from '../compression/ccitt.ts'
 import { decodeZstd } from '../compression/zstd/index.ts'
 import {
-  ImageError,
+  type ImageError,
   invalidInput,
   limitExceeded,
   truncatedInput,
@@ -73,6 +78,7 @@ import { decodeLogLuvSegment, type LogLuvEncoding } from './tiff-logluv.ts'
 import { isTiff } from './tiff-signature.ts'
 
 interface TiffLimits extends ImageLimits {
+  readonly openJpegXlSequence?: TiffDocumentOptions['openJpegXlSequence']
   readonly maxSegmentCount: number
   readonly maxSegmentTableBytes: number
   readonly maxEncodedSegmentBytes: number
@@ -97,6 +103,7 @@ const positiveTiffLimit = (
 const resolveTiffLimits = (options: Readonly<TiffDocumentOptions>): Readonly<TiffLimits> =>
   Object.freeze({
     ...resolveLimits(options),
+    openJpegXlSequence: options.openJpegXlSequence,
     maxSegmentCount: positiveTiffLimit(
       'maxSegmentCount',
       options.maxSegmentCount ?? defaultTiffStructuralLimits.maxSegmentCount,
@@ -111,8 +118,11 @@ const resolveTiffLimits = (options: Readonly<TiffDocumentOptions>): Readonly<Tif
     ),
   })
 
-const withDefaultTiffLimits = (limits: Readonly<ImageLimits>): Readonly<TiffLimits> =>
-  Object.freeze({ ...limits, ...defaultTiffStructuralLimits })
+const withDefaultTiffLimits = (
+  limits: Readonly<ImageLimits>,
+  openJpegXlSequence?: TiffDocumentOptions['openJpegXlSequence'],
+): Readonly<TiffLimits> =>
+  Object.freeze({ ...limits, ...defaultTiffStructuralLimits, openJpegXlSequence })
 const blockRows = 32
 const compressionNone = 1
 const compressionCcittModifiedHuffman = 2
@@ -121,6 +131,8 @@ const compressionCcittGroup4 = 4
 const compressionLzw = 5
 const compressionOldJpeg = 6
 const compressionLerc = 34887
+const compressionJpeg2000 = 34712
+const compressionJpegXl = 50002
 const compressionJpeg = 7
 const compressionDeflate = 8
 const compressionAdobeDeflate = 32946
@@ -139,6 +151,8 @@ const unsupportedCompression = (compression: number, operation?: string): ImageE
 const sampleFormatUnsigned = 1
 const sampleFormatSigned = 2
 const sampleFormatFloat = 3
+const sampleFormatComplexInt = 5
+const sampleFormatComplexFloat = 6
 const photometricWhiteIsZero = 0
 const photometricBlackIsZero = 1
 const photometricRgb = 2
@@ -148,259 +162,7 @@ const photometricYCbCr = 6
 const photometricCieLab = 8
 const photometricLogL = 32844
 const photometricLogLuv = 32845
-const faxLookupBits = 13
-const faxLookupSize = 1 << faxLookupBits
 const reversedNibbles = Uint8Array.of(0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15)
-
-interface FaxCode {
-  readonly run: number
-  readonly bits: string
-}
-
-interface FaxCodeLookup {
-  readonly runs: Int16Array
-  readonly lengths: Uint8Array
-}
-
-const whiteTerminatingCodes = [
-  '00110101',
-  '000111',
-  '0111',
-  '1000',
-  '1011',
-  '1100',
-  '1110',
-  '1111',
-  '10011',
-  '10100',
-  '00111',
-  '01000',
-  '001000',
-  '000011',
-  '110100',
-  '110101',
-  '101010',
-  '101011',
-  '0100111',
-  '0001100',
-  '0001000',
-  '0010111',
-  '0000011',
-  '0000100',
-  '0101000',
-  '0101011',
-  '0010011',
-  '0100100',
-  '0011000',
-  '00000010',
-  '00000011',
-  '00011010',
-  '00011011',
-  '00010010',
-  '00010011',
-  '00010100',
-  '00010101',
-  '00010110',
-  '00010111',
-  '00101000',
-  '00101001',
-  '00101010',
-  '00101011',
-  '00101100',
-  '00101101',
-  '00000100',
-  '00000101',
-  '00001010',
-  '00001011',
-  '01010010',
-  '01010011',
-  '01010100',
-  '01010101',
-  '00100100',
-  '00100101',
-  '01011000',
-  '01011001',
-  '01011010',
-  '01011011',
-  '01001010',
-  '01001011',
-  '00110010',
-  '00110011',
-  '00110100',
-] as const
-
-const blackTerminatingCodes = [
-  '0000110111',
-  '010',
-  '11',
-  '10',
-  '011',
-  '0011',
-  '0010',
-  '00011',
-  '000101',
-  '000100',
-  '0000100',
-  '0000101',
-  '0000111',
-  '00000100',
-  '00000111',
-  '000011000',
-  '0000010111',
-  '0000011000',
-  '0000001000',
-  '00001100111',
-  '00001101000',
-  '00001101100',
-  '00000110111',
-  '00000101000',
-  '00000010111',
-  '00000011000',
-  '000011001010',
-  '000011001011',
-  '000011001100',
-  '000011001101',
-  '000001101000',
-  '000001101001',
-  '000001101010',
-  '000001101011',
-  '000011010010',
-  '000011010011',
-  '000011010100',
-  '000011010101',
-  '000011010110',
-  '000011010111',
-  '000001101100',
-  '000001101101',
-  '000011011010',
-  '000011011011',
-  '000001010100',
-  '000001010101',
-  '000001010110',
-  '000001010111',
-  '000001100100',
-  '000001100101',
-  '000001010010',
-  '000001010011',
-  '000000100100',
-  '000000110111',
-  '000000111000',
-  '000000100111',
-  '000000101000',
-  '000001011000',
-  '000001011001',
-  '000000101011',
-  '000000101100',
-  '000001011010',
-  '000001100110',
-  '000001100111',
-] as const
-
-const whiteMakeupCodes: readonly FaxCode[] = [
-  { run: 64, bits: '11011' },
-  { run: 128, bits: '10010' },
-  { run: 192, bits: '010111' },
-  { run: 256, bits: '0110111' },
-  { run: 320, bits: '00110110' },
-  { run: 384, bits: '00110111' },
-  { run: 448, bits: '01100100' },
-  { run: 512, bits: '01100101' },
-  { run: 576, bits: '01101000' },
-  { run: 640, bits: '01100111' },
-  { run: 704, bits: '011001100' },
-  { run: 768, bits: '011001101' },
-  { run: 832, bits: '011010010' },
-  { run: 896, bits: '011010011' },
-  { run: 960, bits: '011010100' },
-  { run: 1024, bits: '011010101' },
-  { run: 1088, bits: '011010110' },
-  { run: 1152, bits: '011010111' },
-  { run: 1216, bits: '011011000' },
-  { run: 1280, bits: '011011001' },
-  { run: 1344, bits: '011011010' },
-  { run: 1408, bits: '011011011' },
-  { run: 1472, bits: '010011000' },
-  { run: 1536, bits: '010011001' },
-  { run: 1600, bits: '010011010' },
-  { run: 1664, bits: '011000' },
-  { run: 1728, bits: '010011011' },
-]
-
-const blackMakeupCodes: readonly FaxCode[] = [
-  { run: 64, bits: '0000001111' },
-  { run: 128, bits: '000011001000' },
-  { run: 192, bits: '000011001001' },
-  { run: 256, bits: '000001011011' },
-  { run: 320, bits: '000000110011' },
-  { run: 384, bits: '000000110100' },
-  { run: 448, bits: '000000110101' },
-  { run: 512, bits: '0000001101100' },
-  { run: 576, bits: '0000001101101' },
-  { run: 640, bits: '0000001001010' },
-  { run: 704, bits: '0000001001011' },
-  { run: 768, bits: '0000001001100' },
-  { run: 832, bits: '0000001001101' },
-  { run: 896, bits: '0000001110010' },
-  { run: 960, bits: '0000001110011' },
-  { run: 1024, bits: '0000001110100' },
-  { run: 1088, bits: '0000001110101' },
-  { run: 1152, bits: '0000001110110' },
-  { run: 1216, bits: '0000001110111' },
-  { run: 1280, bits: '0000001010010' },
-  { run: 1344, bits: '0000001010011' },
-  { run: 1408, bits: '0000001010100' },
-  { run: 1472, bits: '0000001010101' },
-  { run: 1536, bits: '0000001011010' },
-  { run: 1600, bits: '0000001011011' },
-  { run: 1664, bits: '0000001100100' },
-  { run: 1728, bits: '0000001100101' },
-]
-
-const additionalMakeupCodes: readonly FaxCode[] = [
-  { run: 1792, bits: '00000001000' },
-  { run: 1856, bits: '00000001100' },
-  { run: 1920, bits: '00000001101' },
-  { run: 1984, bits: '000000010010' },
-  { run: 2048, bits: '000000010011' },
-  { run: 2112, bits: '000000010100' },
-  { run: 2176, bits: '000000010101' },
-  { run: 2240, bits: '000000010110' },
-  { run: 2304, bits: '000000010111' },
-  { run: 2368, bits: '000000011100' },
-  { run: 2432, bits: '000000011101' },
-  { run: 2496, bits: '000000011110' },
-  { run: 2560, bits: '000000011111' },
-]
-
-const buildFaxCodeLookup = (
-  terminatingCodes: readonly string[],
-  makeupCodes: readonly FaxCode[],
-): FaxCodeLookup => {
-  const runs = new Int16Array(faxLookupSize)
-  const lengths = new Uint8Array(faxLookupSize)
-  const add = (run: number, bits: string): void => {
-    const length = bits.length
-    const prefix = Number.parseInt(bits, 2) << (faxLookupBits - length)
-    const variants = 1 << (faxLookupBits - length)
-    for (let suffix = 0; suffix < variants; suffix += 1) {
-      const index = prefix | suffix
-      if ((lengths[index] ?? 0) !== 0) throw new Error('Conflicting CCITT Huffman codes')
-      runs[index] = run
-      lengths[index] = length
-    }
-  }
-  for (let run = 0; run < terminatingCodes.length; run += 1) {
-    const bits = terminatingCodes[run]
-    if (bits === undefined) throw new Error('Missing CCITT terminating code')
-    add(run, bits)
-  }
-  for (const code of makeupCodes) add(code.run, code.bits)
-  for (const code of additionalMakeupCodes) add(code.run, code.bits)
-  return { runs, lengths }
-}
-
-const whiteFaxCodes = buildFaxCodeLookup(whiteTerminatingCodes, whiteMakeupCodes)
-const blackFaxCodes = buildFaxCodeLookup(blackTerminatingCodes, blackMakeupCodes)
 
 interface IfdEntry {
   readonly fieldType: number
@@ -448,7 +210,7 @@ interface TiffDescription {
   readonly sampleBitOffsets: Uint32Array
   readonly rowBytes: Uint32Array
   readonly compression: number
-  readonly lercAdditionalCompression: 0 | 1
+  readonly lercAdditionalCompression: 0 | 1 | 2
   readonly group3TwoDimensional: boolean
   readonly photometric: number
   readonly fillOrder: number
@@ -1281,6 +1043,13 @@ const describeOldJpeg = async (
 
 type TiffDescriptionMode = 'pixels' | 'raster'
 
+const validateSampleDepths = (bits: Float64Array, formats: Float64Array): void => {
+  if (bits[0] === 128 && formats[0] === sampleFormatComplexFloat)
+    throw unsupportedOperation('Complex TIFF float64 components are unsupported')
+  if (bits.some((n) => !Number.isSafeInteger(n) || n < 1 || n > 64))
+    throw invalidInput('TIFF BitsPerSample contains an invalid value')
+}
+
 const describeTiffIfd = async (
   source: ImageSource,
   limits: TiffLimits,
@@ -1300,7 +1069,7 @@ const describeTiffIfd = async (
     validateImageDimensions(width, height, 1, limits)
   }
 
-  const samplesPerPixel = await singleValue(source, ifd, littleEndian, 277, 1)
+  let samplesPerPixel = await singleValue(source, ifd, littleEndian, 277, 1)
   const maximumSamples = mode === 'raster' ? 65_535 : 5
   if (
     !Number.isSafeInteger(samplesPerPixel) ||
@@ -1311,10 +1080,11 @@ const describeTiffIfd = async (
   }
   const rawBits =
     (await optionalValues(source, ifd, littleEndian, 258, samplesPerPixel)) ?? Float64Array.of(1)
-  if (rawBits.some((bits) => !Number.isSafeInteger(bits) || bits < 1 || bits > 64)) {
-    throw invalidInput('TIFF BitsPerSample contains an invalid value')
-  }
-  const bitsPerSample =
+  let rawSampleFormats =
+    (await optionalValues(source, ifd, littleEndian, 339, samplesPerPixel)) ??
+    Float64Array.of(sampleFormatUnsigned)
+  validateSampleDepths(rawBits, rawSampleFormats)
+  let bitsPerSample =
     rawBits.length === 1 && samplesPerPixel > 1
       ? new Uint32Array(samplesPerPixel).fill(rawBits[0] ?? 1)
       : Uint32Array.from(rawBits)
@@ -1322,9 +1092,28 @@ const describeTiffIfd = async (
     throw invalidInput('TIFF BitsPerSample count does not match SamplesPerPixel')
   }
 
-  const rawSampleFormats =
-    (await optionalValues(source, ifd, littleEndian, 339, samplesPerPixel)) ??
-    Float64Array.of(sampleFormatUnsigned)
+  const complexInt = rawSampleFormats[0] === sampleFormatComplexInt
+  const complex = complexInt || rawSampleFormats[0] === sampleFormatComplexFloat
+  if (complex) {
+    if (
+      mode !== 'raster' ||
+      samplesPerPixel !== 1 ||
+      bitsPerSample[0] !== (complexInt ? 32 : 64) ||
+      graph.layout.bigTiff ||
+      graph.directories.size !== 1 ||
+      ifd.entries.has(338) ||
+      ifd.entries.has(42112) ||
+      ifd.entries.has(42113) ||
+      (await singleValue(source, ifd, littleEndian, 254, 0)) !== 0
+    )
+      throw unsupportedOperation('Expected one unmasked complex int16 or float32 TIFF raster')
+    // A complex sample counts as one TIFF sample. Split it only in the
+    // decoder layout so endian conversion operates on each half separately.
+    // TiffDirectory still exposes the original tag values.
+    samplesPerPixel = 2
+    bitsPerSample = new Uint32Array(2).fill(complexInt ? 16 : 32)
+    rawSampleFormats = Float64Array.of(complexInt ? sampleFormatSigned : sampleFormatFloat)
+  }
   if (
     rawSampleFormats.some(
       (format) =>
@@ -1364,24 +1153,24 @@ const describeTiffIfd = async (
     throw invalidInput('TIFF LercParameters must declare a supported LERC2 version')
   }
   const rawLercAdditionalCompression = rawLercParameters?.[1] ?? 0
-  if (!Number.isSafeInteger(rawLercAdditionalCompression) || rawLercAdditionalCompression < 0) {
+  if (
+    rawLercAdditionalCompression !== 0 &&
+    rawLercAdditionalCompression !== 1 &&
+    rawLercAdditionalCompression !== 2
+  ) {
     throw invalidInput('TIFF LERC additional compression is invalid')
   }
-  if (rawLercAdditionalCompression === 2) {
-    throw unsupportedOperation(
-      `TIFF compression ${compressionLerc} (${tiffCompressionName(compressionLerc)}) with additional Zstandard compression is unsupported`,
-    )
-  }
-  if (rawLercAdditionalCompression > 2) {
-    throw invalidInput('TIFF LERC additional compression is invalid')
-  }
-  const lercAdditionalCompression: 0 | 1 = rawLercAdditionalCompression === 1 ? 1 : 0
+  const lercAdditionalCompression = rawLercAdditionalCompression
   const compressionCapability = tiffCompressionCapability(compression)
   if (
     compressionCapability === undefined ||
     compressionCapability.decodeSupport === 'unsupported'
   ) {
     throw unsupportedCompression(compression)
+  }
+  // Reject here so metadata probes do not report segments that cannot be decoded.
+  if (compression === compressionJpegXl && limits.openJpegXlSequence === undefined) {
+    throw unsupportedOperation('TIFF JPEG XL requires openJpegXlSequence from purejsimage/jpegxl')
   }
   const byteRasterCompression =
     compression === compressionNone ||
@@ -1391,6 +1180,8 @@ const describeTiffIfd = async (
     compression === compressionZstandard ||
     compression === compressionPackBits ||
     compression === compressionLerc ||
+    compression === compressionJpeg2000 ||
+    compression === compressionJpegXl ||
     compression === compressionJpeg
   if (mode === 'raster' && !byteRasterCompression) {
     throw unsupportedCompression(compression, 'native raster decoding')
@@ -1707,6 +1498,20 @@ const describeTiffIfd = async (
       'TIFF WebP decoding requires chunky 8-bit RGB or unassociated RGBA samples',
     )
   }
+  if (
+    (compression === compressionJpeg2000 || compression === compressionJpegXl) &&
+    (samplesPerPixel !== 1 ||
+      photometric !== photometricBlackIsZero ||
+      baseSampleFormat !== sampleFormatUnsigned ||
+      (baseBitDepth !== 8 && baseBitDepth !== 16) ||
+      planarConfiguration !== 1 ||
+      predictor !== 1 ||
+      fillOrder !== 1)
+  ) {
+    throw unsupportedOperation(
+      `TIFF ${tiffCompressionName(compression)} requires unsigned 8/16-bit BlackIsZero grayscale without a predictor`,
+    )
+  }
   const jpeg2000Compression =
     compression === compressionAperioJpeg2000Ycbcr || compression === compressionAperioJpeg2000Mct
   if (
@@ -1798,6 +1603,24 @@ const describeTiffIfd = async (
     throw invalidInput('TIFF tiled image is missing required tile dimensions')
   }
   const tiled = presentTileDimensionTags === tileDimensionTags.length
+  const orientation = await singleValue(source, ifd, littleEndian, 274, 1)
+  if (
+    complex &&
+    ((compression !== compressionNone &&
+      !(compression === compressionLzw && !complexInt && littleEndian)) ||
+      photometric !== photometricBlackIsZero ||
+      planarConfiguration !== 1 ||
+      fillOrder !== 1 ||
+      predictor !== 1 ||
+      tiled ||
+      orientation !== 1)
+  ) {
+    throw unsupportedOperation(
+      'Complex TIFF requires uncompressed or little-endian float32 LZW top-left BlackIsZero chunky strips',
+    )
+  }
+  if (orientation < 1 || orientation > 8)
+    throw invalidInput(`TIFF Orientation ${orientation} is invalid`)
   const legacyTileStorage = tiled && presentTileStorageTags === 0
   if (legacyTileStorage && (!ifd.entries.has(273) || !ifd.entries.has(279))) {
     throw invalidInput('TIFF tiled image is missing required tile offsets and byte counts')
@@ -1962,9 +1785,6 @@ const describeTiffIfd = async (
     }
   }
 
-  const orientation = await singleValue(source, ifd, littleEndian, 274, 1)
-  if (orientation < 1 || orientation > 8)
-    throw invalidInput(`TIFF Orientation ${orientation} is invalid`)
   const palette =
     mode === 'pixels' && photometric === photometricPalette
       ? await paletteFor(source, ifd, littleEndian, baseBitDepth)
@@ -2191,363 +2011,6 @@ const decodePackBits = (encoded: Uint8Array, expectedBytes: number): Uint8Array 
   return output
 }
 
-class FaxBitReader {
-  readonly #data: Uint8Array
-  readonly #fillOrder: number
-  #bitOffset = 0
-
-  constructor(data: Uint8Array, fillOrder: number) {
-    this.#data = data
-    this.#fillOrder = fillOrder
-  }
-
-  get remaining(): number {
-    return this.#data.byteLength * 8 - this.#bitOffset
-  }
-
-  readBit(): number | undefined {
-    if (this.#bitOffset >= this.#data.byteLength * 8) return undefined
-    const byte = this.#data[this.#bitOffset >>> 3] ?? 0
-    const bitWithinByte = this.#bitOffset & 7
-    this.#bitOffset += 1
-    return (byte >>> (this.#fillOrder === 1 ? 7 - bitWithinByte : bitWithinByte)) & 1
-  }
-
-  peek(width: number): number {
-    let value = 0
-    for (let bit = 0; bit < width; bit += 1) {
-      const absolute = this.#bitOffset + bit
-      value <<= 1
-      if (absolute >= this.#data.byteLength * 8) continue
-      const byte = this.#data[absolute >>> 3] ?? 0
-      const bitWithinByte = absolute & 7
-      value |= (byte >>> (this.#fillOrder === 1 ? 7 - bitWithinByte : bitWithinByte)) & 1
-    }
-    return value
-  }
-
-  skip(width: number): boolean {
-    if (width > this.remaining) return false
-    this.#bitOffset += width
-    return true
-  }
-
-  alignByte(): void {
-    const padding = -this.#bitOffset & 7
-    if (padding <= this.remaining) this.#bitOffset += padding
-  }
-}
-
-const faxBit = (reader: FaxBitReader, label: string): number => {
-  const bit = reader.readBit()
-  if (bit === undefined) throw truncatedInput(`TIFF CCITT Group 4 ${label} is truncated`)
-  return bit
-}
-
-const decodeFaxMode = (reader: FaxBitReader): number => {
-  let leadingZeros = 0
-  while (faxBit(reader, 'mode code') === 0) {
-    leadingZeros += 1
-    if (leadingZeros > 6) throw invalidInput('TIFF CCITT Group 4 mode code is invalid')
-  }
-  if (leadingZeros === 0) return 0
-  if (leadingZeros === 1) return faxBit(reader, 'vertical mode') === 1 ? 1 : -1
-  if (leadingZeros === 2) return 4
-  if (leadingZeros === 3) return 5
-  if (leadingZeros === 4) return faxBit(reader, 'vertical mode') === 1 ? 2 : -2
-  if (leadingZeros === 5) return faxBit(reader, 'vertical mode') === 1 ? 3 : -3
-  throw unsupportedOperation('TIFF CCITT Group 4 uncompressed mode is unsupported')
-}
-
-const decodeFaxRun = (reader: FaxBitReader, lookup: FaxCodeLookup, maximumRun: number): number => {
-  let total = 0
-  while (true) {
-    if (reader.remaining === 0) throw truncatedInput('TIFF CCITT Group 4 run is truncated')
-    const index = reader.peek(faxLookupBits)
-    const length = lookup.lengths[index] ?? 0
-    if (length === 0) {
-      if (reader.remaining < faxLookupBits) {
-        throw truncatedInput('TIFF CCITT Group 4 run is truncated')
-      }
-      throw invalidInput('TIFF CCITT Group 4 run code is invalid')
-    }
-    if (!reader.skip(length)) throw truncatedInput('TIFF CCITT Group 4 run is truncated')
-    const run = lookup.runs[index] ?? 0
-    total += run
-    if (total > maximumRun) throw invalidInput('TIFF CCITT Group 4 run exceeds the row')
-    if (run < 64) return total
-  }
-}
-
-const fillFaxBlack = (output: Uint8Array, rowOffset: number, start: number, end: number): void => {
-  let x = start
-  while (x < end && (x & 7) !== 0) {
-    const offset = rowOffset + (x >>> 3)
-    output[offset] = (output[offset] ?? 0) | (0x80 >>> (x & 7))
-    x += 1
-  }
-  const fullByteEnd = end & ~7
-  if (x < fullByteEnd) {
-    output.fill(0xff, rowOffset + (x >>> 3), rowOffset + (fullByteEnd >>> 3))
-    x = fullByteEnd
-  }
-  while (x < end) {
-    const offset = rowOffset + (x >>> 3)
-    output[offset] = (output[offset] ?? 0) | (0x80 >>> (x & 7))
-    x += 1
-  }
-}
-
-const finishFaxChanges = (changes: Int32Array, count: number, width: number): number => {
-  let outputCount = count
-  while (
-    outputCount < 2 ||
-    changes[outputCount - 1] !== width ||
-    changes[outputCount - 2] !== width
-  ) {
-    if (outputCount >= changes.length) {
-      throw invalidInput('TIFF CCITT fax row has too many changing elements')
-    }
-    changes[outputCount] = width
-    outputCount += 1
-  }
-  return outputCount
-}
-
-const decodeFax1dRow = (
-  reader: FaxBitReader,
-  width: number,
-  output: Uint8Array,
-  rowOffset: number,
-  changes: Int32Array,
-): number => {
-  let x = 0
-  let color = 0
-  let changeCount = 0
-  let runs = 0
-  while (x < width) {
-    runs += 1
-    if (runs > width * 2 + 4) throw invalidInput('TIFF CCITT fax row does not make progress')
-    const run = decodeFaxRun(reader, color === 0 ? whiteFaxCodes : blackFaxCodes, width - x)
-    const end = x + run
-    if (color === 1) fillFaxBlack(output, rowOffset, x, end)
-    if (changeCount >= changes.length) {
-      throw invalidInput('TIFF CCITT fax row has too many changing elements')
-    }
-    changes[changeCount] = end
-    changeCount += 1
-    x = end
-    color ^= 1
-  }
-  return finishFaxChanges(changes, changeCount, width)
-}
-
-const decodeFax2dRow = (
-  reader: FaxBitReader,
-  width: number,
-  output: Uint8Array,
-  rowOffset: number,
-  referenceChanges: Int32Array,
-  referenceCount: number,
-  codingChanges: Int32Array,
-): number => {
-  let a0 = 0
-  let codingColor = 0
-  let codingCount = 0
-  let atLineStart = true
-  let modes = 0
-
-  while (a0 < width) {
-    modes += 1
-    if (modes > width * 2 + 4) throw invalidInput('TIFF CCITT fax row does not make progress')
-    const mode = decodeFaxMode(reader)
-    if (mode === 4) {
-      const firstRun = decodeFaxRun(
-        reader,
-        codingColor === 0 ? whiteFaxCodes : blackFaxCodes,
-        width - a0,
-      )
-      const a1 = a0 + firstRun
-      const secondRun = decodeFaxRun(
-        reader,
-        codingColor === 0 ? blackFaxCodes : whiteFaxCodes,
-        width - a1,
-      )
-      const a2 = a1 + secondRun
-      if (a2 <= a0) throw invalidInput('TIFF CCITT fax horizontal mode is empty')
-      if (codingColor === 0) fillFaxBlack(output, rowOffset, a1, a2)
-      else fillFaxBlack(output, rowOffset, a0, a1)
-      if (codingCount + 2 > codingChanges.length) {
-        throw invalidInput('TIFF CCITT fax row has too many changing elements')
-      }
-      codingChanges[codingCount] = a1
-      codingChanges[codingCount + 1] = a2
-      codingCount += 2
-      a0 = a2
-      atLineStart = false
-      continue
-    }
-
-    let referenceIndex = codingColor === 0 ? 0 : 1
-    while (referenceIndex < referenceCount) {
-      const change = referenceChanges[referenceIndex] ?? width
-      if (change > a0 || (atLineStart && change === a0)) break
-      referenceIndex += 2
-    }
-    const b1 = referenceChanges[referenceIndex] ?? width
-    const b2 = referenceChanges[referenceIndex + 1] ?? width
-    if (mode === 5) {
-      if (b2 <= a0 || b2 > width) throw invalidInput('TIFF CCITT fax pass mode is invalid')
-      if (codingColor === 1) fillFaxBlack(output, rowOffset, a0, b2)
-      a0 = b2
-      atLineStart = false
-      continue
-    }
-
-    const a1 = b1 + mode
-    if (a1 < a0 || a1 > width) {
-      throw invalidInput('TIFF CCITT fax vertical mode exceeds the row')
-    }
-    if (codingColor === 1) fillFaxBlack(output, rowOffset, a0, a1)
-    if (codingCount >= codingChanges.length) {
-      throw invalidInput('TIFF CCITT fax row has too many changing elements')
-    }
-    codingChanges[codingCount] = a1
-    codingCount += 1
-    a0 = a1
-    codingColor ^= 1
-    atLineStart = false
-  }
-  return finishFaxChanges(codingChanges, codingCount, width)
-}
-
-const decodeCcittGroup4 = (
-  encoded: Uint8Array,
-  width: number,
-  rows: number,
-  rowBytes: number,
-  fillOrder: number,
-): Uint8Array => {
-  const output = new Uint8Array(rowBytes * rows)
-  const reader = new FaxBitReader(encoded, fillOrder)
-  let referenceChanges = new Int32Array(width + 2)
-  let codingChanges = new Int32Array(width + 2)
-  referenceChanges[0] = width
-  referenceChanges[1] = width
-  let referenceCount = 2
-
-  for (let row = 0; row < rows; row += 1) {
-    const codingCount = decodeFax2dRow(
-      reader,
-      width,
-      output,
-      row * rowBytes,
-      referenceChanges,
-      referenceCount,
-      codingChanges,
-    )
-    const previousReference = referenceChanges
-    referenceChanges = codingChanges
-    referenceCount = codingCount
-    codingChanges = previousReference
-  }
-
-  return output
-}
-
-const readFaxEol = (reader: FaxBitReader): void => {
-  let zeros = 0
-  while (true) {
-    const bit = faxBit(reader, 'end-of-line code')
-    if (bit === 0) {
-      zeros += 1
-      continue
-    }
-    if (zeros < 11) throw invalidInput('TIFF CCITT Group 3 end-of-line code is invalid')
-    return
-  }
-}
-
-const decodeCcittModifiedHuffman = (
-  encoded: Uint8Array,
-  width: number,
-  rows: number,
-  rowBytes: number,
-  fillOrder: number,
-): Uint8Array => {
-  const output = new Uint8Array(rowBytes * rows)
-  const reader = new FaxBitReader(encoded, fillOrder)
-  const changes = new Int32Array(width + 2)
-  for (let row = 0; row < rows; row += 1) {
-    decodeFax1dRow(reader, width, output, row * rowBytes, changes)
-    reader.alignByte()
-  }
-  return output
-}
-
-const decodeCcittGroup3Rows = (
-  encoded: Uint8Array,
-  width: number,
-  rows: number,
-  rowBytes: number,
-  fillOrder: number,
-  twoDimensional: boolean,
-  requireEndOfLine: boolean,
-): Uint8Array => {
-  const output = new Uint8Array(rowBytes * rows)
-  const reader = new FaxBitReader(encoded, fillOrder)
-  let referenceChanges = new Int32Array(width + 2)
-  let codingChanges = new Int32Array(width + 2)
-  referenceChanges[0] = width
-  referenceChanges[1] = width
-  let referenceCount = 2
-  for (let row = 0; row < rows; row += 1) {
-    if (requireEndOfLine) readFaxEol(reader)
-    const oneDimensional = !twoDimensional || faxBit(reader, 'line mode') === 1
-    if (row === 0 && !oneDimensional) {
-      throw invalidInput('TIFF CCITT Group 3 strip must begin with a one-dimensional row')
-    }
-    const codingCount = oneDimensional
-      ? decodeFax1dRow(reader, width, output, row * rowBytes, codingChanges)
-      : decodeFax2dRow(
-          reader,
-          width,
-          output,
-          row * rowBytes,
-          referenceChanges,
-          referenceCount,
-          codingChanges,
-        )
-    const previousReference = referenceChanges
-    referenceChanges = codingChanges
-    referenceCount = codingCount
-    codingChanges = previousReference
-  }
-  return output
-}
-
-const decodeCcittGroup3 = (
-  encoded: Uint8Array,
-  width: number,
-  rows: number,
-  rowBytes: number,
-  fillOrder: number,
-  twoDimensional: boolean,
-): Uint8Array => {
-  try {
-    return decodeCcittGroup3Rows(encoded, width, rows, rowBytes, fillOrder, twoDimensional, true)
-  } catch (error) {
-    if (
-      twoDimensional ||
-      !(error instanceof ImageError) ||
-      (error.code !== 'INVALID_INPUT' && error.code !== 'TRUNCATED_INPUT')
-    ) {
-      throw error
-    }
-    return decodeCcittGroup3Rows(encoded, width, rows, rowBytes, fillOrder, false, false)
-  }
-}
-
 class LzwBitReader {
   readonly #data: Uint8Array
   readonly #leastSignificantBitFirst: boolean
@@ -2768,8 +2231,10 @@ const decodeLercSegment = async (
   const blob =
     description.lercAdditionalCompression === 1
       ? await decodeDeflateBounded(encoded, maximumLercBytes, 'TIFF LERC Deflate')
-      : encoded
-  const decoded = decodeLerc2(blob)
+      : description.lercAdditionalCompression === 2
+        ? decodeZstd(encoded, { maxOutputBytes: maximumLercBytes })
+        : encoded
+  const decoded = decodeLerc2(blob, expectedBytes)
   const dataType = lercDataTypeForSegment(description, physicalSegment)
   const expectedDepth = description.planarConfiguration === 1 ? description.samplesPerPixel : 1
   const alphaFromMask =
@@ -3347,6 +2812,22 @@ const decodeSegment = async (
       ? rowBytes * Math.ceil(description.segmentHeight / description.ycbcr.verticalSubsampling)
       : expectedBytes
     decoded = decodeLzw(encoded, expectedBytes, maximumBytes)
+  } else if (
+    description.compression === compressionJpeg2000 ||
+    description.compression === compressionJpegXl
+  ) {
+    const { decodeTiffGraySegment } = await import('./tiff-gray-segment.ts')
+    decoded = await decodeTiffGraySegment(
+      encoded,
+      description.compression === compressionJpegXl,
+      description.segmentWidth,
+      rows,
+      description.bitsPerSample[0] ?? 0,
+      limits,
+      limits.openJpegXlSequence,
+    )
+    if (!description.littleEndian && description.bitsPerSample[0] === 16)
+      swapSampleBytes(decoded, 2)
   } else if (description.compression === compressionLerc) {
     decoded = await decodeLercSegment(encoded, description, physicalSegment, expectedBytes, rows)
   } else if (description.compression === compressionZstandard) {
@@ -5350,15 +4831,13 @@ class PublicTiffDirectory implements TiffDirectory {
       rawBits.length === 1 && samplesPerPixel > 1
         ? new Array<number>(samplesPerPixel).fill(rawBits[0] ?? 1)
         : Array.from(rawBits)
-    if (
-      bitsPerSample.length !== samplesPerPixel ||
-      bitsPerSample.some((bits) => !Number.isSafeInteger(bits) || bits < 1 || bits > 64)
-    ) {
+    if (bitsPerSample.length !== samplesPerPixel) {
       throw invalidInput('TIFF BitsPerSample is invalid')
     }
     const rawFormats =
       (await optionalValues(source, ifd, graph.littleEndian, 339, samplesPerPixel)) ??
       Float64Array.of(sampleFormatUnsigned)
+    validateSampleDepths(rawBits, rawFormats)
     const sampleFormats =
       rawFormats.length === 1 && samplesPerPixel > 1
         ? new Array<number>(samplesPerPixel).fill(rawFormats[0] ?? sampleFormatUnsigned)
@@ -5586,22 +5065,30 @@ export const readTiffMetadata = async (
   source: ImageSource,
   limits: ImageLimits,
   decoderOptions: Readonly<DecoderOptions> = {},
+  openJpegXlSequence?: TiffDocumentOptions['openJpegXlSequence'],
 ): Promise<ImageMetadata> => {
   const boundSource = bindImageSourceSignal(source, decoderOptions.signal)
-  return metadata(await describeTiff(boundSource, withDefaultTiffLimits(limits), decoderOptions))
+  return metadata(
+    await describeTiff(
+      boundSource,
+      withDefaultTiffLimits(limits, openJpegXlSequence),
+      decoderOptions,
+    ),
+  )
 }
 
 export const preserveTiffMetadata = async (
   source: ImageSource,
   limits: ImageLimits,
   preserveOptions?: Readonly<MetadataPreservationOptions>,
+  openJpegXlSequence?: TiffDocumentOptions['openJpegXlSequence'],
 ): Promise<PreservedMetadata> => {
   if (preserveOptions?.exif)
     throw unsupportedOperation('Preserving EXIF from TIFF input is not implemented')
   const boundSource = bindImageSourceSignal(source, preserveOptions?.signal)
   const description = await describeTiff(
     boundSource,
-    withDefaultTiffLimits(limits),
+    withDefaultTiffLimits(limits, openJpegXlSequence),
     preserveOptions,
   )
   return description.iccProfile ? { icc: Uint8Array.from(description.iccProfile) } : {}
@@ -5612,9 +5099,10 @@ export const createTiffDecoder = async (
   limits: ImageLimits,
   decoderOptions: Readonly<DecoderOptions> = {},
   webpCodec?: ImageCodec,
+  openJpegXlSequence?: TiffDocumentOptions['openJpegXlSequence'],
 ): Promise<ImageDecoder> => {
   const boundSource = bindImageSourceSignal(source, decoderOptions.signal)
-  const tiffLimits = withDefaultTiffLimits(limits)
+  const tiffLimits = withDefaultTiffLimits(limits, openJpegXlSequence)
   const description = await describeTiff(boundSource, tiffLimits, decoderOptions)
   const applyColorTransform = description.colorTransform && decoderOptions.preserveIcc !== true
   const decoderDescription: TiffDescription =

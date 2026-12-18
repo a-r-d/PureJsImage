@@ -210,7 +210,7 @@ describe('package contract', () => {
     )
     expect(
       pureJsImageEntryTargets.find(({ id }) => id === 'core-execution')?.maxMinifiedBytes,
-    ).toBe(102_000)
+    ).toBe(103_000)
     expect(pureJsImageEntryTargets.find(({ id }) => id === 'scientific')).toMatchObject({
       name: 'Core + scientific platform',
       contents: expect.stringContaining('./src/scientific/index.ts'),
@@ -951,6 +951,35 @@ describe('package contract', () => {
       'purejsimage/scientific/readers/blockfile',
       'purejsimage/scientific/readers/mib',
       'purejsimage/scientific/readers/ebsd-text',
+      'purejsimage/scientific/readers/minc1',
+      'purejsimage/scientific/readers/arina',
+      'purejsimage/scientific/readers/grib1',
+      'purejsimage/scientific/readers/datx',
+      'purejsimage/scientific/readers/lext',
+      'purejsimage/scientific/readers/opdx',
+      'purejsimage/scientific/readers/jobin-yvon',
+      'purejsimage/scientific/readers/trivista',
+      'purejsimage/scientific/readers/spx',
+      'purejsimage/scientific/readers/elid',
+      'purejsimage/scientific/readers/semper',
+      'purejsimage/scientific/readers/tvips',
+      'purejsimage/scientific/readers/hamamatsu-img',
+      'purejsimage/scientific/readers/kcd',
+      'purejsimage/scientific/readers/ge-detector',
+      'purejsimage/scientific/readers/fit2d',
+      'purejsimage/scientific/readers/fit2d-mask',
+      'purejsimage/scientific/readers/mpa',
+      'purejsimage/scientific/readers/panta-rhei',
+      'purejsimage/scientific/readers/al3d',
+      'purejsimage/scientific/readers/bcrf',
+      'purejsimage/scientific/readers/frt',
+      'purejsimage/scientific/readers/mdt',
+      'purejsimage/scientific/readers/mi',
+      'purejsimage/scientific/readers/opd',
+      'purejsimage/scientific/readers/plu',
+      'purejsimage/scientific/readers/plux',
+      'purejsimage/scientific/readers/vk',
+      'purejsimage/scientific/readers/sdf',
       'purejsimage/scientific/readers/mrc',
       'purejsimage/scientific/readers/tiff',
       'purejsimage/scientific/readers/ome-tiff',
@@ -1079,6 +1108,35 @@ describe('package contract', () => {
     expect(allScientificReaders).toHaveProperty('blockfileReader')
     expect(allScientificReaders).toHaveProperty('mibReader')
     expect(allScientificReaders).toHaveProperty('ebsdTextReader')
+    expect(allScientificReaders).toHaveProperty('minc1Reader')
+    expect(allScientificReaders).toHaveProperty('arinaReader')
+    expect(allScientificReaders).toHaveProperty('grib1Reader')
+    expect(allScientificReaders).toHaveProperty('datxReader')
+    expect(allScientificReaders).toHaveProperty('lextReader')
+    expect(allScientificReaders).toHaveProperty('opdxReader')
+    expect(allScientificReaders).toHaveProperty('jobinYvonReader')
+    expect(allScientificReaders).toHaveProperty('trivistaReader')
+    expect(allScientificReaders).toHaveProperty('spxReader')
+    expect(allScientificReaders).toHaveProperty('elidReader')
+    expect(allScientificReaders).toHaveProperty('semperReader')
+    expect(allScientificReaders).toHaveProperty('tvipsReader')
+    expect(allScientificReaders).toHaveProperty('hamamatsuImgReader')
+    expect(allScientificReaders).toHaveProperty('kcdReader')
+    expect(allScientificReaders).toHaveProperty('geDetectorReader')
+    expect(allScientificReaders).toHaveProperty('fit2dReader')
+    expect(allScientificReaders).toHaveProperty('fit2dMaskReader')
+    expect(allScientificReaders).toHaveProperty('mpaReader')
+    expect(allScientificReaders).toHaveProperty('pantaRheiReader')
+    expect(allScientificReaders).toHaveProperty('al3dReader')
+    expect(allScientificReaders).toHaveProperty('bcrfReader')
+    expect(allScientificReaders).toHaveProperty('frtReader')
+    expect(allScientificReaders).toHaveProperty('mdtReader')
+    expect(allScientificReaders).toHaveProperty('miReader')
+    expect(allScientificReaders).toHaveProperty('opdReader')
+    expect(allScientificReaders).toHaveProperty('pluReader')
+    expect(allScientificReaders).toHaveProperty('pluxReader')
+    expect(allScientificReaders).toHaveProperty('vkReader')
+    expect(allScientificReaders).toHaveProperty('sdfReader')
     expect(scientificApi).toHaveProperty('measureScientificPlane')
     expect(scientificApi).toHaveProperty('renderScientificPlane')
     expect(scientificApi).toHaveProperty('renderSpectralComposite')
@@ -1358,6 +1416,35 @@ describe('package contract', () => {
       './scientific/readers/blockfile',
       './scientific/readers/mib',
       './scientific/readers/ebsd-text',
+      './scientific/readers/minc1',
+      './scientific/readers/arina',
+      './scientific/readers/grib1',
+      './scientific/readers/datx',
+      './scientific/readers/lext',
+      './scientific/readers/opdx',
+      './scientific/readers/jobin-yvon',
+      './scientific/readers/trivista',
+      './scientific/readers/spx',
+      './scientific/readers/elid',
+      './scientific/readers/semper',
+      './scientific/readers/tvips',
+      './scientific/readers/hamamatsu-img',
+      './scientific/readers/kcd',
+      './scientific/readers/ge-detector',
+      './scientific/readers/fit2d',
+      './scientific/readers/fit2d-mask',
+      './scientific/readers/mpa',
+      './scientific/readers/panta-rhei',
+      './scientific/readers/al3d',
+      './scientific/readers/bcrf',
+      './scientific/readers/frt',
+      './scientific/readers/mdt',
+      './scientific/readers/mi',
+      './scientific/readers/opd',
+      './scientific/readers/plu',
+      './scientific/readers/plux',
+      './scientific/readers/vk',
+      './scientific/readers/sdf',
       './scientific/readers/tia-ser',
       './scientific/readers/tia-emi',
       './scientific/readers/ncem-emd',
@@ -1385,6 +1472,35 @@ describe('package contract', () => {
       './geo/readers/esri-ascii-grid',
       './geo/readers/srtm-hgt',
       './geo/readers/netcdf',
+      './geo/readers/netcdf4',
+      './geo/readers/surfer',
+      './geo/readers/grass-ascii',
+      './geo/readers/gxf',
+      './geo/readers/isg',
+      './geo/readers/leveller',
+      './geo/readers/terragen',
+      './geo/readers/jdem',
+      './geo/readers/byn',
+      './geo/readers/gtx',
+      './geo/readers/ntv2',
+      './geo/readers/rmf',
+      './geo/readers/hfa',
+      './geo/readers/bag',
+      './geo/readers/nitf',
+      './geo/readers/pcidsk',
+      './geo/readers/bsb',
+      './geo/readers/ehdr',
+      './geo/readers/ers',
+      './geo/readers/lan',
+      './geo/readers/pcraster',
+      './geo/readers/lcp',
+      './geo/readers/nwt-grc',
+      './geo/readers/nwt-grd',
+      './geo/readers/iris',
+      './geo/readers/usgsdem',
+      './geo/readers/dted',
+      './geo/readers/sentinel2',
+      './geo/readers/landsat',
       './geo/conventions/geozarr',
       './operations',
       './analysis',

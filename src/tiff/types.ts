@@ -72,6 +72,8 @@ export interface TiffDocument {
 }
 
 export interface TiffDocumentOptions extends ImageLimitOptions, AbortOptions {
+  /** Pass openJpegXlSequence from purejsimage/jpegxl to read Modular grayscale segments. */
+  readonly openJpegXlSequence?: typeof import('../codecs/jpegxl-sequence.ts').openJpegXlSequence
   /**
    * Maximum physical strip or tile entries, including planar samples, in one image directory.
    * Defaults to 1,048,576.

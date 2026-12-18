@@ -2,10 +2,16 @@ import { readFile } from 'node:fs/promises'
 import { describe, expect, it } from 'vitest'
 
 import { jpeg2000Codec } from '../src/codecs/jpeg2000.ts'
+import { decodeJpeg2000NativeGrayFrame } from '../src/codecs/jpeg2000-native.ts'
 import { pngCodec } from '../src/codecs/png.ts'
 import { ImageError } from '../src/errors.ts'
 import { createImageLibrary } from '../src/image.ts'
 import { defaultImageLimits } from '../src/limits.ts'
+import {
+  jpeg2000WithIrreversibleComponentCoc,
+  jpeg2000WithScalarQuantization,
+  jpeg2000WithTruncatedCodingPasses,
+} from './dicom/jpeg2000-qualify-fixtures.ts'
 
 const images = createImageLibrary([jpeg2000Codec, pngCodec])
 const smallFixture = (): Promise<Buffer> =>
@@ -221,5 +227,54 @@ describe('JPEG 2000 allocation limits', () => {
       code: 'LIMIT_EXCEEDED',
       message: expect.stringContaining('maxDecodedBytes'),
     })
+  })
+})
+
+describe('JPEG 2000 native gray bit-preserving requirement', () => {
+  const message = 'Requires complete reversible coding'
+
+  it('rejects lossy coding only when requested and keeps lossless output unchanged', async () => {
+    const lossless = await readFile('tests/fixtures/dicom/lossless-gray8.j2k')
+    const plain = decodeJpeg2000NativeGrayFrame(lossless)
+    expect(plain.bitPreserving).toBe(true)
+    expect(
+      decodeJpeg2000NativeGrayFrame(lossless, { requireBitPreserving: message }),
+    ).toStrictEqual(plain)
+    for (const lossy of [
+      jpeg2000WithIrreversibleComponentCoc(lossless),
+      jpeg2000WithScalarQuantization(lossless),
+      jpeg2000WithTruncatedCodingPasses(lossless),
+    ]) {
+      expect(decodeJpeg2000NativeGrayFrame(lossy).bitPreserving).toBe(false)
+      expect(() => decodeJpeg2000NativeGrayFrame(lossy, { requireBitPreserving: message })).toThrow(
+        expect.objectContaining({ code: 'UNSUPPORTED_OPERATION', message }),
+      )
+    }
+  })
+})
+
+describe('JPEG 2000 native gray layout requirement', () => {
+  const message = 'Layout disagrees with the container'
+
+  it('rejects a layout mismatch at the SIZ marker and keeps matching output unchanged', async () => {
+    const lossless = await readFile('tests/fixtures/dicom/lossless-gray8.j2k')
+    const plain = decodeJpeg2000NativeGrayFrame(lossless)
+    const { width, height, precision, signed } = plain
+    const layout = { width, height, precision, signed, message }
+    expect(decodeJpeg2000NativeGrayFrame(lossless, { requireLayout: layout })).toStrictEqual(plain)
+    // SOC and the SIZ segment only. A matching layout fails later on the missing headers.
+    const header = lossless.subarray(0, 4 + lossless.readUInt16BE(4))
+    expect(() => decodeJpeg2000NativeGrayFrame(header, { requireLayout: layout })).toThrow(
+      expect.objectContaining({ message: expect.not.stringContaining(message) }),
+    )
+    for (const change of [
+      { width: width + 1 },
+      { height: height - 1 },
+      { precision: precision + 1 },
+      { signed: !signed },
+    ])
+      expect(() =>
+        decodeJpeg2000NativeGrayFrame(header, { requireLayout: { ...layout, ...change } }),
+      ).toThrow(expect.objectContaining({ code: 'INVALID_INPUT', message }))
   })
 })

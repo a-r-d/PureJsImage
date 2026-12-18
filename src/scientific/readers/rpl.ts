@@ -88,9 +88,9 @@ const parseHeaderText = (text: string): Readonly<Record<string, string>> => {
   return Object.freeze(values)
 }
 
-const isRplHeader = (bytes: Uint8Array): boolean => {
+const isRplHeader = (text: string): boolean => {
   try {
-    const fields = parseHeaderText(decodeHeader(bytes))
+    const fields = parseHeaderText(text)
     return ['width', 'height', 'depth', 'data-type', 'data-length'].every(
       (key) => fields[key] !== undefined,
     )
@@ -187,7 +187,7 @@ const resolvePair = async (
     Math.min(context.primary.source.size, limits.maxHeaderBytes),
     context.signal === undefined ? {} : { signal: context.signal },
   )
-  const headerPrimary = isRplHeader(prefix)
+  const headerPrimary = isRplHeader(decodeHeader(prefix))
   if (context.companions === undefined) throw invalidInput('RPL requires a companion resolver')
   if (headerPrimary) {
     const relativeName =
@@ -271,12 +271,17 @@ export const createRplReader = (options: Readonly<RplReaderOptions> = {}): Scien
   return Object.freeze({
     descriptor: rplReaderDescriptor,
     async probe(context: Readonly<ScientificOpenContext>) {
-      const prefix = await context.primary.source.read(
-        0,
-        Math.min(context.primary.source.size, limits.maxHeaderBytes, 4096),
-        context.signal === undefined ? {} : { signal: context.signal },
-      )
-      if (!isRplHeader(prefix)) {
+      const { source } = context.primary
+      const length = Math.min(source.size, limits.maxHeaderBytes, 4096)
+      // A complete, non-comment first row without a tab rules out a
+      // parameter file. Still look for a companion when this is raw data.
+      const prefix = await source.read(0, Math.min(length, 128), context)
+      let text = decodeHeader(prefix)
+      const line = /^([^\r\n]*)[\r\n]/u.exec(text)?.[1]
+      const possible = !line?.trim() || line.trimStart().startsWith(';') || line.includes('\t')
+      if (possible && prefix.length < length)
+        text += decodeHeader(await source.read(prefix.length, length - prefix.length, context))
+      if (!possible || !isRplHeader(text)) {
         if (context.companions === undefined || context.primary.name === undefined) {
           return Object.freeze({ confidence: 0, reason: 'RPL header is absent' })
         }
@@ -291,7 +296,7 @@ export const createRplReader = (options: Readonly<RplReaderOptions> = {}): Scien
           Math.min(header.source.size, limits.maxHeaderBytes, 4096),
           context.signal === undefined ? {} : { signal: context.signal },
         )
-        if (!isRplHeader(bytes))
+        if (!isRplHeader(decodeHeader(bytes)))
           return Object.freeze({ confidence: 0, reason: 'RPL companion is invalid' })
       }
       const hinted = resourceHasHint(

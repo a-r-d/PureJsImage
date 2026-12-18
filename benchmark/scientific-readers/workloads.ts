@@ -1,3 +1,4 @@
+import { instrumentCases } from './instrument-cases.ts'
 import type {
   DescriptorAssertion,
   ScientificBenchmarkProfile,
@@ -59,6 +60,16 @@ const representative = (options: Parameters<typeof workload>[0]): ScientificWork
   workload({ ...options, measurementClass: 'representative' })
 
 export const scientificReaderWorkloads: readonly ScientificWorkload[] = Object.freeze([
+  ...instrumentCases.map(({ reader, name, sampleType, selection }) =>
+    workload({
+      id: `instrument-${reader}`,
+      title: `Read ${name}`,
+      readerId: `purejsimage/${reader}`,
+      fixtureId: `instrument-${reader}`,
+      selection,
+      descriptorAssertion: { sampleType, componentCount: 1 },
+    }),
+  ),
   workload({
     id: 'container-mirax',
     title: 'MIRAX MRXS crop',

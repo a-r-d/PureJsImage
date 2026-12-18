@@ -1,7 +1,12 @@
 import type { AbortOptions } from '../../../abort.ts'
 import { throwIfAborted } from '../../../abort.ts'
 import type { ZipLimits } from '../../../archive/zip.ts'
-import { invalidInput, limitExceeded, unsupportedFormat } from '../../../errors.ts'
+import {
+  invalidInput,
+  limitExceeded,
+  unsupportedFormat,
+  unsupportedOperation,
+} from '../../../errors.ts'
 import type { RasterBlock, RasterSampleType } from '../../../raster.ts'
 import { rasterSampleBytes } from '../../../raster.ts'
 import type {
@@ -33,6 +38,7 @@ import type { ImageSource } from '../../../source.ts'
 import { readExactly } from '../../../source.ts'
 import {
   discoverZarrRoot,
+  parseZarrArrayMetadata,
   parseZarrNodeJson,
   readZarrJsonBytes,
   type ZarrArrayMetadata,
@@ -102,6 +108,7 @@ import {
 } from '../../scientific-adapter.ts'
 import type { GeoRasterDocument, GeoRasterReader } from '../index.ts'
 
+import { cfGrid, type GeoZarrSelection, pyramidGrid, selectionNames } from './cloud-grids.ts'
 export interface GeoZarrReaderLimits {
   readonly maxMetadataBytes: number
   readonly maxDimensions: number
@@ -127,8 +134,15 @@ export interface GeoZarrObjectStore {
   close?(): void | Promise<void>
 }
 
+export type { GeoZarrSelection } from './cloud-grids.ts'
+
 export interface GeoZarrReaderOptions {
   readonly limits?: Partial<GeoZarrReaderLimits>
+  /** Explicit index reads for unregistered Zarr v3 arrays with legacy attributes.
+   * Rejects convention metadata and never constructs a map grid. */
+  readonly pixelSpaceOnly?: boolean
+  /** Explicit group members. No remote listing or band-name inference. */
+  readonly selection?: GeoZarrSelection
   readonly conventionMode?: GeoZarrConventionMode
   readonly conventionLimits?: Readonly<GeoZarrConventionLimits>
   /** Bounded array candidates for a group without a multiscales layout. No store listing occurs. */
@@ -200,6 +214,8 @@ export interface GeoZarrStructuralReport {
   readonly rootMetadataObject: string
   readonly conventions: readonly GeoZarrConventionRegistration[]
   readonly datasets: readonly GeoZarrDatasetInspection[]
+  /** Storage details only. The array has no validated grid or CRS. */
+  readonly pixelArray?: GeoZarrArrayInspection
   readonly store: ZarrStoreDiagnostics
   readonly io: GeoZarrIoReport
   readonly compatibilityWarnings: readonly GeoZarrDiagnostic[]
@@ -227,6 +243,19 @@ export const geoZarrReaderDescriptor: ScientificReaderDescriptor = Object.freeze
     resolutionLevels: true,
     sharding: 'v3-sharding-indexed',
     stores: Object.freeze(['http', 'directory', 'zip', 'object-store']),
+  }),
+})
+
+const pixelReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
+  ...geoZarrReaderDescriptor,
+  format: 'Zarr v3 (pixel space)',
+  extensions: Object.freeze(['zarr']),
+  capabilities: Object.freeze({
+    pixelSpace: true,
+    axes: 'index',
+    zarr: '3',
+    rangeReads: true,
+    resolutionLevels: false,
   }),
 })
 
@@ -397,9 +426,16 @@ const geoDiagnostic = (value: GeoZarrDiagnostic): GeoDiagnostic =>
       : { metadata: { conventionUuid: value.conventionUuid } }),
   })
 
-const noDataValue = (
-  attributes: Readonly<Record<string, unknown>>,
-): number | string | undefined => {
+const noDataValue = (array: ZarrArrayMetadata): number | string | undefined => {
+  const { attributes } = array
+  // Xarray stores NaN as a base64-encoded little-endian binary64 attribute.
+  if (
+    attributes._FillValue === 'AAAAAAAA+H8=' &&
+    array.fill.kind === 'defined' &&
+    Number.isNaN(array.fill.numeric)
+  )
+    return 'NaN'
+
   for (const key of ['_FillValue', 'missing_value', 'nodata']) {
     const value = attributes[key]
     if (typeof value === 'number' || typeof value === 'string') return value
@@ -408,7 +444,7 @@ const noDataValue = (
 }
 
 const noDataFor = (array: Readonly<ZarrArrayMetadata>): GeoNoData => {
-  const value = noDataValue(array.attributes)
+  const value = noDataValue(array)
   if (value !== undefined) return Object.freeze({ kind: 'scalar', value })
   if (array.fill.kind === 'defined' && array.fill.numeric !== undefined) {
     const numeric = array.fill.numeric
@@ -516,7 +552,7 @@ const bandFor = (array: ZarrArrayMetadata): GeoBandDescriptor => {
   const unit = typeof array.attributes.units === 'string' ? array.attributes.units : undefined
   const description =
     typeof array.attributes.long_name === 'string' ? array.attributes.long_name : undefined
-  const nodata = noDataValue(array.attributes)
+  const nodata = noDataValue(array)
   return Object.freeze({
     sourceComponentIndex: 0,
     name: 'Component 0',
@@ -936,15 +972,20 @@ const displayOrderIsPacked = (shape: readonly number[], horizontal: number): boo
 class GeoZarrScientificDataset implements ScientificDataset {
   readonly descriptor: NormalizedScientificDatasetDescriptor
   readonly #store: ZarrStore
-  readonly #levels: readonly OpenedLevel[]
+  readonly #levels: readonly Pick<OpenedLevel, 'array' | 'order'>[]
   readonly #axisIds: readonly string[]
   readonly #limits: Readonly<GeoZarrReaderLimits>
 
-  constructor(store: ZarrStore, state: DatasetState, limits: Readonly<GeoZarrReaderLimits>) {
+  constructor(
+    store: ZarrStore,
+    levels: readonly Pick<OpenedLevel, 'array' | 'order'>[],
+    descriptor: NormalizedScientificDatasetDescriptor,
+    limits: Readonly<GeoZarrReaderLimits>,
+  ) {
     this.#store = store
-    this.#levels = state.levels
+    this.#levels = levels
     this.#limits = limits
-    this.descriptor = scientificDescriptor(state)
+    this.descriptor = descriptor
     this.#axisIds = this.descriptor.axes.map((axis) => axis.id)
   }
 
@@ -1129,7 +1170,6 @@ const levelDescriptor = (
 const descriptorFor = (adapted: GeoRasterDataset, state: DatasetState): GeoRasterDescriptor => {
   const base = state.levels[0]
   if (base === undefined) throw invalidInput('GeoZarr dataset has no base level')
-  const coordinateIds = new Set(state.coordinateArrays.keys())
   const names = base.array.dimensionNames ?? base.array.shape.map(() => null)
   const bandNames =
     Array.isArray(base.array.attributes.band_names) &&
@@ -1142,6 +1182,8 @@ const descriptorFor = (adapted: GeoRasterDataset, state: DatasetState): GeoRaste
     adapted.descriptor.axes.map((axis) => {
       const id = dimensionId(names[axis.dimensionIndex], axis.dimensionIndex)
       const kind = axisKind(id)
+      const coord = state.coordinateArrays.get(axis.id)
+      const unit = coord?.attributes.units
       const labels =
         kind === 'band' && bandNames?.length === axis.length
           ? Object.freeze([...bandNames])
@@ -1149,11 +1191,19 @@ const descriptorFor = (adapted: GeoRasterDataset, state: DatasetState): GeoRaste
       return Object.freeze({
         ...axis,
         kind,
-        coordinates: coordinateIds.has(axis.id)
-          ? Object.freeze({ kind: 'lazy' as const, valueType: 'number' as const })
-          : labels === undefined
-            ? axis.coordinates
-            : Object.freeze({ kind: 'values' as const, values: labels }),
+        ...(typeof unit === 'string' ? { unit } : {}),
+        coordinates:
+          coord !== undefined
+            ? Object.freeze({
+                kind: 'lazy' as const,
+                valueType:
+                  coord.dataType === 'int64' || coord.dataType === 'uint64'
+                    ? ('string' as const)
+                    : ('number' as const),
+              })
+            : labels === undefined
+              ? axis.coordinates
+              : Object.freeze({ kind: 'values' as const, values: labels }),
         ...(labels === undefined ? {} : { metadata: { labels } }),
       })
     }),
@@ -1362,6 +1412,218 @@ const titleFrom = (attributes: Readonly<Record<string, unknown>>, fallback: stri
     ? attributes.title
     : fallback
 
+function checkSelectedAttributes(array: ZarrArrayMetadata, cf: boolean) {
+  const attrs = array.attributes
+  for (const key of ['scale_factor', 'add_offset']) {
+    if (attrs[key] !== undefined && finiteAttribute(attrs, key) === undefined)
+      throw invalidInput('Invalid GeoZarr calibration')
+  }
+  if (
+    attrs._Unsigned !== undefined ||
+    attrs.coordinates !== undefined ||
+    attrs.coordinate_arrays !== undefined ||
+    (attrs.grid_mapping !== undefined && (cf || attrs.grid_mapping !== 'spatial_ref')) ||
+    Object.keys(attrs).some((key) => key.startsWith('spatial:') || key.startsWith('proj:'))
+  )
+    throw unsupportedFormat('Unverified GeoZarr variable calibration or grid mapping')
+
+  // A scalar mask cannot represent conflicting markers, an array of missing
+  // codes or an opaque encoded fill attribute. Only accept verified encodings.
+  const marker = noDataValue(array)
+  for (const key of ['_FillValue', 'missing_value', 'nodata']) {
+    const v = attrs[key]
+    if (v === undefined) continue
+    if (key === '_FillValue' && marker === 'NaN' && v === 'AAAAAAAA+H8=') continue
+    if (v !== marker || (v !== 'NaN' && (typeof v !== 'number' || !Number.isFinite(v))))
+      throw unsupportedFormat('Unsupported or conflicting GeoZarr missing values')
+  }
+}
+
+async function selectedStates(
+  root: ZarrRoot,
+  selection: GeoZarrSelection,
+  convention: GeoZarrConventionMetadata,
+  limits: Readonly<GeoZarrReaderLimits>,
+  signal?: AbortSignal,
+): Promise<readonly DatasetState[]> {
+  const { variables, levels } = selectionNames(selection, limits.maxDatasets, limits.maxLevels)
+  const diagnostics = convention.diagnostics.map(geoDiagnostic)
+  if (convention.diagnostics.some((d) => d.severity === 'error'))
+    throw invalidInput('Conflicting GeoZarr grid conventions')
+  const cf = selection.kind === 'cf-latlon'
+  if (
+    cf
+      ? root.format !== 2 || convention.multiscales || convention.crs || convention.group.spatial
+      : root.format !== 3 ||
+        !convention.crs ||
+        !['multiscales', 'spatial', 'proj'].every((name) =>
+          convention.registrations.some((r) => r.known?.name === name),
+        )
+  )
+    throw unsupportedFormat('GeoZarr group does not match the selected grid profile')
+  const grids: Array<
+    { prefix: string; asset: string } & (
+      | Awaited<ReturnType<typeof cfGrid>>
+      | Awaited<ReturnType<typeof pyramidGrid>>
+    )
+  > = []
+  if (cf)
+    grids.push({
+      prefix: '',
+      asset: '',
+      ...(await cfGrid(root.store, limits.maxCoordinateValues, signal)),
+    })
+  else
+    for (const name of levels) {
+      const grid = await pyramidGrid(root.store, convention, name, diagnostics, signal)
+      const last = grids.at(-1)
+      if (
+        last &&
+        (grid.affine[0] <= last.affine[0] ||
+          grid.affine[4] >= last.affine[4] ||
+          grid.width > last.width ||
+          grid.height > last.height)
+      )
+        throw invalidInput('GeoZarr levels must run from fine to coarse')
+      grids.push({ prefix: name + '/', asset: name, ...grid })
+    }
+  const reference = cf
+    ? normalizeGeoSpatialReference({
+        schemaVersion: geoRasterSchemaVersion,
+        coordinateSystemType: 'geographic',
+        formalAxes: [],
+        applicationAxes: { x: { name: 'longitude' }, y: { name: 'latitude' } },
+        horizontalUnit: { name: 'degree' },
+        evidence: [{ kind: 'embedded', sourceId: 'coordinates', locator: 'latitude, longitude' }],
+        state: 'incomplete',
+        confidence: 0.7,
+        diagnostics: [
+          {
+            severity: 'warning',
+            code: 'incomplete-crs',
+            message: 'Angular coordinate vectors locate samples without a declared datum.',
+          },
+        ],
+      })
+    : convention.crs
+  if (!reference) throw invalidInput('Missing GeoZarr pyramid CRS')
+  const states: DatasetState[] = []
+  const times = new Map<string, ZarrArrayMetadata>()
+  let baseTime: Uint8Array | undefined
+  for (const id of variables) {
+    const messages = [...diagnostics]
+    const opened: OpenedLevel[] = []
+    const coordinates = new Map<string, ZarrArrayMetadata>()
+    for (const grid of grids) {
+      const array = await root.store.openArray(grid.prefix + id, signal)
+      checkSelectedAttributes(array, cf)
+      if (array.attributes.grid_mapping && opened.length === 0) {
+        messages.push({
+          severity: 'warning',
+          code: 'geozarr-convention',
+          path: array.path,
+          message:
+            'The layout and level groups define the selected grid. The auxiliary spatial_ref variable has not been interpreted.',
+        })
+      }
+      const labels = array.dimensionNames
+      const [y, x] = grid.dimensions
+      const rank = array.shape.length
+      if (
+        !labels ||
+        (rank !== 2 && rank !== 3) ||
+        (rank === 3 && labels[0] !== 'time') ||
+        labels[rank - 1] !== x ||
+        labels[rank - 2] !== y ||
+        array.shape[rank - 1] !== grid.width ||
+        array.shape[rank - 2] !== grid.height
+      )
+        throw invalidInput('GeoZarr variable does not match the selected dimensions or grid')
+      for (const coord of grid.coordinates) coordinates.set(coord.path, coord)
+      if (rank === 3) {
+        const path = grid.prefix + 'time'
+        let time = times.get(path)
+        if (!time) {
+          time = await root.store.openArray(path, signal)
+          if (
+            time.dimensionNames?.length !== 1 ||
+            time.dimensionNames[0] !== 'time' ||
+            typeof time.attributes.units !== 'string' ||
+            !time.attributes.units.trim() ||
+            (time.attributes.standard_name !== undefined &&
+              time.attributes.standard_name !== 'time') ||
+            time.attributes.scale_factor !== undefined ||
+            time.attributes.add_offset !== undefined
+          )
+            throw unsupportedFormat('Expected an explicit unscaled time vector')
+          if (!cf && levels.length > 1) {
+            const size = time.shape[0] ?? 0
+            if (size > limits.maxCoordinateValues)
+              throw limitExceeded('GeoZarr pyramid time exceeds maxCoordinateValues')
+            const data = await root.store.readRegion(time, [0], [size], signal)
+            if (
+              baseTime &&
+              (baseTime.length !== data.length || baseTime.some((v, i) => v !== data[i]))
+            )
+              throw invalidInput('Conflicting pyramid time coordinates')
+            baseTime = data
+          }
+          times.set(path, time)
+        }
+        const previous = coordinates.get('time')
+        if (
+          time.shape[0] !== array.shape[0] ||
+          (previous &&
+            (previous.dataType !== time.dataType ||
+              previous.attributes.units !== time.attributes.units ||
+              previous.attributes.calendar !== time.attributes.calendar))
+        )
+          throw invalidInput('Conflicting GeoZarr time dimension')
+        if (!previous) coordinates.set('time', time)
+      }
+      const geometry = createGeoGridGeometry({
+        width: grid.width,
+        height: grid.height,
+        spatialDimensions: {
+          x: { id: x, name: x, dimensionIndex: rank - 1 },
+          y: { id: y, name: y, dimensionIndex: rank - 2 },
+        },
+        pixelToWorld: grid.affine,
+        pixelRegistration: cf ? 'pixel-is-point' : 'pixel-is-area',
+        noData: noDataFor(array),
+      })
+      const base = opened[0]
+      if (
+        base &&
+        (array.attributes.units !== base.array.attributes.units ||
+          array.attributes.scale_factor !== base.array.attributes.scale_factor ||
+          array.attributes.add_offset !== base.array.attributes.add_offset ||
+          JSON.stringify(base.geometry.noData) !== JSON.stringify(geometry.noData))
+      )
+        throw invalidInput('Inconsistent GeoZarr pyramid calibration')
+      opened.push({
+        id: String(opened.length),
+        order: opened.length,
+        asset: grid.asset || id,
+        arrayPath: array.path,
+        array,
+        geometry,
+      })
+    }
+    assertLevelCompatibility(opened)
+    states.push({
+      id,
+      title: id,
+      levels: opened,
+      convention,
+      spatialReference: reference,
+      diagnostics: messages,
+      coordinateArrays: coordinates,
+    })
+  }
+  return states
+}
+
 const buildStates = async (
   root: ZarrRoot,
   options: Readonly<GeoZarrReaderOptions>,
@@ -1408,13 +1670,14 @@ const buildStates = async (
   const discovery = parseGeoZarrConventionMetadata(
     { group: groupSource },
     {
-      mode: 'compatibility',
+      mode: options.selection ? mode : 'compatibility',
       ...(options.conventionLimits === undefined ? {} : { limits: options.conventionLimits }),
     },
   )
   const layouts = discovery.multiscales?.layout ?? []
   if (layouts.length > limits.maxLevels)
     throw limitExceeded('GeoZarr multiscale levels exceed maxLevels')
+  if (options.selection) return selectedStates(root, options.selection, discovery, limits, signal)
   if (layouts.length > 0) {
     const opened = await Promise.all(
       layouts.map((layout) => openLayoutArray(root.store, layout.asset, signal)),
@@ -1553,12 +1816,98 @@ const httpIo = (stats: ZarrHttpStoreStats, store: ZarrStoreDiagnostics): GeoZarr
     shardPayloadRanges: store.shardPayloadRanges,
   })
 
+// These unnamespaced attributes are not a GeoZarr registration. Preserve the
+// original claims without assuming a coefficient order, datum or pixel origin.
+function pixelAttributes(array: ZarrArrayMetadata) {
+  const { _ARRAY_DIMENSIONS: labels, crs, transform } = array.attributes
+  if (
+    Object.keys(array.attributes).length !== 3 ||
+    !Array.isArray(labels) ||
+    labels.length !== 2 ||
+    labels[0] !== 'y' ||
+    labels[1] !== 'x' ||
+    typeof crs !== 'string' ||
+    !crs.trim() ||
+    !Array.isArray(transform) ||
+    transform.length !== 6 ||
+    !transform.every(Number.isFinite) ||
+    array.dimensionNames !== undefined ||
+    array.shape.length !== 2 ||
+    array.shape.includes(0) ||
+    array.dataType !== 'int16' ||
+    array.endian !== 'little' ||
+    array.chunkKeyEncoding !== 'default' ||
+    array.separator !== '/' ||
+    array.codecs.length !== 1 ||
+    array.codecs[0]?.name !== 'bytes' ||
+    array.fill.kind !== 'defined' ||
+    array.fill.numeric !== 0
+  )
+    return undefined
+  return normalizeScientificMetadataObject({ crs, transform })
+}
+
+async function openPixelArray(
+  root: ZarrRoot,
+  options: InternalOpenOptions,
+  limits: GeoZarrReaderLimits,
+) {
+  if (
+    options.conventionMode !== undefined ||
+    options.conventionLimits !== undefined ||
+    options.candidateArrayPaths !== undefined
+  )
+    throw invalidInput('pixelSpaceOnly cannot be combined with GeoZarr convention or group options')
+  const array = root.metadata
+  if (root.format !== 3 || root.nodeType !== 'array' || !('shape' in array))
+    throw unsupportedOperation('Pixel-only reads require a Zarr v3 root array')
+  const unverifiedGeoreferencing = pixelAttributes(array)
+  if (!unverifiedGeoreferencing)
+    throw unsupportedOperation('Unsupported unregistered Zarr array or attributes')
+  const descriptor = normalizeScientificDatasetDescriptor({
+    schemaVersion: 1,
+    axes: array.shape.map((length, i) => ({
+      id: i === 0 ? 'y' : 'x',
+      length,
+      kind: 'index',
+      coordinates: { type: 'index' },
+    })),
+    sampleType: array.dataType,
+    noDataValue: 0,
+    components: [{ id: 'value', kind: 'scalar' }],
+    metadata: { zarrFormat: 3, axisSource: '_ARRAY_DIMENSIONS', unverifiedGeoreferencing },
+    capabilities: {
+      regionReads: true,
+      resolutionLevels: false,
+      planeReads: { kind: 'ordered-axis-pairs', pairs: [['x', 'y']] },
+    },
+  })
+  const id = 'pixels'
+  const identity = await createScientificDatasetIdentity({
+    reader: geoZarrReaderDescriptor,
+    datasetId: id,
+    resources: await root.store.identityResources(['zarr.json'], options.signal),
+  })
+  const dataset = identifyScientificDataset(
+    new GeoZarrScientificDataset(root.store, [{ array, order: 0 }], descriptor, limits),
+    identity,
+  )
+  return {
+    summary: Object.freeze({ id, descriptor, identity }),
+    dataset,
+    unverifiedGeoreferencing,
+    inspection: arrayInspection('', array),
+  }
+}
+
 class GeoZarrDocumentImpl implements GeoZarrDocument {
   readonly reader = Object.freeze({
     id: geoZarrReaderDescriptor.id,
     version: geoZarrReaderDescriptor.version,
   })
-  readonly format = 'GeoZarr'
+  readonly format: string
+  declare readonly pixelSpace?: NonNullable<GeoRasterDocument['pixelSpace']>
+  readonly #pixelArray?: GeoZarrArrayInspection
   readonly metadata: GeoMetadataObject
   readonly datasets: GeoRasterDocument['datasets']
   readonly #store: ZarrStore
@@ -1575,17 +1924,32 @@ class GeoZarrDocumentImpl implements GeoZarrDocument {
     limits: Readonly<GeoZarrReaderLimits>,
     storeKind: GeoZarrStoreKind,
     io?: () => GeoZarrIoReport,
+    pixel?: Awaited<ReturnType<typeof openPixelArray>>,
   ) {
     this.#root = root
     this.#store = root.store
     this.#states = states
     this.#storeKind = storeKind
     this.#io = io
+    this.format = pixel ? pixelReaderDescriptor.format : geoZarrReaderDescriptor.format
+    if (pixel) {
+      this.#pixelArray = pixel.inspection
+      this.pixelSpace = Object.freeze({
+        datasets: Object.freeze([pixel.summary]),
+        openDataset: async (id: string, options?: Readonly<AbortOptions>) => {
+          throwIfAborted(options?.signal)
+          if (this.#closed || id !== pixel.summary.id)
+            throw invalidInput('Zarr pixel array is unavailable')
+          return pixel.dataset
+        },
+      })
+    }
     this.metadata = normalizeScientificMetadataObject({
       zarrFormat: root.format,
       rootNodeType: root.nodeType,
       rootMetadataObject: root.metadataObject,
       storeKind,
+      ...(pixel ? { unverifiedGeoreferencing: pixel.unverifiedGeoreferencing } : {}),
     })
     this.datasets = Object.freeze(
       states.map((state) => {
@@ -1638,6 +2002,7 @@ class GeoZarrDocumentImpl implements GeoZarrDocument {
       rootNodeType: this.#root.nodeType,
       rootMetadataObject: this.#root.metadataObject,
       conventions,
+      ...(this.#pixelArray ? { pixelArray: this.#pixelArray } : {}),
       datasets: Object.freeze(
         this.#states.map((state) =>
           Object.freeze({
@@ -1694,17 +2059,33 @@ const openRoot = async (
 ): Promise<GeoZarrDocument> => {
   const limits = resolveLimits(options.limits)
   try {
-    const states = await buildStates(root, options, limits, options.signal)
-    if (states.length === 0) throw unsupportedFormat('Zarr store contains no GeoZarr datasets')
+    if (
+      options.selection &&
+      (options.pixelSpaceOnly || options.candidateArrayPaths || root.nodeType !== 'group')
+    )
+      throw invalidInput('A GeoZarr selection requires a group and excludes other profiles')
+    const pixel =
+      options.pixelSpaceOnly === true ? await openPixelArray(root, options, limits) : undefined
+    const states = pixel ? [] : await buildStates(root, options, limits, options.signal)
+    if (!pixel && states.length === 0)
+      throw unsupportedFormat('Zarr store contains no GeoZarr datasets')
     const scientificDatasets = new Map<string, ScientificDataset>()
     for (const state of states) {
-      const scientific = new GeoZarrScientificDataset(root.store, state, limits)
+      const scientific = new GeoZarrScientificDataset(
+        root.store,
+        state.levels,
+        scientificDescriptor(state),
+        limits,
+      )
       const metadataPaths = [
         metadataObjectFor(root.format, '', root.nodeType),
         ...(attributesObjectFor(root.format, '') === undefined
           ? []
           : [attributesObjectFor(root.format, '') ?? '']),
         ...state.levels.flatMap((level) => [
+          ...(options.selection?.kind === 'group-pyramid'
+            ? [metadataObjectFor(root.format, level.asset, 'group')]
+            : []),
           metadataObjectFor(root.format, level.array.path, 'array'),
           ...(attributesObjectFor(root.format, level.array.path) === undefined
             ? []
@@ -1733,6 +2114,7 @@ const openRoot = async (
       limits,
       options.storeKind,
       options.io === undefined ? undefined : () => options.io?.(root.store) ?? emptyIo(),
+      pixel,
     )
   } catch (error) {
     await root.store.close()
@@ -1896,8 +2278,10 @@ const resourceHasGeoZarrHint = (context: Readonly<ScientificOpenContext>): boole
 const probeGeoZarr = async (
   context: Readonly<ScientificOpenContext>,
   limits: Readonly<GeoZarrReaderLimits>,
+  options: Readonly<GeoZarrReaderOptions>,
 ): Promise<{ readonly confidence: number; readonly reason?: string }> => {
   const size = Math.min(context.primary.source.size, Math.min(limits.maxMetadataBytes, 16_384))
+  const pixelSpaceOnly = options.pixelSpaceOnly === true
   const explicit = context.readerId === geoZarrReaderDescriptor.id
   if (size < 2) {
     if (explicit && size === context.primary.source.size)
@@ -1908,6 +2292,7 @@ const probeGeoZarr = async (
     ...(context.signal === undefined ? {} : { signal: context.signal }),
   })
   if (isZipBytes(bytes)) {
+    if (pixelSpaceOnly) return { confidence: 0 }
     return resourceHasGeoZarrHint(context)
       ? { confidence: 0.35, reason: 'ZIP store with a GeoZarr-compatible name or media type' }
       : { confidence: 0 }
@@ -1917,10 +2302,30 @@ const probeGeoZarr = async (
   // metadata only for a complete object and an explicitly requested reader.
   if (explicit && bytes.byteLength === context.primary.source.size && !isRecord(json))
     throw invalidInput('GeoZarr metadata must be a JSON object')
+  if (pixelSpaceOnly) {
+    if (
+      bytes.byteLength !== context.primary.source.size ||
+      !isRecord(json) ||
+      json.zarr_format !== 3 ||
+      json.node_type !== 'array'
+    )
+      return { confidence: 0 }
+    return pixelAttributes(parseZarrArrayMetadata(json, ''))
+      ? { confidence: 0.9, reason: 'Unregistered Zarr v3 pixel array' }
+      : { confidence: 0 }
+  }
   if (hasKnownGeoZarrUuid(probeAttributes(json))) {
     return { confidence: 0.98, reason: 'Known GeoZarr convention UUID in root metadata' }
   }
-  const hinted = resourceHasGeoZarrHint(context)
+  // A directory resolver can pass just the basename. Large consolidated
+  // metadata may not fit the prefix, so only claim a hint for opted-in groups.
+  const name = options.selection?.kind === 'group-pyramid' ? 'zarr.json' : '.zgroup'
+  const hinted =
+    resourceHasGeoZarrHint(context) ||
+    (options.selection !== undefined &&
+      context.primary.name === name &&
+      (bytes.byteLength < context.primary.source.size ||
+        parseZarrNodeJson(json)?.nodeType === 'group'))
   return hinted
     ? { confidence: 0.2, reason: 'Zarr name hint without confirming GeoZarr conventions' }
     : { confidence: 0 }
@@ -1932,9 +2337,9 @@ export const createGeoZarrReader = (
   const limits = resolveLimits(options.limits)
   normalizeCandidatePaths(options.candidateArrayPaths)
   return Object.freeze({
-    descriptor: geoZarrReaderDescriptor,
+    descriptor: options.pixelSpaceOnly === true ? pixelReaderDescriptor : geoZarrReaderDescriptor,
     probe(context: Readonly<ScientificOpenContext>) {
-      return probeGeoZarr(context, limits)
+      return probeGeoZarr(context, limits, options)
     },
     async open(context: Readonly<ScientificOpenContext>): Promise<GeoZarrDocument> {
       const opened = await openContextRoot(context, limits)

@@ -139,7 +139,13 @@ const buildSubband = (
   y0: number,
   x1: number,
   y1: number,
-  resolution: { precinctColumns: number; precinctWidth: number; precinctHeight: number },
+  resolution: {
+    precinctColumns: number
+    precinctWidth: number
+    precinctHeight: number
+    firstPrecinctX: number
+    firstPrecinctY: number
+  },
   codeBlockWidthExponent: number,
   codeBlockHeightExponent: number,
   nonzeroResolution: boolean,
@@ -177,8 +183,10 @@ const buildSubband = (
       const clippedX1 = Math.min(x1, (blockX + 1) * blockWidth)
       const clippedY1 = Math.min(y1, (blockY + 1) * blockHeight)
       if (clippedX0 >= clippedX1 || clippedY0 >= clippedY1) continue
-      const precinctX = Math.floor((clippedX0 - x0) / bandPrecinctWidth)
-      const precinctY = Math.floor((clippedY0 - y0) / bandPrecinctHeight)
+      // The precinct lattice starts at the image origin. Only the packet
+      // indices restart at a tile boundary, which can bisect a precinct.
+      const precinctX = Math.floor(clippedX0 / bandPrecinctWidth) - resolution.firstPrecinctX
+      const precinctY = Math.floor(clippedY0 / bandPrecinctHeight) - resolution.firstPrecinctY
       const precinctIndex = precinctY * resolution.precinctColumns + precinctX
       temporary.push({
         x: blockX,
@@ -256,7 +264,13 @@ const buildResolutions = (
     if (blockWidthExponent < 0 || blockHeightExponent < 0) {
       throw invalidInput('JPEG 2000 code-block exponent is incompatible with precinct size')
     }
-    const geometry = { precinctColumns, precinctWidth, precinctHeight }
+    const geometry = {
+      precinctColumns,
+      precinctWidth,
+      precinctHeight,
+      firstPrecinctX: Math.floor(x0 / precinctWidth),
+      firstPrecinctY: Math.floor(y0 / precinctHeight),
+    }
     const bands: Subband[] = []
     if (level === 0) {
       bands.push(
@@ -681,9 +695,29 @@ const floorLog2 = (value: number): number => {
   return Math.floor(Math.log2(value))
 }
 
-const parsePacketData = (data: Uint8Array, start: number, end: number, tile: Tile): number => {
+const parsePacketData = (
+  data: Uint8Array,
+  start: number,
+  end: number,
+  tile: Tile,
+  plt?: Uint8Array,
+): number => {
   const bits = new PacketBitReader(data, start, end)
+  let lengthIndex = 0
+  let expectedEnd = start
   while (tile.nextPacket < tile.packets.length && bits.position < end) {
+    if (plt) {
+      if (bits.position !== expectedEnd) throw invalidInput('JPEG 2000 PLT length mismatch')
+      let length = 0
+      for (let i = 0; ; i++) {
+        const byte = plt[lengthIndex++]
+        if (byte === undefined || i >= 5) throw invalidInput('Invalid JPEG 2000 PLT entry')
+        length = length * 128 + (byte & 127)
+        if (byte < 128) break
+      }
+      expectedEnd += length
+      if (!length || expectedEnd > end) throw invalidInput('Invalid JPEG 2000 PLT length')
+    }
     bits.align()
     if (tile.style.sop) {
       if (bits.byte() !== 0xff || bits.byte(1) !== 0x91) {
@@ -771,6 +805,8 @@ const parsePacketData = (data: Uint8Array, start: number, end: number, tile: Til
       bits.skip(contribution.length)
     }
   }
+  if (plt && (lengthIndex !== plt.length || bits.position !== expectedEnd))
+    throw invalidInput('JPEG 2000 PLT length or count mismatch')
   return bits.position
 }
 
@@ -790,7 +826,15 @@ const segmentPayload = (
 export const parseCodestream = (
   data: Uint8Array,
   limits: ImageLimits,
-  options: { readonly allowTrailingBytes?: boolean } = {},
+  options: {
+    readonly allowTrailingBytes?: boolean
+    // Only for an indexed JP2 tile with the original main header and a checked EOC.
+    readonly isolatedTileIndex?: number
+    // Error message for a tile with irreversible or quantized coding, thrown before its packets.
+    readonly requireReversible?: string
+    // Called with the SIZ marker before any tile is read, so a container can reject a mismatch.
+    readonly checkSize?: (size: SizeMarker) => void
+  } = {},
 ): ParsedCodestream => {
   if (data.byteLength < 6 || be16(data, 0) !== 0xff4f) {
     throw invalidInput('JPEG 2000 SOC marker is missing')
@@ -817,6 +861,7 @@ export const parseCodestream = (
       if (size) throw invalidInput('JPEG 2000 contains duplicate SIZ markers')
       const segment = segmentPayload(data, position, data.byteLength)
       size = parseSizeMarker(segment.payload, limits)
+      options.checkSize?.(size)
       position = segment.end
       continue
     }
@@ -894,6 +939,8 @@ export const parseCodestream = (
       if (segment.payload.byteLength !== 8)
         throw invalidInput('JPEG 2000 SOT marker length is invalid')
       const tileIndex = be16(segment.payload, 0, 'JPEG 2000 tile index')
+      if (options.isolatedTileIndex !== undefined && tileIndex !== options.isolatedTileIndex)
+        throw invalidInput('JPEG 2000 tile index changed during reading')
       const tilePartLength = be32(segment.payload, 2, 'JPEG 2000 tile-part length')
       const partIndex = segment.payload[6]
       const partCount = segment.payload[7]
@@ -917,6 +964,7 @@ export const parseCodestream = (
       const tileComponentQuantizations = new Map(componentQuantizations)
       let headerPosition = segment.end
       let sawData = false
+      let plt: Uint8Array | undefined
       const existingTile = tiles.get(tileIndex)
       if (partIndex !== (existingTile?.nextPart ?? 0)) {
         throw invalidInput(`JPEG 2000 tile ${tileIndex} part ${partIndex} is out of order`)
@@ -979,7 +1027,10 @@ export const parseCodestream = (
         } else if (tileMarker === 0xff64) {
           // COM is bounded opaque metadata and does not alter reconstruction.
         } else if (tileMarker === 0xff58) {
-          throw unsupportedOperation('JPEG 2000 PLT packet-length markers are unsupported')
+          if (plt || tileSegment.payload[0] !== 0)
+            throw unsupportedOperation('Expected one JPEG 2000 PLT marker per tile-part')
+          if (tileSegment.payload.length < 2) throw invalidInput('Empty JPEG 2000 PLT')
+          plt = tileSegment.payload.subarray(1)
         } else {
           throw unsupportedOperation(
             `JPEG 2000 tile marker 0x${tileMarker.toString(16)} is unsupported`,
@@ -988,6 +1039,16 @@ export const parseCodestream = (
         headerPosition = tileSegment.end
       }
       if (!sawData) throw invalidInput('JPEG 2000 SOD marker is missing')
+      // Later tile-parts cannot change coding, so check each tile once before building it.
+      if (existingTile === undefined && options.requireReversible !== undefined) {
+        for (let component = 0; component < size.components.length; component += 1) {
+          const style = tileComponentStyles.get(component) ?? tileStyle
+          const quantization = tileComponentQuantizations.get(component) ?? tileQuantization
+          if (!style.reversible || quantization.style !== 0) {
+            throw unsupportedOperation(options.requireReversible)
+          }
+        }
+      }
       const tile =
         existingTile ??
         createTile({
@@ -1001,7 +1062,9 @@ export const parseCodestream = (
           blockCounter,
         })
       if (partCount !== 0) tile.partCount = partCount
-      const consumed = parsePacketData(data, headerPosition, tileEnd, tile)
+      if (plt && (tile.style.sop || tile.style.eph))
+        throw unsupportedOperation('JPEG 2000 PLT with SOP or EPH is unsupported')
+      const consumed = parsePacketData(data, headerPosition, tileEnd, tile, plt)
       if (consumed !== tileEnd) {
         throw invalidInput(`JPEG 2000 tile ${tileIndex} has unconsumed packet data`)
       }
@@ -1043,7 +1106,10 @@ export const parseCodestream = (
   const expectedTiles =
     Math.ceil((size.xSize - size.tileXOrigin) / size.tileWidth) *
     Math.ceil((size.ySize - size.tileYOrigin) / size.tileHeight)
-  if (tiles.size !== expectedTiles) {
+  if (options.isolatedTileIndex !== undefined) {
+    if (tiles.size !== 1 || !tiles.has(options.isolatedTileIndex))
+      throw invalidInput('Missing indexed JPEG 2000 tile')
+  } else if (tiles.size !== expectedTiles) {
     throw invalidInput(`JPEG 2000 contains ${tiles.size} of ${expectedTiles} required tiles`)
   }
   for (const tile of tiles.values()) {

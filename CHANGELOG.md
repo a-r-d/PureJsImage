@@ -4,6 +4,70 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- The [scientific registry](docs/scientific-reader-registry.md) now has 135
+  readers. The 29 additions include GRIB1, MINC1 and instrument formats
+  for microscopy, spectroscopy and surface metrology. Check the
+  [corpus results](docs/scientific-corpus-expansion.md) for tested variants.
+- Read [terrain grids](docs/geo-terrain-grids.md), [tiled rasters](docs/geo-tiled-rasters.md)
+  and [weather radar](docs/geo-iris.md). GeoTIFF adds native complex samples and
+  selected [LERC with Zstandard, JPEG 2000 and JPEG XL layouts](docs/tiff-cog-compatibility.md).
+- [Search STAC and open individual assets](docs/satellite-archives.md), analyze
+  [Sentinel-2 and Landsat windows](docs/geo-optical.md) and read calibrated,
+  debursted Sentinel-1 IW data by swath.
+- Position images with [RPCs or ground control points](docs/geo-architecture.md)
+  and read geographic windows across the antimeridian.
+- Read [CDF-5 and curvilinear grids](docs/netcdf-cf.md), additional GRIB2 packing
+  modes and selected [cloud GeoZarr arrays](docs/geozarr-reader.md#selecting-cloud-arrays).
+- Open the band files of an Earth Search `sentinel-2-c1-l2a` or `sentinel-2-l2a`
+  STAC item with `openSentinel2StacScene` from `purejsimage/geo/readers/sentinel2`,
+  then pass the result to `analyzeSatelliteRegion` for NDVI, NDWI, color composites
+  or the cloud mask in Node and browsers. Each band uses its own `raster:bands`
+  scale, offset and nodata, and only the files the chosen products need are opened.
+  `sentinel-2-l2a` values already include the offset that their metadata declares,
+  so for items with `earthsearch:boa_offset_applied` it is not applied again.
+- `HttpRangeSource.open` accepts `identityUrl`, the URL to record in source
+  identity and evidence when the request URL carries a signed token.
+
+### Compatibility
+
+- If you handle every `GeoDiagnosticCode` in a TypeScript switch, add cases for
+  `bsb-affine-fit`, `netcdf-index-dimensions` and `netcdf-coordinate-name-conflict`.
+- Use `overlappingGeoGridExtents()` for grids that cross the antimeridian.
+  The singular helper rejects overlaps that need two separate rectangles.
+- CCITT fax errors from TIFF now start with "CCITT fax" instead of "TIFF CCITT
+  fax". Group 3 and Modified Huffman errors name their own coding instead of
+  Group 4. A TIFF directory with complex float64 samples (BitsPerSample 128,
+  SampleFormat 6) raises `UNSUPPORTED_OPERATION` instead of `INVALID_INPUT`.
+
+### Fixed
+
+- Reuse the file handle and up to 64 KiB of local file pages for nearby
+  detector samples in contiguous HDF5 arrays, including NCEM EMD.
+  HTTP range selection and cache settings stay the same.
+- Detect supported HyperSpy experiments with generic HDF5 names, large NDPI
+  slides and ODIM radar files within the default scientific probe limits.
+- Stop waiting when a STAC search, asset signer or initial range request is
+  canceled. Recognize selected cloud groups from their Zarr metadata filenames.
+- Keep signed URL tokens private. HTTP range errors leave out query strings and
+  fragments, and `openStacAsset` records the unsigned asset URL as the source
+  identity. STAC search and asset reads reject redirected responses even when a
+  custom `fetch` follows redirects.
+- Reject TIFF files with JPEG XL compression when they are opened or probed for
+  metadata unless `openJpegXlSequence` is configured. Before, they failed only
+  at decode.
+- Reject irreversible or quantized JPEG 2000 segments in TIFF from their headers,
+  before any tile is decoded. JPEG 2000 data in TIFF or NITF whose size, bit depth
+  or signedness disagrees with the file is rejected at its SIZ marker.
+- Parse ER Mapper headers in linear time. A crafted 64 KiB line took about
+  2.7 seconds and now takes under a millisecond.
+- Open GeoZarr CF longitude and latitude axes stored as float32, such as a
+  global 0.1 degree grid. The reader allows for rounding in the stored type and
+  still rejects values that are off the grid.
+- Return correct values when one band is read from a multi-band tiled raster
+  with samples wider than one byte. No current reader produced this layout.
+
 ## [0.26.0] - 2026-12-17
 
 ### Added

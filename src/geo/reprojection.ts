@@ -24,6 +24,7 @@ import type { GeoGridLimits, GeoTargetGrid, ResolvedGeoGridLimits } from './grid
 import {
   canonicalizeGeoTargetGrid,
   geoTargetGridFromGeometry,
+  longitudeSamplingGrid,
   geoTargetGridToNumericRasterGrid,
   normalizeGeoTargetGrid,
   resolveGeoGridLimits,
@@ -243,6 +244,18 @@ const normalizeNoDataPolicies = (
     const normalized = configuredSourceNoData(configured, sampleType)
     source = Object.freeze(bands.map(() => normalized))
   }
+  // Decimal metadata (for example GTX -88.8888) may not be exactly
+  // representable by a source cell. Convert once, before interpolation.
+  if (sampleType === 'float32')
+    source = Object.freeze(
+      source.map((marker) => {
+        if (marker.kind !== 'value') return marker
+        const stored = Math.fround(marker.value)
+        return Number.isFinite(stored)
+          ? Object.freeze({ kind: 'value' as const, value: stored })
+          : marker
+      }),
+    )
   const minimumValidWeight = policy?.minimumValidWeight ?? 0.5
   if (!Number.isFinite(minimumValidWeight) || minimumValidWeight <= 0 || minimumValidWeight > 1) {
     throw invalidInput('minimumValidWeight must be in (0, 1]')
@@ -377,6 +390,7 @@ const readSourceMosaic = async (
   region: GeoPixelRegion,
   bands: readonly number[],
   sampleType: NumericSampleType,
+  column: number,
   signal: AbortSignal | undefined,
 ): Promise<{ readonly tile: NumericTile; readonly fixedIndices: readonly GeoAxisIndex[] }> => {
   const elementCount = region.width * region.height * bands.length
@@ -385,40 +399,49 @@ const readSourceMosaic = async (
   const coverage = new Uint8Array(region.width * region.height)
   let fixedIndices: readonly GeoAxisIndex[] | undefined
   const selectedView = view.dataset.createView({ ...view.selection, sourceBands: bands })
-  for await (const tile of selectedView.readPixelRegion({
-    region,
-    targetSampleType: sampleType,
-    ...(signal === undefined ? {} : { signal }),
-  })) {
-    try {
-      throwIfAborted(signal)
-      validateNumericTile(tile)
-      if (tile.sampleType !== sampleType || tile.componentCount !== bands.length) {
-        throw invalidInput('Geo source tile does not match the requested mosaic layout')
-      }
-      if (fixedIndices === undefined) fixedIndices = tile.fixedIndices
-      else if (!sameFixedIndices(fixedIndices, tile.fixedIndices)) {
-        throw unsupportedOperation('Reprojected reads require one fixed non-spatial plane')
-      }
-      const startX = Math.max(region.x, tile.x)
-      const startY = Math.max(region.y, tile.y)
-      const endX = Math.min(region.x + region.width, tile.x + tile.width)
-      const endY = Math.min(region.y + region.height, tile.y + tile.height)
-      for (let y = startY; y < endY; y += 1) {
-        for (let x = startX; x < endX; x += 1) {
-          const pixelIndex = (y - region.y) * region.width + (x - region.x)
-          coverage[pixelIndex] = 1
-          for (let component = 0; component < bands.length; component += 1) {
-            const value =
-              tile.data[numericTileSampleOffset(tile, x - tile.x, y - tile.y, component)]
-            if (value === undefined) throw invalidInput('Geo source tile is truncated')
-            writeValue(data, pixelIndex * bands.length + component, value)
+  const width = view.level.geometry.width
+  for (let taken = 0; taken < region.width; ) {
+    throwIfAborted(signal)
+    const start = region.x + taken
+    const nativeX = (((start + column) % width) + width) % width
+    const count = Math.min(width - nativeX, region.width - taken)
+    const delta = start - nativeX
+    for await (const tile of selectedView.readPixelRegion({
+      region: { ...region, x: nativeX, width: count },
+      targetSampleType: sampleType,
+      ...(signal === undefined ? {} : { signal }),
+    })) {
+      try {
+        throwIfAborted(signal)
+        validateNumericTile(tile)
+        if (tile.sampleType !== sampleType || tile.componentCount !== bands.length) {
+          throw invalidInput('Geo source tile does not match the requested mosaic layout')
+        }
+        if (fixedIndices === undefined) fixedIndices = tile.fixedIndices
+        else if (!sameFixedIndices(fixedIndices, tile.fixedIndices)) {
+          throw unsupportedOperation('Reprojected reads require one fixed non-spatial plane')
+        }
+        const startX = Math.max(nativeX, tile.x)
+        const startY = Math.max(region.y, tile.y)
+        const endX = Math.min(nativeX + count, tile.x + tile.width)
+        const endY = Math.min(region.y + region.height, tile.y + tile.height)
+        for (let y = startY; y < endY; y += 1) {
+          for (let x = startX; x < endX; x += 1) {
+            const pixelIndex = (y - region.y) * region.width + (x + delta - region.x)
+            coverage[pixelIndex] = 1
+            for (let component = 0; component < bands.length; component += 1) {
+              const value =
+                tile.data[numericTileSampleOffset(tile, x - tile.x, y - tile.y, component)]
+              if (value === undefined) throw invalidInput('Geo source tile is truncated')
+              writeValue(data, pixelIndex * bands.length + component, value)
+            }
           }
         }
+      } finally {
+        tile.release()
       }
-    } finally {
-      tile.release()
     }
+    taken += count
   }
   if (fixedIndices === undefined) throw invalidInput('Geo source returned no numeric tiles')
   for (const covered of coverage) {
@@ -673,16 +696,16 @@ export async function* readReprojectedGeoRegion(
   throwIfAborted(request.signal)
   const targetGrid = normalizeGeoTargetGrid(request.targetGrid)
   const targetRegion = normalizeGeoPixelRegion(request.targetRegion, targetGrid)
-  if (targetGrid.geographicBounds?.crossesAntimeridian) {
+  if (
+    (targetGrid.geographicBounds?.crossesAntimeridian ||
+      view.level.geometry.wrappedBounds?.crossesAntimeridian) &&
+    (view.dataset.descriptor.spatialReference.coordinateSystemType !== 'geographic' ||
+      request.transformer ||
+      request.transformProvider)
+  )
     throw unsupportedOperation(
-      'Antimeridian-crossing target grids require the caller to split the request',
+      'Please split antimeridian reads with a custom or projected transform',
     )
-  }
-  if (view.level.geometry.wrappedBounds?.crossesAntimeridian) {
-    throw unsupportedOperation(
-      'Antimeridian-crossing source grids require the caller to split the request',
-    )
-  }
   if (request.resampling !== 'nearest' && request.resampling !== 'bilinear') {
     throw invalidInput('Unsupported Geo reprojection resampling method')
   }
@@ -729,7 +752,7 @@ export async function* readReprojectedGeoRegion(
       'Nearest Geo reprojection preserves categorical values and requires the native sample type',
     )
   }
-  const sourceGrid = geoTargetGridFromGeometry(
+  const originalGrid = geoTargetGridFromGeometry(
     view.level.geometry,
     view.dataset.descriptor.spatialReference,
     {
@@ -738,6 +761,7 @@ export async function* readReprojectedGeoRegion(
       bandLayout: { componentCount: bands.length, layout: 'interleaved', sourceBands: bands },
     },
   )
+  const { grid: sourceGrid, column } = longitudeSamplingGrid(originalGrid, targetGrid)
   const resolved = await resolveGeoCoordinateTransformer(sourceGrid.crs, targetGrid.crs, {
     ...(request.transformer === undefined ? {} : { transformer: request.transformer }),
     ...(request.transformProvider === undefined ? {} : { provider: request.transformProvider }),
@@ -757,7 +781,7 @@ export async function* readReprojectedGeoRegion(
   })
   const provenance: GeoReprojectionProvenance = Object.freeze({
     schemaVersion: geoReprojectionSchemaVersion,
-    sourceGridIdentity: canonicalizeGeoTargetGrid(sourceGrid),
+    sourceGridIdentity: canonicalizeGeoTargetGrid(originalGrid),
     targetGridIdentity: canonicalizeGeoTargetGrid(targetGrid),
     transform: transformProvenance,
     resampling: request.resampling,
@@ -814,6 +838,7 @@ export async function* readReprojectedGeoRegion(
         sourceRegion,
         bands,
         sourceSampleType,
+        column,
         request.signal,
       )
       if (

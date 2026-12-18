@@ -1,11 +1,99 @@
+import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { createNetCdfClassicFixture } from '../tests/helpers/netcdf-classic-fixture.ts'
 import { loadBundles } from './load-bundles.ts'
 
 declare const sources: typeof import('../src/source.ts')
+declare const nc4: typeof import('../src/geo/readers/netcdf4.ts')
 declare const cf: typeof import('../src/geo/readers/netcdf.ts')
 declare const hgt: typeof import('../src/geo/readers/srtm-hgt.ts')
 declare const zarr: typeof import('../src/geo/readers/geozarr/index.ts')
+
+test('preserves NetCDF-4 stored values and scale metadata across compressed chunks', async ({
+  page,
+}) => {
+  const bytes = readFileSync('tests/fixtures/scientific-containers/rectilinear.nc')
+  await loadBundles(page, { sources: 'src/source.ts', nc4: 'src/geo/readers/netcdf4.ts' })
+  const result = await page.evaluate(async (input) => {
+    const doc = await nc4.geoNetCdf4Reader.open({
+      primary: {
+        id: 'weather',
+        name: 'weather.nc',
+        source: new sources.BlobSource(new Blob([Uint8Array.from(input)])),
+      },
+    })
+    try {
+      const ds = await doc.openDataset('temp')
+      const { grid, bands, primaryLevelId } = ds.descriptor
+      const view = ds.createView({
+        levelId: primaryLevelId,
+        spatialDimensions: ['longitude', 'latitude'],
+        nonSpatial: [{ kind: 'index', axisId: 'time', index: 1 }],
+        sourceBands: [0],
+      })
+      const values: number[] = []
+      for await (const t of view.readPixelRegion({ region: { x: 1, y: 1, width: 2, height: 2 } })) {
+        try {
+          for (let y = 0; y < t.height; y++)
+            for (let x = 0; x < t.width; x++)
+              values[(t.y + y - 1) * 2 + t.x + x - 1] = Number(t.data[y * t.rowStrideElements + x])
+        } finally {
+          t.release()
+        }
+      }
+      return { values, band: bands[0], transform: grid.pixelToWorld }
+    } finally {
+      await doc.close?.()
+    }
+  }, Array.from(bytes))
+  expect(result).toMatchObject({
+    values: [4, 5, -9999, 8],
+    band: { dataType: 'int16', scale: 0.25, offset: 240, noData: -9999 },
+    transform: [2, 0, 10, 0, -1, 4],
+  })
+})
+
+test('reads an X-first NetCDF plane in pixel space from a Blob', async ({ page }) => {
+  const { bytes } = createNetCdfClassicFixture({
+    version: 1,
+    dimensions: [
+      { name: 'x', length: 3 },
+      { name: 'y', length: 2 },
+    ],
+    variables: [
+      { name: 'height', type: 'short', dimensions: ['x', 'y'], values: [1, 4, 2, 5, 3, -6] },
+    ],
+  })
+  if (!bytes) throw Error('Missing fixture')
+  await loadBundles(page, { sources: 'src/source.ts', cf: 'src/geo/readers/netcdf.ts' })
+  const result = await page.evaluate(async (input) => {
+    const doc = await cf.geoNetCdfReader.open({
+      primary: { id: 'index', source: new sources.BlobSource(new Blob([Uint8Array.from(input)])) },
+    })
+    const ds = await doc.pixelSpace?.openDataset('height')
+    if (!ds) throw Error('Missing index plane')
+    const data: number[] = []
+    for await (const block of ds.readPlane({
+      displayAxes: ['x', 'y'],
+      fixedIndices: [],
+      x: 1,
+      y: 0,
+      width: 2,
+      height: 2,
+    }))
+      data.push(...block.data)
+    return {
+      data,
+      grids: doc.datasets.length,
+      coords: ds.descriptor.axes.map((a) => a.coordinates.type),
+    }
+  }, Array.from(bytes))
+  expect(result).toEqual({
+    data: [0, 2, 0, 3, 0, 5, 255, 250],
+    grids: 0,
+    coords: ['index', 'index'],
+  })
+})
 
 test('reads an irregular CF grid by record and pixel without creating an affine', async ({
   page,

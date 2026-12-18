@@ -2,6 +2,9 @@
 
 Import each reader explicitly. The base scientific package does not register readers automatically.
 
+The [scientific corpus results](scientific-corpus-expansion.md) cover additional
+height readers, including Alicona, Bruker, Keyence, NT-MDT, Olympus, Sensofar and Zygo.
+
 ## Supported readers
 
 | Reader | Implemented boundary | Direct selected reads |

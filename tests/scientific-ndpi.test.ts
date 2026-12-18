@@ -235,3 +235,27 @@ describe('Hamamatsu NDPI', () => {
     }
   })
 })
+
+it('detects a slide with its first directory above 4 GiB alongside OME-TIFF', async () => {
+  const { omeTiffReader } = await import('../src/scientific/readers/ome-tiff.ts')
+  const data = sample('slide')
+  const view = new DataView(data.buffer)
+  const low = view.getUint32(4, true)
+  const high = 2 ** 32 + low
+  view.setBigUint64(4, BigInt(high), true)
+  const count = view.getUint16(low, true)
+  const directory = new Uint8Array(2 + count * 16 + 8)
+  directory.set(data.subarray(low, low + 2 + count * 12 + 8))
+  const source: ImageSource = {
+    size: high + directory.length,
+    async read(offset, length) {
+      if (offset === low) return Uint8Array.of(255, 255)
+      if (offset >= high) return directory.slice(offset - high, offset - high + length)
+      return data.slice(offset, offset + length)
+    },
+  }
+  const result = await new ScientificReaderRegistry([ndpiReader, omeTiffReader]).detect(
+    input(source),
+  )
+  expect(result.reader.id).toBe('purejsimage/ndpi')
+})

@@ -72,6 +72,8 @@ const readSlice = async (
     limits,
     context,
   )
+  if (pixels.photometricInterpretation === 'PALETTE COLOR')
+    throw unsupportedOperation('DICOM series require monochrome pixels')
   if (pixels.numberOfFrames !== 1)
     throw unsupportedOperation('DICOM series requires single-frame instances')
   const technical = createDicomTechnicalMetadata(fileMeta, dataset, pixels)

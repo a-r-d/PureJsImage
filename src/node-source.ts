@@ -10,6 +10,8 @@ import {
   type ImageSource,
   type ImageSourceReadOptions,
   type ImageInput as PortableImageInput,
+  localPageBytes,
+  localPageReads,
   readLength,
   sourceSessionEnd,
   sourceSessionStart,
@@ -33,6 +35,7 @@ export class FileSource implements ImageSource {
   readonly [stableSourceBuffers] = true
   readonly #identity: LocalFileSourceIdentity
   #handle: Promise<FileHandle> | undefined
+  #samplePages?: BufferedSource
   #sessions = 0
 
   private constructor(path: string, size: number, lastModified: number) {
@@ -73,6 +76,15 @@ export class FileSource implements ImageSource {
     const shared = this.#sessions > 0
     const file = await (shared ? this.#sharedHandle() : this.#openHandle())
     try {
+      if (shared && options[localPageReads]) {
+        // Validate the opened file before using pages from an earlier selection.
+        // Fill at most four pages through ordinary reads without the hint.
+        this.#samplePages ??= new BufferedSource(this, localPageBytes)
+        const signal = options.signal
+        return Uint8Array.from(
+          await this.#samplePages.read(offset, available, signal === undefined ? {} : { signal }),
+        )
+      }
       const output = new Uint8Array(available)
       for (let read = 0; read < available; ) {
         const { bytesRead } = await file.read(output, read, available - read, offset + read)

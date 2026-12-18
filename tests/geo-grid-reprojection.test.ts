@@ -23,6 +23,7 @@ import {
   normalizeGeoSpatialReference,
   normalizeGeoTargetGrid,
   overlappingGeoGridExtent,
+  overlappingGeoGridExtents,
   proposeGeoTargetGrid,
   readReprojectedGeoRegion,
   resolveGeoCoordinateTransformer,
@@ -77,6 +78,7 @@ const createGeoDataset = (
   values: readonly (number | bigint)[],
   noData?: number | string,
   registration: 'pixel-is-area' | 'pixel-is-point' = 'pixel-is-point',
+  geographic = false,
 ): GeoRasterDataset => {
   const descriptor = normalizeScientificDatasetDescriptor({
     schemaVersion: 1,
@@ -87,7 +89,9 @@ const createGeoDataset = (
     sampleType,
     components: [{ id: 'band-0', name: 'Band 1', kind: 'scalar' }],
     spatialReference: {
-      crs: { kind: 'projected', authority: 'EPSG', code: 32618, name: 'Test CRS 32618' },
+      crs: geographic
+        ? { kind: 'geographic', authority: 'EPSG', code: 4326, name: 'WGS 84' }
+        : { kind: 'projected', authority: 'EPSG', code: 32618, name: 'Test CRS 32618' },
       pixelInterpretation: registration,
       pixelToModel: pixelToWorld,
       ...(noData === undefined ? {} : { noData: { kind: 'scalar' as const, value: noData } }),
@@ -541,6 +545,28 @@ describe('bounded Geo reprojection reads', () => {
     expect(valuesOf(bilinear)[0]).toBeCloseTo(3)
   })
 
+  it('excludes float32 decimal markers without masking an adjacent float', async () => {
+    const marker = -88.8888
+    const adjacent = Math.fround(marker) + 2 ** -17
+    const grid = createGeoDataset(
+      2,
+      2,
+      'float32',
+      [1, 0, 0, 0, 1, 0],
+      [marker, adjacent, 3, 6],
+      marker,
+    )
+    const result = await collectOne(
+      readReprojectedGeoRegion(viewFor(grid), {
+        targetGrid: targetFor(grid, { width: 1, height: 1, affine: [1, 0, 0.5, 0, 1, 0.5] }),
+        targetRegion: { x: 0, y: 0, width: 1, height: 1 },
+        sourceBands: [0],
+        resampling: 'bilinear',
+      }),
+    )
+    expect(valuesOf(result)[0]).toBeCloseTo((adjacent + 9) / 3)
+  })
+
   it('requires representable nodata for uncovered integer output', async () => {
     const uint8 = createGeoDataset(2, 1, 'uint8', [1, 0, 0, 0, 1, 0], [7, 9])
     await expect(async () =>
@@ -839,4 +865,51 @@ describe('Geo analysis operation exports', () => {
       ).algorithm.id,
     ).toBe('purejsimage.raster.band-math')
   })
+})
+
+it('joins both edges of a global raster within one source budget and interpolates across the seam', async () => {
+  const ds = createGeoDataset(
+    360,
+    1,
+    'float32',
+    [1, 0, -180, 0, -1, 1],
+    Array.from({ length: 360 }, (_, i) => i),
+    undefined,
+    'pixel-is-area',
+    true,
+  )
+  const source = targetFor(ds)
+  const grid: GeoTargetGrid = {
+    ...targetFor(ds, { width: 4, affine: [1, 0, 178, 0, -1, 1] }),
+    geographicBounds: { west: 178, east: -178, south: 0, north: 1, crossesAntimeridian: true },
+  }
+  expect(overlappingGeoGridExtents(source, grid)).toEqual([
+    { minX: 178, maxX: 180, minY: 0, maxY: 1 },
+    { minX: -180, maxX: -178, minY: 0, maxY: 1 },
+  ])
+  expect(() => overlappingGeoGridExtent(source, grid)).toThrow(/Disjoint/)
+  const read = (
+    targetGrid: GeoTargetGrid,
+    resampling: 'nearest' | 'bilinear',
+    maxSourcePixels: number,
+  ) =>
+    collectOne(
+      readReprojectedGeoRegion(viewFor(ds), {
+        targetGrid,
+        targetRegion: { x: 0, y: 0, width: targetGrid.width, height: 1 },
+        sourceBands: [0],
+        resampling,
+        limits: { maxSourcePixels },
+      }),
+    )
+  expect(valuesOf(await read(grid, 'nearest', 4))).toEqual([358, 359, 0, 1])
+  await expect(read(grid, 'nearest', 3)).rejects.toThrow(/maxSourcePixels/)
+  const middle = {
+    ...targetFor(ds, { width: 1, affine: [1, 0, 179.5, 0, -1, 1] }),
+    geographicBounds: { west: 179.5, east: -179.5, south: 0, north: 1, crossesAntimeridian: true },
+  }
+  expect(valuesOf(await read(middle, 'bilinear', 2))).toEqual([179.5])
+  await expect(
+    read({ ...grid, geographicBounds: { ...middle.geographicBounds, west: 173 } }, 'nearest', 4),
+  ).rejects.toThrow(/disagree/)
 })

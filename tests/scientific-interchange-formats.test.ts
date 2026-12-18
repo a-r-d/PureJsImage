@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
-import { rasterSampleBytes } from '../src/raster.ts'
 import { loadCandidateScientificBrowserReaders } from '../src/scientific/browser.ts'
 import type { ScientificDataset } from '../src/scientific/dataset.ts'
 import { scientificDatasetToNumericTileSource } from '../src/scientific/numeric-tile.ts'
@@ -23,6 +22,7 @@ import { rplReader } from '../src/scientific/readers/rpl.ts'
 import { readRasterSample } from '../src/scientific/samples.ts'
 import { type ImageSource, type ImageSourceReadOptions, MemorySource } from '../src/source.ts'
 import { checkReleasedBlocks } from './helpers/released-blocks.ts'
+import { planeValues, seriesValues } from './instrument-fixtures.ts'
 
 class TrackingSource implements ImageSource {
   readonly size: number
@@ -71,64 +71,6 @@ const openDataset = async (
 ): Promise<ScientificDataset> => {
   const document = await reader.open(openContext)
   return document.openDataset(id ?? document.datasets[0]?.id ?? '')
-}
-
-const planeValues = async (
-  dataset: ScientificDataset,
-  displayAxes?: readonly [string, string],
-  fixedIndices: readonly { readonly axisId: string; readonly index: number }[] = [],
-): Promise<number[]> => {
-  const values: number[] = []
-  const resolvedAxes = displayAxes ?? [
-    dataset.descriptor.axes[0]?.id ?? '',
-    dataset.descriptor.axes[1]?.id ?? '',
-  ]
-  for await (const block of dataset.readPlane({
-    displayAxes: resolvedAxes,
-    fixedIndices,
-  })) {
-    const sampleBytes = rasterSampleBytes(block.format.sampleType)
-    const pixelBytes = sampleBytes * block.format.channels
-    const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
-    for (let y = 0; y < block.height; y += 1) {
-      for (let x = 0; x < block.width; x += 1) {
-        for (let channel = 0; channel < block.format.channels; channel += 1) {
-          values.push(
-            readRasterSample(
-              block.data,
-              view,
-              y * block.stride + x * pixelBytes + channel * sampleBytes,
-              block.format.sampleType,
-            ),
-          )
-        }
-      }
-    }
-  }
-  return values
-}
-
-const seriesValues = async (dataset: ScientificDataset): Promise<number[]> => {
-  const values: number[] = []
-  const axis = dataset.descriptor.axes[0]
-  if (axis === undefined) throw new Error('Test dataset has no series axis')
-  const readSeries = dataset.readSeries
-  if (readSeries === undefined) throw new Error('Test dataset has no series reader')
-  for await (const block of readSeries.call(dataset, { axisId: axis.id, fixedIndices: [] })) {
-    const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
-    const sampleBytes = rasterSampleBytes(block.format.sampleType)
-    for (let index = 0; index < block.length; index += 1) {
-      values.push(
-        readRasterSample(
-          block.data,
-          view,
-          index * sampleBytes * block.format.channels,
-          block.format.sampleType,
-        ),
-      )
-    }
-  }
-  return values
 }
 
 const npy = (
@@ -396,6 +338,24 @@ ${values}
       await expect(emsaReader.open(spectrum(s))).rejects.toThrow('NPOINTS')
   })
 
+  it('bounds a binary RPL probe and still follows the RAW companion', async () => {
+    const data = new Uint8Array(8192)
+    data.set([137, 72, 68, 70, 13, 10, 26, 10])
+    const source = new TrackingSource(data)
+    const primary = { id: 'raw', name: 'map.raw', source }
+    expect((await rplReader.probe({ primary })).confidence).toBe(0)
+    expect(source.reads).toEqual([{ offset: 0, length: 128 }])
+    const header = text(
+      ';' +
+        'x'.repeat(160) +
+        '\nkey\tvalue\nwidth\t64\nheight\t64\ndepth\t2\ndata-type\tunsigned\ndata-length\t1\n',
+    )
+    expect((await rplReader.probe(context('map.rpl', header))).confidence).toBeGreaterThan(0)
+    const companion = resource('header', 'map.rpl', header)
+    expect(
+      (await rplReader.probe(context('map.raw', data, { 'map.rpl': companion }))).confidence,
+    ).toBeGreaterThan(0)
+  })
   it('reads paired RPL/RAW vector records with sidecar calibration', async () => {
     const header = text(`key\tvalue
 width\t2

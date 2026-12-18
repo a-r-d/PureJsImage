@@ -11,6 +11,46 @@ the measurements used to check a particular file. The tests and measurements
 can cover different cases. A passing crop does not validate every axis,
 acquisition mode or calibration a producer can write.
 
+The [scientific corpus results](scientific-corpus-expansion.md) cover 499 scientific
+datasets in a 701-case catalog, including instruments outside these 60 targets.
+
+## Additional geographic checks
+
+The following tests extend the original targets. The original benchmark
+table retains its own pinned selections.
+
+- [Compressed maps](tiff-cog-compatibility.md#grayscale-compressed-maps) check
+  Zstandard, LERC with Zstandard, reversible JPEG 2000 and Modular JPEG XL.
+- [Large remote windows](geo-terrain-grids.md#large-remote-windows) check
+  selective HTTP transfers, cancellation and retry for six readers.
+- [Sentinel-1 stripmap SLC](scientific-reader-registry.md) adds signed complex
+  samples to target 40. The Rosamond IW2 VV pair adds a real burst subset
+  with a complex float32 TIFF. The external reference in the table remains GRD.
+- [Sentinel-2 and Landsat](geo-optical.md) check the June 25, 2024 Bay Area
+  acquisitions. T10SEG uses 15-bit JP2 with one part per tile. Split parts
+  have a separate OpenJPEG control. Landsat 9 path 044 row 034 adds point
+  registration, thermal measurements and quality flags. The corpus checks
+  24 Sentinel-2 layers and 19 Landsat layers, including classification,
+  cloud and snow probabilities, temperature uncertainty and aerosol quality.
+  [Satellite analysis](geo-optical.md#analyze-a-satellite-window) checks calibrated
+  NDVI and NDWI, true and false color, cloud screening and Landsat surface
+  temperature against independent arrays and display pixels.
+  [Earth Search STAC items](satellite-archives.md#calculate-ndvi-or-a-cloud-mask-from-a-stac-item)
+  feed the same analysis from band COGs over HTTP range requests.
+  A real split-part Sentinel-2 granule remains open.
+- [Sentinel-1 IW SLC](scientific-reader-registry.md) checks six original
+  measurements across IW1 to IW3, VV and VH, from the 2021-06-01 05:16:39
+  UTC S1A acquisition over Germany. Rasterio and NumPy verified 48 seam
+  windows for I/Q, validity, row selection and three calibrated powers.
+  This range check is separate from the offline corpus.
+- [Positioning](geo-architecture.md#geotiff-rpc-metadata) covers RPC and ground
+  control point transforms and windows that cross the antimeridian.
+- [NetCDF and CF grids](netcdf-cf.md) include CDF-5 records and curvilinear
+  coordinate planes. GRIB2 checks cover missing cells and spatial differencing.
+- [Cloud GeoZarr checks](geozarr-reader.md#replaying-the-cloud-checks) compare
+  selected Sentinel-2 pyramid levels and ERA5 weather windows with independent
+  measurements.
+
 ## Reproduce the measurements
 
 Use Node 24 and the [fixture instructions](../tests/fixtures/scientific-containers/README.md#scientific-roadmap-checks).
@@ -166,7 +206,7 @@ already stores as a histogram.
 
 | # | Target and regression test | Check | Reference | Chromium bytes |
 | --- | --- | --- | --- | ---: |
-| 41 | [GRIB2](../tests/scientific-grib2.test.ts) | Check alternating scan directions, simple packing and missing cells. | [grib2](../benchmark/scientific-readers/references/weather.ts) | 211–1,179 |
+| 41 | [GRIB2](../tests/scientific-grib2.test.ts) | Check alternating scans, simple packing, first and second order spatial differencing, single statistical intervals and missing cells. | [grib2](../benchmark/scientific-readers/references/weather.ts) | 211–1,179 |
 | 42 | [NEXRAD Level II](../tests/scientific-nexrad-level2.test.ts) | Read the first complete reflectivity sweep. Separate missing and range-folded gates. | [nexrad](../benchmark/scientific-readers/references/weather.ts) | 1,127,437 |
 | 43 | [ODIM_H5 radar](../tests/scientific-odim-h5.test.ts) | Preserve raw ray order and distinguish undetected gates from missing samples. | [odim-h5](../benchmark/scientific-readers/references/hdf5.ts) | 1,299,785 |
 | 44 | [SEG-Y](../tests/scientific-segy.test.ts) | Compare fixed-length traces and map sample, inline and crossline indices. | [segy](../benchmark/scientific-readers/references/imaging.ts) | 6,424–99,772 |

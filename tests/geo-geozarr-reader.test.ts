@@ -18,6 +18,7 @@ import type {
 } from '../src/scientific/reader.ts'
 import { MemorySource } from '../src/source.ts'
 import type { ZarrObject, ZarrObjectStore } from '../src/zarr/core.ts'
+import { checkZarrPixels, pixelAttributes, readPixelWindow } from './helpers/geozarr-pixels.ts'
 import {
   encodeZarrJson,
   zarrV2ArrayMetadata,
@@ -270,6 +271,131 @@ const rootArrayV3 = (
       extras,
     ),
   })
+
+describe('Explicit Zarr pixel arrays', () => {
+  const header = {
+    shape: [4, 6],
+    chunkShape: [2, 3],
+    dataType: 'int16',
+    attributes: pixelAttributes,
+  }
+  const pixelReader = createGeoZarrReader({ pixelSpaceOnly: true })
+
+  it('verifies both pinned object hashes and the two asymmetric edge windows', async () => {
+    expect(await checkZarrPixels()).toEqual({
+      values: [7, 1, -1, 32767, -32768, 42],
+      marker: 0,
+      valid: [true, true, true, true, true, true],
+      edge: [-32768, 42],
+      column: [-1, 42],
+      raw: { crs: 'EPSG:4326', transform: [10, 0.5, 0, 20, 0, -0.5] },
+    })
+  })
+
+  it('keeps the default grid path strict and reads just the requested chunks by index', async () => {
+    // Zarr 3.4.2 wrote the ramp -10..13. GDAL 3.12.2 masks only [1,4].
+    const files: Record<string, Uint8Array> = { 'zarr.json': zarrV3ArrayMetadata(header) }
+    for (let row = 0; row < 2; row++)
+      for (let col = 0; col < 2; col++) {
+        const bytes = new Uint8Array(12)
+        const view = new DataView(bytes.buffer)
+        const first = -10 + row * 12 + col * 3
+        for (let i = 0; i < 6; i++) view.setInt16(i * 2, first + (i < 3 ? i : i + 3), true)
+        files[`c/${row}/${col}`] = bytes
+      }
+    const { context, resolutions } = trackingContext(files, 'zarr.json')
+    const strict = createGeoZarrReader()
+    expect((await strict.probe(context)).confidence).toBe(0)
+    await expect(strict.open(context)).rejects.toThrow('no usable GeoZarr spatial transform')
+    expect((await pixelReader.probe(context)).confidence).toBeGreaterThan(0)
+    expect(pixelReader.descriptor).toMatchObject({
+      format: 'Zarr v3 (pixel space)',
+      capabilities: { pixelSpace: true, axes: 'index' },
+    })
+    const doc = await pixelReader.open(context)
+    const pixels = doc.pixelSpace
+    if (!pixels) throw Error('Missing index array')
+    try {
+      expect(doc.format).toBe('Zarr v3 (pixel space)')
+      expect(doc.inspectStructure()).toMatchObject({
+        datasets: [],
+        conventions: [],
+        pixelArray: { dimensions: [null, null], shape: [4, 6], sampleType: 'int16' },
+        io: { chunkRequests: 0 },
+      })
+      await expect(doc.openDataset('pixels')).rejects.toThrow('unavailable')
+      await expect(pixels.openDataset('root')).rejects.toThrow('unavailable')
+      const ds = await pixels.openDataset('pixels')
+      expect(ds.descriptor.axes).toEqual([
+        { id: 'y', kind: 'index', length: 4, coordinates: { type: 'index' } },
+        { id: 'x', kind: 'index', length: 6, coordinates: { type: 'index' } },
+      ])
+      expect(ds.descriptor.spatialReference).toBeUndefined()
+      expect(ds.descriptor.metadata?.axisSource).toBe('_ARRAY_DIMENSIONS')
+      expect(await readPixelWindow(ds, 4, 1, 2, 1)).toEqual([0, 1])
+      expect(resolutions).toEqual(['c/0/1'])
+      const crop = await readPixelWindow(ds, 2, 1, 3, 2)
+      expect(crop).toEqual([-2, -1, 0, 4, 5, 6])
+      expect(crop.map((n) => n !== ds.descriptor.noDataValue)).toEqual([
+        true,
+        true,
+        false,
+        true,
+        true,
+        true,
+      ])
+      expect(new Set(resolutions)).toEqual(new Set(['c/0/0', 'c/1/0', 'c/0/1', 'c/1/1']))
+      await expect(readPixelWindow(ds, 5, 3, 2, 1)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    } finally {
+      await doc.close?.()
+    }
+    await expect(pixels.openDataset('pixels')).rejects.toThrow('unavailable')
+  })
+
+  it('enforces the same block byte limit for pixel reads', async () => {
+    const doc = await openGeoZarrObjectStore(
+      memoryStore({ 'zarr.json': zarrV3ArrayMetadata(header) }),
+      {
+        primaryName: 'zarr.json',
+        pixelSpaceOnly: true,
+        limits: { maxRegionBytes: 3 },
+      },
+    )
+    try {
+      const ds = await doc.pixelSpace?.openDataset('pixels')
+      if (!ds) throw Error('Missing index array')
+      await expect(readPixelWindow(ds, 0, 0, 2, 1)).rejects.toThrow('maxRegionBytes')
+      expect(doc.inspectStructure().io.chunkRequests).toBe(0)
+    } finally {
+      await doc.close?.()
+    }
+  })
+
+  it.each([
+    { dimensionNames: ['x', 'y'] },
+    { dataType: 'uint16' },
+    { fillValue: 3 },
+    { separator: '.' as const },
+    { attributes: { ...pixelAttributes, _ARRAY_DIMENSIONS: ['x', 'y'] } },
+    { attributes: { ...pixelAttributes, transform: [1, 2] } },
+    { attributes: { ...pixelAttributes, zarr_conventions: [conventions.spatial] } },
+    { attributes: { ...pixelAttributes, 'spatial:transform': [1, 0, 0, 0, -1, 0] } },
+    { attributes: geoAttributes(['y', 'x'], [1, 0, 0, 0, -1, 0]) },
+  ])('refuses ambiguous or convention-bearing metadata %j', async (change) => {
+    const { context } = trackingContext(
+      { 'zarr.json': zarrV3ArrayMetadata({ ...header, ...change }) },
+      'zarr.json',
+    )
+    await expect(pixelReader.probe(context)).resolves.toEqual({ confidence: 0 })
+    await expect(pixelReader.open(context)).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+  })
+  it('does not mix reader modes', async () => {
+    const { context } = trackingContext({ 'zarr.json': zarrV3ArrayMetadata(header) }, 'zarr.json')
+    await expect(
+      createGeoZarrReader({ pixelSpaceOnly: true, conventionMode: 'compatibility' }).open(context),
+    ).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+  })
+})
 
 describe('GeoZarr geo reader', () => {
   it('diagnoses invalid JSON on explicit probes only when the whole object was read', async () => {
@@ -693,5 +819,293 @@ describe('GeoZarr geo reader', () => {
     await expect(
       openGeoZarrObjectStore(memoryStore(groupOnly), { primaryName: 'zarr.json' }),
     ).rejects.toThrow('candidateArrayPaths')
+  })
+})
+
+describe('selected cloud grids', () => {
+  const selection = {
+    kind: 'group-pyramid',
+    variables: ['red'],
+    levels: ['fine', 'overview'],
+  } as const
+  function groups(step = 2, unit = '1') {
+    const fine = {
+      asset: 'fine',
+      'spatial:shape': [4, 4],
+      'spatial:transform': [1, 0, 400, 0, -1, 700],
+    }
+    const overview = {
+      asset: 'overview',
+      'spatial:shape': [2, 2],
+      'spatial:transform': [2, 0, 400.5, 0, -2, 699.5],
+      derived_from: 'fine',
+      transform: { scale: [2, 2], translation: [0, 0] },
+    }
+    const files: Record<string, Uint8Array> = {
+      'zarr.json': zarrV3GroupMetadata({
+        zarr_conventions: Object.values(conventions),
+        'proj:code': 'EPSG:32632',
+        'spatial:dimensions': ['y', 'x'],
+        multiscales: { layout: [fine, overview] },
+      }),
+    }
+    for (const l of [fine, overview]) {
+      const shape = l['spatial:shape']
+      files[l.asset + '/zarr.json'] = zarrV3GroupMetadata({
+        ...l,
+        'proj:code': 'EPSG:32632',
+        'spatial:transform':
+          l.asset === 'fine' ? l['spatial:transform'] : [step, 0, 400.5, 0, -2, 699.5],
+      })
+      files[l.asset + '/red/zarr.json'] = zarrV3ArrayMetadata({
+        shape,
+        chunkShape: shape,
+        dataType: 'float32',
+        dimensionNames: ['y', 'x'],
+        fillValue: 'NaN',
+        attributes: {
+          _FillValue: 'AAAAAAAA+H8=',
+          grid_mapping: 'spatial_ref',
+          units: l.asset === 'fine' ? '1' : unit,
+          scale_factor: 0.125,
+          add_offset: -2,
+        },
+      })
+    }
+    files['overview/red/c/0/0'] = new Uint8Array(Float32Array.of(7, NaN, 11, 17).buffer)
+    return files
+  }
+  it('opens only selected variables and reads overview samples without scaling or a half-cell shift', async () => {
+    const paths: string[] = []
+    const doc = await openGeoZarrObjectStore(memoryStore(groups(), paths), {
+      selection,
+      conventionMode: 'compatibility',
+    })
+    try {
+      const ds = await doc.openDataset('red')
+      expect(
+        ds.descriptor.diagnostics.some((d) => d.message.includes('auxiliary spatial_ref')),
+      ).toBe(true)
+      expect(ds.descriptor.bands[0]).toMatchObject({
+        unit: '1',
+        scale: 0.125,
+        offset: -2,
+        noData: 'NaN',
+      })
+      expect(ds.descriptor.levels[1]?.geometry.pixelToWorld).toEqual([2, 0, 400.5, 0, -2, 699.5])
+      expect(await values(doc, 'red', { levelId: '1', x: 1, width: 1 })).toEqual([NaN, 17])
+      expect(paths.filter((p) => p.includes('/c/'))).toEqual(['overview/red/c/0/0'])
+    } finally {
+      await doc.close?.()
+    }
+  })
+  it('rejects unsafe names, incompatible scale grids and inconsistent calibration', async () => {
+    const open = (files: Record<string, Uint8Array>, levels: readonly string[]) =>
+      openGeoZarrObjectStore(memoryStore(files), {
+        selection: { ...selection, levels },
+        conventionMode: 'compatibility',
+      })
+    await expect(open(groups(), ['../fine'])).rejects.toThrow('distinct')
+    await expect(open(groups(), ['fine', 'fine'])).rejects.toThrow('distinct')
+    await expect(open(groups(), ['overview', 'fine'])).rejects.toThrow('fine to coarse')
+    await expect(open(groups(3), selection.levels)).rejects.toThrow('geometry')
+    await expect(open(groups(2, 'K'), selection.levels)).rejects.toThrow('calibration')
+  })
+  it('compares full pyramid time vectors without rounding nanoseconds', async () => {
+    const files = groups()
+    const time = 1782407230000000001n
+    for (const [prefix, size] of [
+      ['fine', 4],
+      ['overview', 2],
+    ] as const) {
+      const shape = [2, size, size]
+      files[prefix + '/red/zarr.json'] = zarrV3ArrayMetadata({
+        shape,
+        chunkShape: shape,
+        dataType: 'float32',
+        dimensionNames: ['time', 'y', 'x'],
+        fillValue: 'NaN',
+      })
+      files[prefix + '/time/zarr.json'] = zarrV3ArrayMetadata({
+        shape: [2],
+        chunkShape: [2],
+        dataType: 'int64',
+        dimensionNames: ['time'],
+        attributes: { units: 'nanoseconds since 1970-01-01', calendar: 'proleptic_gregorian' },
+      })
+      files[prefix + '/time/c/0'] = new Uint8Array(BigInt64Array.of(time, time + 1n).buffer)
+    }
+    const open = (maxCoordinateValues = 2) =>
+      openGeoZarrObjectStore(memoryStore(files), {
+        selection,
+        conventionMode: 'compatibility',
+        limits: { maxCoordinateValues },
+      })
+    const doc = await open()
+    try {
+      const ds = await doc.openDataset('red')
+      expect(ds.descriptor.axes[0]).toMatchObject({
+        unit: 'nanoseconds since 1970-01-01',
+        coordinates: { kind: 'lazy', valueType: 'string' },
+      })
+      expect(
+        (await ds.readAxisCoordinates({ axisId: 'time', start: 0, length: 2 })).values,
+      ).toEqual([String(time), String(time + 1n)])
+    } finally {
+      await doc.close?.()
+    }
+    await expect(open(1)).rejects.toThrow('maxCoordinateValues')
+    files['overview/time/c/0'] = new Uint8Array(BigInt64Array.of(time, time + 2n).buffer)
+    await expect(open()).rejects.toThrow('Conflicting pyramid time')
+  })
+  const cf = { kind: 'cf-latlon', variables: ['air'] } as const
+  const climate = (
+    lon: readonly number[] = [0, 1, 2],
+    lat: readonly number[] = [90, 89],
+    coordinateType: '<f4' | '<f8' = '<f4',
+  ) => {
+    const files: Record<string, Uint8Array> = { '.zgroup': encodeZarrJson({ zarr_format: 2 }) }
+    for (const [name, dimensions, shape, chunks, unit, data] of [
+      ['latitude', ['latitude'], [lat.length], [lat.length], 'degrees_north', lat],
+      ['longitude', ['longitude'], [lon.length], [lon.length], 'degrees_east', lon],
+      // Only the first 2 by 3 chunk of air is written and read.
+      [
+        'air',
+        ['latitude', 'longitude'],
+        [lat.length, lon.length],
+        [2, 3],
+        'K',
+        [258, 271, 244, 255, 289, 293],
+      ],
+    ] as const) {
+      const type = name === 'air' ? '<f4' : coordinateType
+      files[name + '/.zattrs'] = encodeZarrJson({ _ARRAY_DIMENSIONS: dimensions, units: unit })
+      files[name + '/.zarray'] = zarrV2ArrayMetadata({
+        shape,
+        chunks,
+        dtype: type,
+        fillValue: 'NaN',
+      })
+      files[name + (name === 'air' ? '/0/0' : '/0')] = new Uint8Array(
+        (type === '<f4' ? Float32Array.from(data) : Float64Array.from(data)).buffer,
+      )
+    }
+    return files
+  }
+  it('refuses ambiguous masks, calibration, dimension order and competing CF mappings', async () => {
+    const files = climate()
+    const open = () =>
+      openGeoZarrObjectStore(memoryStore(files), { selection: cf, primaryName: '.zgroup' })
+    const air = { _ARRAY_DIMENSIONS: ['latitude', 'longitude'], units: 'K' }
+    for (const attributes of [
+      { missing_value: -1, _FillValue: -2 },
+      { missing_value: [-1, -2] },
+      { scale_factor: '0.1' },
+      { _Unsigned: 'true' },
+      { _ARRAY_DIMENSIONS: ['longitude', 'latitude'] },
+      { grid_mapping: 'rotated_pole' },
+    ]) {
+      files['air/.zattrs'] = encodeZarrJson({ ...air, ...attributes })
+      await expect(open()).rejects.toThrow(/GeoZarr/u)
+    }
+    files['air/.zattrs'] = encodeZarrJson(air)
+    files['longitude/.zattrs'] = encodeZarrJson({
+      _ARRAY_DIMENSIONS: ['longitude'],
+      units: 'degrees_east',
+      axis: 'Y',
+    })
+    await expect(open()).rejects.toThrow('coordinate vector')
+  })
+  it('recognizes bare metadata names for explicitly selected cloud stores', async () => {
+    const files = groups()
+    const root = files['zarr.json']
+    if (!root) throw Error('Missing test group')
+    const padded = new Uint8Array(root.length + 20000).fill(32)
+    padded.set(root, 20000)
+    files['zarr.json'] = padded
+    for (const [reader, context] of [
+      [
+        createGeoZarrReader({ selection, conventionMode: 'compatibility' }),
+        trackingContext(files, 'zarr.json').context,
+      ],
+      [createGeoZarrReader({ selection: cf }), trackingContext(climate(), '.zgroup').context],
+    ] as const) {
+      expect((await reader.probe(context)).confidence).toBeGreaterThan(0)
+      const doc = await reader.open(context)
+      try {
+        expect(doc.datasets).toHaveLength(1)
+      } finally {
+        await doc.close?.()
+      }
+    }
+  })
+  it('checks all angular coordinates, leaves the datum incomplete and defers the weather tile', async () => {
+    const paths: string[] = []
+    const doc = await openGeoZarrObjectStore(memoryStore(climate(), paths), {
+      selection: cf,
+      primaryName: '.zgroup',
+    })
+    try {
+      const ds = await doc.openDataset('air')
+      expect(ds.descriptor.grid).toMatchObject({
+        pixelRegistration: 'pixel-is-point',
+        pixelToWorld: [1, 0, 0, 0, -1, 90],
+      })
+      expect(ds.descriptor.spatialReference).toMatchObject({
+        state: 'incomplete',
+        coordinateSystemType: 'geographic',
+      })
+      expect(paths).not.toContain('air/0/0')
+      expect(await values(doc, 'air', { x: 1, width: 2 })).toEqual([271, 244, 289, 293])
+    } finally {
+      await doc.close?.()
+    }
+    await expect(
+      openGeoZarrObjectStore(memoryStore(climate([0, 1.125, 2])), {
+        selection: cf,
+        primaryName: '.zgroup',
+      }),
+    ).rejects.toThrow('irregular')
+    await expect(
+      openGeoZarrObjectStore(memoryStore(climate()), {
+        selection: cf,
+        primaryName: '.zgroup',
+        limits: { maxCoordinateValues: 2 },
+      }),
+    ).rejects.toThrow('maxCoordinateValues')
+  })
+  it('accepts rounded regular 0.1 degree axes and rejects a sample off the grid', async () => {
+    const lon = Array.from({ length: 3600 }, (_, i) => -179.95 + i * 0.1)
+    const lat = Array.from({ length: 1800 }, (_, i) => 89.95 - i * 0.1)
+    const grid = async (files: Record<string, Uint8Array>) => {
+      const doc = await openGeoZarrObjectStore(memoryStore(files), {
+        selection: cf,
+        primaryName: '.zgroup',
+      })
+      try {
+        return (await doc.openDataset('air')).descriptor.grid
+      } finally {
+        await doc.close?.()
+      }
+    }
+    const x = await grid(climate(lon))
+    expect(x.width).toBe(3600)
+    expect(x.pixelToWorld[0]).toBeCloseTo(0.1, 8)
+    expect(x.pixelToWorld[2]).toBe(Math.fround(-179.95))
+    const y = await grid(climate(undefined, lat))
+    expect(y.height).toBe(1800)
+    expect(y.pixelToWorld[4]).toBeCloseTo(-0.1, 8)
+    expect(y.pixelToWorld[5]).toBe(Math.fround(89.95))
+    // Decimal float64 values are not exact multiples of the first step either.
+    const decimal = lon.map((v) => Number(v.toFixed(2)))
+    expect((await grid(climate(decimal, undefined, '<f8'))).pixelToWorld[2]).toBe(-179.95)
+    for (const coordinateType of ['<f4', '<f8'] as const) {
+      const shifted = [...lon]
+      shifted[1800] = (shifted[1800] ?? 0) + 0.001
+      await expect(grid(climate(shifted, undefined, coordinateType))).rejects.toThrow('irregular')
+      const bent = [...lat]
+      bent[900] = (bent[900] ?? 0) - 0.001
+      await expect(grid(climate(undefined, bent, coordinateType))).rejects.toThrow('irregular')
+    }
   })
 })

@@ -4,7 +4,8 @@
 
 The `/geo/` documentation page opens COG and GeoZarr sources through the public `purejsimage/geo`
 package. It reads bounded viewports in a worker and reports the source access measured by each
-reader. PureJsImage Atlas provides the larger catalog and project workflow.
+reader. A static section shows a Sentinel-2 image and the STAC code that read it. PureJsImage
+Atlas provides the larger catalog and project workflow.
 
 ## Public package boundary
 
@@ -57,6 +58,26 @@ move the viewport report that no change occurred without starting another worker
 The GeoZarr public preset is Pangeo's TCI pyramid on Source Cooperative. That store currently uses
 newer v1 convention metadata. The package's v0.1 reader reports the unsupported transform boundary
 instead of claiming compatibility from a successful metadata response. Public sources are optional.
+
+## Sentinel-2 example
+
+The `#satellite` section is static. It shows a 720 by 480 JPEG of the salt ponds near Newark and
+Fremont, California, and a TypeScript example for the same read. The page makes no STAC or
+archive request when it loads.
+
+`scripts/render-sentinel2-showcase.ts` made the image. It searches Earth Search for
+`S2B_10SEG_20240627_0_L2A` and opens the `visual` asset, the 8-bit true color COG, through
+`openStacAsset`. It reads the native 1,440 by 960 pixel window at x 7776, y 4480 and checks the asset
+grid before reading. Then it resizes the window with Lanczos-3 and encodes it with the PureJsImage
+JPEG codec. The read touches four 1024 by 1024 tiles and fetched 9,961,473 bytes of the 351,412,341
+byte object. Run it again with:
+
+```sh
+node scripts/render-sentinel2-showcase.ts
+```
+
+The script needs network access. No test runs it. The homepage gallery and the page credit the
+image as "Contains modified Copernicus Sentinel data 2024".
 
 ## Limits and failure behavior
 

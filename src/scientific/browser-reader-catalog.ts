@@ -1,12 +1,12 @@
 import { invalidInput, unsupportedFormat } from '../errors.ts'
-import type { ScientificReader } from './reader.ts'
-import { scientificResourceHints } from './readers/shared.ts'
-import { xmlRootPrefix } from './xml-prefix.ts'
 import {
   generatedScientificBrowserReaderCatalog,
   generatedScientificSignatures,
   importGeneratedScientificReaderModule,
 } from './browser-reader-catalog.generated.ts'
+import type { ScientificReader } from './reader.ts'
+import { scientificResourceHints } from './readers/shared.ts'
+import { xmlRootPrefix } from '../xml-prefix.ts'
 
 export type ScientificBrowserResourceModel =
   | 'single'
@@ -46,8 +46,29 @@ const sharedHeaderReaders = (header: Uint8Array, leaf: string): readonly string[
     if (offset + bytes.length > header.length) continue
     if (bytes.every((byte, index) => header[offset + index] === byte)) matches.push(...ids)
   }
-  if (matches.length) return matches
+  if (matches.length)
+    return matches.filter(
+      (id) =>
+        (id !== 'purejsimage/arina' || leaf.endsWith('_master.h5')) &&
+        (id !== 'purejsimage/datx' || leaf.endsWith('.datx')) &&
+        (id !== 'purejsimage/lext' || leaf.endsWith('.lext')),
+    )
+  if (
+    header.length >= 20 &&
+    header[0] === 12 &&
+    header[16] === 12 &&
+    [1, 2, 3, 17, 18, 19].every((i) => header[i] === 0)
+  )
+    return ['purejsimage/semper']
+  if (
+    header[0] === 73 &&
+    header[1] === 77 &&
+    header[13] === 0 &&
+    (header[12] === 2 || header[12] === 3)
+  )
+    return ['purejsimage/hamamatsu-img']
   const text = new TextDecoder().decode(header.subarray(0, 2048)).trimStart()
+  if (/^No\d+\s/u.test(text)) return ['purejsimage/kcd']
   if (/^ENVI[\r\n]/u.test(text)) return ['purejsimage/envi']
   if (text.startsWith('###CBF:')) return ['purejsimage/cbf']
   if (/^\{\r?\n[ \t]*HEADER_BYTES[ \t]*=/u.test(text)) return ['purejsimage/smv']
@@ -67,8 +88,12 @@ const sharedHeaderReaders = (header: Uint8Array, leaf: string): readonly string[
   if (text.startsWith('<')) {
     // Ignore prologs and comments. Never expand entities or follow XML references here.
     const root = xmlRootPrefix(text).match(/^<(?:[\w.-]+:)?([\w.-]+)(?:\s|\/?>)/u)?.[1]
+    if (root === 'LSX_Data') return ['purejsimage/jobin-yvon']
+    if (root === 'XmlMain') return ['purejsimage/trivista']
+    if (root === 'TRTSpectrum') return ['purejsimage/spx']
     if (root === 'SpimData') return ['purejsimage/bdv']
-    if (root === 'XFDU') return ['purejsimage/sentinel1']
+    if (root === 'XFDU' || (root === 'product' && text.includes('<adsHeader>')))
+      return ['purejsimage/sentinel1']
     if (root === 'root') return ['purejsimage/empad']
     if (root === 'Product_Observational') return ['purejsimage/pds4']
     if (root === 'mzML') return ['purejsimage/imzml']

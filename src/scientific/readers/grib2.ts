@@ -26,6 +26,7 @@ const header = (bytes: Uint8Array) =>
 
 const parameters = new Map([
   ['0.0.0', { name: 'Temperature', unit: 'K' }],
+  ['0.0.5', { name: 'Minimum temperature', unit: 'K' }],
   ['0.3.0', { name: 'Pressure', unit: 'Pa' }],
   ['0.3.1', { name: 'Pressure reduced to mean sea level', unit: 'Pa' }],
 ])
@@ -67,7 +68,7 @@ const fields = async (context: Readonly<ScientificOpenContext>) => {
         throw unsupportedOperation(`Unsupported GRIB2 section ${number} length`)
       // Section 5 can outlive subsequent bitmap and data reads on a borrowing source.
       const bytes = await readExactly(source, info.offset, info.length, context)
-      return view(number === 5 && info.length === 47 ? Uint8Array.from(bytes) : bytes)
+      return view(number === 5 && info.length >= 47 ? Uint8Array.from(bytes) : bytes)
     }
     const identity = gribIdentification(await fixed(1, 21))
     if (cursor + 5 <= end && (await readExactly(source, cursor + 4, 1, context))[0] === 2)
@@ -81,12 +82,12 @@ const fields = async (context: Readonly<ScientificOpenContext>) => {
       if (productInfo.length < 34) throw invalidInput('Truncated GRIB2 product')
       const product = gribProduct(
         view(
-          await readExactly(source, productInfo.offset, Math.min(37, productInfo.length), context),
+          await readExactly(source, productInfo.offset, Math.min(58, productInfo.length), context),
         ),
         productInfo.length,
         identity.referenceTime,
       )
-      const representation = await fixed(5, 21, 12, 23, 47)
+      const representation = await fixed(5, 21, 12, 23, 47, 49)
       const packing = gribPacking(representation)
       const mask = await section(6)
       if (mask.length < 6) throw invalidInput('Truncated GRIB2 bitmap')
@@ -113,8 +114,10 @@ const fields = async (context: Readonly<ScientificOpenContext>) => {
       let fieldOffset = data.offset + 5
       let fieldPacking = packing
       let missing: number | undefined
-      if ((packing.template === 41 && packing.bits > 0) || packing.template === 2) {
-        expandedBudget -= packing.template === 2 ? packing.count * 8 : bits / 8
+      let missingCount = count - packing.count
+      const grouped = packing.template === 2 || packing.template === 3
+      if ((packing.template === 41 && packing.bits > 0) || grouped) {
+        expandedBudget -= grouped ? packing.count * 8 : bits / 8
         if (expandedBudget < 0 || data.length > 16777216)
           throw limitExceeded('GRIB2 compressed field exceeds limits')
         const encoded = await readExactly(source, fieldOffset, data.length - 5, context)
@@ -131,6 +134,9 @@ const fields = async (context: Readonly<ScientificOpenContext>) => {
           fieldSource = new MemorySource(result.bytes)
           fieldPacking = { ...packing, bits: 64, template: 4 }
           missing = result.missing
+          missingCount += result.missingCount
+          if (bitmap && result.missingCount)
+            throw unsupportedOperation('Cannot combine internal GRIB2 missing codes with a bitmap')
         }
         fieldOffset = 0
       } else if (data.length !== 5 + Math.ceil(bits / 8))
@@ -186,7 +192,10 @@ const fields = async (context: Readonly<ScientificOpenContext>) => {
             ...product,
             dataRepresentationTemplateNumber: packing.template,
             bitmapIndicator: indicator,
-            numberOfMissing: count - packing.count,
+            numberOfMissing: missingCount,
+            ...(packing.template === 3
+              ? { orderOfSpatialDifferencing: representation.getUint8(47) }
+              : {}),
             numberOfValues: packing.count,
             bitsPerValue: packing.bits,
             referenceValue: packing.reference,

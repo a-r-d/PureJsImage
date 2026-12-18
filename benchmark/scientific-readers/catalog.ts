@@ -2,11 +2,11 @@ import { createHash } from 'node:crypto'
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-
 import {
   type GeneratedScientificFixture,
   generatedScientificFixtures,
 } from './generated-fixtures.ts'
+import { instrumentCases } from './instrument-cases.ts'
 import type { PreparedFixture, PreparedResource } from './types.ts'
 
 const benchmarkDirectory = dirname(fileURLToPath(import.meta.url))
@@ -79,6 +79,27 @@ const containerFixture = (
 })
 
 const definitions: readonly FixtureDefinition[] = [
+  ...instrumentCases.map(({ reader, name, generate, expectedOracle }): FixtureDefinition => {
+    const id = `instrument-${reader}`
+    const root = 'tests/fixtures/scientific-containers/'
+    return {
+      id,
+      ...(generate
+        ? { generatedKey: id, generatedRepresentative: false }
+        : {
+            realResources: [
+              resource('primary', root + name),
+              ...(reader === 'arina' ? [resource('data', `${root}arina_data.h5`)] : []),
+            ],
+            realRepresentative: false,
+          }),
+      provenance: generate
+        ? 'Synthetic data from tests/helpers/instrument-arrays.ts.'
+        : 'Synthetic data described in tests/fixtures/scientific-containers/README.md.',
+      supportBoundary: `Small ${reader} numeric selection.`,
+      expectedOracle,
+    }
+  }),
   {
     id: 'container-mirax',
     realResources: [

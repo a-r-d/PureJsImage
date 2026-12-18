@@ -29,10 +29,13 @@ This document is the capability contract for PureJsImage's first-party TIFF code
 - [x] Bounded typed `getTag()` reads, payload-free `getTagInfo()` metadata, plus per-directory display and native raster decoders
 - [x] Configurable physical-segment count, segment-table construction-peak, and per-segment encoded-byte limits rejected before oversized payload reads
 - [x] Native-precision planar or interleaved N-channel `RasterBlock` output without implicit RGB conversion
+- [x] One complex band in a single Classic TIFF directory exposes real and imaginary int16 or float32 components in storage order. Accepts uncompressed strips in both byte orders and little-endian LZW strips for float32 pairs. Requires top-left BlackIsZero chunky strips without masks, nodata, GDAL metadata, prediction or extra samples. Display decoding is unsupported for complex data.
 - [x] Explicit ordinary TIFF `ScientificDocument` reader with native precision/components, contiguous compatible-page series, labeled page axes, SubIFD resolution levels, bounded selected metadata, identities, cancellation, and region reads
 - [x] Expose GeoTIFF CRS, six-parameter affine and invertible inverse, model bounds, raster interpretation, scalar or component nodata, and JSON-safe source metadata on ordinary scientific TIFF descriptors and SubIFD levels while keeping reads in raster pixel coordinates
 - [x] Explicit `rasterToPixels()` display conversion with declared per-channel ranges
 - [x] First-party GeoTIFF model, coordinate conversion, bounding-box, GeoKey, GDAL metadata, and nodata helpers
+- [x] Inspect all 92 doubles of GeoTIFF tag 50844 and read RPC-only images in pixel space
+- [ ] Apply RPCs to locate or reproject pixels
 - [x] OME-TIFF Z/C/T datasets with validated dimension orders, channel metadata, physical pixel sizes, and explicit or implicit `TiffData` mappings
 - [x] OME reduced-resolution SubIFD plane selection and separate-channel plane assembly
 - [x] Explicit bounded scientific plane display mapping with declared or sampled ranges, scales, palettes, and optional scalar-surface relief
@@ -86,7 +89,8 @@ This document is the capability contract for PureJsImage's first-party TIFF code
 - [x] WebP-in-TIFF (`Compression=50001`) through explicit `createTiffCodec({ embeddedCodecs: [webpCodec] })` composition
 - [x] SGILog (`Compression=34676`) and SGILog24 (`Compression=34677`) with bounded row RLE and exact segment sizing
 - [x] Zstandard (`Compression=50000`) through the reusable first-party bounded decompressor
-- [x] LERC and LERC plus Deflate (`Compression=34887`) with bounded first-party LERC2 decoding including single-component v4 typed ranges
+- [x] Bounded LERC2 (`Compression=34887`) alone or wrapped in Deflate or Zstandard, including single-component v4 typed ranges
+- [x] Unsigned 8/16-bit BlackIsZero strips and tiles with reversible raw JPEG 2000 (`34712`) or explicitly supplied single-frame Modular JPEG XL (`50002`)
 - [x] Generated compression audit distinguishing fully COG-tested, weakly COG-tested, recognized unsupported, and not-implemented assignments, with display-versus-native-raster boundaries
 - [x] Deterministic tiled Classic TIFF, BigTIFF, SubIFD, Deflate, LZW, PackBits, JPEG-in-TIFF three-band and four-band, RGB/RGBA, nodata, and rotated-affine COG fixtures
 - [ ] ThunderScan and other extension compressions

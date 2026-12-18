@@ -73,6 +73,7 @@ test('replaces the scientific format tables with indexable cards', async ({ page
     ['Electron microscopy', 'electron-microscopy'],
     ['AFM, SPM, and surface metrology', 'afm-spm-surface-metrology'],
     ['Medical and volume interchange', 'medical-volume-interchange'],
+    ['Weather, radar and satellite', 'weather-radar-satellite'],
     ['Spectroscopy and detector interchange', 'spectroscopy-detector-interchange'],
     ['Raw numeric interchange', 'raw-numeric-interchange'],
   ] as const

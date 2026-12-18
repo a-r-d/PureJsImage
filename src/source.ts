@@ -14,9 +14,13 @@ import {
 export const sourceReadEvidenceDependencies = Symbol('purejsimage.sourceReadEvidenceDependencies')
 /** Internal drain used by single-stream executors to attach completed reads to output blocks. */
 export const drainSourceEvidenceDependencies = Symbol('purejsimage.drainSourceEvidenceDependencies')
+/** Allow a local file adapter to reuse small pages for nearby strided samples. */
+export const localPageReads = Symbol('purejsimage.localPageReads')
+export const localPageBytes = 16_384
 
 export interface ImageSourceReadOptions extends AbortOptions {
   readonly [sourceReadEvidenceDependencies]?: (ids: readonly string[]) => void
+  readonly [localPageReads]?: boolean
 }
 
 export interface ImageSource {
@@ -54,7 +58,7 @@ interface SessionManagedSource extends ImageSource {
   [sourceSessionEnd](): Promise<void>
 }
 
-const isSessionManagedSource = (source: ImageSource): source is SessionManagedSource =>
+export const isSessionManagedSource = (source: ImageSource): source is SessionManagedSource =>
   sourceSessionStart in source &&
   typeof source[sourceSessionStart] === 'function' &&
   sourceSessionEnd in source &&

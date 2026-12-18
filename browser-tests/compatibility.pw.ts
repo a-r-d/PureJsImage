@@ -105,6 +105,12 @@ test('reads exact HDF5 dataset blocks in a real browser', async ({ page }) => {
   expect(result.detail).toContain('exact compact selection blocks')
 })
 
+test('shares one selection across strided HDF5 detector samples from a Blob', async ({ page }) => {
+  await harness(page)
+  const result = await page.evaluate(() => window.pureJsImageBrowserTests.hdf5StridedPlane())
+  expect(result).toEqual({ detail: '6,1,10,1,18,1,22,1', outputBytes: 8 })
+})
+
 test('reads an NCEM EMD scientific dataset in a real browser', async ({ page }) => {
   await harness(page)
   const result = await page.evaluate(() => window.pureJsImageBrowserTests.hdf5NcemEmd())

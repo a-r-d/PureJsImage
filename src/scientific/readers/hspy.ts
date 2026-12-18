@@ -1,4 +1,6 @@
-import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { throwIfAborted } from '../../abort.ts'
+import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import type { ImageSource } from '../../source.ts'
 import { probeHdf5Signature } from '../formats/hdf5.ts'
 import {
   type Hdf5Attribute,
@@ -6,6 +8,7 @@ import {
   hdf5IntegerAttributeValue,
   hdf5StringAttributeValue,
 } from '../formats/hdf5-attributes.ts'
+import { openHdf5File } from '../formats/hdf5-file.ts'
 import { Hdf5ScientificDataset, hdf5SampleType, packedHdf5Samples } from '../formats/hdf5-raster.ts'
 import { attributeMap, openHdf5Document } from '../formats/hdf5-reader.ts'
 import { hyperSpyDescriptor } from '../formats/hyperspy.ts'
@@ -36,15 +39,65 @@ const axisValue = (attr: Hdf5Attribute) => {
   return hdf5StringAttributeValue(attr)
 }
 
+// Older releases wrote ordinary .hdf5 filenames. Confirm the root metadata
+// and legacy parameter groups instead of classifying arbitrary payload text.
+async function hyperSpyContainer(context: ScientificOpenContext) {
+  const { source } = context.primary
+  const prefix = await source.read(0, Math.min(source.size, 1024), context)
+  if (!new TextDecoder().decode(prefix).includes('Experiments\0')) return false
+  let remaining = 16384,
+    reads = 16
+  const bounded: ImageSource = {
+    size: source.size,
+    read(offset, length, options) {
+      if (--reads < 0 || length > remaining) throw limitExceeded('HyperSpy probe limit')
+      remaining -= length
+      return source.read(offset, length, options)
+    },
+  }
+  try {
+    const file = await openHdf5File(bounded, {
+      knownSignatureOffset: 0,
+      metadataCache: { pageBytes: 1024 },
+      ...(context.signal ? { signal: context.signal } : {}),
+    })
+    try {
+      const root = await attributeMap(file, '/', ['file_format', 'file_format_version'], context)
+      const format = root.get('file_format')
+      if (format)
+        return (
+          hdf5StringAttributeValue(format) === 'HyperSpy' &&
+          (await file.get('/Experiments', context))?.kind === 'group'
+        )
+      if (root.has('file_format_version')) return false
+      const first = (await file.list('/Experiments', context)).find((link) => link.kind === 'hard')
+      if (!first) return false
+      const path = `/Experiments/${first.name}`
+      return (
+        (await file.get(`${path}/mapped_parameters`, context))?.kind === 'group' &&
+        (await file.get(`${path}/original_parameters`, context))?.kind === 'group'
+      )
+    } finally {
+      file.close()
+    }
+  } catch (error) {
+    throwIfAborted(context.signal)
+    if (error instanceof ImageError) return false
+    throw error
+  }
+}
+
 export const hspyReader: ScientificReader = Object.freeze({
   descriptor: hspyReaderDescriptor,
   async probe(context: Readonly<ScientificOpenContext>) {
     const { extensions, mediaTypes } = hspyReaderDescriptor
-    if (!resourceHasHint(context.primary, extensions, mediaTypes)) return { confidence: 0 }
-    return {
-      confidence:
-        (await probeHdf5Signature(context.primary.source, context)) === undefined ? 0 : 0.95,
-    }
+    const { primary } = context
+    const hinted = resourceHasHint(primary, extensions, mediaTypes)
+    if (!hinted && !resourceHasHint(primary, ['h5', 'hdf5'], ['application/x-hdf5']))
+      return { confidence: 0 }
+    if ((await probeHdf5Signature(primary.source, context)) === undefined) return { confidence: 0 }
+    if (hinted) return { confidence: 0.95 }
+    return { confidence: (await hyperSpyContainer(context)) ? 0.95 : 0 }
   },
   async open(context: Readonly<ScientificOpenContext>) {
     return openHdf5Document(context, hspyReaderDescriptor, async (file, options) => {

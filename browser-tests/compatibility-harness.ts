@@ -117,7 +117,7 @@ import { x3pReader } from '../src/scientific/readers/x3p.ts'
 import type { ImageSink } from '../src/sink.ts'
 import { Uint8ArraySink } from '../src/sink.ts'
 import type { ImageInput } from '../src/source.ts'
-import { BlobSource, MemorySource } from '../src/source.ts'
+import { BlobSource, MemorySource, sourceSessionEnd, sourceSessionStart } from '../src/source.ts'
 import { HttpRangeSource } from '../src/sources/http-range.ts'
 import {
   encodeTiffDocument,
@@ -135,6 +135,7 @@ import {
   writeDicomPart10,
 } from '../tests/dicom/part10-writer.ts'
 import { createNetCdfClassicFixture } from '../tests/helpers/netcdf-classic-fixture.ts'
+import { stridedHdf5Bytes, stridedPlane } from '../tests/helpers/strided-hdf5.ts'
 import { skewedWebpRgba } from '../tests/helpers/webp-skewed-rgba.ts'
 import type { BrowserCompatibilityHarness, BrowserWorkflowResult } from './types.ts'
 
@@ -512,6 +513,31 @@ const hdf5DatasetBlocks = async (): Promise<BrowserWorkflowResult> => {
   return {
     detail: 'package-private HDF5 file API returned exact compact selection blocks',
     outputBytes,
+  }
+}
+
+const hdf5StridedPlane = async (): Promise<BrowserWorkflowResult> => {
+  let starts = 0,
+    ends = 0
+  class DetectorSource extends BlobSource {
+    [sourceSessionStart]() {
+      starts++
+    }
+    async [sourceSessionEnd]() {
+      ends++
+    }
+  }
+  const file = await openHdf5File(new DetectorSource(new Blob([stridedHdf5Bytes()])))
+  const values: number[] = []
+  try {
+    for await (const block of file.readDataset('/', stridedPlane)) {
+      if (starts !== 1 || ends !== 0) throw new Error('Expected one active detector selection')
+      values.push(...block.data)
+    }
+    if (ends !== 1) throw new Error('Detector selection left a session open')
+    return { detail: values.join(','), outputBytes: values.length }
+  } finally {
+    file.close()
   }
 }
 
@@ -6394,6 +6420,7 @@ const harness: BrowserCompatibilityHarness = Object.freeze({
   heifPqDisplay,
   heifSequence,
   hdf5DatasetBlocks,
+  hdf5StridedPlane,
   netcdf4CF,
   hdf5Filters,
   dicomEncapsulatedFileSmoke,

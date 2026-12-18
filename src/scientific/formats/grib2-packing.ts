@@ -24,8 +24,8 @@ export const gribPacking = (section: DataView) => {
     }
   }
   if (
-    ![0, 2, 40, 41].includes(template) ||
-    section.byteLength !== (template === 2 ? 47 : template === 40 ? 23 : 21)
+    ![0, 2, 3, 40, 41].includes(template) ||
+    section.byteLength !== (template === 2 ? 47 : template === 3 ? 49 : template === 40 ? 23 : 21)
   )
     throw unsupportedOperation('Unsupported GRIB2 simple packing or representation template')
   const reference = section.getFloat32(11)
@@ -38,9 +38,10 @@ export const gribPacking = (section: DataView) => {
     throw unsupportedOperation('JPEG 2000 GRIB2 is limited to constant fields')
   if (template === 41 && bits !== 0 && bits !== 8 && bits !== 16)
     throw unsupportedOperation('Expected 8 or 16 bit GRIB2 PNG')
-  // For a zero-bit constant field ecCodes reports the reference itself.
-  const binary = bits ? 2 ** binaryScaleFactor : 1
-  const decimal = bits ? 10 ** -decimalScaleFactor : 1
+  // Complex packing can omit group references but still have residual bits.
+  const scaled = bits !== 0 || template === 3
+  const binary = scaled ? 2 ** binaryScaleFactor : 1
+  const decimal = scaled ? 10 ** -decimalScaleFactor : 1
   if (
     !binary ||
     !decimal ||

@@ -211,6 +211,35 @@ try {
     'dist/scientific/readers/digital-micrograph.js',
     'dist/scientific/readers/digital-surf.js',
     'dist/scientific/readers/ebsd-text.js',
+    'dist/scientific/readers/minc1.js',
+    'dist/scientific/readers/arina.js',
+    'dist/scientific/readers/grib1.js',
+    'dist/scientific/readers/datx.js',
+    'dist/scientific/readers/lext.js',
+    'dist/scientific/readers/opdx.js',
+    'dist/scientific/readers/jobin-yvon.js',
+    'dist/scientific/readers/trivista.js',
+    'dist/scientific/readers/spx.js',
+    'dist/scientific/readers/elid.js',
+    'dist/scientific/readers/semper.js',
+    'dist/scientific/readers/tvips.js',
+    'dist/scientific/readers/hamamatsu-img.js',
+    'dist/scientific/readers/kcd.js',
+    'dist/scientific/readers/ge-detector.js',
+    'dist/scientific/readers/fit2d.js',
+    'dist/scientific/readers/fit2d-mask.js',
+    'dist/scientific/readers/mpa.js',
+    'dist/scientific/readers/panta-rhei.js',
+    'dist/scientific/readers/al3d.js',
+    'dist/scientific/readers/bcrf.js',
+    'dist/scientific/readers/frt.js',
+    'dist/scientific/readers/mdt.js',
+    'dist/scientific/readers/mi.js',
+    'dist/scientific/readers/opd.js',
+    'dist/scientific/readers/plu.js',
+    'dist/scientific/readers/plux.js',
+    'dist/scientific/readers/vk.js',
+    'dist/scientific/readers/sdf.js',
     'dist/scientific/readers/emsa.js',
     'dist/scientific/readers/igor-binary-wave.js',
     'dist/scientific/readers/nanonis-sxm.js',
@@ -333,6 +362,35 @@ try {
     'dist/geo/readers/esri-ascii-grid.js',
     'dist/geo/readers/srtm-hgt.js',
     'dist/geo/readers/netcdf.js',
+    'dist/geo/readers/netcdf4.js',
+    'dist/geo/readers/surfer.js',
+    'dist/geo/readers/grass-ascii.js',
+    'dist/geo/readers/gxf.js',
+    'dist/geo/readers/isg.js',
+    'dist/geo/readers/leveller.js',
+    'dist/geo/readers/terragen.js',
+    'dist/geo/readers/jdem.js',
+    'dist/geo/readers/byn.js',
+    'dist/geo/readers/gtx.js',
+    'dist/geo/readers/ntv2.js',
+    'dist/geo/readers/rmf.js',
+    'dist/geo/readers/hfa.js',
+    'dist/geo/readers/bag.js',
+    'dist/geo/readers/nitf.js',
+    'dist/geo/readers/pcidsk.js',
+    'dist/geo/readers/bsb.js',
+    'dist/geo/readers/ehdr.js',
+    'dist/geo/readers/ers.js',
+    'dist/geo/readers/lan.js',
+    'dist/geo/readers/pcraster.js',
+    'dist/geo/readers/lcp.js',
+    'dist/geo/readers/nwt-grc.js',
+    'dist/geo/readers/nwt-grd.js',
+    'dist/geo/readers/iris.js',
+    'dist/geo/readers/usgsdem.js',
+    'dist/geo/readers/dted.js',
+    'dist/geo/readers/sentinel2.js',
+    'dist/geo/readers/landsat.js',
     'dist/geo/conventions/geozarr/index.js',
     'dist/operations/index.js',
     'dist/analysis/index.js',
@@ -499,6 +557,35 @@ import { geoEnviReader } from 'purejsimage/geo/readers/envi'
 import { esriAsciiGridReader } from 'purejsimage/geo/readers/esri-ascii-grid'
 import { srtmHgtReader } from 'purejsimage/geo/readers/srtm-hgt'
 import { geoNetCdfReader } from 'purejsimage/geo/readers/netcdf'
+import { geoNetCdf4Reader } from 'purejsimage/geo/readers/netcdf4'
+import { surferReader } from 'purejsimage/geo/readers/surfer'
+import { grassAsciiReader } from 'purejsimage/geo/readers/grass-ascii'
+import { gxfReader } from 'purejsimage/geo/readers/gxf'
+import { isgReader } from 'purejsimage/geo/readers/isg'
+import { levellerReader } from 'purejsimage/geo/readers/leveller'
+import { terragenReader } from 'purejsimage/geo/readers/terragen'
+import { jdemReader } from 'purejsimage/geo/readers/jdem'
+import { bynReader } from 'purejsimage/geo/readers/byn'
+import { gtxReader } from 'purejsimage/geo/readers/gtx'
+import { ntv2Reader } from 'purejsimage/geo/readers/ntv2'
+import { rmfReader } from 'purejsimage/geo/readers/rmf'
+import { hfaReader } from 'purejsimage/geo/readers/hfa'
+import { bagReader } from 'purejsimage/geo/readers/bag'
+import { nitfReader } from 'purejsimage/geo/readers/nitf'
+import { pcidskReader } from 'purejsimage/geo/readers/pcidsk'
+import { bsbReader, renderBsbRgba } from 'purejsimage/geo/readers/bsb'
+import { ehdrReader } from 'purejsimage/geo/readers/ehdr'
+import { ersReader } from 'purejsimage/geo/readers/ers'
+import { lanReader } from 'purejsimage/geo/readers/lan'
+import { pcrasterReader } from 'purejsimage/geo/readers/pcraster'
+import { lcpReader } from 'purejsimage/geo/readers/lcp'
+import { nwtGrcReader } from 'purejsimage/geo/readers/nwt-grc'
+import { nwtGrdReader } from 'purejsimage/geo/readers/nwt-grd'
+import { irisReader } from 'purejsimage/geo/readers/iris'
+import { usgsDemReader } from 'purejsimage/geo/readers/usgsdem'
+import { dtedReader } from 'purejsimage/geo/readers/dted'
+import { sentinel2Reader } from 'purejsimage/geo/readers/sentinel2'
+import { landsatReader } from 'purejsimage/geo/readers/landsat'
 import type { CfGridMappingDefinition, GeoNetCdfReaderLimits } from 'purejsimage/geo/readers/netcdf'
 import { geoZarrConventionRegistry, parseGeoZarrConventionMetadata } from 'purejsimage/geo/conventions/geozarr'
 import type { GeoZarrConventionMetadata } from 'purejsimage/geo/conventions/geozarr'
@@ -593,6 +680,35 @@ export { ndpiReader } from 'purejsimage/scientific/readers/ndpi'
 export { blockfileReader, createBlockfileReader } from 'purejsimage/scientific/readers/blockfile'
 export { createMibReader, mibReader } from 'purejsimage/scientific/readers/mib'
 export { createEbsdTextReader, ebsdTextReader } from 'purejsimage/scientific/readers/ebsd-text'
+export { minc1Reader } from 'purejsimage/scientific/readers/minc1'
+export { arinaReader } from 'purejsimage/scientific/readers/arina'
+export { grib1Reader } from 'purejsimage/scientific/readers/grib1'
+export { datxReader } from 'purejsimage/scientific/readers/datx'
+export { lextReader } from 'purejsimage/scientific/readers/lext'
+export { opdxReader } from 'purejsimage/scientific/readers/opdx'
+export { jobinYvonReader } from 'purejsimage/scientific/readers/jobin-yvon'
+export { trivistaReader } from 'purejsimage/scientific/readers/trivista'
+export { spxReader } from 'purejsimage/scientific/readers/spx'
+export { elidReader } from 'purejsimage/scientific/readers/elid'
+export { semperReader } from 'purejsimage/scientific/readers/semper'
+export { tvipsReader } from 'purejsimage/scientific/readers/tvips'
+export { hamamatsuImgReader } from 'purejsimage/scientific/readers/hamamatsu-img'
+export { kcdReader } from 'purejsimage/scientific/readers/kcd'
+export { geDetectorReader } from 'purejsimage/scientific/readers/ge-detector'
+export { fit2dReader } from 'purejsimage/scientific/readers/fit2d'
+export { fit2dMaskReader } from 'purejsimage/scientific/readers/fit2d-mask'
+export { mpaReader } from 'purejsimage/scientific/readers/mpa'
+export { pantaRheiReader } from 'purejsimage/scientific/readers/panta-rhei'
+export { al3dReader } from 'purejsimage/scientific/readers/al3d'
+export { bcrfReader } from 'purejsimage/scientific/readers/bcrf'
+export { frtReader } from 'purejsimage/scientific/readers/frt'
+export { mdtReader } from 'purejsimage/scientific/readers/mdt'
+export { miReader } from 'purejsimage/scientific/readers/mi'
+export { opdReader } from 'purejsimage/scientific/readers/opd'
+export { pluReader } from 'purejsimage/scientific/readers/plu'
+export { pluxReader } from 'purejsimage/scientific/readers/plux'
+export { vkReader } from 'purejsimage/scientific/readers/vk'
+export { sdfReader } from 'purejsimage/scientific/readers/sdf'
 export { createTiaSerReader, tiaSerReader } from 'purejsimage/scientific/readers/tia-ser'
 export type { TiaSerReaderLimits, TiaSerReaderOptions } from 'purejsimage/scientific/readers/tia-ser'
 export { createTiaEmiReader, tiaEmiReader } from 'purejsimage/scientific/readers/tia-emi'
@@ -709,7 +825,9 @@ export const geoReaderCount = geoReaders.length
 export const geoTiffReaderId = geoTiffReader.descriptor.id
 export const geoZarrReaderId = geoZarrReader.descriptor.id
 export const geoNetCdfReaderId = geoNetCdfReader.descriptor.id
+export const geoNetCdf4ReaderId = geoNetCdf4Reader.descriptor.id
 export { openGeoZarrDirectory, openGeoZarrHttp, openGeoZarrObjectStore }
+export { surferReader, grassAsciiReader, gxfReader, isgReader, levellerReader, terragenReader, jdemReader, rmfReader, hfaReader, bagReader, nitfReader, pcidskReader, bsbReader, renderBsbRgba, ehdrReader, ersReader, lanReader, pcrasterReader, lcpReader, nwtGrcReader, nwtGrdReader, irisReader, usgsDemReader, dtedReader, sentinel2Reader, landsatReader, bynReader, gtxReader, ntv2Reader }
 export { esriAsciiGridReader, geoEnviReader, openWorldFileHttp, openWorldFilePath, srtmHgtReader, worldFileReader }
 export type { GeoZarrDocument, GeoZarrStructuralReport }
 export type GeoNetCdfConsumerContracts = {

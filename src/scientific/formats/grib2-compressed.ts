@@ -48,7 +48,7 @@ export async function decodeGridPng(
   return output
 }
 
-// Template 5.2 stores byte-aligned vectors of group references, widths
+// Templates 5.2 and 5.3 store byte-aligned vectors of group references, widths
 // and lengths, followed by one contiguous stream of residual codes.
 export function complexGrid(
   input: Uint8Array,
@@ -58,7 +58,12 @@ export function complexGrid(
   const { count, bits, reference, binary, decimal } = packing
   const groups = s.getUint32(31)
   const mode = s.getUint8(22)
-  if (s.getUint8(21) !== 1 || mode > 1 || s.getUint8(20) !== 0 || bits === 0)
+  if (
+    s.getUint8(21) !== 1 ||
+    mode > 1 ||
+    s.getUint8(20) !== 0 ||
+    (bits === 0 && (packing.template !== 3 || mode !== 0))
+  )
     throw unsupportedOperation('Unsupported GRIB2 group splitting or missing-value layout')
   if (!groups || groups > count) throw invalidInput('Invalid GRIB2 group count')
   if (groups > 262144) throw limitExceeded('Too many GRIB2 groups')
@@ -82,6 +87,21 @@ export function complexGrid(
   const align = () => {
     if (read((8 - (bit % 8)) % 8) !== 0) throw invalidInput('Nonzero GRIB2 group padding')
   }
+  // Template 5.3 stores the first one or two valid samples and a
+  // sign-magnitude minimum difference before the group descriptors.
+  const order = packing.template === 3 ? s.getUint8(47) : 0
+  let first = 0,
+    second = 0,
+    minimum = 0
+  if (packing.template === 3) {
+    const n = s.getUint8(48) * 8
+    if ((order !== 1 && order !== 2) || !n || n > 32)
+      throw unsupportedOperation('Unsupported GRIB2 spatial differencing descriptors')
+    first = read(n)
+    if (order === 2) second = read(n)
+    const sign = read(1)
+    minimum = read(n - 1) * (sign ? -1 : 1)
+  }
   const vector = (width: number) => {
     const v = new Uint32Array(groups)
     for (let i = 0; i < groups; i++) v[i] = read(width)
@@ -93,7 +113,10 @@ export function complexGrid(
     lengths = vector(s.getUint8(46))
   const bytes = new Uint8Array(count * 8)
   const view = new DataView(bytes.buffer)
-  let index = 0
+  let index = 0,
+    valid = 0,
+    previous = 0,
+    older = 0
   for (let group = 0; group < groups; group++) {
     const base = refs[group] ?? 0
     const width = (widths[group] ?? 0) + s.getUint8(35)
@@ -106,10 +129,25 @@ export function complexGrid(
     const marker = 2 ** (width || bits) - 1
     for (let i = 0; i < length; i++) {
       const code = read(width)
-      const value =
-        missing !== undefined && (width ? code : base) === marker
-          ? missing
-          : (reference + (base + code) * binary) * decimal
+      if (missing !== undefined && (width ? code : base) === marker) {
+        view.setFloat64(index++ * 8, missing)
+        continue
+      }
+      let sample = base + code
+      if (order) {
+        // Missing cells do not participate in the prediction sequence.
+        if (valid < order) sample = valid === 0 ? first : second
+        else {
+          const delta = sample + minimum + (order === 2 ? previous - older : 0)
+          sample = previous + delta
+          if (!Number.isSafeInteger(delta) || !Number.isSafeInteger(sample) || sample < 0)
+            throw invalidInput('Invalid GRIB2 reconstructed integer')
+        }
+        older = previous
+        previous = sample
+      }
+      valid++
+      const value = (reference + sample * binary) * decimal
       if (!Number.isFinite(value)) throw invalidInput('Invalid GRIB2 complex value')
       view.setFloat64(index++ * 8, value)
     }
@@ -117,5 +155,6 @@ export function complexGrid(
   align()
   if (index !== count || bit !== input.length * 8)
     throw invalidInput('Incorrect GRIB2 grouped data length')
-  return { bytes, missing }
+  if (valid < order) throw invalidInput('Too few GRIB2 values for spatial differencing')
+  return { bytes, missing, missingCount: count - valid }
 }

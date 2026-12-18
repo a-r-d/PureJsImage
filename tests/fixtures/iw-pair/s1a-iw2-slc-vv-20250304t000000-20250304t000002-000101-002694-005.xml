@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<product>
+  <adsHeader>
+    <missionId>S1A</missionId>
+    <productType>SLC</productType>
+    <polarisation>VV</polarisation>
+    <mode>IW</mode>
+    <swath>IW2</swath>
+    <startTime>2025-03-04T00:00:00.000000</startTime>
+    <stopTime>2025-03-04T00:00:02.000000</stopTime>
+    <absoluteOrbitNumber>101</absoluteOrbitNumber>
+    <missionDataTakeId>9876</missionDataTakeId>
+    <imageNumber>005</imageNumber>
+  </adsHeader>
+  <generalAnnotation>
+    <productInformation>
+      <pass>Ascending</pass>
+      <projection>Slant Range</projection>
+    </productInformation>
+  </generalAnnotation>
+  <imageAnnotation>
+    <imageInformation>
+      <pixelValue>Complex</pixelValue>
+      <outputPixels>16 bit Signed Integer</outputPixels>
+      <rangePixelSpacing>10</rangePixelSpacing>
+      <azimuthPixelSpacing>12.5</azimuthPixelSpacing>
+      <numberOfSamples>6</numberOfSamples>
+      <numberOfLines>4</numberOfLines>
+      <incidenceAngleMidSwath>32.75</incidenceAngleMidSwath>
+      <azimuthTimeInterval>0.5</azimuthTimeInterval>
+    </imageInformation>
+  </imageAnnotation>
+  <swathTiming>
+    <linesPerBurst>2</linesPerBurst>
+    <samplesPerBurst>6</samplesPerBurst>
+    <burstList count="2">
+      <burst>
+        <azimuthTime>2025-03-04T00:00:00.000000</azimuthTime>
+        <firstValidSample count="2">-1 1</firstValidSample>
+        <lastValidSample count="2">-1 5</lastValidSample>
+      </burst>
+      <burst>
+        <azimuthTime>2025-03-04T00:00:00.950000</azimuthTime>
+        <firstValidSample count="2">2 -1</firstValidSample>
+        <lastValidSample count="2">4 -1</lastValidSample>
+      </burst>
+    </burstList>
+  </swathTiming>
+</product>

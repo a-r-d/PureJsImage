@@ -16,6 +16,7 @@ import {
 } from '../src/scientific/formats/hdf5-attributes.ts'
 import { openHdf5File } from '../src/scientific/formats/hdf5-file.ts'
 import { MemorySource } from '../src/source.ts'
+import { instrumentFile } from './instrument-fixtures.ts'
 
 const attributeMessage = (
   version: 1 | 2 | 3,
@@ -166,13 +167,34 @@ describe('HDF5 compact attributes', () => {
     )
   })
 
-  it('rejects dense attribute storage and duplicate compact names explicitly', async () => {
+  it('bounds dense name indexes, attribute heaps and read operations even for selected names', async () => {
+    const bytes = instrumentFile('dense.mnc')
+    const path = '/minc-2.0/image/0/image'
+    for (const attributes of [
+      { maxAttributes: 2 },
+      { maxAttributeReadOperations: 5 },
+      { maxAttributeMetadataBytes: 1024 },
+    ]) {
+      const file = await openHdf5File(new MemorySource(bytes), { attributes })
+      await expect(file.attributes(path, ['dimorder'])).rejects.toMatchObject({
+        code: 'LIMIT_EXCEEDED',
+      })
+      file.close()
+    }
+    const index = bytes.indexOf('BTLF')
+    expect(index).toBeGreaterThan(0)
+    bytes[index + 8] = 255
+    const corrupted = await openHdf5File(new MemorySource(bytes))
+    await expect(corrupted.attributes(path)).rejects.toThrow('checksum')
+    corrupted.close()
+  })
+
+  it('rejects out-of-file dense storage pointers and duplicate compact names', async () => {
     const dense = await openHdf5File(
       new MemorySource(rootFixture([{ type: 0x0015, data: attributeInfo(true) }])),
     )
     await expect(dense.attributes('/')).rejects.toMatchObject({
-      code: 'UNSUPPORTED_OPERATION',
-      message: expect.stringContaining('dense attribute storage'),
+      code: 'INVALID_INPUT',
     })
     const duplicate = await openHdf5File(
       new MemorySource(

@@ -3,7 +3,7 @@ import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { halfFloat } from '../../float16.ts'
 import type { ImageSourceReadOptions } from '../../source.ts'
-import type { Hdf5FileLayer } from './hdf5.ts'
+import { type Hdf5FileLayer, hdf5MetadataChecksum } from './hdf5.ts'
 import {
   type Hdf5DatasetMetadataLimits,
   type Hdf5Dataspace,
@@ -12,6 +12,7 @@ import {
   parseHdf5DataspaceMessage,
   parseHdf5DatatypeMessage,
 } from './hdf5-dataset.ts'
+import { readHdf5DenseGroup } from './hdf5-dense-group.ts'
 import {
   type Hdf5GlobalHeapCollection,
   type Hdf5GlobalHeapLimits,
@@ -35,11 +36,13 @@ export interface Hdf5AttributeReadOptions extends AbortOptions, Hdf5AttributeLim
 export interface Hdf5Attribute {
   readonly name: string
   readonly characterSet: 'ascii' | 'utf-8'
-  readonly datatype: Hdf5Datatype
+  readonly datatype: Hdf5Datatype | { readonly kind: 'dimension-list'; readonly byteLength: number }
   readonly dataspace: Hdf5Dataspace
   readonly data: Uint8Array<ArrayBuffer>
   /** Resolved bytes for an indirect variable-length value; `data` retains its descriptor. */
   readonly variableData?: Uint8Array<ArrayBuffer>
+  /** Object addresses in storage axis order, only for an explicitly requested DIMENSION_LIST. */
+  readonly dimensionScales?: readonly bigint[]
   readonly metadataBytes: number
 }
 
@@ -264,7 +267,7 @@ const addressIsUndefined = (bytes: Uint8Array, offset: number, width: number): b
   return true
 }
 
-const assertCompactAttributeInfo = (bytes: Uint8Array, offsetSize: number, label: string): void => {
+const attributeStorage = (bytes: Uint8Array, offsetSize: number, label: string) => {
   requireBytes(bytes, 0, 2, `${label} header`)
   if (bytes[0] !== 0) {
     throw unsupportedOperation(`${label} version ${bytes[0]} is not supported`)
@@ -293,7 +296,15 @@ const assertCompactAttributeInfo = (bytes: Uint8Array, offsetSize: number, label
   if (heapDefined !== nameIndexDefined || (creationIndexDefined && !heapDefined)) {
     throw invalidInput(`${label} has inconsistent dense-storage addresses`)
   }
-  if (heapDefined) throw unsupportedOperation(`${label} uses dense attribute storage`)
+  if (!heapDefined) return undefined
+  const start = flags & 1 ? 4 : 2
+  return {
+    kind: 'dense' as const,
+    maximumCreationIndex: undefined,
+    creationOrderIndexAddress: undefined,
+    fractalHeapAddress: littleEndianUnsigned(bytes, start, offsetSize),
+    nameIndexAddress: littleEndianUnsigned(bytes, start + offsetSize, offsetSize),
+  }
 }
 
 export const readHdf5Attributes = async (
@@ -338,6 +349,7 @@ export const readHdf5Attributes = async (
   const globalHeaps = new Map<bigint, Hdf5GlobalHeapCollection>()
   const readOptions: Readonly<ImageSourceReadOptions> =
     options.signal === undefined ? {} : { signal: options.signal }
+  const dense: Uint8Array<ArrayBuffer>[] = []
   const infoMessage = infoMessages[0]
   if (infoMessage !== undefined) {
     if ((infoMessage.flags & 2) !== 0) {
@@ -349,16 +361,49 @@ export const readHdf5Attributes = async (
       readOptions,
     )
     throwIfAborted(options.signal)
-    assertCompactAttributeInfo(bytes, file.superblock.offsetSize, `${label} attribute-info message`)
+    const storage = attributeStorage(
+      bytes,
+      file.superblock.offsetSize,
+      `${label} attribute-info message`,
+    )
+    if (storage) {
+      if (messages.length) throw invalidInput('HDF5 mixes dense and compact attributes')
+      const available = limits.maxAttributeReadOperations - readOperations
+      const budget = limits.maxAttributeMetadataBytes - Number(metadataBytes)
+      if (available < 5 || budget < 1)
+        throw limitExceeded('Insufficient HDF5 dense attribute budget')
+      const info = await readHdf5DenseGroup(
+        file,
+        storage,
+        {
+          ...readOptions,
+          objectPath: options.objectPath ?? '/',
+          maxMetadataBytes: budget,
+          maxHeapObjectBytes: limits.maxMessageBytes,
+          maxLinks: limits.maxAttributes,
+          maxReadOperations: available,
+        },
+        (data, hash) => {
+          const prefix = parsePrefix(data, label, limits)
+          if (hdf5MetadataChecksum(new TextEncoder().encode(prefix.name)) !== hash)
+            throw invalidInput('Invalid dense attribute name hash')
+          dense.push(data)
+        },
+      )
+      readOperations += 3 + info.btreeNodes + info.directBlocks + info.indirectBlocks
+      metadataBytes += BigInt(info.metadataBytes)
+    }
   }
-  for (let index = 0; index < messages.length; index += 1) {
+  for (let index = 0; index < messages.length + dense.length; index += 1) {
     throwIfAborted(options.signal)
     const message = messages[index]
-    if (message === undefined) continue
-    if ((message.flags & 2) !== 0) {
+    if (message && (message.flags & 2) !== 0) {
       throw unsupportedOperation(`${label} attribute ${index} is a shared object-header message`)
     }
-    const bytes = await file.readMetadata(message.dataAddress, message.dataBytes, readOptions)
+    const bytes = message
+      ? await file.readMetadata(message.dataAddress, message.dataBytes, readOptions)
+      : dense[index]
+    if (!bytes) throw invalidInput('Missing HDF5 attribute')
     throwIfAborted(options.signal)
     const prefix = parsePrefix(bytes, `${label} attribute ${index}`, limits)
     if (seen.has(prefix.name)) {
@@ -376,10 +421,25 @@ export const readHdf5Attributes = async (
         `${label} attribute ${JSON.stringify(prefix.name)} uses a shared dataspace`,
       )
     }
-    const datatype = parseHdf5DatatypeMessage(
-      bytes.subarray(prefix.datatypeOffset, prefix.datatypeOffset + prefix.datatypeBytes),
-      options,
+    const type = bytes.subarray(prefix.datatypeOffset, prefix.datatypeOffset + prefix.datatypeBytes)
+    const dimensions = selected !== undefined && prefix.name === 'DIMENSION_LIST'
+    // The validated profile uses v1 VLEN sequences of v1 object references.
+    // Do not accept region references or enable arbitrary VLEN dataset reads.
+    if (
+      dimensions &&
+      (file.superblock.offsetSize !== 8 ||
+        type.length !== 16 ||
+        littleEndianUint32(type, 0) !== 0x19 ||
+        littleEndianUint32(type, 4) !== 16 ||
+        littleEndianUint32(type, 8) !== 0x17 ||
+        littleEndianUint32(type, 12) !== 8)
     )
+      throw unsupportedOperation('HDF5 DIMENSION_LIST requires 64-bit object references')
+    if (dimensions && options.maxElementBytes !== undefined && options.maxElementBytes < 16)
+      throw limitExceeded('HDF5 DIMENSION_LIST exceeds the datatype size limit')
+    const datatype = dimensions
+      ? { kind: 'dimension-list' as const, byteLength: 16 }
+      : parseHdf5DatatypeMessage(type, options)
     const dataspace = parseHdf5DataspaceMessage(
       bytes.subarray(prefix.dataspaceOffset, prefix.dataspaceOffset + prefix.dataspaceBytes),
       file.superblock.lengthSize,
@@ -405,72 +465,83 @@ export const readHdf5Attributes = async (
     }
     const data = bytes.slice(prefix.valueOffset, prefix.valueOffset + valueLength)
     let variableData: Uint8Array<ArrayBuffer> | undefined
-    if (datatype.kind === 'variable-string') {
-      if (dataspace.elementCount !== 1) {
+    const dimensionScales: bigint[] | undefined = dimensions ? [] : undefined
+    if (datatype.kind === 'variable-string' || dimensionScales) {
+      if (dimensionScales) {
+        if (dataspace.rank !== 1 || dataspace.elementCount < 1 || dataspace.elementCount > 32)
+          throw invalidInput('Invalid HDF5 DIMENSION_LIST shape')
+      } else if (dataspace.elementCount !== 1) {
         throw unsupportedOperation(
           `${label} attribute ${JSON.stringify(prefix.name)} is a variable-length string array`,
         )
       }
       const descriptorBytes = 8 + file.superblock.offsetSize
-      if (datatype.byteLength !== descriptorBytes || data.byteLength !== descriptorBytes) {
+      if (datatype.byteLength !== descriptorBytes) {
         throw invalidInput(
           `${label} attribute ${JSON.stringify(prefix.name)} has an invalid variable-length descriptor size`,
         )
       }
-      const declaredBytes = littleEndianUint32(data, 0)
-      if (declaredBytes > limits.maxAttributeValueBytes) {
-        throw limitExceeded(
-          `${label} attribute ${JSON.stringify(prefix.name)} value exceeds ${limits.maxAttributeValueBytes} bytes`,
-        )
-      }
-      const heapAddress = littleEndianUnsigned(data, 4, file.superblock.offsetSize)
-      const heapIndex = littleEndianUint32(data, 4 + file.superblock.offsetSize)
-      if (declaredBytes === 0) {
-        variableData = new Uint8Array()
-      } else {
-        const undefinedAddress = heapAddress === (1n << BigInt(file.superblock.offsetSize * 8)) - 1n
-        if (undefinedAddress || heapIndex === 0) {
-          throw invalidInput(
-            `${label} attribute ${JSON.stringify(prefix.name)} has an undefined global heap object`,
+      for (let pos = 0; pos < data.byteLength; pos += descriptorBytes) {
+        const count = littleEndianUint32(data, pos)
+        if (dimensionScales && count !== 1)
+          throw unsupportedOperation('HDF5 requires exactly one dimension scale per axis')
+        const declaredBytes = dimensionScales ? 8 : count
+        if (declaredBytes > limits.maxAttributeValueBytes) {
+          throw limitExceeded(
+            `${label} attribute ${JSON.stringify(prefix.name)} value exceeds ${limits.maxAttributeValueBytes} bytes`,
           )
         }
-        let heap = globalHeaps.get(heapAddress)
-        if (heap === undefined) {
-          readOperations += 1
-          if (readOperations > limits.maxAttributeReadOperations) {
-            throw limitExceeded(
-              `${label} exceeds ${limits.maxAttributeReadOperations} attribute read operations`,
+        const heapAddress = littleEndianUnsigned(data, pos + 4, file.superblock.offsetSize)
+        const heapIndex = littleEndianUint32(data, pos + 4 + file.superblock.offsetSize)
+        if (declaredBytes === 0) {
+          variableData = new Uint8Array()
+        } else {
+          const undefinedAddress =
+            heapAddress === (1n << BigInt(file.superblock.offsetSize * 8)) - 1n
+          if (undefinedAddress || heapIndex === 0) {
+            throw invalidInput(
+              `${label} attribute ${JSON.stringify(prefix.name)} has an undefined global heap object`,
             )
           }
-          heap = await readHdf5GlobalHeapCollection(file, heapAddress, {
-            maxGlobalHeapCollectionBytes: limits.maxGlobalHeapCollectionBytes,
-            maxGlobalHeapObjects: limits.maxGlobalHeapObjects,
-            maxGlobalHeapObjectBytes: Math.min(
-              limits.maxGlobalHeapObjectBytes,
-              limits.maxAttributeValueBytes,
-            ),
-            ...(options.signal === undefined ? {} : { signal: options.signal }),
-          })
-          globalHeaps.set(heapAddress, heap)
-          metadataBytes += BigInt(heap.byteLength)
-          if (metadataBytes > BigInt(limits.maxAttributeMetadataBytes)) {
-            throw limitExceeded(
-              `${label} attribute metadata exceeds ${limits.maxAttributeMetadataBytes} bytes`,
+          let heap = globalHeaps.get(heapAddress)
+          if (heap === undefined) {
+            readOperations += 1
+            if (readOperations > limits.maxAttributeReadOperations) {
+              throw limitExceeded(
+                `${label} exceeds ${limits.maxAttributeReadOperations} attribute read operations`,
+              )
+            }
+            heap = await readHdf5GlobalHeapCollection(file, heapAddress, {
+              maxGlobalHeapCollectionBytes: limits.maxGlobalHeapCollectionBytes,
+              maxGlobalHeapObjects: limits.maxGlobalHeapObjects,
+              maxGlobalHeapObjectBytes: Math.min(
+                limits.maxGlobalHeapObjectBytes,
+                limits.maxAttributeValueBytes,
+              ),
+              ...(options.signal === undefined ? {} : { signal: options.signal }),
+            })
+            globalHeaps.set(heapAddress, heap)
+            metadataBytes += BigInt(heap.byteLength)
+            if (metadataBytes > BigInt(limits.maxAttributeMetadataBytes)) {
+              throw limitExceeded(
+                `${label} attribute metadata exceeds ${limits.maxAttributeMetadataBytes} bytes`,
+              )
+            }
+          }
+          const object = heap.objects.get(heapIndex)
+          if (object === undefined) {
+            throw invalidInput(
+              `${label} attribute ${JSON.stringify(prefix.name)} references missing global heap object ${heapIndex}`,
             )
           }
+          if (object.byteLength !== declaredBytes) {
+            throw invalidInput(
+              `${label} attribute ${JSON.stringify(prefix.name)} global heap length does not match its descriptor`,
+            )
+          }
+          if (dimensionScales) dimensionScales.push(littleEndianUnsigned(object, 0, 8))
+          else variableData = object
         }
-        const object = heap.objects.get(heapIndex)
-        if (object === undefined) {
-          throw invalidInput(
-            `${label} attribute ${JSON.stringify(prefix.name)} references missing global heap object ${heapIndex}`,
-          )
-        }
-        if (object.byteLength !== declaredBytes) {
-          throw invalidInput(
-            `${label} attribute ${JSON.stringify(prefix.name)} global heap length does not match its descriptor`,
-          )
-        }
-        variableData = object
       }
     }
     output.push(
@@ -481,7 +552,8 @@ export const readHdf5Attributes = async (
         dataspace,
         data,
         ...(variableData === undefined ? {} : { variableData }),
-        metadataBytes: message.dataBytes,
+        ...(dimensionScales ? { dimensionScales: Object.freeze(dimensionScales) } : {}),
+        metadataBytes: bytes.byteLength,
       }),
     )
   }

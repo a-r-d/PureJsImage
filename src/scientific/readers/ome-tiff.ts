@@ -4,8 +4,8 @@ import { openTiffDocument } from '../../codecs/tiff.ts'
 import { isTiff } from '../../codecs/tiff-signature.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import type { ImageSource } from '../../source.ts'
-import { toScientificDataset } from '../dataset-adapters.ts'
 import type { ScientificResolutionAxisCoordinates } from '../dataset.ts'
+import { toScientificDataset } from '../dataset-adapters.ts'
 import { probeMicroManagerIndex } from '../formats/micro-manager-index.ts'
 import { openOmeTiffImage, readOmeTiffMetadata } from '../ome-tiff.ts'
 import type {
@@ -91,6 +91,7 @@ const unsigned = (
 
 const firstIfdOmeXml = async (
   source: ImageSource,
+  ndpi: boolean,
   signal: AbortSignal | undefined,
 ): Promise<'ome' | 'indexed' | false> => {
   if (source.size < 8) return false
@@ -98,6 +99,15 @@ const firstIfdOmeXml = async (
   if (!isTiffPrefix(header)) return false
   const littleEndian = header[0] === 0x49
   const version = unsigned(header, 2, 2, littleEndian, 'version')
+  // Large NDPI slides use a classic signature with an eight-byte offset.
+  // Reading just its low word can land inside compressed image data.
+  if (ndpi && littleEndian && version === 42 && source.size > 0xffffffff) {
+    const offset = new DataView(header.buffer, header.byteOffset, header.byteLength).getBigUint64(
+      4,
+      true,
+    )
+    if (offset > 0xffffffffn && offset < BigInt(source.size)) return false
+  }
   const bigTiff = version === 43
   if (bigTiff) {
     if (
@@ -180,7 +190,11 @@ export const omeTiffReader: ScientificReader = Object.freeze({
   matchesHeader: isTiff,
   async probe(context: Readonly<ScientificOpenContext>) {
     throwIfAborted(context.signal)
-    const profile = await firstIfdOmeXml(context.primary.source, context.signal)
+    const profile = await firstIfdOmeXml(
+      context.primary.source,
+      resourceHasHint(context.primary, ['ndpi'], ['image/x-ndpi']),
+      context.signal,
+    )
     if (!profile) {
       return Object.freeze({ confidence: 0, reason: 'OME-TIFF signature/XML is absent' })
     }

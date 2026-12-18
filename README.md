@@ -16,7 +16,7 @@
 <!-- capabilities:readme-strip:start -->
 <p>
   JPEG · PNG · WebP · AVIF · JPEG XL · GIF · BMP · TIFF · ICO · JPEG 2000 · Radiance HDR · QOI · Netpbm and PFM · TGA<br>
-  <a href="#supported-formats">106 scientific readers · 7 geographic raster readers</a>
+  <a href="#supported-formats">135 scientific readers · 36 geographic raster readers</a>
 </p>
 <!-- capabilities:readme-strip:end -->
 
@@ -38,11 +38,12 @@
 </p>
 
 <p align="center">
-  <a href="https://purejsimage.com/astronomy/#galaxy"><img width="49%" src="https://purejsimage.com/assets/readme/hubble-galaxy.jpg" alt="Open the Whirlpool Galaxy in the FITS viewer"></a>
-  <a href="https://purejsimage.com/astronomy/#nebula"><img width="49%" src="https://purejsimage.com/assets/readme/hubble-nebula.jpg" alt="Open the Pillars of Creation in the FITS viewer"></a>
+  <a href="https://purejsimage.com/astronomy/#galaxy"><img width="32%" src="https://purejsimage.com/assets/readme/hubble-galaxy.jpg" alt="Open the Whirlpool Galaxy in the FITS viewer"></a>
+  <a href="https://purejsimage.com/astronomy/#nebula"><img width="32%" src="https://purejsimage.com/assets/readme/hubble-nebula.jpg" alt="Open the Pillars of Creation in the FITS viewer"></a>
+  <a href="https://purejsimage.com/geo/#satellite"><img width="32%" src="https://purejsimage.com/assets/readme/sentinel2-sf-bay.jpg" alt="Salt ponds at the south end of San Francisco Bay, read from a Sentinel-2 scene"></a>
 </p>
 
-<p>Open either image in the <a href="https://purejsimage.com/astronomy/">FITS viewer</a> · <a href="#hubble-images">Image credits</a></p>
+<p>Open the Hubble images in the <a href="https://purejsimage.com/astronomy/">FITS viewer</a> · <a href="https://purejsimage.com/geo/#satellite">Read the Sentinel-2 scene</a> · <a href="#space-and-satellite-images">Image credits</a></p>
 
 </div>
 
@@ -78,7 +79,7 @@ In the browser, [open a File or Blob](https://purejsimage.com/compress-image-bef
 ## Supported formats
 
 <!-- capabilities:readme:start -->
-PureJsImage reads **14 image formats** and writes 13 of them. It also has **106 scientific readers** and **7 geographic raster readers**. All of them are TypeScript code in this repository. None needs a native binary.
+PureJsImage reads **14 image formats** and writes 13 of them. It also has **135 scientific readers** and **36 geographic raster readers**. All of them are TypeScript code in this repository. None needs a native binary.
 
 | Group | Count | Formats |
 | --- | ---: | --- |
@@ -86,13 +87,14 @@ PureJsImage reads **14 image formats** and writes 13 of them. It also has **106 
 | [Other image formats](#image-codecs) | 8 | BMP, TIFF, ICO, JPEG 2000 / JP2, Radiance HDR / RGBE, QOI, Netpbm and PFM, TGA / TARGA |
 | [Experimental](#image-codecs) | 1 | HEIF / HEIC |
 | [Common raster and whole-slide](https://purejsimage.com/scientific-formats/#common-raster-whole-slide) | 25 | PNG, JPEG, WebP, BMP, JPEG 2000 / JP2, TIFF, OME-TIFF, OME-Zarr, Aperio SVS, Imaris IMS, Leica LIF, Nikon ND2, Zeiss CZI, Hamamatsu NDPI, BigDataViewer HDF5, Zeiss LSM, Leica SCN, FLIR radiometric JPEG, ScanImage TIFF, Philips TIFF, Micro-Manager multipage TIFF, DeltaVision DV, Olympus OIR, Ventana BIF, MIRAX MRXS |
-| [Electron microscopy](https://purejsimage.com/scientific-formats/#electron-microscopy) | 15 | Gatan DigitalMicrograph, FEI/Thermo TIA SER, FEI/Thermo TIA EMI, NCEM EMD 0.2, FEI/Thermo Velox EMD, Delmic Odemis HDF5, HyperSpy HSpy, HyperSpy ZSpy, Oxford H5OINA, Oxford EBSP, Cryo-EM EER, EMPAD XML + RAW, Bruker BCF, NanoMegas ASTAR blockfile, Quantum Detectors Merlin MIB |
-| [AFM, SPM, and surface metrology](https://purejsimage.com/scientific-formats/#afm-spm-surface-metrology) | 11 | Gwyddion Simple Field, Nanonis SXM, Igor Binary Wave v5, Digital Surf SUR/PRO, X3P surface exchange, Nanonis 3DS, Gwyddion GWY, Bruker NanoScope raw images, Nanosurf NID, JPK image TIFF, Zygo MetroPro DAT |
-| [Medical and volume interchange](https://purejsimage.com/scientific-formats/#medical-volume-interchange) | 16 | MRC/CCP4, NRRD, MetaImage MHD/MHA, NIfTI-1/2, DICOM Part 10 Image, FreeSurfer MGH / MGZ, AFNI HEAD + BRIK, MINC2, VASP CHGCAR, XCrySDen XSF, OpenDX, VTK XML ImageData, Philips PAR + REC, SEG-Y, DSN6 / BRIX, Gaussian Cube |
+| [Electron microscopy](https://purejsimage.com/scientific-formats/#electron-microscopy) | 20 | Gatan DigitalMicrograph, FEI/Thermo TIA SER, FEI/Thermo TIA EMI, NCEM EMD 0.2, FEI/Thermo Velox EMD, Delmic Odemis HDF5, HyperSpy HSpy, HyperSpy ZSpy, Oxford H5OINA, Oxford EBSP, Cryo-EM EER, EMPAD XML + RAW, Bruker BCF, NanoMegas ASTAR blockfile, Quantum Detectors Merlin MIB, Phenom ELID EDS, SEMPER UNF, TVIPS recording, Panta Rhei PRZ, Dectris ARINA |
+| [AFM, SPM, and surface metrology](https://purejsimage.com/scientific-formats/#afm-spm-surface-metrology) | 24 | Gwyddion Simple Field, Nanonis SXM, Igor Binary Wave v5, Digital Surf SUR/PRO, X3P surface exchange, Nanonis 3DS, Gwyddion GWY, Bruker NanoScope raw images, Nanosurf NID, JPK image TIFF, Zygo MetroPro DAT, Alicona AL3D, BCR float heights, FRT MicroProf, NT-MDT scanned height, Molecular Imaging MI, Wyko OPD, Sensofar PLU, Sensofar PLU-X, Keyence VK3, VK4 and VK6, ISO 25178 SDF, Zygo DATX, Olympus LEXT, Bruker OPDx |
+| [Medical and volume interchange](https://purejsimage.com/scientific-formats/#medical-volume-interchange) | 17 | MRC/CCP4, NRRD, MetaImage MHD/MHA, NIfTI-1/2, DICOM Part 10 Image, FreeSurfer MGH / MGZ, AFNI HEAD + BRIK, MINC2, VASP CHGCAR, XCrySDen XSF, OpenDX, VTK XML ImageData, Philips PAR + REC, SEG-Y, DSN6 / BRIX, Gaussian Cube, MINC1 stored voxels |
 | [Astronomy](https://purejsimage.com/scientific-formats/#astronomy) | 8 | FITS, ASDF, XISF, Astronomy Zarr, NASA PDS4, NASA PDS3, VICAR, USGS ISIS3 |
-| [Spectroscopy and detector interchange](https://purejsimage.com/scientific-formats/#spectroscopy-detector-interchange) | 21 | ENVI, CBF/imgCIF, Lispix RPL/RAW, EMSA/MAS spectrum, imzML + IBD, EIGER NXmx, ESRF EDF, ADSC SMV, Becker & Hickl SDT, Princeton Instruments SPE 3, PicoQuant PTU, ODIM_H5 radar, Andor SIF, Prophesee EVT3, GRIB2, MAR345, Bruker SFRM, NEXRAD Level II, Sentinel-1 SAFE, Renishaw WiRE WDF, ANG/CTF orientation map |
+| [Weather, radar and satellite](https://purejsimage.com/scientific-formats/#weather-radar-satellite) | 5 | ODIM_H5 radar, GRIB2, NEXRAD Level II, Sentinel-1 SAFE, GRIB edition 1 |
+| [Spectroscopy and detector interchange](https://purejsimage.com/scientific-formats/#spectroscopy-detector-interchange) | 26 | ENVI, CBF/imgCIF, Lispix RPL/RAW, EMSA/MAS spectrum, imzML + IBD, EIGER NXmx, ESRF EDF, ADSC SMV, Becker & Hickl SDT, Princeton Instruments SPE 3, PicoQuant PTU, Andor SIF, Prophesee EVT3, MAR345, Bruker SFRM, Renishaw WiRE WDF, ANG/CTF orientation map, HORIBA Jobin Yvon LabSpec XML, TriVista spectra, Bruker SPX, Hamamatsu streak camera IMG, KappaCCD KCD, GE ADEPT detector, FIT2D array, FIT2D mask, MPA coincidence map |
 | [Raw numeric interchange](https://purejsimage.com/scientific-formats/#raw-numeric-interchange) | 10 | HDF5, NumPy NPZ, NetCDF-4, NeXus NXdata, MATLAB v7.3, MATLAB Level 5, N5, Neuroglancer precomputed, Zarr, NumPy NPY |
-| [Geographic rasters](#geographic-rasters) | 7 | GeoTIFF, GeoZarr, Image plus world file, ENVI, Esri ASCII Grid, SRTM HGT, Classic NetCDF / CF |
+| [Geographic rasters](#geographic-rasters) | 36 | GeoTIFF, GeoZarr, Image plus world file, ENVI, Esri ASCII Grid, SRTM HGT, Classic NetCDF / CF, NetCDF-4 / CF, Golden Software Surfer, GRASS ASCII Grid, GXF, ISG geoid grid, Leveller, Terragen, Japanese DEM, NRCan BYN, NOAA GTX, NTv2, Raster Matrix Format, ERDAS IMAGINE, Bathymetric Attributed Grid, National Imagery Transmission Format, PCIDSK, BSB, EHdr, ER Mapper, ERDAS LAN, PCRaster, FARSITE LCP, Northwood GRC, Northwood GRD, Vaisala IRIS CAPPI, USGS DEM, DTED Level 0, Sentinel-2 Level-2A SAFE, Landsat Collection 2 Level-2 |
 
 The first three rows are codecs for the [image pipeline](#ordinary-image-pipeline). The next seven are [scientific readers](#scientific-datasets) that return the original numeric samples. The last row uses the [geographic API](#geographic-rasters). A format can appear in more than one row, so the counts do not add up to a number of unique formats.
 
@@ -182,7 +184,7 @@ you need to shrink a photo before upload, ship a Lambda function without native
 binaries, or resize a large JPEG without keeping every decoded pixel in memory.
 [See how JPEG memory use depends on the file](https://purejsimage.com/#memory-model).
 
-### Hubble images
+### Space and satellite images
 
 Switch filters on the [Whirlpool Galaxy](https://purejsimage.com/astronomy/#galaxy)
 or change the colors of the [Pillars of Creation](https://purejsimage.com/astronomy/#nebula).
@@ -192,6 +194,12 @@ or [extract a spectrum from a FITS cube](docs/astronomy.md#try-a-fits-cube).
 Hubble images by NASA, ESA, S. Beckwith and the Hubble Heritage Team (STScI/AURA),
 and by Jeff Hester, Paul Scowen (ASU) and NASA/ESA. Cropped and color mapped.
 [Sources and changes](benchmark/astronomy/samples/SOURCES.md) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+The San Francisco Bay image is a 1,440 × 960 pixel window of Sentinel-2 scene
+`S2B_10SEG_20240627_0_L2A`, found with STAC and read over HTTP range requests.
+See [how to read a satellite window](docs/satellite-archives.md) and the
+[render script](scripts/render-sentinel2-showcase.ts). Contains modified
+Copernicus Sentinel data 2024.
 
 ### When to use another library
 
@@ -1614,7 +1622,7 @@ reads and file ranges. Use it to see which parts of a large source an operation 
 
 **Astronomy processing.** [Stack seven TESS exposures](docs/astronomy-stack.md#stack-seven-tess-exposures),
 [measure a star](docs/astronomy.md#measure-a-star) or [open your own FITS cube](https://purejsimage.com/astronomy/cube/).
-Install `purejsimage@0.23.0` and import `purejsimage/scientific/astronomy` to
+Install `purejsimage` and import `purejsimage/scientific/astronomy` to
 [extract a spectrum and write a FITS channel](docs/astronomy.md#use-the-astronomy-module-in-a-separate-project).
 See the [validation and performance report](benchmark/astronomy/README.md).
 
@@ -1674,6 +1682,7 @@ metrology, and 4D-STEM data.
 [Scientific format reference →](https://purejsimage.com/scientific-formats/) ·
 [Scientific API reference →](https://purejsimage.com/api/#scientific) ·
 [Scientific application guide →](docs/application-platform.md) ·
+[Scientific corpus results →](docs/scientific-corpus-expansion.md) ·
 [OME-Zarr reader and validation policy →](docs/scientific-ome-zarr.md) ·
 [OME-Zarr compatibility results →](docs/generated/ome-zarr-compatibility.md) ·
 [Reading numeric tiles →](docs/scientific-numeric-tiles.md) ·
@@ -1685,7 +1694,7 @@ metrology, and 4D-STEM data.
 
 ### Scientific readers
 
-Import the **106 scientific readers** from `purejsimage/scientific/readers/*`. The [format table](#supported-formats) lists them by field.
+Import the **135 scientific readers** from `purejsimage/scientific/readers/*`. The [format table](#supported-formats) lists them by field.
 
 Find imports and supported variants in the [scientific format reference](https://purejsimage.com/scientific-formats/), the [API reference](https://purejsimage.com/api/#scientific), and the machine-readable [capability manifest](capabilities/manifest.json).
 
@@ -1714,15 +1723,24 @@ v3 shards, multiscales, HTTP stores, local directories, and ZIP stores without a
 decoder. Band, time, vertical, ensemble, and custom dimensions remain selectable axes.
 World-file TIFF, JPEG, and PNG images, georeferenced ENVI, Esri ASCII Grid, and SRTM HGT use the same
 geo API, with region-read support that depends on the format.
-Classic NetCDF CDF-1 and CDF-2 files with regular rectilinear CF coordinates are available through
-`purejsimage/geo/readers/netcdf`. Time and vertical dimensions remain selectable. CDF-5,
-HDF5-backed NetCDF4, irregular coordinate lookup, and curvilinear grids are reported explicitly.
+Classic NetCDF CDF-1, CDF-2 and CDF-5 files with regular rectilinear CF coordinates are available through
+`purejsimage/geo/readers/netcdf`. Its `pixelSpace` also handles irregular coordinate vectors
+and named x and y indices. Use `purejsimage/geo/readers/netcdf4` for NetCDF-4 root grids
+with regular dimension scales. Both readers preserve stored values. On supported
+[curvilinear grids](docs/netcdf-cf.md#curvilinear-grids), read longitude and latitude
+planes alongside the data.
+
+For satellite images, [find a scene with STAC](docs/satellite-archives.md) or
+[select a cloud array](docs/geozarr-reader.md#selecting-cloud-arrays).
+The [optical imagery guide](docs/geo-optical.md) shows how to calculate NDVI,
+screen for clouds and read surface temperatures from selected windows.
 
 [Geographic format table](#geographic-raster-compatibility) ·
 [Geo raster architecture →](docs/geo-architecture.md) ·
 [GeoZarr reader →](docs/geozarr-reader.md) ·
 [Contained geo formats →](docs/geo-contained-formats.md) ·
-[Classic NetCDF and CF grids →](docs/netcdf-cf.md)
+[Terrain grids →](docs/geo-terrain-grids.md) ·
+[NetCDF and CF grids →](docs/netcdf-cf.md)
 
 <!-- geo-capabilities:readme:start -->
 <!-- Generated from capabilities/geo-manifest.json. Do not edit directly. -->
@@ -1738,6 +1756,35 @@ HDF5-backed NetCDF4, irregular coordinate lookup, and curvilinear grids are repo
 | Esri ASCII Grid | Yes | Limited | Limited | No | Limited |
 | SRTM HGT | Yes | Limited | Yes | No | Yes |
 | Classic NetCDF / CF | Yes | Yes | Yes | No | Limited |
+| NetCDF-4 / CF | Yes | Limited | Yes | No | No |
+| Golden Software Surfer | Yes | Limited | Yes | No | No |
+| GRASS ASCII Grid | Yes | Limited | Yes | No | No |
+| GXF | Yes | Limited | Yes | No | No |
+| ISG geoid grid | Yes | Limited | Yes | No | No |
+| Leveller | Yes | Limited | Yes | No | No |
+| Terragen | Yes | Limited | Yes | No | No |
+| Japanese DEM | Yes | Limited | Yes | No | Limited |
+| NRCan BYN | Yes | Limited | Yes | No | No |
+| NOAA GTX | Yes | Limited | Yes | No | No |
+| NTv2 | Yes | Limited | Yes | No | No |
+| Raster Matrix Format | Yes | Limited | Yes | No | No |
+| ERDAS IMAGINE | Yes | Limited | Yes | No | No |
+| Bathymetric Attributed Grid | Yes | Limited | Yes | No | No |
+| National Imagery Transmission Format | Yes | Limited | Yes | No | No |
+| PCIDSK | Yes | Limited | Yes | No | No |
+| BSB | Yes | Limited | Yes | No | No |
+| EHdr | Yes | Yes | Yes | No | No |
+| ER Mapper | Yes | Yes | Yes | No | No |
+| ERDAS LAN | Yes | Yes | Yes | No | No |
+| PCRaster | Yes | Yes | Yes | No | No |
+| FARSITE LCP | Yes | Yes | Yes | No | No |
+| Northwood GRC | Yes | Limited | Yes | No | No |
+| Northwood GRD | Yes | Yes | Yes | No | No |
+| Vaisala IRIS CAPPI | Yes | Limited | Yes | No | No |
+| USGS DEM | Yes | Limited | Yes | No | No |
+| DTED Level 0 | Yes | Limited | Yes | No | Limited |
+| Sentinel-2 Level-2A SAFE | Limited | Limited | Limited | No | Limited |
+| Landsat Collection 2 Level-2 | Limited | Limited | Limited | No | Limited |
 
 “Limited” means the feature works and is tested on a small set of files. The geographic API reads
 these formats and does not write them. See the [full geographic support table](docs/generated/geo-compatibility.md)
@@ -1805,19 +1852,19 @@ Generated from the repository manifests and recorded package metrics (package ve
 
 **14 stable ordinary codecs** and **1 experimental codec** are listed in the [format tables](#supported-formats). Read/write subsets remain separate.
 
-**106 scientific readers** are grouped in the [format table](#supported-formats). This count includes ordinary image adapters; it is not an additional count of unique file formats.
+**135 scientific readers** are grouped in the [format table](#supported-formats). This count includes ordinary image adapters; it is not an additional count of unique file formats.
 
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
-| Core API | 27.9 KiB | 10.5 KiB | 9.5 KiB |
-| Common web codecs | 935.6 KiB | 356.7 KiB | 293.9 KiB |
-| All stable codecs | 1760.1 KiB | 633.3 KiB | 508.4 KiB |
-| Scientific platform | 247.7 KiB | 80.6 KiB | 68.7 KiB |
-| All scientific readers | 1789.0 KiB | 560.4 KiB | 442.1 KiB |
-| Geo raster platform | 139.0 KiB | 37.8 KiB | 32.3 KiB |
-| All Geo readers | 640.5 KiB | 197.2 KiB | 161.0 KiB |
+| Core API | 28.0 KiB | 10.6 KiB | 9.6 KiB |
+| Common web codecs | 935.7 KiB | 356.8 KiB | 294.0 KiB |
+| All stable codecs | 1767.3 KiB | 635.8 KiB | 510.6 KiB |
+| Scientific platform | 247.8 KiB | 80.6 KiB | 68.6 KiB |
+| All scientific readers | 1855.6 KiB | 584.9 KiB | 460.5 KiB |
+| Geo raster platform | 151.6 KiB | 42.8 KiB | 36.6 KiB |
+| All Geo readers | 958.9 KiB | 296.8 KiB | 239.7 KiB |
 
-The extracted npm package is 13.1 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
+The extracted npm package is 13.7 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->
 
 <!-- package-metrics:bundle:start -->
@@ -1828,11 +1875,11 @@ Generated for purejsimage 0.26.0. Use these imports to select an entry point; th
 
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
-| Core API initial chunk | `purejsimage` | 27.9 KiB | 10.5 KiB | 9.5 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 935.6 KiB | 356.7 KiB | 293.9 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1760.1 KiB | 633.3 KiB | 508.4 KiB |
-| Core + scientific platform | `purejsimage/scientific` | 247.7 KiB | 80.6 KiB | 68.7 KiB |
-| Scientific readers: all | `purejsimage/scientific/readers/all` | 1789.0 KiB | 560.4 KiB | 442.1 KiB |
+| Core API initial chunk | `purejsimage` | 28.0 KiB | 10.6 KiB | 9.6 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 935.7 KiB | 356.8 KiB | 294.0 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1767.3 KiB | 635.8 KiB | 510.6 KiB |
+| Core + scientific platform | `purejsimage/scientific` | 247.8 KiB | 80.6 KiB | 68.6 KiB |
+| Scientific readers: all | `purejsimage/scientific/readers/all` | 1855.6 KiB | 584.9 KiB | 460.5 KiB |
 
 The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1032.5 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
 

@@ -2,8 +2,8 @@ import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import type { ImageSourceReadOptions } from '../../source.ts'
-import { hdf5MetadataChecksum, type Hdf5FileLayer } from './hdf5.ts'
-import { parseHdf5LinkMessage, type Hdf5DenseLinkStorage, type Hdf5Link } from './hdf5-object.ts'
+import { type Hdf5FileLayer, hdf5MetadataChecksum } from './hdf5.ts'
+import { type Hdf5DenseLinkStorage, type Hdf5Link, parseHdf5LinkMessage } from './hdf5-object.ts'
 
 export interface Hdf5DenseGroupLimits {
   readonly maxMetadataBytes?: number
@@ -25,6 +25,7 @@ export interface Hdf5DenseGroupLimits {
 
 export interface Hdf5DenseGroupOptions extends AbortOptions, Hdf5DenseGroupLimits {
   readonly objectPath?: string
+  readonly maxReadOperations?: number
 }
 
 export interface Hdf5DenseGroup {
@@ -117,7 +118,10 @@ interface DirectBlock {
   readonly bytes: Uint8Array<ArrayBuffer>
 }
 
+type DenseAttributeVisitor = (bytes: Uint8Array<ArrayBuffer>, hash: number) => void
+
 interface DenseState {
+  readonly visitAttribute: DenseAttributeVisitor | undefined
   readonly file: Hdf5FileLayer
   readonly limits: ResolvedLimits
   readonly label: string
@@ -130,6 +134,7 @@ interface DenseState {
   readonly directBlockCache: Map<bigint, DirectBlock>
   readonly indirectBlockCache: Map<bigint, IndirectBlock>
   readonly activeIndirectBlocks: Set<bigint>
+  remainingReads: number
   previousRecordHash: number | undefined
   metadataBytes: number
 }
@@ -311,9 +316,11 @@ const verifyEmbeddedChecksum = (bytes: Uint8Array, checksumOffset: number, label
 }
 
 const accountMetadata = (
-  state: Pick<DenseState, 'label' | 'limits' | 'metadataBytes'>,
+  state: Pick<DenseState, 'label' | 'limits' | 'metadataBytes' | 'remainingReads'>,
   bytes: number,
 ): void => {
+  if (state.remainingReads-- <= 0)
+    throw limitExceeded(`${state.label} exceeds its metadata read limit`)
   if (bytes > state.limits.maxMetadataBytes - state.metadataBytes) {
     throw limitExceeded(
       `${state.label} dense-group metadata exceeds ${state.limits.maxMetadataBytes} bytes`,
@@ -328,6 +335,7 @@ const readFractalHeapHeader = async (
   limits: ResolvedLimits,
   label: string,
   options: Readonly<ImageSourceReadOptions>,
+  idBytes: number,
 ): Promise<FractalHeapHeader> => {
   const prefix = await file.readMetadata(address, 10, options)
   if (!hasSignature(prefix, 'FRHP')) {
@@ -337,9 +345,9 @@ const readFractalHeapHeader = async (
     throw unsupportedOperation(`${label} fractal heap version ${prefix[4]} is unsupported`)
   }
   const heapIdBytes = littleEndianUint16(prefix, 5)
-  if (heapIdBytes !== 7) {
+  if (heapIdBytes !== idBytes) {
     throw unsupportedOperation(
-      `${label} dense-link fractal heap uses ${heapIdBytes}-byte IDs instead of 7-byte group-link IDs`,
+      `${label} fractal heap uses ${heapIdBytes}-byte IDs instead of ${idBytes}-byte IDs`,
     )
   }
   const filterBytes = littleEndianUint16(prefix, 7)
@@ -540,6 +548,7 @@ const readBtreeHeader = async (
   limits: ResolvedLimits,
   label: string,
   options: Readonly<ImageSourceReadOptions>,
+  indexType: 5 | 8,
 ): Promise<{ readonly header: BtreeHeader; readonly headerBytes: number }> => {
   const offsetSize = file.superblock.offsetSize
   const lengthSize = file.superblock.lengthSize
@@ -547,8 +556,10 @@ const readBtreeHeader = async (
   const bytes = await file.readMetadata(address, headerBytes, options)
   if (!hasSignature(bytes, 'BTHD')) throw invalidInput(`${label} name index has no BTHD signature`)
   if (bytes[4] !== 0) throw unsupportedOperation(`${label} name-index B-tree version ${bytes[4]}`)
-  if (bytes[5] !== 5) {
-    throw unsupportedOperation(`${label} name-index B-tree has type ${bytes[5]} instead of type 5`)
+  if (bytes[5] !== indexType) {
+    throw unsupportedOperation(
+      `${label} name-index B-tree has type ${bytes[5]} instead of type ${indexType}`,
+    )
   }
   verifyTrailingChecksum(bytes, `${label} name-index B-tree header`)
   const nodeBytes = littleEndianUint32(bytes, 6)
@@ -556,7 +567,7 @@ const readBtreeHeader = async (
     throw limitExceeded(`${label} B-tree node size ${nodeBytes} is unsupported or too large`)
   }
   const recordBytes = littleEndianUint16(bytes, 10)
-  if (recordBytes !== 11) {
+  if (recordBytes !== (indexType === 5 ? 11 : 17)) {
     throw unsupportedOperation(
       `${label} group name-index record size ${recordBytes} is unsupported`,
     )
@@ -925,6 +936,7 @@ const addDenseRecord = async (state: DenseState, record: DenseRecord): Promise<v
   }
   state.previousRecordHash = record.hash
   const data = await readHeapObject(state, record.heapId)
+  if (state.visitAttribute) return state.visitAttribute(data, record.hash)
   const link = parseHdf5LinkMessage(state.file, data, {
     objectLabel: `${state.label} dense link`,
     maxLinkNameBytes: state.limits.maxNameBytes,
@@ -952,6 +964,17 @@ const parseRecords = (
   const output: DenseRecord[] = []
   let position = 6
   for (let index = 0; index < records; index += 1) {
+    if (state.visitAttribute) {
+      // H5B2_ATTR_DENSE_NAME_ID stores heap ID, flags, creation order and name hash.
+      if (bytes[position + 8] !== 0)
+        throw unsupportedOperation('Shared dense attributes are unsupported')
+      output.push({
+        hash: littleEndianUint32(bytes, position + 13),
+        heapId: bytes.slice(position, position + 8),
+      })
+      position += state.btree.recordBytes
+      continue
+    }
     const hash = littleEndianUint32(bytes, position)
     const heapId = bytes.slice(position + 4, position + state.btree.recordBytes)
     output.push(Object.freeze({ hash, heapId }))
@@ -984,7 +1007,7 @@ const readBtreeNode = async (
   if (!hasSignature(bytes, signature)) {
     throw invalidInput(`${state.label} B-tree node ${address} has no ${signature} signature`)
   }
-  if (bytes[4] !== 0 || bytes[5] !== 5) {
+  if (bytes[4] !== 0 || bytes[5] !== (state.visitAttribute ? 8 : 5)) {
     throw invalidInput(`${state.label} B-tree node ${address} has an invalid version or type`)
   }
   const denseRecords = parseRecords(state, bytes, records)
@@ -1052,10 +1075,14 @@ export const readHdf5DenseGroup = async (
   file: Hdf5FileLayer,
   storage: Hdf5DenseLinkStorage,
   options: Readonly<Hdf5DenseGroupOptions> = {},
+  visitAttribute?: DenseAttributeVisitor,
 ): Promise<Hdf5DenseGroup> => {
   throwIfAborted(options.signal)
   const limits = resolveLimits(options)
-  const label = `HDF5 dense group ${JSON.stringify(options.objectPath ?? '/')}`
+  const label = `HDF5 dense ${visitAttribute ? 'attributes' : 'group'} ${JSON.stringify(options.objectPath ?? '/')}`
+  // Heap prefix, heap header and B-tree header precede the block reads.
+  const remainingReads = (options.maxReadOperations ?? Number.MAX_SAFE_INTEGER) - 3
+  if (remainingReads < 0) throw limitExceeded(`${label} exceeds its metadata read limit`)
   const readOptions: Readonly<ImageSourceReadOptions> =
     options.signal === undefined ? {} : { signal: options.signal }
   file.resolveAddress(storage.fractalHeapAddress, 1n, `${label} fractal heap`)
@@ -1066,6 +1093,7 @@ export const readHdf5DenseGroup = async (
     limits,
     label,
     readOptions,
+    visitAttribute ? 8 : 7,
   )
   const btreeResult = await readBtreeHeader(
     file,
@@ -1073,12 +1101,15 @@ export const readHdf5DenseGroup = async (
     limits,
     label,
     readOptions,
+    visitAttribute ? 8 : 5,
   )
   const heapObjectCount = heap.managedObjectCount + heap.hugeObjectCount + heap.tinyObjectCount
   if (heapObjectCount !== BigInt(btreeResult.header.totalRecords)) {
     throw invalidInput(`${label} heap and name-index object counts do not match`)
   }
   const state: DenseState = {
+    visitAttribute,
+    remainingReads,
     file,
     limits,
     label,
@@ -1104,7 +1135,10 @@ export const readHdf5DenseGroup = async (
       state.btree.depth,
       state.btree.rootRecords,
     )
-    if (observed !== state.btree.totalRecords || state.links.length !== state.btree.totalRecords) {
+    if (
+      observed !== state.btree.totalRecords ||
+      (!visitAttribute && state.links.length !== state.btree.totalRecords)
+    ) {
       throw invalidInput(`${label} B-tree total-record count does not match its nodes`)
     }
   }

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { GeoRasterDataset, GeoRasterViewSelection } from '../src/geo/contracts.ts'
 import { createGeoNetCdfReader, geoNetCdfReader } from '../src/geo/readers/netcdf.ts'
@@ -309,6 +310,136 @@ describe('classic NetCDF CF geo reader', () => {
     ).toEqual([8, 9, 10, 11])
   })
 
+  it.each([1, 2] as const)(
+    'reads CDF-%s index planes without assigning a grid or converting signed bytes',
+    async (version) => {
+      const doc = await openFixture({
+        version,
+        dimensions: [
+          { name: 'y', length: 2 },
+          { name: 'x', length: 3 },
+        ],
+        variables: [
+          {
+            name: 'Band1',
+            dimensions: ['y', 'x'],
+            type: 'byte',
+            attributes: [text('_Unsigned', 'true'), numeric('_FillValue', 'byte', [-16])],
+            values: [0, 126, 127, 1, -128, -16],
+          },
+        ],
+      })
+      expect(doc.datasets).toHaveLength(0)
+      await expect(doc.openDataset('Band1')).rejects.toThrow('Unknown NetCDF Geo')
+      expect(doc.metadata.candidates).toMatchObject([
+        {
+          variable: 'Band1',
+          status: 'unsupported-grid',
+          diagnostics: [{ code: 'netcdf-index-dimensions' }],
+        },
+      ])
+      const ds = await doc.pixelSpace?.openDataset('Band1')
+      if (!ds) throw Error('Missing indexed dataset')
+      expect(ds.descriptor).toMatchObject({
+        sampleType: 'int8',
+        noDataValue: -16,
+        axes: [
+          { id: 'y', coordinates: { type: 'index' } },
+          { id: 'x', coordinates: { type: 'index' } },
+        ],
+        metadata: {
+          'purejsimage:netcdf': { attributes: { _Unsigned: 'true', _FillValue: [-16] } },
+        },
+      })
+      const data: number[] = []
+      for await (const block of ds.readPlane({
+        displayAxes: ['x', 'y'],
+        fixedIndices: [],
+        x: 1,
+        y: 0,
+        width: 2,
+        height: 2,
+      })) {
+        data.push(...new Int8Array(block.data.buffer, block.data.byteOffset, block.data.byteLength))
+      }
+      expect(data).toEqual([126, 127, -128, -16])
+    },
+  )
+
+  it('keeps X-first storage and fixed time, station and depth indices independent', async () => {
+    const dimensions = ['x', 'y', 'z', 'time', 'station']
+    const doc = await openFixture({
+      version: 2,
+      dimensions: dimensions.map((name) => ({ name, length: 2 })),
+      variables: [
+        { name: 'time', type: 'int', dimensions: ['time'], values: [6, 18] },
+        {
+          name: 'temperature',
+          type: 'double',
+          dimensions,
+          values: Array.from({ length: 32 }, (_, i) => i),
+        },
+        { name: 'other', type: 'int', dimensions: ['time', 'station'], values: [0, 1, 2, 3] },
+      ],
+    })
+    expect(doc.pixelSpace?.datasets.map((d) => d.id)).toEqual(['temperature'])
+    const ds = await doc.pixelSpace?.openDataset('temperature')
+    if (!ds) throw Error('Missing 5D dataset')
+    expect(ds.descriptor.axes.map((a) => a.id)).toEqual(dimensions)
+    expect(ds.descriptor.axes[3]?.coordinates).toEqual({ type: 'lookup', values: [6, 18] })
+    const output: number[] = []
+    for await (const block of ds.readPlane({
+      displayAxes: ['x', 'y'],
+      fixedIndices: [
+        { axisId: 'time', index: 1 },
+        { axisId: 'z', index: 0 },
+        { axisId: 'station', index: 1 },
+      ],
+      x: 0,
+      y: 0,
+      width: 2,
+      height: 2,
+    })) {
+      const data = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
+      for (let i = 0; i < data.byteLength; i += 8) output.push(data.getFloat64(i))
+    }
+    expect(output).toEqual([3, 19, 11, 27])
+  })
+
+  it('does not infer index axes from incomplete or ambiguous coordinates', async () => {
+    const dims = [
+      { name: 'x', length: 2 },
+      { name: 'y', length: 2 },
+    ]
+    const plane = {
+      name: 'plane',
+      type: 'short',
+      dimensions: ['y', 'x'],
+      values: [0, 1, 2, 3],
+    } as const
+    await expect(
+      openFixture({
+        version: 1,
+        dimensions: dims,
+        variables: [plane, { name: 'x', type: 'int', dimensions: ['x'], values: [1, 2] }],
+      }),
+    ).rejects.toThrow('no CF raster')
+    await expect(
+      openFixture({
+        version: 1,
+        dimensions: dims,
+        variables: [{ ...plane, attributes: [text('coordinates', 'missing')] }],
+      }),
+    ).rejects.toThrow('no CF raster')
+    await expect(
+      openFixture({
+        version: 1,
+        dimensions: dims,
+        variables: [{ ...plane, dimensions: ['x', 'x', 'y'], values: [0, 1, 2, 3, 4, 5, 6, 7] }],
+      }),
+    ).rejects.toThrow('no CF raster')
+  })
+
   it('reports irregular rectilinear coordinates without fitting an affine', async () => {
     const options = latLonOptions()
     const variables = options.variables.map((variable) =>
@@ -380,6 +511,30 @@ describe('classic NetCDF CF geo reader', () => {
       ],
     })
     expect(document.datasets).toHaveLength(0)
+    const arrays = document.pixelSpace
+    if (!arrays) throw Error('Expected auxiliary coordinates')
+    expect((await arrays.openDataset('precipitation')).descriptor.metadata).toMatchObject({
+      'purejsimage:curvilinear': { longitude: 'lon2d', latitude: 'lat2d' },
+    })
+    for (const [name, expected] of [
+      ['precipitation', 4],
+      ['lon2d', -119.2],
+      ['lat2d', 39.1],
+    ] as const) {
+      const ds = await arrays.openDataset(name)
+      const out = []
+      for await (const block of ds.readPlane({
+        displayAxes: ['x', 'y'],
+        fixedIndices: [],
+        x: 1,
+        y: 1,
+        width: 1,
+        height: 1,
+      })) {
+        out.push(new DataView(block.data.buffer, block.data.byteOffset).getFloat32(0, false))
+      }
+      expect(out).toEqual([Math.fround(expected)])
+    }
     expect(document.metadata.candidates).toContainEqual(
       expect.objectContaining({
         variable: 'precipitation',
@@ -615,10 +770,63 @@ describe('classic NetCDF bounded container access', () => {
     expect(requests.every(({ end }) => end < fixtureBytes.byteLength)).toBe(true)
   })
 
-  it('rejects CDF-5, malformed lengths, unsafe offsets, and cancellation', async () => {
+  it('keeps netCDF-C CDF-5 unsigned records, padding, and 64-bit cells exact', async () => {
+    const source = new MemorySource(readFileSync('tests/fixtures/cdf5-records.nc'))
+    const context = { primary: { id: 'weather', source } }
+    expect(await geoNetCdfReader.probe(context)).toMatchObject({ confidence: 1 })
+    const document = await geoNetCdfReader.open(context)
+    expect(document.metadata).toMatchObject({ container: 'CDF-5', numRecords: 2 })
+    const region = { x: 0, y: 1, width: 3, height: 1 }
+    for (const [name, start, fill] of [
+      ['rain', 42000, 65535],
+      ['code', 4000000000, 4294967295],
+      ['qc', 180, 255],
+    ] as const) {
+      const dataset = await document.openDataset(name)
+      expect(dataset.descriptor.grid.noData).toMatchObject({ value: fill })
+      expect(await values(dataset, region, [{ kind: 'index', axisId: 'time', index: 1 }])).toEqual([
+        start + 9,
+        fill,
+        start + 11,
+      ])
+    }
+    for (const [name, start] of [
+      ['signed', -(2n ** 62n)],
+      ['unsigned', 2n ** 63n],
+    ] as const) {
+      const ds = await document.openDataset(name)
+      const result: bigint[] = []
+      for await (const tile of ds.createView(selection(ds)).readPixelRegion({ region })) {
+        try {
+          if (!(tile.data instanceof BigInt64Array || tile.data instanceof BigUint64Array))
+            throw Error('lost integer precision')
+          result.push(...tile.data)
+        } finally {
+          tile.release()
+        }
+      }
+      expect(result).toEqual([start + 3n, start + 4n, start + 5n])
+    }
+    const file = await openNetCdfClassic(source)
+    const signed = file.variables.find((v) => v.name === 'signed')
+    if (!signed) throw Error('Missing signed variable')
+    await expect(
+      readNetCdfVariableValues(file, signed, {
+        maxBytes: 100,
+        maxValues: 10,
+        maxReadOperations: 3,
+      }),
+    ).rejects.toThrow('exact numeric conversion')
+  })
+
+  it('rejects truncated CDF-5, malformed lengths, unsafe offsets, and cancellation', async () => {
     await expect(
       openNetCdfClassic(new MemorySource(Uint8Array.of(0x43, 0x44, 0x46, 5))),
-    ).rejects.toThrow('CDF-5')
+    ).rejects.toThrow()
+    const oversized = new Uint8Array(24)
+    oversized.set([67, 68, 70, 5])
+    new DataView(oversized.buffer).setBigUint64(16, 2n ** 54n)
+    await expect(openNetCdfClassic(new MemorySource(oversized))).rejects.toThrow('safe offsets')
     const malformed = new Uint8Array(16)
     malformed.set([0x43, 0x44, 0x46, 1])
     new DataView(malformed.buffer).setUint32(8, 10, false)

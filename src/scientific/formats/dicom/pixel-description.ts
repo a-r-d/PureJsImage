@@ -5,10 +5,10 @@ import { rasterSampleBytes } from '../../../raster.ts'
 import { type ImageSource, readExactly } from '../../../source.ts'
 import { dicomTag } from './constants.ts'
 import {
+  collectDicomElements,
   type DicomDataset,
   type DicomElement,
   type DicomFragmentLocator,
-  collectDicomElements,
   decodeDicomIntegerString,
   decodeDicomText,
   decodeDicomUInt16Values,
@@ -22,7 +22,7 @@ import type { DicomLimits } from './limits.ts'
 import type { DicomPixelDataLocator } from './parser.ts'
 import type { DicomTransferSyntax } from './transfer-syntax.ts'
 
-export type DicomPhotometricInterpretation = 'MONOCHROME1' | 'MONOCHROME2'
+export type DicomPhotometricInterpretation = 'MONOCHROME1' | 'MONOCHROME2' | 'PALETTE COLOR'
 export type DicomPixelRepresentation = 'unsigned' | 'signed'
 export type DicomPixelEncoding =
   | 'native'
@@ -164,7 +164,11 @@ export const describeDicomPixels = async (
       'Photometric Interpretation',
     ),
   )
-  if (photometric !== 'MONOCHROME1' && photometric !== 'MONOCHROME2') {
+  if (
+    photometric !== 'MONOCHROME1' &&
+    photometric !== 'MONOCHROME2' &&
+    photometric !== 'PALETTE COLOR'
+  ) {
     throw unsupportedOperation(`DICOM Photometric Interpretation ${photometric} is unsupported`)
   }
   const rows = requiredUInt16(dataset.elements, dicomTag.rows, 'Rows')
@@ -236,6 +240,16 @@ export const describeDicomPixels = async (
       : decodeDicomIntegerString(frameBytesField, 'Number of Frames')
   if (!Number.isSafeInteger(numberOfFrames) || numberOfFrames < 1) {
     throw invalidInput('DICOM Number of Frames is invalid')
+  }
+  if (
+    photometric === 'PALETTE COLOR' &&
+    (encoding !== 'native' ||
+      representationCode !== 0 ||
+      bitsAllocated !== 8 ||
+      bitsStored !== 8 ||
+      numberOfFrames !== 1)
+  ) {
+    throw unsupportedOperation('DICOM palette indices require one native unsigned 8-bit frame')
   }
   if (numberOfFrames > limits.maxFrames) {
     throw limitExceeded(

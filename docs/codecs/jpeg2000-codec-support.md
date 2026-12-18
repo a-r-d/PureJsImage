@@ -184,7 +184,9 @@ the pinned common corpus does not require them.
 - [ ] Progression-order changes (`POC`)
 - [ ] Packed packet headers in main (`PPM`) and tile-part (`PPT`) headers
 - [x] Start-of-packet (`SOP`) and end-of-packet-header (`EPH`) markers
-- [ ] Tile-part length (`TLM`), packet length (`PLM`/`PLT`), component
+- [x] Check one packet length table (`PLT`) per tile part against the inline
+  packets, without SOP or EPH markers
+- [ ] Tile-part length (`TLM`), packet length (`PLM`), component
   registration (`CRG`), and comment (`COM`) markers
 - [x] Maxshift region-of-interest (`RGN`) reconstruction
 - [ ] Arbitrary unsigned and signed integer component precision up to the

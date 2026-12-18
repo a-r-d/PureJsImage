@@ -1,5 +1,8 @@
 # Scientific reader registry
 
+See the [scientific corpus results](scientific-corpus-expansion.md) for the tested
+instrument profiles, independent references and reproduction commands.
+
 The scientific reader API is explicit by design. Importing `purejsimage`,
 `purejsimage/browser`, or `purejsimage/scientific` does not create or mutate a reader registry.
 An application selects the trusted readers it needs:
@@ -89,6 +92,14 @@ try {
 ```
 
 In a browser, pass the source from `createScientificFileContext(file)` instead.
+
+For a strided detector plane in a contiguous array, the Node file source
+reuses a handle until the selection ends. For nearby samples it can read
+ahead and keep up to four 16 KiB pages per source. Set
+`reads.maxInputBlockBytes` below 16 KiB to disable this read-ahead.
+HTTP and custom sources still receive the selected ranges. If you pause
+an iterator, close the file or cancel the read to release its handle.
+
 The HDF5 layer can also decode LZ4 (32004) and bitshuffle with LZ4 (32008,
 compressor 2). The default rejects external links. Pass
 `allowExternalLinkMetadata: true` to `openHdf5File` to list their target names
@@ -167,6 +178,9 @@ one image per position. Read the detector plane with `['angle-a', 'angle-b']`.
 ### HyperSpy and detector spectra
 
 Use `hspyReader` from `purejsimage/scientific/readers/hspy` for HDF5 experiments.
+For `.h5` and `.hdf5` files, detection looks for an experiment marker in the
+first KiB and checks the HyperSpy metadata or legacy parameter groups. If
+those records lie outside the probe limits, select the reader explicitly.
 Use `zspyReader` from `purejsimage/scientific/readers/zspy` for Zarr v2 ZipStore
 archives. Both use experiment names as dataset IDs. For a directory, pass the root
 `.zgroup` with a companion resolver. Since the resolver cannot list a directory,
@@ -350,8 +364,67 @@ For a generic Zarr array, choose the folder with `zarr.json` or `.zarray`.
 Select two display axes and fix the other indices. WebKit may leave hidden
 files out of a folder selection. If the primary file list shows only chunks,
 use **Add hidden Zarr v2 files** to supply `.zarray` and any `.zattrs` together
-from the same folder. For Sentinel-1 GRD, select the extracted SAFE folder and
+from the same folder. For Sentinel-1 GRD or stripmap SLC, select the extracted SAFE folder and
 open `manifest.safe`. Each polarization has its own raw measurement image.
+GRD reports detected unsigned digital numbers. Stripmap SLC returns signed int16
+real and imaginary components in that order. Its X axis measures slant range.
+Both axes use distances relative to the first sample. These spacings do not locate
+the image on Earth. These two modes return raw samples only.
+
+The [stripmap test](../tests/helpers/stripmap.ts) creates two synthetic measurements
+in each byte order. Save the map entries as relative files in a SAFE folder and open
+`manifest.safe` with Rasterio 1.5.2 and GDAL 3.12.2. Compare the complex samples in
+window `((1,3),(1,4))` by the band's `POLARIZATION` tag. GDAL lists VH first and
+the scientific reader follows the manifest's VV, VH order. The empty calibration
+object lets GDAL open the raw bands. It supplies no radiometric reference.
+
+For a complete IW SLC acquisition, open the extracted `manifest.safe` with
+all three measurement TIFFs, product annotations and calibration XML files
+per polarization. Choose a dataset such as `IW2-VV`. A normal plane read
+keeps the original signed 16-bit I/Q pairs and overlapping stored lines.
+The following API on this branch uses debursted Y coordinates.
+
+```ts
+import { readSentinel1IwRegion } from 'purejsimage/scientific/readers/sentinel1'
+
+const dataset = await doc.openDataset('IW2-VV')
+const tile = await readSentinel1IwRegion(dataset, { x: 13402, y: 1428, width: 5, height: 7 })
+console.log(tile.sourceLines, tile.valid, tile.sigma0)
+```
+
+Use `dataset.descriptor.metadata.deburstedHeight` for the output height.
+Each swath retains its own slant range. Burst starts round to the nearest
+line relative to the first azimuth time. In overlaps the closer burst
+center wins. Ties use the earlier burst. The reader copies the selected
+lines without phase interpolation. The inclusive valid sample bounds
+set the byte mask. Invalid samples have zero I/Q and NaN power.
+
+The [ESA calibration tables](https://sentinels.copernicus.eu/documents/247904/1877131/Sentinel-1-Product-Specification-18052021.pdf#page=186)
+give gains at named pixels and acquisition times. The reader interpolates
+each gain across range and azimuth time and divides squared I/Q magnitude
+by squared gain. `sigma0`, `beta0` and `gamma0` are linear Float32 power.
+Each request covers up to 1,048,576 pixels. No thermal noise subtraction,
+terrain correction, swath mosaic, geocoding or phase correction runs here.
+
+For an extracted IW burst subset, place the original annotation XML and
+the matching LZW complex float32 TIFF side by side. Keep their matching
+basenames and open the XML. This path covers the IW2 VV pair in the
+[OPERA Rosamond dataset](https://zenodo.org/records/7668411). The archive
+contains only one populated measurement. Its other measurement files
+are empty. The standalone pair preserves the stored line order.
+
+Read `dataset.descriptor.metadata.burstLayout` for the start line, azimuth
+time and inclusive first and last valid samples for each line. Both bounds
+are −1 for a line outside the annotated swath. They describe the original
+acquisition. They cannot tell which bursts a derivative retained. The
+Rosamond subset retains signal only in burst six. The Y axis is a line
+index because adjacent bursts overlap in time. No stitching, zero masking
+or radiometric conversion runs on read.
+
+The [IW control](../tests/fixtures/iw-pair) uses a synthetic 6 by 4 array.
+For zero-based row-major index i, write real i − 10.5 and imaginary
+50.25 − 3i with Rasterio 1.5.2 as complex64 in single-row little-endian
+LZW strips. Read rows 1 and 2, columns 2 through 4, across the two bursts.
 
 Opening a Prophesee EVT3 recording scans its event words and builds a restart
 index. Choose all, ON or OFF events, then count an inclusive interval in sensor

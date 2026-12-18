@@ -12,7 +12,7 @@ const detector = '/entry/instrument/detector'
 const dataGroup = '/entry/data'
 export const eigerMarker = /\beiger2?\b/i
 
-const detectorScalar = async (file: Hdf5File, name: string, options: AbortOptions) => {
+export const detectorScalar = async (file: Hdf5File, name: string, options: AbortOptions) => {
   const path = `${detector}/${name}`
   const object = await file.get(path, options)
   if (!object) return undefined

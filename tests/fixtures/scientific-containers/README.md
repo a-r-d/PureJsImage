@@ -5,6 +5,12 @@ them offline. The scientific reader smoke workloads use the same input bytes.
 
 | Files | How they were made and what to check |
 | --- | --- |
+| `arina_master.h5`, `arina_data.h5` | h5py 3.16.0. One external link to /entry/data/data. Four triggers, one frame each. Unsigned 32-bit counts 0 through 23 in a 4 × 2 × 3 array distinguish all axes. |
+| `dense.mnc` | h5py 3.16.0 with latest format bounds. Double ramp 0 through 23 with shape 2 × 3 × 4. Twelve extra integer attributes force dense storage of dimorder. |
+| `surface.datx` | h5py 3.16.0. One double surface with rows [-1, 2, 4] and [8, 13, 33] under /Data/Surface. |
+| `height.lext` | tifffile 2026.12.12. A zero preview and a 2 × 3 unsigned 16-bit HEIGHT page with counts 0 through 5 and step 0.5 µm. |
+| `eds.elid` | Python bz2 compressed EID2 version 1. One type 2 spectrum starting at -25 eV with a 10 eV increment and counts 1, 130, 0. |
+| `plane.prz`, `layer.plux` | Python zipfile stored archives. The first contains a NumPy int16 ramp and dummy metadata. The second contains a float32 ramp and index.xml. Both ramps are 2 × 3, from 0 through 5. |
 | `odemis.h5` | Synthetic h5py 3.16 file. A survey precedes a gzip big-endian uint32 ramp of shape (4, 3, 1, 2, 2). Four shuffled angle images have starting values 0, 10, 20 and 30 at (1.25, 1), (0, 0), (0, 1) and (1.25, 0) in metres. A time series holds 0 through 4. |
 | `packed.hspy` | h5py 3.16 generated a HyperSpy 1.2 color experiment with two rows of three uint16 RGBA pixels containing 1 through 24. Separate groups contain a complex64 matrix with rows (1+2i, 3−4i) and (5−6i, 7+8i) and a legacy NeXus array with two energy coordinates. |
 | `simulation.emd` | h5py 3.16 generated an EMD 0.5 simulation realslice with two labels A and B, three positions and uint8 values 0 through 5 in row order. |
@@ -56,6 +62,8 @@ them offline. The scientific reader smoke workloads use the same input bytes.
 | `signal.nxs` | The HDF5 C library wrote a 2×3×4 uint16 array in 1×3×2 Deflate chunks. The NXdata group names `counts` as its signal. Its sibling `energy` is a separate array. |
 | `pyramid.ims` | The HDF5 C library wrote two Imaris resolution groups. The base stores four columns but declares three visible columns. The second level contains 91 and 92. |
 | `climate.nc` | The NetCDF C library wrote a 3×4 uint16 variable named `temp` with units K and values 0 through 11. |
+| `nested.nc` | netCDF4 1.7.5.1.post1 wrote root dimensions `lat` and `lon` of length four. In `/measure`, float32 latitude runs from 20 to 10 degrees north in three equal steps and longitude from 10 to 16 degrees east in steps of two. A scalar `crs` declares `latitude_longitude`. The int16 `temp(lon, lat)` stores 100 through 115 K with [2, 1] replaced by the fill value −9999. h5py 3.16.0 removed `_Netcdf4Coordinates` and `_Netcdf4Dimid` to exercise legacy HDF5 references. Both libraries read back the same values and dimensions. |
+| `legacy.nc` | netCDF4 1.7.5.1.post1 created dimensions `record` (unlimited), `row` (2) and `column` (3) in that order. The int16 `counts(record,column)` contains 100, 101, −32767, −3, 0, 32767. The int8 `matrix(record,row,row)` contains 1, 2, 3, 4, −128, −127, −1, 0. Both use one chunk per record and the default fill values. h5py 3.16.0 removed root `_NCProperties` and each object's `_Netcdf4Coordinates` and `_Netcdf4Dimid` attributes. Both readers confirmed two records. netCDF4 masks −32767 and −127. |
 | `coordinates.h5`, `coordinates.nc`, `coordinates.npz`, `coordinates.npy` | The HDF5 and NetCDF C libraries and NumPy wrote a three-value coordinate vector before a 3×16×24 uint16 image containing 0 through 1151. The first plane contains 0 through 383. HDF5 and NPZ also contain a 5×7 mask, in Fortran order for NPZ. The NPY file contains only the vector. |
 | `stack.lif` | A synthetic v2 XML header and one 16-byte memory block. The channel stride is four bytes and the depth stride is eight. |
 | `frames.nd2` | Two uncompressed 2×2 uint16 sequences, each with an eight-byte timestamp. The second starts at 101. |
@@ -68,6 +76,7 @@ them offline. The scientific reader smoke workloads use the same input bytes.
 | `lossless.nd2`, `positions.nd2` | The v3.0 file stores four zlib frames in order 3, 1, 2, 0. Frame i has six uint16 samples starting at 100i. The v2.1 XML file has two positions, two time points and two interleaved uint8 channels. Each frame starts at 20i. |
 | `mosaic.czi` | A reverse-order directory describes two scenes. Overlapping raw and Zstd1 tiles form a 5×2 mosaic containing 1 through 10. A reduced Zstd0 level contains 250, 300, 350. The second scene contains 101 through 104. Node zlib encoded the Zstandard test frames. |
 | `strips.ndpi`, `indexed.ndpi` | The first image has separate 8×8 and 8×4 JPEG strips of gray values 32 and 224. The second has 16×16 pixels, one restart per MCU and split offset tables. Its quadrants are 32, 96, 160 and 224. The test JPEGs were encoded by jpeg-js. |
+| `rectilinear.nc` | Generated with netCDF4 1.7.5.1.post1 and netCDF C 4.10.1. The float64 time, latitude and longitude vectors are [0, 7] days since 2000-01-01, [4, 3, 2] degrees north and [10, 12, 14] degrees east. The signed int16 variable `temp` stores -9 through 8 in that order, with [1, 2, 1] replaced by -9999. The writer disabled automatic packing, used shuffled deflate chunks of 1×2×2 and set the scale to 0.25, offset to 240, fill to -9999 and unit to K. The second variable `height` stores uint8 values 1 through 6 in two rows with 1×2 chunks. Its X and Y scales start at 440750 and 3750150 and increase by 60 meters. Rasterio 1.5.2 supplied the WKT for EPSG 26711. |
 | `packed.nc` | NetCDF C generated a 2×3×3 int16 variable with a 0.5 scale, 273.15 K offset, fill value −32768 and missing values −999 and −998. Coordinates include a descending irregular latitude and a packed longitude. |
 
 ## Separate checks on public files
@@ -262,3 +271,27 @@ and repeated reads count. Hashing the inputs on disk, loading the JavaScript,
 automatic discovery, range measurement for display and canvas rendering are
 outside these counts. Compare them with the separate explorer measurements
 in the progress report.
+
+## Climate controls
+
+`../cdf5-records.nc` was created with Python netCDF4 in NETCDF3_64BIT_DATA mode.
+It has an unlimited time dimension with two records and a 2 by 3 grid. The unsigned
+rain, code and qc variables start at 42000, 4000000000 and 180 and increment in file
+order. Each uses its maximum integer as the fill code at [1, 1, 1]. The fixed grids
+count up from −2⁶² and 2⁶³. These check exact 64-bit access beyond safe numbers.
+
+`root-scales.nc` was created with h5py using make_scale and attach_scale.
+Its 2 by 3 by 3 Float32 field counts from 0 to 17 with −999 at [1, 2, 1].
+Time counts days from 1981-09-01. Latitude and longitude start at −89.875
+and 0.125 degrees with a 0.25 degree step. Equal axis lengths force the reader
+to follow the stored references. Both controls contain only synthetic data.
+
+## GRIB2 spatial differencing
+
+`order1.grib2` and `order2.grib2` are 5 by 3 synthetic fields encoded and
+read back with the ecCodes 2.50.2 library. The input values in file order
+are 22, 24, 27, 28, 23, 26, 29, 24, 25, 27, 22, 24, 23, 22, 27.
+Both use the regular_ll_sfc_grib2 sample with one-degree spacing,
+grid_complex_spatial_differencing packing and 8 requested bits.
+The first uses a statistical minimum over forecast hours 3 to 15.
+The second uses a point forecast.

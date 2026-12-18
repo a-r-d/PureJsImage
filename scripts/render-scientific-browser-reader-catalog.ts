@@ -78,7 +78,9 @@ add('AR2V0006', ['nexrad-level2'])
 add('FORMAT :', ['sfrm'])
 add('Object = IsisCube', ['isis3'])
 add([136, 27, 3, 111], ['metropro'])
-add('GRIB', ['grib2'])
+add('GRIB', ['grib1', 'grib2'])
+add('CDF', ['minc1'])
+add('VCA DATA', ['opdx'])
 add('PDS_VERSION_ID', ['pds3'])
 add('ODL_VERSION_ID', ['pds3'])
 add('OLYMPUSRAWFORMAT', ['oir'])
@@ -106,6 +108,17 @@ add(':NANONIS_VERSION:', ['nanonis-sxm'])
 add('DIGITAL SURF', ['digital-surf'])
 add('DSCOMPRESSED', ['digital-surf'])
 add('IMGBLO', ['blockfile'])
+add('ADEPT', ['ge-detector'])
+add('\\$FFF_START:', ['fit2d'])
+add('M\0\0\0A\0\0\0S\0\0\0K\0\0\0', ['fit2d-mask'])
+add('AliconaImaging', ['al3d'])
+add('f\0i\0l\0e\0f\0o\0r\0m\0a\0t\0', ['bcrf'])
+add('FRTM_GLIDERV1.00', ['frt'])
+add([1, 176, 147, 255], ['mdt'])
+add([1, 0, 68, 105, 114, 101, 99, 116, 111, 114, 121], ['opd'])
+add('fileType      Image', ['mi'])
+for (const magic of ['VK3_', 'VK4_', 'VK6']) add(magic, ['vk'])
+for (const magic of ['aISO-1.0', 'bISO-1.0']) add(magic, ['sdf'])
 add('MQ1,', ['mib'])
 add('XISF0100', ['xisf'])
 add('#ASDF ', ['asdf'])
@@ -116,8 +129,9 @@ add('MAP ', ['mrc'], 208)
 add('n+1', ['nifti'], 344)
 add('n+2', ['nifti'], 4)
 add([31, 139, 8], ['nifti', 'fits', 'mgh'])
-add([80, 75, 3, 4], ['npz', 'x3p', 'ome-zarr', 'zspy', 'velox-emd'])
+add([80, 75, 3, 4], ['npz', 'x3p', 'ome-zarr', 'zspy', 'velox-emd', 'panta-rhei', 'plux'])
 const tiff = [
+  'lext',
   'eer',
   'ventana',
   'jpk',
@@ -136,6 +150,8 @@ for (const version of [42, 43]) {
   add([77, 77, 0, version], tiff)
 }
 const hdf5 = [
+  'arina',
+  'datx',
   'minc2',
   'odim-h5',
   'h5oina',

@@ -31,7 +31,8 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // 2026-12-16: owner approved 1,000 more bytes for AVIF sample depth and animation handling.
   // 2026-12-16: owner approved another 1,000 bytes for the AVIF grid worker adapter.
   // 2026-12-16: owner approved the shared AVIF grid decode and alpha worker adapters.
-  'core-execution': { maxMinifiedBytes: 102_000 },
+  // 2026-12-18: allow 1,000 more bytes for bounded local HDF5 pages in the Node file adapter.
+  'core-execution': { maxMinifiedBytes: 103_000 },
   // 2026-12-02: raised from 680,000 to 682,000 bytes, owner approved. HDR Surgery bundles the AVIF
   // codec, whose encoder now writes lossy AVIF (about 44 KB), and the `text()` hook in core.
   // 2026-12-16: owner approved 2,000 more bytes for the shared AV1 prediction and filtering code.
@@ -105,7 +106,20 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // The shared pipeline can pass a compatible gain map to the selected encoder.
   scientific: { baselineMinifiedBytes: 143_546, maxMinifiedBytes: 300_000 },
   geo: { baselineMinifiedBytes: 138_715, maxMinifiedBytes: 181_000 },
-  'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 816_000 },
+  // 2026-12-17: owner approved growth for new formats. The NetCDF-4 geo
+  // adapter adds the shared HDF5 and dimension-scale readers to this entry.
+  // Owner approved reader growth for RMF tiles and embedded JPEG coefficients.
+  // 2026-12-18: owner approved reader growth for new formats including ER Mapper.
+  // Owner approved further geo reader growth for PCRaster, landscape, Northwood and USGS DEM grids.
+  // The approved NetCDF-4 subgroup support includes bounded HDF5 dimension references.
+  // Owner approved further format support including IRIS CAPPI radar grids.
+  // Legacy NetCDF-4 arrays add record and dimension validation to the geo reader.
+  // Explicit pixel-space reads for unregistered Zarr arrays share the existing chunk reader.
+  // The NITF 2DH profile shares the CCITT decoder with TIFF.
+  // Satellite product metadata and selective JPEG 2000 tile reads.
+  // Additional TM and ETM+ metadata and spectral role validation.
+  // Selected GeoZarr group pyramids and CF latitude/longitude coordinate validation.
+  'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 985_000 },
   'scientific-reader-gsf': { baselineMinifiedBytes: 37_864, maxMinifiedBytes: 50_000 },
   'scientific-reader-envi': { baselineMinifiedBytes: 56_958, maxMinifiedBytes: 75_000 },
   // 2026-12-12: owner approved the single FITS reader with compressed images and tables.
@@ -124,7 +138,9 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   'scientific-reader-tia-emi': { maxMinifiedBytes: 150_000 },
   'scientific-reader-ncem-emd': { maxMinifiedBytes: 195_000 },
   // 2026-12-17: owner approved 10,000 bytes for bounded ZIP extraction and EMD stream planes.
-  'scientific-reader-velox-emd': { maxMinifiedBytes: 210_000 },
+  // The shared HDF5 dense attribute reader adds a further 2,000 bytes of headroom under the owner-approved format budget policy.
+  // 2026-12-18: allow 1,000 more bytes for strided HDF5 session reuse and cleanup.
+  'scientific-reader-velox-emd': { maxMinifiedBytes: 213_000 },
   'scientific-reader-tiff': { baselineMinifiedBytes: 262_942, maxMinifiedBytes: 341_825 },
   'scientific-reader-ome-tiff': { baselineMinifiedBytes: 267_489, maxMinifiedBytes: 350_000 },
   'scientific-reader-ome-zarr': { maxMinifiedBytes: 220_000 },
@@ -156,6 +172,35 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   'scientific-reader-blockfile': { baselineMinifiedBytes: 39_615, maxMinifiedBytes: 51_500 },
   'scientific-reader-mib': { baselineMinifiedBytes: 32_612, maxMinifiedBytes: 42_400 },
   'scientific-reader-ebsd-text': { baselineMinifiedBytes: 41_681, maxMinifiedBytes: 54_200 },
+  'scientific-reader-minc1': { maxMinifiedBytes: 74000 },
+  'scientific-reader-arina': { maxMinifiedBytes: 200000 },
+  'scientific-reader-grib1': { maxMinifiedBytes: 52000 },
+  'scientific-reader-datx': { maxMinifiedBytes: 200000 },
+  'scientific-reader-lext': { maxMinifiedBytes: 293_000 },
+  'scientific-reader-opdx': { maxMinifiedBytes: 55000 },
+  'scientific-reader-jobin-yvon': { maxMinifiedBytes: 60000 },
+  'scientific-reader-trivista': { maxMinifiedBytes: 60000 },
+  'scientific-reader-spx': { maxMinifiedBytes: 60000 },
+  'scientific-reader-elid': { maxMinifiedBytes: 60000 },
+  'scientific-reader-semper': { maxMinifiedBytes: 60000 },
+  'scientific-reader-tvips': { maxMinifiedBytes: 60000 },
+  'scientific-reader-hamamatsu-img': { maxMinifiedBytes: 60000 },
+  'scientific-reader-kcd': { maxMinifiedBytes: 60000 },
+  'scientific-reader-ge-detector': { maxMinifiedBytes: 60000 },
+  'scientific-reader-fit2d': { maxMinifiedBytes: 60000 },
+  'scientific-reader-fit2d-mask': { maxMinifiedBytes: 60000 },
+  'scientific-reader-mpa': { maxMinifiedBytes: 60000 },
+  'scientific-reader-panta-rhei': { maxMinifiedBytes: 80000 },
+  'scientific-reader-al3d': { maxMinifiedBytes: 60000 },
+  'scientific-reader-bcrf': { maxMinifiedBytes: 60000 },
+  'scientific-reader-frt': { maxMinifiedBytes: 60000 },
+  'scientific-reader-mdt': { maxMinifiedBytes: 60000 },
+  'scientific-reader-mi': { maxMinifiedBytes: 60000 },
+  'scientific-reader-opd': { maxMinifiedBytes: 60000 },
+  'scientific-reader-plu': { maxMinifiedBytes: 60000 },
+  'scientific-reader-plux': { maxMinifiedBytes: 78000 },
+  'scientific-reader-vk': { maxMinifiedBytes: 78000 },
+  'scientific-reader-sdf': { maxMinifiedBytes: 60000 },
   'scientific-readers-all': { baselineMinifiedBytes: 844_813, maxMinifiedBytes: 2_300_000 },
   operations: { baselineMinifiedBytes: 44_252, maxMinifiedBytes: 58_000 },
   analysis: { baselineMinifiedBytes: 270_789, maxMinifiedBytes: 353_000 },
