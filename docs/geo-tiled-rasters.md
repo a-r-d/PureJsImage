@@ -99,7 +99,9 @@ provides independent image and coordinate checks.
   convert to magnitude or interpret SICD sensor geometry.
 - C3 and C8 require one grayscale block covering the image. C3 uses sequential
   JPEG with embedded tables. C8 uses a raw JPEG 2000 codestream. Both return
-  unsigned 8-bit samples and decode the whole block for a crop.
+  unsigned 8-bit samples and decode the whole block for a crop. A C8 codestream
+  whose size or sample type differs from the image header is rejected before
+  any tile is decoded.
 - NITF 2.1 limits are 64 images per file, 1,048,576 blocks per image and 1,048,576
   pixels per block. Each compressed image can use up to 8 MiB of input plus
   codec working memory. Lookup tables, encrypted

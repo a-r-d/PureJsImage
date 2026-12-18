@@ -56,14 +56,18 @@ function tiles(context: ScientificOpenContext, segment: Segment): TiledRaster {
       }
       if (compression === 'C8') {
         const { decodeJpeg2000NativeGrayFrame } = await import('../../codecs/jpeg2000-native.ts')
-        const frame = decodeJpeg2000NativeGrayFrame(data, {
+        return decodeJpeg2000NativeGrayFrame(data, {
           maxWidth: w,
           maxHeight: h,
           maxPixels: w * h,
-        })
-        if (frame.width !== w || frame.height !== h || frame.precision !== 8 || frame.signed)
-          throw invalidInput('NITF JPEG 2000 header mismatch')
-        return frame.samplesLittleEndian
+          requireLayout: {
+            width: w,
+            height: h,
+            precision: 8,
+            signed: false,
+            message: 'NITF JPEG 2000 header mismatch',
+          },
+        }).samplesLittleEndian
       }
       const channels = rgb ? 3 : 1
       if ((!rgb || mode === 'P') && w === tw && h === th) return data

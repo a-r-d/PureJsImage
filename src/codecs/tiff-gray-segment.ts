@@ -18,19 +18,18 @@ export async function decodeTiffGraySegment(
     throw limitExceeded('TIFF grayscale codestream exceeds the segment working limit')
   const bounded = { ...limits, maxWidth: width, maxHeight: height, maxPixels: pixels, maxFrames: 1 }
   if (!jpegXl) {
-    // Reject irreversible or quantized coding before any packet or tile work.
-    const frame = decodeJpeg2000NativeGrayFrame(encoded, {
+    // Reject a layout mismatch, irreversible or quantized coding before any packet or tile work.
+    return decodeJpeg2000NativeGrayFrame(encoded, {
       ...bounded,
       requireBitPreserving: 'TIFF JPEG 2000 requires complete reversible coding',
-    })
-    if (
-      frame.width !== width ||
-      frame.height !== height ||
-      frame.precision !== depth ||
-      frame.signed
-    )
-      throw invalidInput('JPEG 2000 sample layout disagrees with the TIFF segment')
-    return frame.samplesLittleEndian
+      requireLayout: {
+        width,
+        height,
+        precision: depth,
+        signed: false,
+        message: 'JPEG 2000 sample layout disagrees with the TIFF segment',
+      },
+    }).samplesLittleEndian
   }
   if (!openSequence)
     throw unsupportedOperation('TIFF JPEG XL requires openJpegXlSequence from purejsimage/jpegxl')

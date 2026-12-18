@@ -252,3 +252,29 @@ describe('JPEG 2000 native gray bit-preserving requirement', () => {
     }
   })
 })
+
+describe('JPEG 2000 native gray layout requirement', () => {
+  const message = 'Layout disagrees with the container'
+
+  it('rejects a layout mismatch at the SIZ marker and keeps matching output unchanged', async () => {
+    const lossless = await readFile('tests/fixtures/dicom/lossless-gray8.j2k')
+    const plain = decodeJpeg2000NativeGrayFrame(lossless)
+    const { width, height, precision, signed } = plain
+    const layout = { width, height, precision, signed, message }
+    expect(decodeJpeg2000NativeGrayFrame(lossless, { requireLayout: layout })).toStrictEqual(plain)
+    // SOC and the SIZ segment only. A matching layout fails later on the missing headers.
+    const header = lossless.subarray(0, 4 + lossless.readUInt16BE(4))
+    expect(() => decodeJpeg2000NativeGrayFrame(header, { requireLayout: layout })).toThrow(
+      expect.objectContaining({ message: expect.not.stringContaining(message) }),
+    )
+    for (const change of [
+      { width: width + 1 },
+      { height: height - 1 },
+      { precision: precision + 1 },
+      { signed: !signed },
+    ])
+      expect(() =>
+        decodeJpeg2000NativeGrayFrame(header, { requireLayout: { ...layout, ...change } }),
+      ).toThrow(expect.objectContaining({ code: 'INVALID_INPUT', message }))
+  })
+})

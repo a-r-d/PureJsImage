@@ -5,6 +5,7 @@ import {
   validateImageDimensions,
   validateInputSize,
 } from '../limits.ts'
+import type { SizeMarker } from './jpeg2000-metadata.ts'
 import { parseCodestream, type ParsedCodestream } from './jpeg2000-packets.ts'
 import {
   nativeGraySample,
@@ -75,6 +76,26 @@ export interface Jpeg2000NativeGrayFrame {
   readonly consumedBytes: number
 }
 
+export interface Jpeg2000GrayLayout {
+  readonly width: number
+  readonly height: number
+  readonly precision: number
+  readonly signed: boolean
+  readonly message: string
+}
+
+const checkLayout = (size: SizeMarker, layout: Jpeg2000GrayLayout): void => {
+  const component = size.components[0]
+  if (
+    size.components.length !== 1 ||
+    size.xSize - size.xOrigin !== layout.width ||
+    size.ySize - size.yOrigin !== layout.height ||
+    component?.precision !== layout.precision ||
+    component.signed !== layout.signed
+  )
+    throw invalidInput(layout.message)
+}
+
 export const decodeJpeg2000NativeGrayFrame = (
   codestream: Uint8Array,
   options: Readonly<
@@ -85,11 +106,17 @@ export const decodeJpeg2000NativeGrayFrame = (
        * the check runs before packets are parsed or tiles are reconstructed.
        */
       readonly requireBitPreserving?: string
+      /**
+       * Size and sample type that the container declares. A codestream that disagrees fails
+       * with `message` at its SIZ marker, before any tile is read.
+       */
+      readonly requireLayout?: Jpeg2000GrayLayout
     }
   > = {},
 ): Jpeg2000NativeGrayFrame => {
   const limits = resolveLimits(options)
   validateInputSize(codestream.byteLength, limits)
+  const layout = options.requireLayout
   const parsed = parseCodestream(codestream, limits, {
     ...(options.allowTrailingBytes === undefined
       ? {}
@@ -97,6 +124,7 @@ export const decodeJpeg2000NativeGrayFrame = (
     ...(options.requireBitPreserving === undefined
       ? {}
       : { requireReversible: options.requireBitPreserving }),
+    ...(layout === undefined ? {} : { checkSize: (size: SizeMarker) => checkLayout(size, layout) }),
   })
   const specification = parsed.size.components[0]
   if (parsed.size.components.length !== 1 || specification === undefined) {

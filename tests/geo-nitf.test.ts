@@ -260,6 +260,24 @@ describe('NITF 2.1', () => {
     }
   })
 
+  it('rejects a JPEG 2000 header that disagrees with the image before reading packets', async () => {
+    const read = async (signed: boolean) => {
+      const input = Buffer.from(multiple)
+      const soc = input.indexOf(Buffer.from([0xff, 0x4f, 0xff, 0x51]))
+      // Replace the packet data after SOD, and optionally mark the 8-bit component signed.
+      input.fill(0xff, input.indexOf(Buffer.from([0xff, 0x93]), soc) + 2, input.length - 2)
+      if (signed) input[soc + 42] = 0x87
+      const ds = await (await open(input)).pixelSpace?.openDataset('image-3')
+      if (!ds) throw Error('Missing segment')
+      for await (const t of ds.readPlane({ displayAxes: ['x', 'y'], fixedIndices: [] })) void t
+    }
+    await expect(read(false)).rejects.toMatchObject({ message: expect.stringContaining('packet') })
+    await expect(read(true)).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+      message: 'NITF JPEG 2000 header mismatch',
+    })
+  })
+
   it('rejects malformed segment lengths, block counts and nondecimal fields', async () => {
     await expect(open(bytes.subarray(0, bytes.length - 1))).rejects.toMatchObject({
       code: 'INVALID_INPUT',

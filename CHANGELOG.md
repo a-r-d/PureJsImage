@@ -56,7 +56,8 @@ All notable changes to PureJsImage are documented in this file.
   metadata unless `openJpegXlSequence` is configured. Before, they failed only
   at decode.
 - Reject irreversible or quantized JPEG 2000 segments in TIFF from their headers,
-  before any tile is decoded.
+  before any tile is decoded. JPEG 2000 data in TIFF or NITF whose size, bit depth
+  or signedness disagrees with the file is rejected at its SIZ marker.
 - Parse ER Mapper headers in linear time. A crafted 64 KiB line took about
   2.7 seconds and now takes under a millisecond.
 - Open GeoZarr CF longitude and latitude axes stored as float32, such as a

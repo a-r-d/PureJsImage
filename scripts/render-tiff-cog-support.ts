@@ -66,9 +66,10 @@ For compression 34712 use a reversible raw JPEG 2000 codestream. For 50002 impor
 \`openTiffDocument(source, { openJpegXlSequence })\`, \`createTiffCodec({ openJpegXlSequence })\`
 or \`createGeoTiffReader({ limits: { openJpegXlSequence } })\`. The JPEG XL path reads one
 unfiltered Modular frame with no color transform. Both paths require a single unsigned
-8-bit or 16-bit BlackIsZero band with ordinary fill order and no predictor. Each segment
-is limited to 16,777,216 pixels and charged 16 bytes per pixel against the decoded byte
-limit before opening its codestream. LERC2 accepts an additional Zstandard wrapper
+8-bit or 16-bit BlackIsZero band with ordinary fill order and no predictor. A JPEG 2000
+codestream whose size or sample type differs from the TIFF tags is rejected before any tile
+is decoded. Each segment is limited to 16,777,216 pixels and charged 16 bytes per pixel
+against the decoded byte limit before opening its codestream. LERC2 accepts an additional Zstandard wrapper
 (LercParameters value 2) with a separate bound on the decompressed blob.
 
 The small maps in \`tests/fixtures/geo-compression\` test segment selection independently

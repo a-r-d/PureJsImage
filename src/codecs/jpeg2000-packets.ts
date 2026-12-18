@@ -832,6 +832,8 @@ export const parseCodestream = (
     readonly isolatedTileIndex?: number
     // Error message for a tile with irreversible or quantized coding, thrown before its packets.
     readonly requireReversible?: string
+    // Called with the SIZ marker before any tile is read, so a container can reject a mismatch.
+    readonly checkSize?: (size: SizeMarker) => void
   } = {},
 ): ParsedCodestream => {
   if (data.byteLength < 6 || be16(data, 0) !== 0xff4f) {
@@ -859,6 +861,7 @@ export const parseCodestream = (
       if (size) throw invalidInput('JPEG 2000 contains duplicate SIZ markers')
       const segment = segmentPayload(data, position, data.byteLength)
       size = parseSizeMarker(segment.payload, limits)
+      options.checkSize?.(size)
       position = segment.end
       continue
     }
