@@ -42,7 +42,8 @@ const record = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value)
 
 // Use only the item's own coefficients. Scene classes must stay unscaled codes.
-function declared(item: StacItem, key: string, quality: boolean) {
+// `offsetApplied` drops the declared offset from the calibration but keeps it for file checks.
+function declared(item: StacItem, key: string, quality: boolean, offsetApplied: boolean) {
   const asset = item.assets.get(key)
   if (!asset) throw unsupportedOperation(`Missing STAC asset ${key}`)
   const bands = asset.fields['raster:bands']
@@ -62,11 +63,17 @@ function declared(item: StacItem, key: string, quality: boolean) {
     !Number.isFinite(offset)
   )
     throw invalidInput(`Missing ${key} raster:bands scale or offset`)
-  return { type: 'uint16' as const, calibration: { scale, offset } }
+  return {
+    type: 'uint16' as const,
+    stated: { scale, offset },
+    calibration: { scale, offset: offsetApplied ? 0 : offset },
+  }
 }
 
-/** Open the band COGs of an Earth Search `sentinel-2-l2a` item for `analyzeSatelliteRegion`.
- * Each asset uses its own `raster:bands` scale, offset and nodata. Only selected assets are opened. */
+/** Open the band COGs of an Earth Search `sentinel-2-c1-l2a` or `sentinel-2-l2a` item for
+ * `analyzeSatelliteRegion`. Each asset uses its own `raster:bands` scale, offset and nodata.
+ * `sentinel-2-l2a` items must set `earthsearch:boa_offset_applied`, and their declared offset is
+ * not applied again. Only selected assets are opened. */
 export async function openSentinel2StacScene(
   item: StacItem,
   options: Sentinel2StacSceneOptions,
@@ -74,8 +81,15 @@ export async function openSentinel2StacScene(
   const { openSignal, lifetimeSignal } = options
   const signal = combineAbortSignals(openSignal, lifetimeSignal)
   throwIfAborted(signal)
-  if (item.collection !== 'sentinel-2-l2a')
-    throw unsupportedOperation('Expected a sentinel-2-l2a STAC item')
+  if (item.collection !== 'sentinel-2-c1-l2a' && item.collection !== 'sentinel-2-l2a')
+    throw unsupportedOperation('Expected a sentinel-2-c1-l2a or sentinel-2-l2a STAC item')
+  // The older collection stores values with the BOA offset already applied, yet still declares
+  // that offset in raster:bands. Its items record this, so the offset is not applied twice.
+  const offsetApplied = item.collection === 'sentinel-2-l2a'
+  if (offsetApplied && item.properties['earthsearch:boa_offset_applied'] !== true)
+    throw unsupportedOperation(
+      'Expected earthsearch:boa_offset_applied in a sentinel-2-l2a item. Use sentinel-2-c1-l2a.',
+    )
   const roles = satelliteRoles(
     options.products ?? ['ndvi', 'ndwi', 'true-color', 'false-color', 'cloud-mask'],
     false,
@@ -88,7 +102,7 @@ export async function openSentinel2StacScene(
       layer = assets[role]
     if (!id || !layer) throw unsupportedOperation(`Missing satellite layer ${role}`)
     const [key, color] = layer
-    return { id, key, color, ...declared(item, key, color === 'mask') }
+    return { id, key, color, ...declared(item, key, color === 'mask', offsetApplied) }
   })
   const hrefs = new Set(selected.map(({ key }) => item.assets.get(key)?.href))
   if (hrefs.size !== selected.length) throw invalidInput('Sentinel-2 assets share a file')
@@ -98,7 +112,7 @@ export async function openSentinel2StacScene(
   }
   try {
     const bands: OpticalBand[] = []
-    for (const { id, key, color, type, calibration } of selected) {
+    for (const { id, key, color, type, stated, calibration } of selected) {
       const resource = {
         id: key,
         name: `${key}.tif`,
@@ -114,8 +128,8 @@ export async function openSentinel2StacScene(
         level = levels[0],
         registration = grid.pixelRegistration
       // The file may repeat the STAC coefficients and nodata but must not contradict them.
-      const scale = calibration?.scale ?? 1,
-        offset = calibration?.offset ?? 0
+      const scale = stated?.scale ?? 1,
+        offset = stated?.offset ?? 0
       if (
         !band ||
         !level ||

@@ -55,7 +55,7 @@ native pixel indices and does not clip to the search box.
 ## Calculate NDVI or a cloud mask from a STAC item
 
 `openSentinel2StacScene` from `purejsimage/geo/readers/sentinel2` opens an
-Earth Search `sentinel-2-l2a` item for
+Earth Search `sentinel-2-c1-l2a` or `sentinel-2-l2a` item for
 [`analyzeSatelliteRegion`](geo-optical.md#analyze-a-satellite-window). It
 works in Node and in browsers. It opens the `blue`, `green`, `red`, `nir`
 and `scl` band files with `openStacAsset`, so it takes the same
@@ -71,14 +71,14 @@ import { openSentinel2StacScene } from 'purejsimage/geo/readers/sentinel2'
 
 const [item] = await searchStacItems({
   endpoint: 'https://earth-search.aws.element84.com/v1/search',
-  collections: ['sentinel-2-l2a'],
+  collections: ['sentinel-2-c1-l2a'],
   bbox: [-122.45, 37.7, -122.44, 37.71],
   datetime: '2024-06-27T00:00:00Z/2024-06-27T23:59:59Z',
   limit: 1,
 })
-if (item?.id !== 'S2B_10SEG_20240627_0_L2A') throw Error('Check the scene ID')
+if (item?.id !== 'S2B_T10SEG_20240627T185741_L2A') throw Error('Check the scene ID')
 const scene = await openSentinel2StacScene(item, {
-  allowedOrigins: ['https://sentinel-cogs.s3.us-west-2.amazonaws.com'],
+  allowedOrigins: ['https://e84-earth-search-sentinel-data.s3.us-west-2.amazonaws.com'],
   products: ['ndvi', 'cloud-mask'],
 })
 try {
@@ -96,12 +96,11 @@ try {
 }
 ```
 
-The first NDVI was about 0.40236 and the first mask code was 0. The item
-declares scale 0.0001 and offset -0.1 for both bands, so red 1456 is
-reflectance 0.0456 and near infrared 2070 is 0.107. Then
-(0.107 - 0.0456) / (0.107 + 0.0456) is 0.40236. Dark pixels can have negative
-reflectance after the offset, so NDVI can fall outside -1 to 1. Several
-pixels in this window do.
+The first NDVI was about 0.17413 and the first mask code was 0. The item
+declares scale 0.0001 and offset -0.1 for both bands, so red 2456 is
+reflectance 0.1456 and near infrared 3070 is 0.207. Then
+(0.207 - 0.1456) / (0.207 + 0.1456) is 0.17413. Dark pixels can have negative
+reflectance after the offset, so NDVI can fall outside -1 to 1.
 
 - Each band uses the `scale`, `offset` and `nodata` from its own
   `raster:bands` entry. The function needs exactly one entry per band, with
@@ -109,6 +108,13 @@ pixels in this window do.
   must be unscaled `uint8` codes. A missing or different value raises an
   error before any file is requested. Nothing is inferred from the
   processing baseline.
+- The older `sentinel-2-l2a` collection stores each value with the offset
+  already applied, but its `raster:bands` entries still declare the offset.
+  Its items say so with `earthsearch:boa_offset_applied: true`. For those
+  items the declared scale is used and the offset is not applied again. An
+  item without that property set to true raises an error. For the window
+  above, `S2B_10SEG_20240627_0_L2A` stores red 1456 and near infrared 2070,
+  1000 lower than the C1 copy, and gives the same NDVI.
 - A band file that reports another sample type, nodata value, scale or offset
   than its STAC entry is rejected when it is opened.
 - The scene uses the same dataset IDs as the [SAFE reader](geo-optical.md#sentinel-2-level-2a):
@@ -121,8 +127,10 @@ pixels in this window do.
   A request for a layer that was not opened raises an error that names it.
   For example, `maskClouds: true` needs `cloud-mask` in `products`. A scene
   for `cloud-mask` alone also opens `red` to set the 10 m grid.
-- Only the `sentinel-2-l2a` collection is accepted. Surface temperature is
-  not available for Sentinel-2. Each opened file keeps its own range cache.
+- Only the `sentinel-2-c1-l2a` and `sentinel-2-l2a` collections are
+  accepted. Planetary Computer items use other asset names and declare no
+  scale or offset, so they are rejected. Surface temperature is not
+  available for Sentinel-2. Each opened file keeps its own range cache.
   Close the scene when you are done.
 
 ## Limits

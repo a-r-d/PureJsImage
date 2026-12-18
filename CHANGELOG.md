@@ -20,11 +20,13 @@ All notable changes to PureJsImage are documented in this file.
   and read geographic windows across the antimeridian.
 - Read [CDF-5 and curvilinear grids](docs/netcdf-cf.md), additional GRIB2 packing
   modes and selected [cloud GeoZarr arrays](docs/geozarr-reader.md#selecting-cloud-arrays).
-- Open the band files of an Earth Search `sentinel-2-l2a` STAC item with
-  `openSentinel2StacScene` from `purejsimage/geo/readers/sentinel2`, then pass the
-  result to `analyzeSatelliteRegion` for NDVI, NDWI, color composites or the cloud
-  mask in Node and browsers. Each band uses its own `raster:bands` scale, offset
-  and nodata, and only the files the chosen products need are opened.
+- Open the band files of an Earth Search `sentinel-2-c1-l2a` or `sentinel-2-l2a`
+  STAC item with `openSentinel2StacScene` from `purejsimage/geo/readers/sentinel2`,
+  then pass the result to `analyzeSatelliteRegion` for NDVI, NDWI, color composites
+  or the cloud mask in Node and browsers. Each band uses its own `raster:bands`
+  scale, offset and nodata, and only the files the chosen products need are opened.
+  `sentinel-2-l2a` values already include the offset that their metadata declares,
+  so for items with `earthsearch:boa_offset_applied` it is not applied again.
 - `HttpRangeSource.open` accepts `identityUrl`, the URL to record in source
   identity and evidence when the request URL carries a signed token.
 

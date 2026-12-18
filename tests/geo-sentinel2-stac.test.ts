@@ -56,7 +56,11 @@ const sceneClasses = (change: Partial<CogOptions> = {}) =>
   })
 
 type Fields = Record<string, unknown>
-function feature(change: Record<string, Fields | undefined> = {}, collection = 'sentinel-2-l2a') {
+function feature(
+  change: Record<string, Fields | undefined> = {},
+  collection = 'sentinel-2-c1-l2a',
+  properties: Fields = {},
+) {
   const assets: Record<string, Fields> = {
     visual: { href: `${origin}/TCI.tif` },
     scl: {
@@ -78,9 +82,9 @@ function feature(change: Record<string, Fields | undefined> = {}, collection = '
   return {
     type: 'Feature',
     stac_version: '1.0.0',
-    id: 'S2B_10SEG_20240627_0_L2A',
+    id: 'S2B_T10SEG_20240627T185741_L2A',
     collection,
-    properties: { 'proj:epsg': 32610 },
+    properties: { 'proj:epsg': 32610, ...properties },
     assets,
   }
 }
@@ -100,11 +104,15 @@ function server(files: Record<string, Uint8Array> = {}) {
   )
 }
 
-async function item(change?: Record<string, Fields | undefined>, collection?: string) {
-  const page = { type: 'FeatureCollection', features: [feature(change, collection)] }
+async function item(
+  change?: Record<string, Fields | undefined>,
+  collection = 'sentinel-2-c1-l2a',
+  properties?: Fields,
+) {
+  const page = { type: 'FeatureCollection', features: [feature(change, collection, properties)] }
   const [found] = await searchStacItems({
     endpoint: 'https://stac.example/v1/search',
-    collections: [collection ?? 'sentinel-2-l2a'],
+    collections: [collection],
     bbox: [-123, 37, -122, 38],
     fetch: async () => Response.json(page),
   })
@@ -239,8 +247,13 @@ describe('Sentinel-2 STAC scenes', () => {
     }
     const { fetch, requests } = server()
     await expect(
-      openSentinel2StacScene(await item({}, 'sentinel-2-c1-l2a'), options(fetch)),
-    ).rejects.toThrow('sentinel-2-l2a')
+      openSentinel2StacScene(await item({}, 'landsat-c2-l2'), options(fetch)),
+    ).rejects.toThrow('sentinel-2-c1-l2a')
+    // The older collection must state that its values already include the offset.
+    for (const properties of [{}, { 'earthsearch:boa_offset_applied': false }])
+      await expect(
+        openSentinel2StacScene(await item({}, 'sentinel-2-l2a', properties), options(fetch)),
+      ).rejects.toThrow('earthsearch:boa_offset_applied')
     await expect(
       openSentinel2StacScene(await item(), options(fetch, { products: ['surface-temperature'] })),
     ).rejects.toThrow('temperature')
@@ -248,6 +261,59 @@ describe('Sentinel-2 STAC scenes', () => {
       openSentinel2StacScene(await item(), options(fetch, { openSignal: AbortSignal.abort() })),
     ).rejects.toMatchObject({ name: 'AbortError' })
     expect(requests).toEqual([])
+  })
+
+  it('applies the offset once to sentinel-2-l2a values that already include it', async () => {
+    // Earth Search's older collection stores each value with the offset applied but still
+    // declares the offset. A live read of S2B_10SEG_20240627_0_L2A against its C1 copy
+    // returned red and near infrared values exactly 1000 lower, with offset -0.1 declared.
+    const shifted = (key: keyof typeof dn) => {
+      const [scale, offset] = coefficients[key]
+      return band(key, {
+        sample: (x, y) => {
+          const v = sample(key)(x, y)
+          return v && v + Math.round(offset / scale)
+        },
+      })
+    }
+    const region = { x: 0, y: 0, width: 6, height: 4 }
+    const read = async (
+      files: Record<string, Uint8Array>,
+      collection: string,
+      properties?: Fields,
+    ) => {
+      const { fetch } = server(files)
+      const scene = await openSentinel2StacScene(
+        await item({}, collection, properties),
+        options(fetch, { products: ['ndvi', 'ndwi'] }),
+      )
+      try {
+        const result = await analyzeSatelliteRegion(scene, { region, products: ['ndvi', 'ndwi'] })
+        return result.layers.map((layer) => [...layer.data])
+      } finally {
+        await scene.close?.()
+      }
+    }
+    const c1 = await read({}, 'sentinel-2-c1-l2a')
+    const older = await read(
+      {
+        '/green.tif': shifted('green'),
+        '/red.tif': shifted('red'),
+        '/nir.tif': shifted('nir'),
+      },
+      'sentinel-2-l2a',
+      { 'earthsearch:boa_offset_applied': true },
+    )
+    const red = reflectance('red', 1, 0),
+      nir = reflectance('nir', 1, 0)
+    expect(c1[0]?.[1]).toBe(Math.fround((nir - red) / (nir + red)))
+    expect(older.length).toBe(2)
+    for (const [layer, values] of older.entries())
+      for (const [i, v] of values.entries()) {
+        const expected = c1[layer]?.[i] ?? 0
+        if (Number.isNaN(expected)) expect(v).toBeNaN()
+        else expect(v).toBeCloseTo(expected, 6)
+      }
   })
 
   it('rejects files that disagree with their STAC metadata', async () => {

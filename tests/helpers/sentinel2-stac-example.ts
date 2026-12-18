@@ -32,8 +32,8 @@ export async function sentinel2StacExample() {
   const feature = {
     type: 'Feature',
     stac_version: '1.0.0',
-    id: 'S2B_10SEG_20240627_0_L2A',
-    collection: 'sentinel-2-l2a',
+    id: 'S2B_T10SEG_20240627T185741_L2A',
+    collection: 'sentinel-2-c1-l2a',
     properties: { 'proj:epsg': 32610 },
     assets: {
       red: { href: `${origin}/red.tif`, 'raster:bands': raster(0.0001, -0.1) },
@@ -43,7 +43,7 @@ export async function sentinel2StacExample() {
   }
   const [item] = await searchStacItems({
     endpoint: 'https://stac.example/v1/search',
-    collections: ['sentinel-2-l2a'],
+    collections: ['sentinel-2-c1-l2a'],
     bbox: [-123, 37, -122, 38],
     fetch: async () => Response.json({ type: 'FeatureCollection', features: [feature] }),
   })
