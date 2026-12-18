@@ -103,7 +103,7 @@ are not treated as complete support.
 <a id="test-bag"></a>
 - **test-bag:** [tests/geo-bag.test.ts](../../tests/geo-bag.test.ts) (test). Cross-chunk crops, independent missing values, byte order, point coordinates and conflicting extents.
 <a id="test-nitf"></a>
-- **test-nitf:** [tests/geo-nitf.test.ts](../../tests/geo-nitf.test.ts) (test). NITF 2.1 block layout, selective band reads, image directory, geographic coordinates and Rasterio digests for compressed images.
+- **test-nitf:** [tests/geo-nitf.test.ts](../../tests/geo-nitf.test.ts) (test). NITF 2.1 block layout, band reads, coordinates and Rasterio digests. NITF 2.0 tests cover Group 3 bit order, 2DH restarts, framing, bounds and truncation.
 <a id="test-pcraster"></a>
 - **test-pcraster:** [tests/geo-pcraster.test.ts](../../tests/geo-pcraster.test.ts) (test). CSF 2 direction codes, masks, exact row spans, byte order, corner registration and unsupported encodings.
 <a id="test-lcp"></a>

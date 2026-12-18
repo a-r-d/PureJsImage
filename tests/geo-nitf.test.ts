@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { nitfReader } from '../src/geo/readers/nitf.ts'
 import { MemorySource } from '../src/source.ts'
+import { c1Bits, c1Start, nitfC1 } from './helpers/nitf-c1.ts'
 
 const bytes = readFileSync('tests/fixtures/geo/synthetic-NC.ntf')
 const multiple = readFileSync('tests/fixtures/geo/synthetic-images.ntf')
@@ -13,6 +14,167 @@ function change(at: number, s: string) {
   data.write(s, at)
   return data
 }
+
+describe('NITF 2.0 C1 2DH', () => {
+  const plane = { displayAxes: ['x', 'y'], fixedIndices: [] } as const
+  async function readFirst(input: Uint8Array) {
+    const doc = await open(input)
+    try {
+      const ds = await doc.pixelSpace?.openDataset('image-1')
+      if (!ds) throw Error('Missing C1 pixels')
+      for await (const block of ds.readPlane({ ...plane, width: 1, height: 1 }))
+        return block.data[0]
+      throw Error('Missing pixel')
+    } finally {
+      await doc.close?.()
+    }
+  }
+
+  it('checks MSB-first pixels, changing rows, a 1D restart and full-block input bounds', async () => {
+    const data = nitfC1()
+    const ranges: [number, number][] = []
+    const primary = {
+      id: 'c1',
+      source: {
+        size: data.length,
+        async read(p: number, n: number) {
+          ranges.push([p, n])
+          return data.subarray(p, p + n)
+        },
+      },
+    }
+    expect((await nitfReader.probe({ primary })).confidence).toBeGreaterThan(0)
+    const doc = await nitfReader.open({ primary })
+    try {
+      expect(doc.datasets).toHaveLength(0)
+      const ds = await doc.pixelSpace?.openDataset('image-1')
+      if (!ds) throw Error('Missing C1 array')
+      expect(ds.descriptor).toMatchObject({
+        sampleType: 'uint8',
+        metadata: { compression: 'C1', coding: '2DH', bitsPerSample: 1 },
+      })
+      expect(ds.descriptor.spatialReference).toBeUndefined()
+      expect(ds.descriptor.noDataValue).toBeUndefined()
+      const crop = async (
+        x: number,
+        y: number,
+        width: number,
+        height: number,
+        signal?: AbortSignal,
+      ) => {
+        const values: number[] = []
+        for await (const b of ds.readPlane({
+          ...plane,
+          x,
+          y,
+          width,
+          height,
+          ...(signal ? { signal } : {}),
+        })) {
+          expect([b.x, b.y, b.width, b.height, b.stride]).toEqual([x, y, width, height, width])
+          values.push(...b.data)
+        }
+        return Uint8Array.from(values)
+      }
+      await expect(crop(15, 7, 2, 1)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+      await expect(crop(2, 2, 1, 1, AbortSignal.abort())).rejects.toThrow()
+      expect(ranges).toEqual([
+        [0, 9],
+        [0, 363],
+        [363, 41],
+        [404, 443],
+      ])
+      expect([...(await crop(6, 3, 5, 3))]).toEqual([1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1, 1])
+      expect(ranges.at(-1)).toEqual([c1Start, data.length - c1Start])
+      expect([...(await crop(9, 6, 7, 2))]).toEqual([0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+      // GDAL 3.12.2 and libtiff 4.7.2 agree on all 128 native byte codes.
+      expect(
+        createHash('sha256')
+          .update(await crop(0, 0, 16, 8))
+          .digest('hex'),
+      ).toBe('5ec1b8a7b6ef1fa384ba0beaa916fd739fac4e3954b4786524adeff7c8eb05aa')
+    } finally {
+      await doc.close?.()
+    }
+  })
+
+  it('rejects truncation before yielding even the top left sample', async () => {
+    const data = nitfC1()
+    await expect(open(data.subarray(0, -1))).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    // Keep both header extents consistent to exercise every short fax payload.
+    for (let n = 1; n < data.length - c1Start; n++)
+      await expect(readFirst(nitfC1(c1Bits.slice(0, n * 8)))).rejects.toMatchObject({
+        code: 'TRUNCATED_INPUT',
+      })
+  })
+
+  it('rejects a reversed byte, wrong row modes, invalid runs, extra data and nonzero pad bits', async () => {
+    const reversed = nitfC1()
+    reversed[c1Start + 1] = 0xd8
+    await expect(readFirst(reversed)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    const flip = (i: number) =>
+      c1Bits.slice(0, i) + (c1Bits[i] === '1' ? '0' : '1') + c1Bits.slice(i + 1)
+    for (const bits of [
+      flip(12),
+      flip(24 + 12),
+      flip(c1Bits.length - 1),
+      `${c1Bits}1`,
+      `${c1Bits}00000000`,
+    ])
+      await expect(readFirst(nitfC1(bits))).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    const overrun = `${c1Bits.slice(0, 13)}101011${c1Bits.slice(17)}`
+    await expect(readFirst(nitfC1(overrun))).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+      message: 'NITF C1 2DH run exceeds the row',
+    })
+  })
+
+  it('refuses unsupported 2.0 flags, compression modes and block geometry', async () => {
+    for (const [offset, text] of [
+      [280, '999998'],
+      [296, '1'],
+      [360, '002'],
+      [379, '001'],
+      [404 + 284, '999998'],
+      [404 + 290, '1'],
+      [404 + 341, '00000013'],
+      [404 + 371, 'G'],
+      [404 + 373, 'M1'],
+      [404 + 375, '2DS '],
+      [404 + 375, '1D  '],
+      [404 + 379, '2'],
+      [404 + 392, '1'],
+      [404 + 394, 'P'],
+      [404 + 395, '0002'],
+      [404 + 403, '0008'],
+      [404 + 411, '08'],
+      [404 + 437, '3'],
+    ] as const) {
+      const data = nitfC1()
+      data.set(new TextEncoder().encode(text), offset)
+      await expect(open(data)).rejects.toMatchObject({ code: 'UNSUPPORTED_OPERATION' })
+    }
+  })
+
+  it('limits both the block dimensions and encoded extent before reading a payload', async () => {
+    const data = nitfC1()
+    data.set(new TextEncoder().encode('00001025'), 404 + 333)
+    await expect(open(data)).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+    const n = 8_388_609
+    data.set(new TextEncoder().encode(String(n + c1Start).padStart(12, '0')), 342)
+    data.set(new TextEncoder().encode(String(n).padStart(10, '0')), 369)
+    const source = {
+      size: n + c1Start,
+      async read(p: number, length: number) {
+        if (p + length > 404) throw Error('Unexpected read after segment directory')
+        return data.subarray(p, p + length)
+      },
+    }
+    await expect(nitfReader.open({ primary: { id: 'large', source } })).rejects.toMatchObject({
+      code: 'LIMIT_EXCEEDED',
+    })
+  })
+})
 
 describe('NITF 2.1', () => {
   it('keeps SAR I and Q separate when all four reported corners coincide', async () => {

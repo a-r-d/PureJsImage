@@ -259,18 +259,21 @@ The [unit tests](../tests/geo-terrain-grids.test.ts) and
 
 ## Remaining work
 
-Two geospatial datasets remain unsupported.
+The remaining unsupported geospatial case is `fakegsc.gsc`. The
+[GDAL test](https://github.com/OSGeo/gdal/blob/c09da7bace12c3ce9c00421dccc83a5db2a197ff/autotest/gdrivers/gsc.py)
+describes its input as artificial and incorrect. This 56-byte file has
+one valid float32 zero, no CRS and zero spacing on both axes. Keep the
+original coefficients. The grid cannot establish orientation or registration.
 
-* `U_1050A.NTF` has a single 1024 × 1024 bilevel image in NITF 2.0.
-  A local check of its 3,224-byte C1 payload with libtiff using Group 3
-  two-dimensional coding matched GDAL on all 1,048,576 samples. The pinned
-  crop contains only zeros. Add a 5 × 3 window at (584, 437) to cover both
-  values and verify the complete plane before enabling the reader.
-* `fakegsc.gsc` is a 56-byte, one-cell GSC file. GDAL reports a valid
-  float32 zero, no CRS and a transform with zero spacing in both directions.
-  Keep the original coefficients as evidence. A larger reference with
-  nonzero spacing is needed to check row order and registration.
+In a local 13 by 5 control built from the
+[GDAL driver layout](https://github.com/OSGeo/gdal/blob/37d8fb785f6ca88b78460462942f328f1f60aeab/frmts/raw/gscdataset.cpp),
+GDAL 3.12.2 returned the 65 expected values, including two missing cells,
+and spacings of 2 and −3. This checks driver behavior only. Before adding
+support, find a public grid with multiple rows, known spacing and producer
+documentation identifying the origin as a cell center or corner. Compare
+the first and last rows, mask and registration against that evidence.
 
+The [NITF 2.0 case](geo-tiled-rasters.md#nitf-20-bilevel-images) passes in pixel space.
 The [RPC-only GeoTIFF](geo-architecture.md#geotiff-rpc-metadata) passes
 pixel and metadata checks. RPC positioning remains unsupported.
 The [Zarr case](geozarr-reader.md#pixel-only-reads) passes its numeric checks.

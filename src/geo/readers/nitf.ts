@@ -1,11 +1,17 @@
 import { throwIfAborted } from '../../abort.ts'
+import { decodeCcitt2dhBlock } from '../../compression/ccitt.ts'
 import { invalidInput, unsupportedOperation } from '../../errors.ts'
-import { normalizeScientificMetadataObject } from '../../scientific/dataset.ts'
+import {
+  normalizeScientificDatasetDescriptor,
+  normalizeScientificMetadataObject,
+  normalizeScientificPlaneReadRequest,
+  type ScientificDataset,
+} from '../../scientific/dataset.ts'
 import { arrayDocument, type ScientificOpenContext } from '../../scientific/reader.ts'
 import { createContiguousArrayDataset } from '../../scientific/readers/interchange-shared.ts'
 import { readExactly } from '../../source.ts'
 import type { GeoRasterReader } from './index.ts'
-import { nitfImages, nitfSignature } from './nitf-header.ts'
+import { nitfImages, nitfLegacySignature, nitfSignature } from './nitf-header.ts'
 import { ascii } from './terrain-grid.ts'
 import { type TiledRaster, tileDataset, tiledRasterDocument } from './tiled-raster.ts'
 
@@ -81,7 +87,59 @@ function tiles(context: ScientificOpenContext, segment: Segment): TiledRaster {
   }
 }
 
+function bilevelArray(context: ScientificOpenContext, segment: Segment): ScientificDataset {
+  const { width, height, start, size } = segment
+  const descriptor = normalizeScientificDatasetDescriptor({
+    schemaVersion: 1,
+    axes: [
+      { id: 'x', kind: 'space', length: width, coordinates: { type: 'index' } },
+      { id: 'y', kind: 'space', length: height, coordinates: { type: 'index' } },
+    ],
+    sampleType: 'uint8',
+    components: [{ id: 'gray', kind: 'scalar' }],
+    metadata: { compression: 'C1', mode: 'B', coding: '2DH', bitsPerSample: 1 },
+    capabilities: {
+      regionReads: true,
+      resolutionLevels: false,
+      planeReads: { kind: 'ordered-axis-pairs', pairs: [['x', 'y']] },
+    },
+  })
+  const stride = Math.ceil(width / 8)
+  const format = Object.freeze({ sampleType: 'uint8', channels: 1, planar: false })
+  return {
+    descriptor,
+    async *readPlane(request) {
+      const {
+        x,
+        y,
+        width: w,
+        height: h,
+        signal,
+      } = normalizeScientificPlaneReadRequest(descriptor, request)
+      throwIfAborted(signal)
+      const encoded = await readExactly(context.primary.source, start, size, request)
+      throwIfAborted(signal)
+      const packed = decodeCcitt2dhBlock(encoded, width, height)
+      // Validate the complete dependent stream first. Expand only the requested
+      // bits and preserve native codes 0 and 1, including non-byte-aligned edges.
+      for (let top = y; top < y + h; top += 32) {
+        throwIfAborted(signal)
+        const rows = Math.min(32, y + h - top)
+        const data = new Uint8Array(w * rows)
+        let p = 0
+        for (let row = 0; row < rows; row++) {
+          const offset = (top + row) * stride
+          for (let col = x; col < x + w; col++)
+            data[p++] = ((packed[offset + (col >>> 3)] ?? 0) >>> (7 - (col & 7))) & 1
+        }
+        yield { x, y: top, width: w, height: rows, stride: w, format, data }
+      }
+    },
+  }
+}
+
 function pixelArray(context: ScientificOpenContext, segment: Segment) {
+  if (segment.compression === 'C1') return bilevelArray(context, segment)
   if (!segment.iq) return tileDataset(tiles(context, segment))
   return createContiguousArrayDataset({
     source: context.primary.source,
@@ -104,11 +162,9 @@ const reader: GeoRasterReader = {
   descriptor,
   async probe(context) {
     const { source } = context.primary
+    const signature = ascii(await readExactly(source, 0, Math.min(source.size, 9), context))
     return {
-      confidence:
-        ascii(await readExactly(source, 0, Math.min(source.size, 9), context)) === nitfSignature
-          ? 0.99
-          : 0,
+      confidence: signature === nitfSignature || signature === nitfLegacySignature ? 0.99 : 0,
     }
   },
   async open(context) {

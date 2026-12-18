@@ -2015,7 +2015,7 @@
       "capabilities": {
         "local-open": {
           "state": "implemented-tested",
-          "detail": "NITF 2.1 raw byte RGB and grayscale, single-block float32 SAR I/Q and selected single-block 8-bit grayscale C3 JPEG and C8 JPEG 2000 images. No encryption, masked blocks or NITF 2.0.",
+          "detail": "NITF 2.1 raw byte RGB and grayscale, single-block float32 SAR I/Q and selected single-block 8-bit grayscale C3 JPEG and C8 JPEG 2000 images. NITF 2.0 support is limited to one unregistered C1 2DH block with the checked Group 3 framing, up to 1024 × 1024. No encryption or masked blocks.",
           "evidence": ["test-nitf", "oracle-tiled"]
         },
         "remote-open": {
@@ -2030,7 +2030,7 @@
         },
         "region-read": {
           "state": "implemented-tested",
-          "detail": "Returns RGB, grayscale or interleaved unscaled SAR I/Q components. Each unregistered image is a separate array.",
+          "detail": "Returns RGB, grayscale or interleaved unscaled SAR I/Q components. C1 returns native 0 and 1 bytes after a full packed block decode. Each unregistered image is a separate array.",
           "evidence": ["test-nitf", "oracle-tiled"]
         },
         "multiscale": {

@@ -5,6 +5,7 @@ import type { GeoAffineTransform } from '../contracts.ts'
 import { ascii } from './terrain-grid.ts'
 
 export const nitfSignature = 'NITF02.10'
+export const nitfLegacySignature = 'NITF02.00'
 
 function fields(text: string, offset: number) {
   const take = (length: number) => {
@@ -138,13 +139,62 @@ function parseImage(text: string, start: number, size: number) {
   return { width, height, tw, th, start, size, mode, compression, transform, rgb, iq }
 }
 
+// Only the short 2.0 security fields, one image, and no auxiliary segments
+// or extensions. In this layout ICORDS=N means no coordinates.
+function parseC1(text: string, start: number, size: number) {
+  if (!text.startsWith('IM') || text.slice(284, 290) === '999998' || text[290] !== '0')
+    throw unsupportedOperation('Expected an unencrypted short NITF 2.0 image header')
+  const f = fields(text, 333)
+  const height = f.integer(8)
+  const width = f.integer(8)
+  if (!width || !height) throw invalidInput('Invalid NITF C1 dimensions')
+  if (width > 1024 || height > 1024) throw limitExceeded('NITF C1 block exceeds 1024 by 1024')
+  if (width % 8 !== 0 || height % 4 !== 0)
+    throw unsupportedOperation('Expected byte-aligned NITF C1 rows in complete 2DH groups')
+  // INT, MONO, VIS, one significant bit, right justified, no comments.
+  if (
+    f.take(24) !== 'INTMONO    VIS     01RN0' ||
+    f.take(6) !== 'C12DH ' ||
+    // One band, no filters, palette or sync markers, block interleaving.
+    f.take(16) !== '1        N   00B'
+  )
+    throw unsupportedOperation('Expected single-band NITF 2.0 C1 2DH bilevel data')
+  const cols = f.integer(4),
+    rows = f.integer(4)
+  const tw = f.integer(4),
+    th = f.integer(4)
+  if (cols !== 1 || rows !== 1 || tw !== width || th !== height || f.integer(2) !== 1)
+    throw unsupportedOperation('Expected a single full-size one-bit NITF C1 block')
+  // One unattached image at the origin with no magnification or extensions.
+  if (f.take(20) !== '00100000000000001.0 ' || f.take(10) !== '0000000000')
+    throw unsupportedOperation('Unsupported NITF 2.0 placement or extensions')
+  return {
+    width,
+    height,
+    tw,
+    th,
+    start,
+    size,
+    mode: 'B',
+    compression: 'C1',
+    transform: undefined,
+    rgb: false,
+    iq: false,
+  }
+}
+
 export async function nitfImages(context: ScientificOpenContext) {
   const { source } = context.primary
   const read = async (offset: number, n: number) =>
     ascii(await readExactly(source, offset, n, context))
   const head = await read(0, 363)
-  if (!head.startsWith(nitfSignature) || head[296] !== '0')
-    throw unsupportedOperation('Expected unencrypted NITF 2.1')
+  const legacy = head.startsWith(nitfLegacySignature)
+  if (
+    (!legacy && !head.startsWith(nitfSignature)) ||
+    head[296] !== '0' ||
+    (legacy && head.slice(280, 286) === '999998')
+  )
+    throw unsupportedOperation('Expected an unencrypted NITF header without a downgrade event')
   const prefix = fields(head, 342)
   const size = prefix.integer(12),
     header = prefix.integer(6),
@@ -152,6 +202,8 @@ export async function nitfImages(context: ScientificOpenContext) {
   if (size !== source.size || header < 363 || header > size)
     throw invalidInput('Invalid NITF file extent')
   if (!count || count > 64) throw unsupportedOperation('Expected one to 64 NITF images')
+  if (legacy && (header !== 404 || count !== 1))
+    throw unsupportedOperation('Expected a single NITF 2.0 image without extensions')
   const directory = fields(await read(363, header - 363), 0)
   let p = header
   const segments = []
@@ -160,6 +212,13 @@ export async function nitfImages(context: ScientificOpenContext) {
       bytes = directory.integer(10)
     if (length < 439 || !bytes || p + length + bytes > size)
       throw invalidInput('Invalid NITF image segment extent')
+    if (legacy) {
+      if (length !== 443 || directory.take(25) !== '0'.repeat(25))
+        throw unsupportedOperation('Unsupported NITF 2.0 segment directory')
+      if (p + length + bytes !== size) throw invalidInput('Incorrect NITF C1 image extent')
+      if (bytes > 8_388_608) throw limitExceeded('NITF C1 payload exceeds 8 MiB')
+      return [parseC1(await read(p, length), p + length, bytes)]
+    }
     segments.push({ offset: p, length, bytes })
     p += length + bytes
   }

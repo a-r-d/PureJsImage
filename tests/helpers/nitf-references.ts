@@ -1,5 +1,19 @@
 export const nitfReferences = [
   {
+    name: 'U_1050A.NTF',
+    input: 'd290ea33363182fa44ca143ddea738470954473e20ea590c07b4bbd40fdf2c62',
+    images: [
+      {
+        width: 1024,
+        height: 1024,
+        dtype: 'uint8',
+        count: 1,
+        expected: 'd1352b3e63dec4c6a86f36c68d79d314d436bd57b476718fcf19578349899d0d',
+      },
+    ],
+    transform: null,
+  },
+  {
     name: 'rgb.ntf',
     input: '8fe5a3067f73d125938c9038d1c7b107d678f8ea9dda94fc6145b0cf92d6a12d',
     images: [

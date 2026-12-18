@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test'
 import { chartBytes } from '../tests/helpers/bsb.ts'
 import { lanBytes } from '../tests/helpers/lan.ts'
 import { lcpBytes } from '../tests/helpers/lcp.ts'
+import { nitfC1 } from '../tests/helpers/nitf-c1.ts'
 import { nitfReferences } from '../tests/helpers/nitf-references.ts'
 import { grcBytes, grdBytes } from '../tests/helpers/northwood.ts'
 import { pciBytes } from '../tests/helpers/pcidsk.ts'
@@ -305,6 +306,33 @@ test('BAG reads north-first uncertainty from a chunked Blob', async ({ page }) =
     }
   }, Array.from(file))
   expect(values).toEqual([1.375, 1.5, 1.625, 0.75, 0.875, 1e6])
+})
+
+test('NITF C1 reads a bit window across the 2DH restart from a Blob', async ({ page }) => {
+  await loadBundles(page, { nitf: 'src/geo/readers/nitf.ts', sources: 'src/source.ts' })
+  const values = await page.evaluate(async (bytes) => {
+    const source = new sources.BlobSource(new Blob([Uint8Array.from(bytes)]))
+    const doc = await nitf.nitfReader.open({ primary: { id: 'c1', source } })
+    try {
+      const ds = await doc.pixelSpace?.openDataset('image-1')
+      if (!ds || doc.datasets.length || ds.descriptor.noDataValue !== undefined)
+        throw Error('Expected all-valid pixels')
+      const out: number[] = []
+      for await (const block of ds.readPlane({
+        displayAxes: ['x', 'y'],
+        fixedIndices: [],
+        x: 6,
+        y: 3,
+        width: 5,
+        height: 3,
+      }))
+        out.push(...block.data)
+      return out
+    } finally {
+      await doc.close?.()
+    }
+  }, Array.from(nitfC1()))
+  expect(values).toEqual([1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1, 1])
 })
 
 test('NITF reads both compressed images in a multi-image Blob', async ({ page }) => {

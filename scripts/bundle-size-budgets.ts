@@ -114,7 +114,8 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // Owner approved further format support including IRIS CAPPI radar grids.
   // Legacy NetCDF-4 arrays add record and dimension validation to the geo reader.
   // Explicit pixel-space reads for unregistered Zarr arrays share the existing chunk reader.
-  'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 943_000 },
+  // The NITF 2DH profile shares the CCITT decoder with TIFF.
+  'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 947_000 },
   'scientific-reader-gsf': { baselineMinifiedBytes: 37_864, maxMinifiedBytes: 50_000 },
   'scientific-reader-envi': { baselineMinifiedBytes: 56_958, maxMinifiedBytes: 75_000 },
   // 2026-12-12: owner approved the single FITS reader with compressed images and tables.

@@ -8,10 +8,10 @@ The [roadmap](scientific-roadmap-progress.md) tracks a separate set of 60 target
 | Domain | Baseline passes | Current passes | Unsupported |
 | --- | ---: | ---: | ---: |
 | Scientific | 421 | 497 | 0 |
-| Geospatial | 39 | 105 | 2 |
+| Geospatial | 39 | 106 | 1 |
 | Ordinary images | 63 | 63 | 0 |
 | Expected rejections | 15 | 15 | 0 |
-| **Total** | **538** | **680** | **2** |
+| **Total** | **538** | **681** | **1** |
 
 All runs had zero failures, crashes, timeouts and missing inputs. The scientific registry grew from
 106 to 135 reader entries, including ordinary image adapters. The 29 new readers and two
@@ -69,6 +69,10 @@ each surface and the reversal needed for a north-first view.
 Four [NITF 2.1 files](geo-tiled-rasters.md#national-imagery-transmission-format)
 passed. The complete image checks compared 9,200 sample components, including
 unscaled SAR I/Q pairs and the second image in each multi-image file.
+The [NITF 2.0 C1 image](geo-tiled-rasters.md#nitf-20-bilevel-images) passed
+four crops and a full image check. All 1,048,576 codes matched Rasterio,
+libtiff and a separate calculation of the diagonal pattern. Both codes
+are valid. No affine or CRS is available.
 
 All three [PCIDSK files](geo-tiled-rasters.md#pcidsk) passed. The contiguous
 and tiled images matched Rasterio for all 11,950 samples and masks, 12
@@ -214,14 +218,20 @@ The scientific TIFF, Sentinel-1 and combined scientific reader entries
 grew by 739, 736 and 742 minified bytes respectively. Their gzip increases
 were 268, 243 and 263 bytes. Other measured entries were unchanged.
 
+Sharing the fax decoder added 10,163 minified bytes and 3,040 gzip bytes
+to the NITF reader. The combined geo entry grew by 2,904 and 757 bytes,
+the combined scientific entry by 391 and 99, and the TIFF codec by 387
+and 133. The full codec entry grew by 394 minified bytes and one gzip byte.
+Individual scientific TIFF readers grew by 364 to 387 minified bytes.
+
 ## Limits and next checks
 
 Consult the [capability manifest](../capabilities/manifest.json) for individual profiles.
 Small single-file instrument readers that use the shared array parser buffer up to
 32 MiB of input and accept up to 8,388,608 array samples. Compressed members have
 separate decoded limits. MINC1 and DATX support selected reads from the source.
-The remaining two geospatial cases use a separate API. See the
-[terrain verification notes](geo-terrain-grids.md#remaining-work) for the next groups.
+The [remaining GSC grid](geo-terrain-grids.md#remaining-work) needs an
+independent reference with known registration.
 
 For stronger coverage, add a nonzero ARINA acquisition with explicit scan geometry,
 compare LEXT invalid-pixel masks and corrected distances, and test MINC1 intensity
@@ -230,9 +240,9 @@ lookup tests. These readers are for research use.
 
 ## Reproduce
 
-For the current counts use corpus revision `0053f67b77e5e5e4ae3b88ae5689146a0c8c0b6f`
+For the current counts use corpus revision `f1a89f52b33cc83a04aaefe6f0aa9ece7279c028`
 on the local `codex/scientific-corpus-expansion` branch. Its `generated/cases.jsonl`
-SHA-256 is `7c22fd9014a32ad4dca7b7c2595d6006e61b53d5cfc0efc8358370badddbb941`.
+SHA-256 is `968a438f30f30b649121077d927e9c4319fa365ec17bb8169948ee22400495a9`.
 The RPC case retains the pinned input and original selection at (6, 7).
 Its additional checks cover the lower right corner, the full image and tag 50844.
 The Zarr fixture retains both original object hashes. Its numeric checks
@@ -250,7 +260,9 @@ The header coordinates independently confirm these positions. The GTX mask
 check now compares the original no-data metadata and the stored float32 marker
 separately. Four unregistered RMF maps and one HFA thematic layer use native
 pixel arrays with scalar no-data and mask checks.
-Three NITF files use pixel arrays. For each two-image file, Rasterio supplies
+Four NITF files use pixel arrays. The C1 image retains its original all-zero
+crop and adds mixed codes, edge windows and a full-plane digest.
+For each two-image file, Rasterio supplies
 a separate selection for the compressed image in addition to the original
 blank first image. The BSB case `rgbsmall_index.kap` selects the palette
 array in pixel space and retains its original Rasterio sample window.

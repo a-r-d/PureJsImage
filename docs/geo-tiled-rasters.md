@@ -81,7 +81,8 @@ Variable-resolution refinements and tracking lists are excluded.
 ## National Imagery Transmission Format
 
 Import `nitfReader` from `purejsimage/geo/readers/nitf`. It reads selected
-unencrypted NITF 2.1 images. The [GDAL NITF driver](https://gdal.org/en/stable/drivers/raster/nitf.html)
+unencrypted NITF 2.1 images and one NITF 2.0 profile. The
+[GDAL NITF driver](https://gdal.org/en/stable/drivers/raster/nitf.html)
 provides independent image and coordinate checks.
 
 - For a single image with four north-up geographic corner centers in degrees,
@@ -99,10 +100,28 @@ provides independent image and coordinate checks.
 - C3 and C8 require one grayscale block covering the image. C3 uses sequential
   JPEG with embedded tables. C8 uses a raw JPEG 2000 codestream. Both return
   unsigned 8-bit samples and decode the whole block for a crop.
-- Limits are 64 images per file, 1,048,576 blocks per image and 1,048,576
+- NITF 2.1 limits are 64 images per file, 1,048,576 blocks per image and 1,048,576
   pixels per block. Each compressed image can use up to 8 MiB of input plus
-  codec working memory. NITF 2.0, C1 compression, lookup tables, encrypted
+  codec working memory. Lookup tables, encrypted
   or masked blocks and skewed corner coordinates are unsupported.
+
+### NITF 2.0 bilevel images
+
+For C1 with the `2DH` code, use `document.pixelSpace.openDataset('image-1')`.
+The result has index axes and one unsigned byte per sample. Both 0 and 1
+are valid. The reader supplies no map grid. This profile requires the short
+headers without extensions, one unregistered monochrome image and one
+full-size block in mode B. Width must be a multiple of eight and height a
+multiple of four. Each dimension is limited to 1,024.
+
+A crop needs the complete compressed block, up to 8 MiB. The reader checks
+Group 3 bits most significant first. Each group starts with a one-dimensional
+row followed by three rows coded relative to the previous row. Only the
+tested framing is supported, with an unpadded tagged end-of-line marker
+before each row, seven tagged markers at the end and zero fill to the next
+byte. Each read validates the block before returning samples. It keeps at
+most 128 KiB of packed pixels plus two row change lists and expands only
+the requested window in blocks of up to 32 rows (32 KiB).
 
 ## PCIDSK
 
@@ -397,13 +416,20 @@ uncertainty and `i + 20` for nominal elevation. Set indices 12, 8 and 6
 respectively to the fill values 1,000,000, 1,000,000 and 0. The southwest
 node is (100, 200) and the column and row intervals are 2 and 3.
 
-The [NITF digests](../tests/helpers/nitf-references.ts) cover 9,200 sample
-components in six images across four files. Read every Rasterio subdataset
+The [NITF digests](../tests/helpers/nitf-references.ts) cover 1,057,776 sample
+components in seven images across five files. Read every Rasterio subdataset
 in order. Check that all masks are valid. Take SHA-256 of pixel-interleaved
 RGB, grayscale bytes or big-endian complex64 samples. Compare the registered
 image's transform separately. Both multi-image files have a blank first
 image and a nonzero compressed second image. The checks compare each image
 exactly.
+
+For `U_1050A.NTF`, compare the 1,048,576 codes with Rasterio and decode the
+same 3,224 bytes at offset 847 with libtiff in a Group 3 strip. These paths
+can share libtiff. Check every code separately against the diagonal pattern.
+Using zero-based indices, the value is 1 where `x + y >= 1024` and 0 elsewhere.
+In the [16 by 8 control](../tests/helpers/nitf-c1.ts), each row starts with
+zeros. The first one occurs at columns 4, 3, 4, 4, 9, 9, 10 and 9 in row order.
 
 The synthetic RGB fixture uses two 16 by 16 blocks and the value
 `64 * band + 2 * y + x` with zero-based indices. The three-image fixture
