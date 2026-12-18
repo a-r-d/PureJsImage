@@ -4,6 +4,7 @@ import { bynReader } from './byn.ts'
 import { dtedReader } from './dted.ts'
 import { ehdrReader } from './ehdr.ts'
 import { geoEnviReader } from './envi.ts'
+import { ersReader } from './ers.ts'
 import { esriAsciiGridReader } from './esri-ascii-grid.ts'
 import { geoTiffReader } from './geotiff.ts'
 import { geoZarrReader } from './geozarr/index.ts'
@@ -53,5 +54,6 @@ export const geoReaders: readonly GeoRasterReader[] = Object.freeze([
   pcidskReader,
   bsbReader,
   ehdrReader,
+  ersReader,
   dtedReader,
 ])

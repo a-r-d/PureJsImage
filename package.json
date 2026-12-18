@@ -1079,6 +1079,11 @@
       "import": "./dist/geo/readers/ehdr.js",
       "default": "./dist/geo/readers/ehdr.js"
     },
+    "./geo/readers/ers": {
+      "types": "./dist/geo/readers/ers.d.ts",
+      "import": "./dist/geo/readers/ers.js",
+      "default": "./dist/geo/readers/ers.js"
+    },
     "./geo/readers/dted": {
       "types": "./dist/geo/readers/dted.d.ts",
       "import": "./dist/geo/readers/dted.js",

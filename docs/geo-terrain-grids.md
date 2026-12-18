@@ -55,14 +55,16 @@ for `.gxf`, `.isg`, `.byn`, `.gtx` and `.mem`. The two `.ter` formats have diffe
 | `ntv2` | `ntv2Reader` | One subgrid in arcseconds with four interleaved float32 components, 16-byte records and a final END record. Both byte orders. | 2 |
 | `dted` | `dtedReader` | Level 0, 121 by 121 posts on WGS 72 or WGS 84. The reader checks profile numbers and checksums. Missing columns and void posts use -32767. | 2 |
 | `ehdr` | `ehdrReader` | One float32 BIL band in either byte order. Requires the matching HDR label. | 2 |
+| `ers` | `ersReader` | ER Mapper signed 8-bit Red, Green and Blue bands or one big-endian float32 band. Open the ERS header with its binary companion. | 2 |
 
 GXF follows the [base-90 encoding on pages 8 and 9](https://pubs.usgs.gov/of/1999/of99-514/grids/gxf.pdf#page=8).
 The compressed dummy code produces the float32 representation of -10¹². As in the
 GDAL reference, this value has no separate validity mask. Custom dummy codes are unsupported.
 
 DTED, Terragen, Leveller, BYN, GTX and NTv2 map integer indices to sample points. The other
-transforms map pixel corners. Terragen and Leveller use a positive Y step. Only DTED and
-JDEM resolve a full geographic CRS in this implementation. The ISG example names an ellipsoid.
+transforms map pixel corners. Terragen and Leveller use a positive Y step. DTED and
+JDEM resolve a full geographic CRS. ER Mapper recognizes one projected CRS.
+The ISG example names an ellipsoid.
 The reader leaves its datum unknown. GXF projection text is not interpreted.
 
 ## Read datum grid values
@@ -119,10 +121,48 @@ The raster can have up to 2,147,483,647 cells. Integer samples, multiple
 bands, row padding, nonzero byte offsets and other label fields are
 unsupported. The reader does not apply external color tables or masks.
 
+## Read an ER Mapper raster
+
+Import `ersReader` from `purejsimage/geo/readers/ers`. Open the named `.ers`
+header as the primary source. The companion resolver receives a relative
+name with the final extension removed. For example, supply `8s` alongside
+`8s.ers`. The reader uses the file name supplied by the caller and ignores
+the descriptive `Name` field. Both files contribute to the dataset identity.
+
+The [ER Mapper driver in GDAL](https://gdal.org/en/stable/drivers/raster/ers.html)
+provides the reference values for these two ERStorage layouts.
+
+- **Signed RGB.** `Signed8BitInteger` with `LSBFirst` stores one row of Red,
+  then Green, then Blue. Select `sourceBands: [2, 0]` for Blue and Red in that
+  order. Each output value is a signed byte. The labels give the band names.
+  The reader leaves color interpretation undefined and applies no display scaling.
+- **Elevation.** `IEEE4ByteReal` with `MSBFirst` stores one float32 band.
+  `HeaderOffset` counts bytes in the binary companion before the first pixel.
+  In `ers_dem.ers` the offset is 512 and the first value is -9999. Exclude
+  the optional `NullCellValue` at float32 precision before computing statistics.
+  The label gives no elevation unit or vertical datum.
+
+Both grids use the top-left corner of cell (0, 0). Add half a cell east and
+move half a cell south to reach its center. The NAD27 `NUTM11` grid uses
+[EPSG:26711](https://epsg.io/26711) in metres. GDA94 `GEODETIC` uses
+longitude and latitude in degrees. Its authority code stays unset. The
+reader rejects negative-zero degrees with nonzero minutes or seconds
+because the sign is ambiguous across implementations.
+
+The reader accepts ERStorage 5.0 or 6.0 raster labels up to 64 KiB and
+2,147,483,647 cells. It requires an exact payload length. Other cell types,
+external `DataFile` links, algorithms, rotations, nonzero registration cells,
+missing geometry and other coordinate spaces are unsupported.
+
 ## Access and memory limits
 
 Binary Surfer, Terragen, Leveller, BYN, GTX, NTv2 and EHdr read just the selected row spans after parsing
 the header. NTv2 also checks the end record and reads all four components of each selected node. Leveller searches up to 512 tags with header offsets up to 1 MiB.
+ER Mapper reads the requested columns only. For signed RGB it reads three
+spans per row before band selection. The interleaved row is limited to 64 MiB.
+The float32 path uses the shared array reader. Both ER Mapper paths allow
+up to 1,048,576 payload reads per request.
+
 The shared array reader limits each read block to 64 MiB and 32 rows. DTED reads
 the complete tile to check each available column, at most 34,162 input bytes.
 
@@ -130,7 +170,7 @@ The text readers load up to 16 MiB of input and buffer up to 4,194,304 cells.
 The largest float64 plane takes 32 MiB in addition to text and parser storage.
 A small crop still incurs this opening cost.
 
-## Verify the 18 reference grids
+## Verify the 20 reference grids
 
 Use [the same corpus revision as the compatibility run](scientific-corpus-expansion.md#reproduce).
 With dependencies installed in adjacent checkouts, fetch only the files for these readers.
@@ -138,7 +178,7 @@ With dependencies installed in adjacent checkouts, fetch only the files for thes
 ```sh
 cd ../PureJsImage-corpus
 npm run --silent corpus -- list --domain geo |
-  awk '$2 ~ /^(surfer|grass-ascii|gxf|isg|leveller|terragen|jdem|dted|gtx|byn|ntv2|ehdr)$/ { print $1 }' |
+  awk '$2 ~ /^(surfer|grass-ascii|gxf|isg|leveller|terragen|jdem|dted|gtx|byn|ntv2|ehdr|ers)$/ { print $1 }' |
   while read -r id; do npm run corpus -- sync --case "$id" || exit 1; done
 cd ../PureJsImage
 node scripts/check-terrain-grids.ts ../PureJsImage-corpus
@@ -146,7 +186,7 @@ PUREJSIMAGE_CORPUS=../PureJsImage-corpus npm run browser:test -- browser-tests/g
 ```
 
 The [checker](../scripts/check-terrain-grids.ts) verifies each input SHA-256 before
-opening it. The 18 grids contain 39,627 samples across 24 bands. To reproduce the independent digests,
+opening it. The 20 grids contain 41,007 samples across 28 bands. To reproduce the independent digests,
 open each input under its original name with Rasterio 1.5.2 and GDAL 3.12.2.
 Read each band separately with `read(i)` without scaling. Serialize it in row-major order
 with the band's native sample type and little-endian byte order. Append the bytes of
@@ -165,12 +205,20 @@ The real files have no missing cells. The [synthetic fixtures](../tests/helpers/
 use a five-column, three-row grid. Rasterio marks sample 5 invalid with
 `-9999` and sample 12 invalid with `-2.3`, counting from zero in row order.
 
+For [ER Mapper](../tests/helpers/ers-oracle.ts), use the window's band
+indices plus one for Rasterio. Read both the samples and the masks in
+that order. Transpose each array from band, row, column to row, column,
+band before hashing the little-endian sample bytes followed by the validity
+bytes. Compare the two extreme cell centers as for EHdr. The real signed
+file has only nonnegative values. The [offline examples](../tests/helpers/ers.ts)
+include -128, -1 and 127 and a separate elevation file with two invalid cells.
+
 The [unit tests](../tests/geo-terrain-grids.test.ts) and
 [browser tests](../browser-tests/geo-terrain-grids.pw.ts) use generated grids and run offline.
 
 ## Remaining work
 
-After EHdr and the [RMF, HFA, BAG, NITF, PCIDSK and BSB changes](geo-tiled-rasters.md), 19 geospatial
+After ER Mapper, EHdr and the [RMF, HFA, BAG, NITF, PCIDSK and BSB changes](geo-tiled-rasters.md), 17 geospatial
 datasets remain unsupported. The remaining NITF file uses version 2.0 with C1
 compression. Three GeoTIFF cases need RPC or complex sample handling. Three NetCDF-4 files
 still need work. Two have data in subgroups without the dimension ID links used

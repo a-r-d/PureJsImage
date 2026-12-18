@@ -16,6 +16,7 @@ import { bynReader } from '../src/geo/readers/byn.ts'
 import { dtedReader } from '../src/geo/readers/dted.ts'
 import { ehdrReader } from '../src/geo/readers/ehdr.ts'
 import * as geoEnviReaderApi from '../src/geo/readers/envi.ts'
+import { ersReader } from '../src/geo/readers/ers.ts'
 import * as asciiGridReaderApi from '../src/geo/readers/esri-ascii-grid.ts'
 import * as geoTiffReaderApi from '../src/geo/readers/geotiff.ts'
 import * as geoZarrReaderApi from '../src/geo/readers/geozarr/index.ts'
@@ -202,6 +203,7 @@ describe('geo architecture boundaries', () => {
       pcidskReader,
       bsbReader,
       ehdrReader,
+      ersReader,
       dtedReader,
     ])
     expect(Object.keys(geoTiffReaderApi).sort()).toEqual([

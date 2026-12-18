@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { bilBytes, cornerLabel } from '../tests/helpers/ehdr.ts'
 import { ehdrReferences } from '../tests/helpers/ehdr-oracle.ts'
+import { ersReferences } from '../tests/helpers/ers-oracle.ts'
 import { terrainExamples } from '../tests/helpers/terrain-grids.ts'
 import { loadBundles } from './load-bundles.ts'
 
@@ -10,6 +11,7 @@ declare const sources: typeof import('../src/source.ts')
 declare const terrain: typeof import('../src/geo/readers/all.ts')
 declare const ehdr: typeof import('../src/geo/readers/ehdr.ts')
 declare const verify: typeof import('../tests/helpers/ehdr-oracle.ts')
+declare const ers: typeof import('../tests/helpers/ers-oracle.ts')
 
 test('EHdr opens a BIL Blob and its separate corner label', async ({ page }) => {
   await loadBundles(page, { sources: 'src/source.ts', ehdr: 'src/geo/readers/ehdr.ts' })
@@ -58,18 +60,46 @@ test('EHdr opens a BIL Blob and its separate corner label', async ({ page }) => 
   })
 })
 
+function readCompanions(corpus: string, hashes: Readonly<Record<string, string>>) {
+  return Object.entries(hashes).map(([name, hash]) => ({
+    name,
+    data: Array.from(readFileSync(resolve(corpus, '.cache/blobs/sha256', hash.slice(0, 2), hash))),
+  }))
+}
+
 const corpus = process.env.PUREJSIMAGE_CORPUS
+test('ERS preserves signed RGB, DEM masks and corner coordinates in separate Blobs', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await loadBundles(page, { ers: 'tests/helpers/ers-oracle.ts' })
+  await page.evaluate(() => ers.verifyErsExamples())
+})
+if (corpus)
+  test('ERS verifies all native bands, reordered crops and range reads', async ({ page }) => {
+    await page.goto('/')
+    await loadBundles(page, { ers: 'tests/helpers/ers-oracle.ts' })
+    for (const ref of ersReferences) {
+      const inputs = readCompanions(corpus, ref.inputs)
+      const count = await page.evaluate(
+        async ({ ref, inputs }) => {
+          const files = new Map(
+            inputs.map(({ name, data }) => [name, new Blob([Uint8Array.from(data)])]),
+          )
+          return ers.verifyErs(ref, files)
+        },
+        { ref, inputs },
+      )
+      expect(count).toBe(ref.width * ref.height * ref.names.length)
+    }
+  })
+
 if (corpus)
   test('EHdr checks real BIL samples, masks, centers and source ranges', async ({ page }) => {
     await page.goto('/')
     await loadBundles(page, { verify: 'tests/helpers/ehdr-oracle.ts' })
     for (const ref of ehdrReferences) {
-      const inputs = Object.entries(ref.inputs).map(([name, hash]) => ({
-        name,
-        data: Array.from(
-          readFileSync(resolve(corpus, '.cache/blobs/sha256', hash.slice(0, 2), hash)),
-        ),
-      }))
+      const inputs = readCompanions(corpus, ref.inputs)
       const count = await page.evaluate(
         async ({ ref, inputs }) => {
           const files = new Map(

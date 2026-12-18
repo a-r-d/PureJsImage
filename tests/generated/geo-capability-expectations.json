@@ -2368,6 +2368,97 @@
       }
     },
     {
+      "id": "ers",
+      "publicEntry": "purejsimage/geo/readers/ers",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "ERStorage rasters with an ERS header and a same-stem binary file. Reads signed 8-bit Red, Green and Blue bands or one big-endian float32 band. Requires an unrotated grid with a supported coordinate space.",
+          "evidence": ["test-ers", "oracle-terrain-grids"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can supply a range source. Verification uses local bytes.",
+          "evidence": ["test-ers"]
+        },
+        "range-access": {
+          "state": "implemented-tested",
+          "detail": "Reads the label, then the requested columns in each stored band. Band selection follows interleaving.",
+          "evidence": ["test-ers", "oracle-terrain-grids"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "Preserves int8 or float32 values, including cropped and reordered bands.",
+          "evidence": ["test-ers", "oracle-terrain-grids"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "implemented-tested",
+          "detail": "Uses the upper-left corner of cell (0, 0). Geographic coordinates convert from degrees, minutes and seconds.",
+          "evidence": ["test-ers", "oracle-terrain-grids"]
+        },
+        "pixel-is-point": {
+          "state": "unavailable",
+          "detail": "No point registration is assigned.",
+          "evidence": []
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "Preserves GDA94 geographic coordinates without an authority code. Other unresolved coordinate spaces are unsupported.",
+          "evidence": ["test-ers", "oracle-terrain-grids"]
+        },
+        "bands": {
+          "state": "implemented-tested",
+          "detail": "Three named signed bands in BIL order or a single float32 band.",
+          "evidence": ["test-ers", "oracle-terrain-grids"]
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "implemented-tested",
+          "detail": "Float32 rasters may declare a finite NullCellValue marker.",
+          "evidence": ["test-ers", "oracle-terrain-grids"]
+        },
+        "scale-offset": {
+          "state": "unavailable",
+          "detail": "No additional scaling is applied.",
+          "evidence": []
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-ers"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "This reader supplies no datum transformation.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The ERS reader is read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
       "id": "dted",
       "publicEntry": "purejsimage/geo/readers/dted",
       "capabilities": {

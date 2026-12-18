@@ -35,6 +35,7 @@ are not treated as complete support.
 | PCIDSK | Tested [evidence](#test-pcidsk) | Fixture-limited [evidence](#test-pcidsk) | Tested [evidence](#test-pcidsk) | Tested [evidence](#test-pcidsk) | Unavailable | Unavailable | Tested [evidence](#test-pcidsk) | Unavailable | Tested [evidence](#test-pcidsk) | Tested [evidence](#test-pcidsk) | Unavailable | Unavailable | Unavailable | Unavailable | Fixture-limited [evidence](#test-grid) | Unavailable | Out of scope [evidence](#policy-geo) |
 | BSB | Tested [evidence](#test-bsb) | Fixture-limited [evidence](#test-bsb) | Tested [evidence](#test-bsb) | Tested [evidence](#test-bsb) | Unavailable | Tested [evidence](#test-bsb) | Tested [evidence](#test-bsb) | Unavailable | Tested [evidence](#test-bsb) | Tested [evidence](#test-bsb) | Unavailable | Unavailable | Unavailable | Unavailable | Fixture-limited [evidence](#test-grid) | Unavailable | Out of scope [evidence](#policy-geo) |
 | EHdr | Tested [evidence](#test-ehdr) | Fixture-limited [evidence](#test-ehdr) | Tested [evidence](#test-ehdr) | Tested [evidence](#test-ehdr) | Unavailable | Unavailable | Tested [evidence](#test-ehdr) | Unavailable | Tested [evidence](#test-ehdr) | Tested [evidence](#test-ehdr) | Unavailable | Unavailable | Tested [evidence](#test-ehdr) | Unavailable | Fixture-limited [evidence](#test-grid) | Unavailable | Out of scope [evidence](#policy-geo) |
+| ER Mapper | Tested [evidence](#test-ers) | Fixture-limited [evidence](#test-ers) | Tested [evidence](#test-ers) | Tested [evidence](#test-ers) | Unavailable | Unavailable | Tested [evidence](#test-ers) | Unavailable | Tested [evidence](#test-ers) | Tested [evidence](#test-ers) | Unavailable | Unavailable | Tested [evidence](#test-ers) | Unavailable | Fixture-limited [evidence](#test-grid) | Unavailable | Out of scope [evidence](#policy-geo) |
 | DTED Level 0 | Tested [evidence](#test-terrain-grids) | Fixture-limited [evidence](#test-terrain-grids) | Unavailable | Tested [evidence](#test-terrain-grids) | Unavailable | Unavailable | Unavailable | Tested [evidence](#test-terrain-grids) | Unavailable | Unavailable | Unavailable | Unavailable | Tested [evidence](#test-terrain-grids) | Unavailable | Fixture-limited [evidence](#test-grid) | Fixture-limited [evidence](#test-grid) | Out of scope [evidence](#policy-geo) |
 
 ## State definitions
@@ -75,7 +76,7 @@ are not treated as complete support.
 <a id="test-terrain-grids"></a>
 - **test-terrain-grids:** [tests/geo-terrain-grids.test.ts](../../tests/geo-terrain-grids.test.ts) (test). Generated grids check registration, crops, calibration, missing values, bounded reads and invalid input.
 <a id="oracle-terrain-grids"></a>
-- **oracle-terrain-grids:** [scripts/check-terrain-grids.ts](../../scripts/check-terrain-grids.ts) (oracle). Eighteen pinned GDAL grids checked against Rasterio for native samples, masks, transforms and source windows where applicable.
+- **oracle-terrain-grids:** [scripts/check-terrain-grids.ts](../../scripts/check-terrain-grids.ts) (oracle). Twenty pinned GDAL grids checked against Rasterio for native samples, masks, transforms and source windows where applicable.
 <a id="test-netcdf4"></a>
 - **test-netcdf4:** [tests/geo-netcdf4-reader.test.ts](../../tests/geo-netcdf4-reader.test.ts) (test). An independent netCDF C fixture checks native packed values, fill, time selection and descending latitude.
 <a id="oracle-tiled"></a>
@@ -92,5 +93,7 @@ are not treated as complete support.
 - **test-pcidsk:** [tests/geo-pcidsk.test.ts](../../tests/geo-pcidsk.test.ts) (test). PCIDSK page chains, byte planes, reordered bands, partial tiles, coordinate transforms and range reads.
 <a id="test-bsb"></a>
 - **test-bsb:** [tests/geo-bsb.test.ts](../../tests/geo-bsb.test.ts) (test). BSB row runs, palette rendering, affine residuals, native pixel coordinates and range reads.
+<a id="test-ers"></a>
+- **test-ers:** [tests/geo-ers.test.ts](../../tests/geo-ers.test.ts) (test). ER Mapper signed samples, band order, DEM markers, offsets, coordinate spaces, bounded reads and invalid labels.
 <a id="test-ehdr"></a>
 - **test-ehdr:** [tests/geo-ehdr.test.ts](../../tests/geo-ehdr.test.ts) (test). EHdr byte order, sidecars, float32 no-data, corner and center coordinates, pixel-only fallback and bounded reads.

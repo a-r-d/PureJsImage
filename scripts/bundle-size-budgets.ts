@@ -108,7 +108,8 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // 2026-12-17: owner approved growth for new formats. The NetCDF-4 geo
   // adapter adds the shared HDF5 and dimension-scale readers to this entry.
   // Owner approved reader growth for RMF tiles and embedded JPEG coefficients.
-  'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 900_000 },
+  // 2026-12-18: owner approved reader growth for new formats including ER Mapper.
+  'geo-readers-all': { baselineMinifiedBytes: 626_956, maxMinifiedBytes: 910_000 },
   'scientific-reader-gsf': { baselineMinifiedBytes: 37_864, maxMinifiedBytes: 50_000 },
   'scientific-reader-envi': { baselineMinifiedBytes: 56_958, maxMinifiedBytes: 75_000 },
   // 2026-12-12: owner approved the single FITS reader with compressed images and tables.
