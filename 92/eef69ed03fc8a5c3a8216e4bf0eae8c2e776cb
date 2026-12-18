@@ -1,0 +1,58 @@
+benchmark/generated/package-metrics.json
+  s_ed89003ae1de69::t_6ebb05089f3ee5 179,1617,1620,1623
+docs-astro/src/data/geo-capabilities.json
+  s_ed89003ae1de69::t_889c71aa74ab24 958
+tests/generated/geo-capability-expectations.json
+  s_ed89003ae1de69::t_889c71aa74ab24 3292,3317,3326-3328,3332,3337,3352
+docs-astro/src/data/package-metrics.json
+  s_ed89003ae1de69::t_6ebb05089f3ee5 179,1617,1620,1623
+src/geo/readers/optical.ts
+  s_ed89003ae1de69::t_0f5e42baa2b232 47,59,96,101,106,113,136
+  s_ed89003ae1de69::t_33b5f5868b8d72 38-43,69-70,83-84,105,114
+  s_ed89003ae1de69::t_5e75a8beebe2ac 95,97
+src/geo/readers/sentinel2.ts
+  s_ed89003ae1de69::t_33b5f5868b8d72 214
+docs/geo-optical.md
+  s_ed89003ae1de69::t_265190ad0ffd35 75-78,81-88,116-122
+capabilities/geo-manifest.json
+  s_ed89003ae1de69::t_05b4e1b046d588 3613,3617,3642,3646-3648,3652,3662,3677
+src/geo/readers/landsat.ts
+  s_ed89003ae1de69::t_33b5f5868b8d72 48,111-122,191,194-200,202-204,265,272
+  s_ed89003ae1de69::t_8bdcaf5bb829f6 193
+  s_ed89003ae1de69::t_c26ac28935dd57 30,106-110,123-125,134,181,185-187,189,192,201,229-230,232,243-244,257-258,264,271
+tests/fixtures/landsat-point/LC08_L2SP_044034_20250304_20250308_02_T1_MTL.txt
+  s_ed89003ae1de69::t_4b8d0278cddfa7 1-41
+tests/geo-optical.test.ts
+  s_ed89003ae1de69::t_33b5f5868b8d72 7,45-65,67-79,81-92
+  s_ed89003ae1de69::t_efa5853b0c41b8 3,66,80,93-94
+docs-astro/public/geo-capabilities.json
+  s_ed89003ae1de69::t_889c71aa74ab24 3613,3617,3642,3651-3653,3657,3662,3677
+browser-tests/geo-optical.pw.ts
+  s_ed89003ae1de69::t_33b5f5868b8d72 7-27
+  s_ed89003ae1de69::t_b7e1cc1f5e5208 28-29
+docs/generated/geo-compatibility.md
+  s_ed89003ae1de69::t_889c71aa74ab24 48
+tests/helpers/optical.ts
+  s_ed89003ae1de69::t_33b5f5868b8d72 1,10-11,13-21,23-40,42-44
+  s_ed89003ae1de69::t_090cf4b1fb4256 2,12,22,41,45
+README.md
+  s_ed89003ae1de69::t_53d90ce2db5900 1849
+docs-astro/src/data/documentation-data.json
+  s_ed89003ae1de69::t_279880051782d7 209-211,239
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "92eef69ed03fc8a5c3a8216e4bf0eae8c2e776cb",
+  "prompts": {},
+  "sessions": {
+    "s_ed89003ae1de69": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28536-854b-71d0-a5a5-120f41ff4fa9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
