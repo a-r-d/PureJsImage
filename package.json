@@ -1069,6 +1069,11 @@
       "import": "./dist/geo/readers/pcidsk.js",
       "default": "./dist/geo/readers/pcidsk.js"
     },
+    "./geo/readers/bsb": {
+      "types": "./dist/geo/readers/bsb.d.ts",
+      "import": "./dist/geo/readers/bsb.js",
+      "default": "./dist/geo/readers/bsb.js"
+    },
     "./geo/readers/dted": {
       "types": "./dist/geo/readers/dted.d.ts",
       "import": "./dist/geo/readers/dted.js",

@@ -11,6 +11,7 @@ import type {
 import * as geoApi from '../src/geo/index.ts'
 import * as allGeoReaders from '../src/geo/readers/all.ts'
 import { bagReader } from '../src/geo/readers/bag.ts'
+import { bsbReader } from '../src/geo/readers/bsb.ts'
 import { bynReader } from '../src/geo/readers/byn.ts'
 import { dtedReader } from '../src/geo/readers/dted.ts'
 import * as geoEnviReaderApi from '../src/geo/readers/envi.ts'
@@ -198,6 +199,7 @@ describe('geo architecture boundaries', () => {
       bagReader,
       nitfReader,
       pcidskReader,
+      bsbReader,
       dtedReader,
     ])
     expect(Object.keys(geoTiffReaderApi).sort()).toEqual([

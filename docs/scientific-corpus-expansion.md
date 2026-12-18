@@ -8,10 +8,10 @@ The [roadmap](scientific-roadmap-progress.md) tracks a separate set of 60 target
 | Domain | Baseline passes | Current passes | Unsupported |
 | --- | ---: | ---: | ---: |
 | Scientific | 421 | 497 | 0 |
-| Geospatial | 39 | 83 | 24 |
+| Geospatial | 39 | 86 | 21 |
 | Ordinary images | 63 | 63 | 0 |
 | Expected rejections | 15 | 15 | 0 |
-| **Total** | **538** | **658** | **24** |
+| **Total** | **538** | **661** | **21** |
 
 All runs had zero failures, crashes, timeouts and missing inputs. The scientific registry grew from
 106 to 135 reader entries, including ordinary image adapters. The 29 new readers and two
@@ -50,6 +50,11 @@ All three [PCIDSK files](geo-tiled-rasters.md#pcidsk) passed. The contiguous
 and tiled images matched Rasterio for all 11,950 samples and masks, 12
 windows and three affine transforms. Each real file has a single band.
 Synthetic images cover selection and reordering of up to four bands.
+
+All three [BSB charts](geo-tiled-rasters.md#bsb-nautical-charts) passed.
+Rasterio supplied the 305,000 indices, masks and rendered colors, 12 windows
+and seven projected control points. Two charts have approximate affine
+grids. The third has only pixel coordinates.
 
 ## What was measured
 
@@ -107,7 +112,8 @@ The datum grid batch added 4,409 minified bytes to the combined geo entry and
 added 6,952 to the combined geo entry. BAG added 7,303 bytes to that entry.
 NITF added another 8,505 bytes. PCIDSK added 8,080 minified bytes and
 2,961 gzip bytes to the combined geo entry. The other measured entry
-points stayed the same in the PCIDSK batch.
+points stayed the same in the PCIDSK batch. BSB added 8,075 minified bytes
+and 3,352 gzip bytes to the combined geo entry.
 
 ## Limits and next checks
 
@@ -115,7 +121,7 @@ Consult the [capability manifest](../capabilities/manifest.json) for individual 
 Small single-file instrument readers that use the shared array parser buffer up to
 32 MiB of input and accept up to 8,388,608 array samples. Compressed members have
 separate decoded limits. MINC1 and DATX support selected reads from the source.
-The remaining 24 geospatial cases use a separate API. See the
+The remaining 21 geospatial cases use a separate API. See the
 [terrain verification notes](geo-terrain-grids.md#remaining-work) for the next groups.
 
 For stronger coverage, add a nonzero ARINA acquisition with explicit scan geometry,
@@ -125,9 +131,9 @@ lookup tests. These readers are for research use.
 
 ## Reproduce
 
-For the current counts use corpus revision `a1dc291dc21e0663c51324ba6f8931f1c9165d1b`
+For the current counts use corpus revision `37c6d278ca7f5bdff47b4aaf25dcd23040ddbfae`
 on the local `codex/scientific-corpus-expansion` branch. Its `generated/cases.jsonl`
-SHA-256 is `5abeffde4b34dc1277bf0d66ded07c33b74c8dfb0d888e5e204ac250036cece2`.
+SHA-256 is `7dfeb8ea8627a428466305ce27868f9f8b6a17242522b0107fa2522168578151`.
 The revision selects the pixel-space API for the three classic NetCDF files
 and checks index axes and the time vector. Input hashes, selections and sample
 expectations are unchanged. The earlier corpus requests a map grid for those
@@ -139,7 +145,8 @@ separately. Four unregistered RMF maps and one HFA thematic layer use native
 pixel arrays with scalar no-data and mask checks.
 Three NITF files use pixel arrays. For each two-image file, Rasterio supplies
 a separate selection for the compressed image in addition to the original
-blank first image.
+blank first image. The BSB case `rgbsmall_index.kap` selects the palette
+array in pixel space and retains its original Rasterio sample window.
 
 Use adjacent checkouts of PureJsImage and the corpus. Build the library and install
 the corpus development dependencies with `npm ci`. Follow the

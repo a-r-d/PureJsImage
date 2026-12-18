@@ -75,6 +75,7 @@
       "purejsimage/geo/readers/bag": ["./src/geo/readers/bag.ts"],
       "purejsimage/geo/readers/nitf": ["./src/geo/readers/nitf.ts"],
       "purejsimage/geo/readers/pcidsk": ["./src/geo/readers/pcidsk.ts"],
+      "purejsimage/geo/readers/bsb": ["./src/geo/readers/bsb.ts"],
       "purejsimage/geo/readers/dted": ["./src/geo/readers/dted.ts"],
       "purejsimage/geo/conventions/geozarr": ["./src/geo/conventions/geozarr/index.ts"],
       "purejsimage/operations": ["./src/operations/index.ts"],

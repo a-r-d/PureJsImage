@@ -378,6 +378,7 @@ try {
     'dist/geo/readers/bag.js',
     'dist/geo/readers/nitf.js',
     'dist/geo/readers/pcidsk.js',
+    'dist/geo/readers/bsb.js',
     'dist/geo/readers/dted.js',
     'dist/geo/conventions/geozarr/index.js',
     'dist/operations/index.js',
@@ -561,6 +562,7 @@ import { hfaReader } from 'purejsimage/geo/readers/hfa'
 import { bagReader } from 'purejsimage/geo/readers/bag'
 import { nitfReader } from 'purejsimage/geo/readers/nitf'
 import { pcidskReader } from 'purejsimage/geo/readers/pcidsk'
+import { bsbReader, renderBsbRgba } from 'purejsimage/geo/readers/bsb'
 import { dtedReader } from 'purejsimage/geo/readers/dted'
 import type { CfGridMappingDefinition, GeoNetCdfReaderLimits } from 'purejsimage/geo/readers/netcdf'
 import { geoZarrConventionRegistry, parseGeoZarrConventionMetadata } from 'purejsimage/geo/conventions/geozarr'
@@ -803,7 +805,7 @@ export const geoZarrReaderId = geoZarrReader.descriptor.id
 export const geoNetCdfReaderId = geoNetCdfReader.descriptor.id
 export const geoNetCdf4ReaderId = geoNetCdf4Reader.descriptor.id
 export { openGeoZarrDirectory, openGeoZarrHttp, openGeoZarrObjectStore }
-export { surferReader, grassAsciiReader, gxfReader, isgReader, levellerReader, terragenReader, jdemReader, rmfReader, hfaReader, bagReader, nitfReader, pcidskReader, dtedReader, bynReader, gtxReader, ntv2Reader }
+export { surferReader, grassAsciiReader, gxfReader, isgReader, levellerReader, terragenReader, jdemReader, rmfReader, hfaReader, bagReader, nitfReader, pcidskReader, bsbReader, renderBsbRgba, dtedReader, bynReader, gtxReader, ntv2Reader }
 export { esriAsciiGridReader, geoEnviReader, openWorldFileHttp, openWorldFilePath, srtmHgtReader, worldFileReader }
 export type { GeoZarrDocument, GeoZarrStructuralReport }
 export type GeoNetCdfConsumerContracts = {

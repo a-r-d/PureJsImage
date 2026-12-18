@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { chartBytes } from '../tests/helpers/bsb.ts'
 import { nitfReferences } from '../tests/helpers/nitf-references.ts'
 import { pciBytes } from '../tests/helpers/pcidsk.ts'
 import { rmfBytes } from '../tests/helpers/rmf.ts'
@@ -8,6 +9,7 @@ import { tiledReferences } from '../tests/helpers/tiled-references.ts'
 import { loadBundles } from './load-bundles.ts'
 
 declare const verify: typeof import('../tests/helpers/tiled-oracle.ts')
+declare const bsb: typeof import('../src/geo/readers/bsb.ts')
 declare const nitf: typeof import('../src/geo/readers/nitf.ts')
 declare const pcidsk: typeof import('../src/geo/readers/pcidsk.ts')
 declare const hfa: typeof import('../src/geo/readers/hfa.ts')
@@ -156,6 +158,43 @@ test('PCIDSK reads reordered planes and partial edge tiles from Blobs', async ({
       { bytes: Array.from(pciBytes(layout, multi ? 3 : 1)), bands: multi ? [2, 0] : [0] },
     )
     expect(result).toEqual(multi ? [187, 149] : [149])
+  }
+})
+
+test('BSB preserves a cropped palette in pixel space and reports the fitted grid separately', async ({
+  page,
+}) => {
+  await loadBundles(page, { bsb: 'src/geo/readers/bsb.ts', sources: 'src/source.ts' })
+  for (const layout of ['pixel', 'transverse', 'conic'] as const) {
+    const result = await page.evaluate(
+      async (bytes) => {
+        const source = new sources.BlobSource(new Blob([Uint8Array.from(bytes)]))
+        const doc = await bsb.bsbReader.open({ primary: { id: 'chart.kap', source } })
+        const ds = doc.pixelSpace
+          ? await doc.pixelSpace.openDataset('palette')
+          : (await doc.openDataset('grid')).scientificDataset
+        const samples = new Uint8Array(5)
+        for await (const t of ds.readPlane({
+          displayAxes: ['x', 'y'],
+          fixedIndices: [],
+          x: 295,
+          y: 127,
+          width: 5,
+          height: 1,
+        })) {
+          samples.set(t.data)
+          t.release?.()
+        }
+        return { colors: Array.from(bsb.renderBsbRgba(doc, samples)), grid: doc.datasets.length }
+      },
+      Array.from(chartBytes(layout, layout !== 'transverse')),
+    )
+    expect(result).toEqual({
+      grid: layout === 'pixel' ? 0 : 1,
+      colors: [
+        11, 101, 201, 255, 17, 42, 99, 255, 17, 42, 99, 255, 11, 101, 201, 255, 10, 20, 30, 255,
+      ],
+    })
   }
 })
 

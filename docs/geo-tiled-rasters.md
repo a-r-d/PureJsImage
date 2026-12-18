@@ -128,6 +128,38 @@ in `descriptor.formatEvidence.projection`. It leaves the CRS unresolved.
   such as `.aux.xml` are outside this profile. Overviews, external images,
   pixel interleaving, compressed tiles and rotated grids are unsupported.
 
+## BSB nautical charts
+
+Open the `.kap` file with `bsbReader` from `purejsimage/geo/readers/bsb`.
+The reader returns zero-based byte indices into the default RGB palette.
+Use `renderBsbRgba(document, indices)` from the same entry point to expand
+a packed window of up to 16,777,216 indices into opaque RGBA bytes.
+
+For a registered chart, open `grid`. Check `document.metadata.controlPoints`
+and `document.metadata.maxResidualMetres` before using the transform.
+**Do not use these charts for navigation.** The affine is a least-squares
+fit to three or four projected reference points. The Australian sample
+differs from the fit by about 66.8 km at each point. The reader reports
+the `bsb-affine-fit` warning even for a close fit. Without reference points,
+use `document.pixelSpace.openDataset('palette')` after checking for pixel
+space. The projection name alone cannot locate pixels.
+
+- BSB versions 2.0 and 3.0 support 3-bit and 7-bit runs with consecutive
+  RGB entries starting at one. The row directory uses big-endian offsets.
+  The reader decodes each intersecting scanline in full. Without a directory
+  it scans up to 8 MiB of encoded data once to locate rows.
+- Limits are 64 KiB for the header, 262,144 rows and columns per axis,
+  and 32-bit file offsets. Alternate palettes, polynomial warps, longitude
+  phase changes, datum shifts and separate chart catalogs are unsupported.
+- The supported profiles use the WGS 84 ellipsoid with an equatorial
+  origin and zero false offsets. Lambert conformal conic uses `PP` as the
+  central meridian and `P2` and `P3` as standard parallels. The sample
+  omits its datum. The reader follows GDAL's ellipsoid choice and keeps
+  the CRS unresolved. Transverse Mercator requires WGS 84, metres, unit
+  scale and points within six degrees of `PP`. See the
+  [Lambert equations](https://epsg.io/9802-method) and
+  [Transverse Mercator series](https://proj.org/en/stable/operations/projections/tmerc.html).
+
 ## Check real files
 
 Use the [paired corpus revision](scientific-corpus-expansion.md#reproduce).
@@ -137,21 +169,34 @@ and run the checks from adjacent checkouts, use the following commands.
 ```sh
 cd ../PureJsImage-corpus
 npm run --silent corpus -- list --domain geo |
-  awk '$2 == "rmf" || $2 == "hfa" || $2 == "bag" || $2 == "nitf" || $2 == "pcidsk" { print $1 }' |
+  awk '$2 ~ /^(rmf|hfa|bag|nitf|pcidsk|bsb)$/ { print $1 }' |
   while read -r id; do npm run corpus -- sync --case "$id" || exit 1; done
 cd ../PureJsImage
 node scripts/check-tiled-rasters.ts ../PureJsImage-corpus
 PUREJSIMAGE_CORPUS=../PureJsImage-corpus npm run browser:test -- browser-tests/geo-tiled-rasters.pw.ts
 ```
 
-The [reference digests](../tests/helpers/tiled-references.ts) cover 747,869 native
-samples in 29 bands across six RMF, five HFA, four BAG and three PCIDSK files.
+The [reference digests](../tests/helpers/tiled-references.ts) cover 1,052,869 native
+samples in 32 bands across six RMF, five HFA, four BAG, three PCIDSK and three BSB files.
 For each band, use `read(i)` in
 Rasterio 1.5.2 with GDAL 3.12.2. Serialize samples in row-major order with
 big-endian byte order, then append the bytes of `read_masks(i)` and take SHA-256.
 Compare every band exactly, including the JPEG tiles. Record the dimensions,
-sample type, scalar no-data marker and affine separately. For the five files
+sample type, scalar no-data marker and affine separately. For the six files
 without a map transform the checker requires pixel arrays.
+
+For BSB, use the [GDAL BSB driver](https://gdal.org/en/stable/drivers/raster/bsb.html)
+with its default palette. Hash the RGBA bytes from `colormap(1)` in index
+order and hash the rendered pixels in row order separately. Compare four
+windows per chart. Read geographic coordinates from each `REF` record and
+compare projected easting and northing with Rasterio's `gcps` to within
+one micrometre. Measure each point's distance to the affine evaluated at
+its original column and row, including positions outside a cropped image.
+
+Rasterio also decoded the six [synthetic charts](../tests/helpers/bsb.ts)
+with and without row directories. The 296-pixel run alternates between
+indices 0 and 2. Each row ends with indices 1, 1, 2, 0. Rows 128 to 130
+exercise multi-byte row numbers.
 
 For PCIDSK, open each `.pix` with the [GDAL PCIDSK driver](https://gdal.org/en/stable/drivers/raster/pcidsk.html).
 Each file has one byte band, an unset no-data marker and a mask of 255 throughout.

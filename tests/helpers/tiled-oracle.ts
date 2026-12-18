@@ -1,4 +1,5 @@
 import { geoReaders } from '../../src/geo/readers/all.ts'
+import { renderBsbRgba } from '../../src/geo/readers/bsb.ts'
 import { BlobSource } from '../../src/source.ts'
 import type { nitfReferences } from './nitf-references.ts'
 import type { tiledReferences } from './tiled-references.ts'
@@ -100,6 +101,58 @@ export async function verifyRaster(file: Blob, ref: (typeof tiledReferences)[num
         if (!(Math.abs((grid.pixelToWorld[i] ?? NaN) - v) < 1e-8)) fail('affine')
     } else if (doc.datasets.length || doc.pixelSpace?.datasets.length !== expected.length)
       fail('expected pixel arrays only')
+    if (ref.reader === 'bsb') {
+      const { controlPoints, maxResidualMetres } = doc.metadata
+      if (ref.transform) {
+        if (
+          mapped?.descriptor.bands[0]?.colorInterpretation !== 'palette' ||
+          !mapped.descriptor.diagnostics.some((d) => d.code === 'bsb-affine-fit') ||
+          !Array.isArray(controlPoints) ||
+          controlPoints.length !== ref.controlPoints.length ||
+          typeof maxResidualMetres !== 'number' ||
+          !(Math.abs(maxResidualMetres - ref.maxResidualMetres) < 1e-6)
+        )
+          throw Error('BSB registration')
+        for (const [i, expectedPoint] of ref.controlPoints.entries()) {
+          const point: unknown = controlPoints[i]
+          if (typeof point !== 'object' || point === null) throw Error('Missing BSB control point')
+          for (const [key, value] of Object.entries(expectedPoint)) {
+            const actual: unknown = Reflect.get(point, key)
+            const tolerance = key === 'easting' || key === 'northing' ? 1e-6 : 0
+            if (typeof actual !== 'number' || !(Math.abs(actual - value) <= tolerance))
+              fail('BSB control point')
+          }
+        }
+      } else if (controlPoints !== undefined || maxResidualMetres !== undefined)
+        fail('Unexpected BSB registration')
+      const ds = mapped?.scientificDataset ?? (await doc.pixelSpace?.openDataset('palette'))
+      if (!ds) throw Error('Missing BSB indices')
+      for (const { values, ...region } of ref.windows) {
+        const actual = new Int16Array(values.length).fill(-1)
+        for await (const t of ds.readPlane({
+          displayAxes: ['x', 'y'],
+          fixedIndices: [],
+          ...region,
+        })) {
+          try {
+            if (
+              t.x !== region.x ||
+              t.width !== region.width ||
+              t.height !== 1 ||
+              t.y < region.y ||
+              t.y >= region.y + region.height
+            )
+              fail('BSB window bounds')
+            const start = (t.y - region.y) * t.width
+            if (actual[start] !== -1) fail('BSB repeated row')
+            actual.set(t.data.subarray(0, t.width), start)
+          } finally {
+            t.release?.()
+          }
+        }
+        if (actual.some((v, i) => v !== values[i])) fail('BSB edge window')
+      }
+    }
     const bytes = type === 'uint8' ? 1 : type === 'float64' ? 8 : 4
     for (const [band, hash] of expected.entries()) {
       const sentinel = ref.reader === 'bag' ? ref.noData[band] : ref.noData
@@ -166,6 +219,13 @@ export async function verifyRaster(file: Blob, ref: (typeof tiledReferences)[num
         }
       }
       if (seen !== count) fail('incomplete band')
+      if (ref.reader === 'bsb') {
+        const colors = doc.metadata.paletteRgba
+        if (!Array.isArray(colors) || (await digest(Uint8Array.from(colors))) !== ref.palette)
+          fail('BSB palette')
+        if ((await digest(renderBsbRgba(doc, output.subarray(0, count)))) !== ref.rgba)
+          fail('BSB rendering')
+      }
       for (let i = 0; i < mask.length; i++) if (mask[i] === 1) mask[i] = 0
       if ((await digest(output)) !== hash) fail(`sample or mask mismatch in band ${band}`)
     }

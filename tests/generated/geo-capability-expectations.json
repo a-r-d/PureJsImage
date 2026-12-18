@@ -2186,6 +2186,97 @@
       }
     },
     {
+      "id": "bsb",
+      "publicEntry": "purejsimage/geo/readers/bsb",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "Selected BSB 2.0 and 3.0 KAP charts with 3-bit or 7-bit indices and a default RGB palette. Uses pixel space without control points. Fits approximate affine grids for selected Lambert conformal conic and transverse Mercator charts. Unsuitable for navigation.",
+          "evidence": ["test-bsb", "oracle-tiled"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can supply a range source. Verification uses local bytes.",
+          "evidence": ["test-bsb"]
+        },
+        "range-access": {
+          "state": "implemented-tested",
+          "detail": "Reads indexed rows directly or scans up to 8 MiB of unindexed data once to locate rows.",
+          "evidence": ["test-bsb", "oracle-tiled"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "Returns zero-based palette indices. Use renderBsbRgba to apply the default RGB table.",
+          "evidence": ["test-bsb", "oracle-tiled"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "implemented-tested",
+          "detail": "A fit from three or four control points may include rotation or shear.",
+          "evidence": ["test-bsb", "oracle-tiled"]
+        },
+        "pixel-is-area": {
+          "state": "implemented-tested",
+          "detail": "Uses the fitted grid with the source pixel positions.",
+          "evidence": ["test-bsb", "oracle-tiled"]
+        },
+        "pixel-is-point": {
+          "state": "unavailable",
+          "detail": "No point registration is assigned.",
+          "evidence": []
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "Preserves the geographic control points, projected coordinates and maximum residual with an unresolved CRS.",
+          "evidence": ["test-bsb", "oracle-tiled"]
+        },
+        "bands": {
+          "state": "implemented-tested",
+          "detail": "One categorical byte band.",
+          "evidence": ["test-bsb", "oracle-tiled"]
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "unavailable",
+          "detail": "Only files without explicit missing-value metadata are supported.",
+          "evidence": []
+        },
+        "scale-offset": {
+          "state": "unavailable",
+          "detail": "No additional scaling is applied.",
+          "evidence": []
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-bsb"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "The source CRS is unknown.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The BSB reader is read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
       "id": "dted",
       "publicEntry": "purejsimage/geo/readers/dted",
       "capabilities": {

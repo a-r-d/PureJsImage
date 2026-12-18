@@ -15,6 +15,7 @@ import {
 import {
   type GeoAffineTransform,
   type GeoColorInterpretation,
+  type GeoDiagnostic,
   geoRasterSchemaVersion,
   normalizeGeoSpatialReference,
 } from '../contracts.ts'
@@ -29,7 +30,8 @@ export interface TiledRaster {
   readonly type: 'uint8' | 'float64' | 'float32' | 'int32'
   readonly bands: readonly GeoColorInterpretation[]
   readonly bandNames?: readonly string[]
-  readonly organization?: 'contiguous' | 'tiled'
+  readonly organization?: 'contiguous' | 'tiled' | 'stripped'
+  readonly diagnostics?: readonly GeoDiagnostic[]
   readonly transform: GeoAffineTransform | undefined
   readonly noData: number | undefined
   readonly unit?: string
@@ -173,6 +175,7 @@ export async function tiledRasterDocument(
       ...(grid.unit ? { unit: grid.unit } : {}),
     })),
     sourceFormat: { id, name: reader.format },
+    ...(grid.diagnostics ? { diagnostics: grid.diagnostics } : {}),
     formatEvidence: metadata,
     storage: {
       organization: grid.organization ?? 'tiled',

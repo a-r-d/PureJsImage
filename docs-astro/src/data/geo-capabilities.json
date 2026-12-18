@@ -656,6 +656,30 @@
       }
     },
     {
+      "id": "bsb",
+      "name": "BSB",
+      "publicEntry": "purejsimage/geo/readers/bsb",
+      "states": {
+        "local-open": "tested",
+        "remote-open": "limited",
+        "range-access": "tested",
+        "region-read": "tested",
+        "multiscale": "none",
+        "rotated-affine": "tested",
+        "pixel-is-area": "tested",
+        "pixel-is-point": "none",
+        "unknown-crs": "tested",
+        "bands": "tested",
+        "time-dimension": "none",
+        "vertical-dimension": "none",
+        "nodata": "none",
+        "scale-offset": "none",
+        "target-grid-read": "limited",
+        "reprojection": "none",
+        "writer": "out-of-scope"
+      }
+    },
+    {
       "id": "dted",
       "name": "DTED Level 0",
       "publicEntry": "purejsimage/geo/readers/dted",
