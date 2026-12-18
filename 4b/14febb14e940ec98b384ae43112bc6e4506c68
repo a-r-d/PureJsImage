@@ -1,0 +1,55 @@
+docs/geo-optical.md
+  s_ed89003ae1de69::t_79828f3e77d253 62-66,91-94
+src/codecs/jpeg2000-packets.ts
+  s_ed89003ae1de69::t_9314d5487cace9 684-690
+  s_ed89003ae1de69::t_d5ffd34c5ad5eb 692-693,695-706,794-795,948,1011-1014,1036-1038
+tests/geo-optical.test.ts
+  s_ed89003ae1de69::t_47f06a39ce89d0 165-166,168,170-171,173,192-194
+  s_ed89003ae1de69::t_9314d5487cace9 169,172,174-191
+  s_ed89003ae1de69::t_1a5526db23c313 167
+browser-tests/geo-optical.pw.ts
+  s_ed89003ae1de69::t_9314d5487cace9 18
+  s_ed89003ae1de69::t_0129fab659fdb4 19,21
+capabilities/manifest.json
+  s_ed89003ae1de69::t_fcd0f4c5e51875 3921-3922,4111-4113
+capabilities/geo-manifest.json
+  s_ed89003ae1de69::t_9314d5487cace9 3520,3524
+src/geo/readers/sentinel2-jp2.ts
+  s_ed89003ae1de69::t_9314d5487cace9 32-35,57-58,60,65,105-107
+  s_ed89003ae1de69::t_df8fcc48e44801 97
+  s_ed89003ae1de69::t_9cc05a3e5ddbe5 22,44-53,59,61-62
+README.md
+  s_ed89003ae1de69::t_636719ac4db7aa 1845,1847,1849,1864,1866
+benchmark/generated/package-metrics.json
+  s_ed89003ae1de69::t_878ad194a3fb90 179,1617,1620,1623,1977,1980,1983,1992,1995,1998,2007,2010,2013,2037,2040,2043,2202,2205,2208,2457,2460,2463,2472,2475,2478,2577,2580,2583,2607,2610,2613,3027,3030,3033,3147,3150,3153,3162,3165,3168,3177,3180,3183,3732,3735,3738,3762,3765,3768,3837,3840,3843,3882,3885,3888,4034,4037,4040,4079,4082,4085
+docs-astro/public/capabilities.json
+  s_ed89003ae1de69::t_865ee285f895a0 3173-3174,3484-3487,3490
+docs-astro/public/geo-capabilities.json
+  s_ed89003ae1de69::t_badbb9f819d1f3 3520,3524
+docs-astro/src/data/documentation-data.json
+  s_ed89003ae1de69::t_8e8186f79d5ade 209-211,214-216,219-221,239
+docs-astro/src/data/package-metrics.json
+  s_ed89003ae1de69::t_73492c31c132f7 179,1617,1620,1623,1977,1980,1983,1992,1995,1998,2007,2010,2013,2037,2040,2043,2202,2205,2208,2457,2460,2463,2472,2475,2478,2577,2580,2583,2607,2610,2613,3027,3030,3033,3147,3150,3153,3162,3165,3168,3177,3180,3183,3732,3735,3738,3762,3765,3768,3837,3840,3843,3882,3885,3888,4034,4037,4040,4079,4082,4085
+docs/codecs/jpeg2000-codec-support.md
+  s_ed89003ae1de69::t_d16341273b6740 187-189
+tests/generated/capability-expectations.json
+  s_ed89003ae1de69::t_f2449578014b4c 239-240
+tests/generated/geo-capability-expectations.json
+  s_ed89003ae1de69::t_50783b8e9a8c93 3201
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4b14febb14e940ec98b384ae43112bc6e4506c68",
+  "prompts": {},
+  "sessions": {
+    "s_ed89003ae1de69": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28536-854b-71d0-a5a5-120f41ff4fa9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
