@@ -1,0 +1,60 @@
+capabilities/geo-manifest.json
+  s_ed89003ae1de69::t_2f55b6f023a3f3 14-18,265,270,1015,1020
+  s_ed89003ae1de69::t_ae14757044474a 13
+tests/fixtures/earth-observation/README.md
+  s_ed89003ae1de69::t_2f55b6f023a3f3 1-41
+README.md
+  s_ed89003ae1de69::t_d3f09a37022cc4 1847-1848
+  s_ed89003ae1de69::t_6dbc815d500e0e 1849,1866
+docs-astro/src/data/documentation-data.json
+  s_ed89003ae1de69::t_d3f09a37022cc4 211,214-216,234-236,2428
+  s_ed89003ae1de69::t_cb08e556e2a3cb 209-210,239
+docs/satellite-archives.md
+  s_ed89003ae1de69::t_2f55b6f023a3f3 69-108
+benchmark/generated/package-metrics.json
+  s_ed89003ae1de69::t_b8434f6466b4e0 179,1602,1605,1608,1612,1617,1620,1623,3162,3165,3168,3762,3765,3768
+browser-tests/geo-missions.pw.ts
+  s_ed89003ae1de69::t_ddd350e5ee22ae 55-81
+docs-astro/public/geo-capabilities.json
+  s_ed89003ae1de69::t_42f3e8a38541aa 13-18,265,270,1015,1020
+docs-astro/src/data/package-metrics.json
+  s_ed89003ae1de69::t_fd3bc97c356c56 179,1602,1605,1608,1612,1617,1620,1623,3162,3165,3168,3762,3765,3768
+docs/generated/geo-compatibility.md
+  s_ed89003ae1de69::t_34452397a19f76 61-62
+scripts/bundle-size-budgets.ts
+  s_ed89003ae1de69::t_16293d787b81bd 119-120
+src/geo/readers/geotiff.ts
+  s_ed89003ae1de69::t_48b2e7135c895d 3,27,36-40,44,832-940
+src/geo/readers/netcdf4.ts
+  s_ed89003ae1de69::t_899db20c5aee54 11,16,21,29,276-285
+src/geo/readers/shared.ts
+  s_ed89003ae1de69::t_6caed3b2b5c422 1,23,32,268-278
+src/scientific/formats/netcdf4-cf.ts
+  s_ed89003ae1de69::t_b5ed883430c38a 326-327
+src/scientific/formats/netcdf4-temperature.ts
+  s_ed89003ae1de69::t_1f316c2d27dce8 1-206
+src/scientific/readers/netcdf4-bridge.ts
+  s_ed89003ae1de69::t_ff2d0686fb6c1a 266-267
+tests/generated/geo-capability-expectations.json
+  s_ed89003ae1de69::t_6f16a126a73ae8 11,745
+tests/geo-architecture.test.ts
+  s_ed89003ae1de69::t_a5f20a091709a1 231
+tests/geo-missions.test.ts
+  s_ed89003ae1de69::t_4d3f1003a93b49 1-64
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d7c97e802bfc902bbf2b601141eac721864118ce",
+  "prompts": {},
+  "sessions": {
+    "s_ed89003ae1de69": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28536-854b-71d0-a5a5-120f41ff4fa9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
