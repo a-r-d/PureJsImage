@@ -133,6 +133,17 @@
         ]
       },
       {
+        "id": "weather-radar-satellite",
+        "label": "Weather, radar and satellite",
+        "readerIds": [
+          "purejsimage/grib1",
+          "purejsimage/grib2",
+          "purejsimage/odim-h5",
+          "purejsimage/nexrad-level2",
+          "purejsimage/sentinel1"
+        ]
+      },
+      {
         "id": "spectroscopy-detector-interchange",
         "label": "Spectroscopy and detector interchange",
         "readerIds": [
@@ -140,7 +151,6 @@
           "purejsimage/eiger",
           "purejsimage/edf",
           "purejsimage/smv",
-          "purejsimage/grib1",
           "purejsimage/jobin-yvon",
           "purejsimage/trivista",
           "purejsimage/spx",
@@ -150,12 +160,8 @@
           "purejsimage/fit2d",
           "purejsimage/fit2d-mask",
           "purejsimage/mpa",
-          "purejsimage/odim-h5",
-          "purejsimage/grib2",
           "purejsimage/mar345",
           "purejsimage/sfrm",
-          "purejsimage/nexrad-level2",
-          "purejsimage/sentinel1",
           "purejsimage/cbf",
           "purejsimage/rpl",
           "purejsimage/imzml",
@@ -206,19 +212,19 @@
   },
   "sizes": {
     "allGeoReaders": {
-      "brotliBytes": 244826,
-      "gzipBytes": 303270,
-      "minifiedBytes": 980450
+      "brotliBytes": 245174,
+      "gzipBytes": 303792,
+      "minifiedBytes": 981640
     },
     "allReaders": {
-      "brotliBytes": 471724,
-      "gzipBytes": 598705,
-      "minifiedBytes": 1899199
+      "brotliBytes": 471794,
+      "gzipBytes": 598824,
+      "minifiedBytes": 1899836
     },
     "allStableCodecs": {
-      "brotliBytes": 522557,
-      "gzipBytes": 650806,
-      "minifiedBytes": 1808813
+      "brotliBytes": 522630,
+      "gzipBytes": 650952,
+      "minifiedBytes": 1809450
     },
     "commonWebCodecs": {
       "brotliBytes": 301088,
@@ -231,12 +237,12 @@
       "minifiedBytes": 28668
     },
     "geoPlatform": {
-      "brotliBytes": 37460,
-      "gzipBytes": 43788,
-      "minifiedBytes": 155125
+      "brotliBytes": 37483,
+      "gzipBytes": 43832,
+      "minifiedBytes": 155206
     },
     "installedPackage": {
-      "bytes": 14351216,
+      "bytes": 14366153,
       "productionPackageCount": 1
     },
     "packageVersion": "0.26.0",
@@ -1780,7 +1786,7 @@
       "datasetKinds": ["image"],
       "directRangeReads": true,
       "extensions": ["h5", "hdf5"],
-      "family": "spectroscopy-detector-interchange",
+      "family": "weather-radar-satellite",
       "format": "ODIM_H5 radar",
       "id": "purejsimage/odim-h5",
       "nativePrecision": "Native numeric samples",
@@ -2160,7 +2166,7 @@
       "datasetKinds": ["image"],
       "directRangeReads": true,
       "extensions": ["grib2", "grb2", "grib", "grb"],
-      "family": "spectroscopy-detector-interchange",
+      "family": "weather-radar-satellite",
       "format": "GRIB2",
       "id": "purejsimage/grib2",
       "nativePrecision": "Native numeric samples",
@@ -2361,7 +2367,7 @@
       "datasetKinds": ["image"],
       "directRangeReads": true,
       "extensions": ["ar2v"],
-      "family": "spectroscopy-detector-interchange",
+      "family": "weather-radar-satellite",
       "format": "NEXRAD Level II",
       "id": "purejsimage/nexrad-level2",
       "nativePrecision": "Native numeric samples",
@@ -2418,7 +2424,7 @@
       "datasetKinds": ["image"],
       "directRangeReads": true,
       "extensions": ["safe", "xml"],
-      "family": "spectroscopy-detector-interchange",
+      "family": "weather-radar-satellite",
       "format": "Sentinel-1 SAFE",
       "id": "purejsimage/sentinel1",
       "nativePrecision": "Native numeric samples",
@@ -3102,7 +3108,7 @@
       "datasetKinds": ["image"],
       "directRangeReads": false,
       "extensions": ["grb", "grib", "grb1", "grib1"],
-      "family": "spectroscopy-detector-interchange",
+      "family": "weather-radar-satellite",
       "format": "GRIB edition 1",
       "id": "purejsimage/grib1",
       "nativePrecision": "Native numeric samples",

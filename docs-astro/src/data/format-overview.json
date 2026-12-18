@@ -263,6 +263,11 @@
       ]
     },
     {
+      "label": "Weather, radar and satellite",
+      "anchor": "weather-radar-satellite",
+      "formats": ["ODIM_H5 radar", "GRIB2", "NEXRAD Level II", "Sentinel-1 SAFE", "GRIB edition 1"]
+    },
+    {
       "label": "Spectroscopy and detector interchange",
       "anchor": "spectroscopy-detector-interchange",
       "formats": [
@@ -277,14 +282,10 @@
         "Becker & Hickl SDT",
         "Princeton Instruments SPE 3",
         "PicoQuant PTU",
-        "ODIM_H5 radar",
         "Andor SIF",
         "Prophesee EVT3",
-        "GRIB2",
         "MAR345",
         "Bruker SFRM",
-        "NEXRAD Level II",
-        "Sentinel-1 SAFE",
         "Renishaw WiRE WDF",
         "ANG/CTF orientation map",
         "HORIBA Jobin Yvon LabSpec XML",
@@ -295,8 +296,7 @@
         "GE ADEPT detector",
         "FIT2D array",
         "FIT2D mask",
-        "MPA coincidence map",
-        "GRIB edition 1"
+        "MPA coincidence map"
       ]
     },
     {

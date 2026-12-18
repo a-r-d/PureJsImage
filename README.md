@@ -38,11 +38,12 @@
 </p>
 
 <p align="center">
-  <a href="https://purejsimage.com/astronomy/#galaxy"><img width="49%" src="https://purejsimage.com/assets/readme/hubble-galaxy.jpg" alt="Open the Whirlpool Galaxy in the FITS viewer"></a>
-  <a href="https://purejsimage.com/astronomy/#nebula"><img width="49%" src="https://purejsimage.com/assets/readme/hubble-nebula.jpg" alt="Open the Pillars of Creation in the FITS viewer"></a>
+  <a href="https://purejsimage.com/astronomy/#galaxy"><img width="32%" src="https://purejsimage.com/assets/readme/hubble-galaxy.jpg" alt="Open the Whirlpool Galaxy in the FITS viewer"></a>
+  <a href="https://purejsimage.com/astronomy/#nebula"><img width="32%" src="https://purejsimage.com/assets/readme/hubble-nebula.jpg" alt="Open the Pillars of Creation in the FITS viewer"></a>
+  <a href="https://purejsimage.com/geo/#satellite"><img width="32%" src="https://purejsimage.com/assets/readme/sentinel2-sf-bay.jpg" alt="Salt ponds at the south end of San Francisco Bay, read from a Sentinel-2 scene"></a>
 </p>
 
-<p>Open either image in the <a href="https://purejsimage.com/astronomy/">FITS viewer</a> · <a href="#hubble-images">Image credits</a></p>
+<p>Open the Hubble images in the <a href="https://purejsimage.com/astronomy/">FITS viewer</a> · <a href="https://purejsimage.com/geo/#satellite">Read the Sentinel-2 scene</a> · <a href="#space-and-satellite-images">Image credits</a></p>
 
 </div>
 
@@ -90,7 +91,8 @@ PureJsImage reads **14 image formats** and writes 13 of them. It also has **135 
 | [AFM, SPM, and surface metrology](https://purejsimage.com/scientific-formats/#afm-spm-surface-metrology) | 24 | Gwyddion Simple Field, Nanonis SXM, Igor Binary Wave v5, Digital Surf SUR/PRO, X3P surface exchange, Nanonis 3DS, Gwyddion GWY, Bruker NanoScope raw images, Nanosurf NID, JPK image TIFF, Zygo MetroPro DAT, Alicona AL3D, BCR float heights, FRT MicroProf, NT-MDT scanned height, Molecular Imaging MI, Wyko OPD, Sensofar PLU, Sensofar PLU-X, Keyence VK3, VK4 and VK6, ISO 25178 SDF, Zygo DATX, Olympus LEXT, Bruker OPDx |
 | [Medical and volume interchange](https://purejsimage.com/scientific-formats/#medical-volume-interchange) | 17 | MRC/CCP4, NRRD, MetaImage MHD/MHA, NIfTI-1/2, DICOM Part 10 Image, FreeSurfer MGH / MGZ, AFNI HEAD + BRIK, MINC2, VASP CHGCAR, XCrySDen XSF, OpenDX, VTK XML ImageData, Philips PAR + REC, SEG-Y, DSN6 / BRIX, Gaussian Cube, MINC1 stored voxels |
 | [Astronomy](https://purejsimage.com/scientific-formats/#astronomy) | 8 | FITS, ASDF, XISF, Astronomy Zarr, NASA PDS4, NASA PDS3, VICAR, USGS ISIS3 |
-| [Spectroscopy and detector interchange](https://purejsimage.com/scientific-formats/#spectroscopy-detector-interchange) | 31 | ENVI, CBF/imgCIF, Lispix RPL/RAW, EMSA/MAS spectrum, imzML + IBD, EIGER NXmx, ESRF EDF, ADSC SMV, Becker & Hickl SDT, Princeton Instruments SPE 3, PicoQuant PTU, ODIM_H5 radar, Andor SIF, Prophesee EVT3, GRIB2, MAR345, Bruker SFRM, NEXRAD Level II, Sentinel-1 SAFE, Renishaw WiRE WDF, ANG/CTF orientation map, HORIBA Jobin Yvon LabSpec XML, TriVista spectra, Bruker SPX, Hamamatsu streak camera IMG, KappaCCD KCD, GE ADEPT detector, FIT2D array, FIT2D mask, MPA coincidence map, GRIB edition 1 |
+| [Weather, radar and satellite](https://purejsimage.com/scientific-formats/#weather-radar-satellite) | 5 | ODIM_H5 radar, GRIB2, NEXRAD Level II, Sentinel-1 SAFE, GRIB edition 1 |
+| [Spectroscopy and detector interchange](https://purejsimage.com/scientific-formats/#spectroscopy-detector-interchange) | 26 | ENVI, CBF/imgCIF, Lispix RPL/RAW, EMSA/MAS spectrum, imzML + IBD, EIGER NXmx, ESRF EDF, ADSC SMV, Becker & Hickl SDT, Princeton Instruments SPE 3, PicoQuant PTU, Andor SIF, Prophesee EVT3, MAR345, Bruker SFRM, Renishaw WiRE WDF, ANG/CTF orientation map, HORIBA Jobin Yvon LabSpec XML, TriVista spectra, Bruker SPX, Hamamatsu streak camera IMG, KappaCCD KCD, GE ADEPT detector, FIT2D array, FIT2D mask, MPA coincidence map |
 | [Raw numeric interchange](https://purejsimage.com/scientific-formats/#raw-numeric-interchange) | 10 | HDF5, NumPy NPZ, NetCDF-4, NeXus NXdata, MATLAB v7.3, MATLAB Level 5, N5, Neuroglancer precomputed, Zarr, NumPy NPY |
 | [Geographic rasters](#geographic-rasters) | 36 | GeoTIFF, GeoZarr, Image plus world file, ENVI, Esri ASCII Grid, SRTM HGT, Classic NetCDF / CF, NetCDF-4 / CF, Golden Software Surfer, GRASS ASCII Grid, GXF, ISG geoid grid, Leveller, Terragen, Japanese DEM, NRCan BYN, NOAA GTX, NTv2, Raster Matrix Format, ERDAS IMAGINE, Bathymetric Attributed Grid, National Imagery Transmission Format, PCIDSK, BSB, EHdr, ER Mapper, ERDAS LAN, PCRaster, FARSITE LCP, Northwood GRC, Northwood GRD, Vaisala IRIS CAPPI, USGS DEM, DTED Level 0, Sentinel-2 Level-2A SAFE, Landsat Collection 2 Level-2 |
 
@@ -182,7 +184,7 @@ you need to shrink a photo before upload, ship a Lambda function without native
 binaries, or resize a large JPEG without keeping every decoded pixel in memory.
 [See how JPEG memory use depends on the file](https://purejsimage.com/#memory-model).
 
-### Hubble images
+### Space and satellite images
 
 Switch filters on the [Whirlpool Galaxy](https://purejsimage.com/astronomy/#galaxy)
 or change the colors of the [Pillars of Creation](https://purejsimage.com/astronomy/#nebula).
@@ -192,6 +194,12 @@ or [extract a spectrum from a FITS cube](docs/astronomy.md#try-a-fits-cube).
 Hubble images by NASA, ESA, S. Beckwith and the Hubble Heritage Team (STScI/AURA),
 and by Jeff Hester, Paul Scowen (ASU) and NASA/ESA. Cropped and color mapped.
 [Sources and changes](benchmark/astronomy/samples/SOURCES.md) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+The San Francisco Bay image is a 1,440 × 960 pixel window of Sentinel-2 scene
+`S2B_10SEG_20240627_0_L2A`, found with STAC and read over HTTP range requests.
+See [how to read a satellite window](docs/satellite-archives.md) and the
+[render script](scripts/render-sentinel2-showcase.ts). Contains modified
+Copernicus Sentinel data 2024.
 
 ### When to use another library
 
@@ -1850,11 +1858,11 @@ Generated from the repository manifests and recorded package metrics (package ve
 | --- | ---: | ---: | ---: |
 | Core API | 28.0 KiB | 10.6 KiB | 9.6 KiB |
 | Common web codecs | 935.7 KiB | 356.8 KiB | 294.0 KiB |
-| All stable codecs | 1766.4 KiB | 635.6 KiB | 510.3 KiB |
+| All stable codecs | 1767.0 KiB | 635.7 KiB | 510.4 KiB |
 | Scientific platform | 247.8 KiB | 80.6 KiB | 68.6 KiB |
-| All scientific readers | 1854.7 KiB | 584.7 KiB | 460.7 KiB |
-| Geo raster platform | 151.5 KiB | 42.8 KiB | 36.6 KiB |
-| All Geo readers | 957.5 KiB | 296.2 KiB | 239.1 KiB |
+| All scientific readers | 1855.3 KiB | 584.8 KiB | 460.7 KiB |
+| Geo raster platform | 151.6 KiB | 42.8 KiB | 36.6 KiB |
+| All Geo readers | 958.6 KiB | 296.7 KiB | 239.4 KiB |
 
 The extracted npm package is 13.7 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->
@@ -1869,9 +1877,9 @@ Generated for purejsimage 0.26.0. Use these imports to select an entry point; th
 | --- | --- | ---: | ---: | ---: |
 | Core API initial chunk | `purejsimage` | 28.0 KiB | 10.6 KiB | 9.6 KiB |
 | Core + common web codecs | `purejsimage/codecs/web` | 935.7 KiB | 356.8 KiB | 294.0 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1766.4 KiB | 635.6 KiB | 510.3 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1767.0 KiB | 635.7 KiB | 510.4 KiB |
 | Core + scientific platform | `purejsimage/scientific` | 247.8 KiB | 80.6 KiB | 68.6 KiB |
-| Scientific readers: all | `purejsimage/scientific/readers/all` | 1854.7 KiB | 584.7 KiB | 460.7 KiB |
+| Scientific readers: all | `purejsimage/scientific/readers/all` | 1855.3 KiB | 584.8 KiB | 460.7 KiB |
 
 The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1032.5 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
 

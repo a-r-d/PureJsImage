@@ -52,6 +52,7 @@ const scientificFormatAnchors: Readonly<Record<string, string>> = {
   'AFM, SPM, and surface metrology': 'afm-spm-surface-metrology',
   'Medical and volume interchange': 'medical-volume-interchange',
   Astronomy: 'astronomy',
+  'Weather, radar and satellite': 'weather-radar-satellite',
   'Spectroscopy and detector interchange': 'spectroscopy-detector-interchange',
   'Raw numeric interchange': 'raw-numeric-interchange',
 }

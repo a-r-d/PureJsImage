@@ -71,9 +71,50 @@ const telemetrySecondary = [
   ['coalesced', 'Coalesced reads'],
   ['cancelled', 'Cancelled reads'],
 ] as const
+const satelliteCode = `import { openStacAsset, searchStacItems } from 'purejsimage/geo/browser'
+import { createGeoTiffReader } from 'purejsimage/geo/readers/geotiff'
+
+const [item] = await searchStacItems({
+  endpoint: 'https://earth-search.aws.element84.com/v1/search',
+  collections: ['sentinel-2-l2a'],
+  bbox: [-122.1, 37.45, -122.0, 37.5],
+  datetime: '2024-06-27T00:00:00Z/2024-06-27T23:59:59Z',
+  limit: 1,
+})
+if (!item) throw Error('No scene for this place and date')
+const source = await openStacAsset(item, 'visual', {
+  allowedOrigins: ['https://sentinel-cogs.s3.us-west-2.amazonaws.com'],
+  // Keep whole compressed tiles while rows are read.
+  maxCacheBytes: 8 * 1024 * 1024,
+})
+const reader = createGeoTiffReader({
+  limits: { maxInputBytes: 536870912, maxPixels: 130000000 },
+})
+const doc = await reader.open({ primary: { id: 'visual', source } })
+try {
+  const grid = doc.datasets[0]
+  if (!grid) throw Error('No grid')
+  const dataset = await doc.openDataset(grid.id)
+  const view = dataset.createView({
+    levelId: dataset.descriptor.primaryLevelId,
+    spatialDimensions: ['x', 'y'], nonSpatial: [], sourceBands: [0, 1, 2],
+  })
+  const region = { x: 7776, y: 4480, width: 1440, height: 960 }
+  for await (const tile of view.readPixelRegion({ region })) {
+    try {
+      // 8-bit RGB samples for tile.width × tile.height pixels
+      console.log(tile.x, tile.y, tile.data.length)
+    } finally {
+      tile.release()
+    }
+  }
+  console.log(source.stats.bytesFetched)
+} finally {
+  await doc.close?.()
+}`
 ---
 
-<SiteLayout title="GeoTIFF and GeoZarr viewer | PureJsImage" description="Explore aerial photos, terrain and GeoZarr data in your browser. Inspect a location, calculate statistics and copy the TypeScript example for your view." canonical="https://purejsimage.com/geo/" current="geo/" bodyClass="geo-showcase-page">
+<SiteLayout title="GeoTIFF and GeoZarr viewer | PureJsImage" description="Explore aerial photos, terrain and GeoZarr data in your browser. Read Sentinel-2 satellite images from a STAC catalog and copy the TypeScript code." canonical="https://purejsimage.com/geo/" current="geo/" bodyClass="geo-showcase-page">
   <main id="main">
     <header class="geo-hero">
       <div class="container geo-hero-grid">
@@ -84,6 +125,7 @@ const telemetrySecondary = [
           <nav class="geo-proof-pills geo-content" aria-label="Geospatial viewer tools">
             <span><a href="#raster-analysis">Measure an area</a></span>
             <span><a href="#geozarr-cube-lab">Open GeoZarr</a></span>
+            <span><a href="#satellite">Read Sentinel-2</a></span>
             <span><a href="#capability-matrix">Check formats</a></span>
             <span><a href="#api-and-code">Get TypeScript code</a></span>
           </nav>
@@ -160,6 +202,18 @@ const telemetrySecondary = [
         </div>
       </section>
 
+      <section id="satellite" class="geo-doc-section" aria-labelledby="geo-satellite-title">
+        <div class="geo-section-heading"><div><p class="eyebrow">Satellite archives</p><h2 id="geo-satellite-title">Read Sentinel-2 images from a STAC catalog</h2></div><p>Search a public STAC catalog by place and date. Open one asset of the scene you choose and read a pixel window with HTTP range requests. The same code runs in Node.js and browsers.</p></div>
+        <div class="geo-satellite-grid">
+          <figure class="geo-satellite-figure">
+            <img src="/assets/readme/sentinel2-sf-bay.jpg" width="720" height="480" loading="lazy" decoding="async" alt="Red, orange, white and green salt ponds beside industrial buildings and tidal mudflats at the south end of San Francisco Bay." />
+            <figcaption>Salt ponds near Newark and Fremont, California, on June 27, 2024. PureJsImage downloaded 10 MB of the 351 MB true color file to read a 1,440 × 960 window at 10 m per pixel. It then resized the window to 720 × 480 and saved it as a JPEG. Contains modified Copernicus Sentinel data 2024.</figcaption>
+          </figure>
+          <div class="code-window geo-code-window"><div class="window-bar"><span class="window-dot"></span><span class="window-dot"></span><span class="window-dot"></span><span class="window-title">sentinel2-window.ts</span></div><button class="code-copy" type="button" data-copy="geo-satellite-code" aria-label="Copy Sentinel-2 example">Copy</button><pre><code id="geo-satellite-code">{satelliteCode}</code></pre></div>
+        </div>
+        <div class="geo-code-footer"><p><code>openStacAsset()</code> opens only the origins you list in <code>allowedOrigins</code>. The <code>visual</code> asset holds 8-bit true color. For NDVI, NDWI or a cloud mask from the same item, open its band files with <code>openSentinel2StacScene()</code> from <code>purejsimage/geo/readers/sentinel2</code>.</p><div><a href="https://github.com/PureJsImage/PureJsImage/blob/main/docs/satellite-archives.md#calculate-ndvi-or-a-cloud-mask-from-a-stac-item">NDVI from a STAC item →</a><a href="https://github.com/PureJsImage/PureJsImage/blob/main/docs/satellite-archives.md">Satellite archive guide →</a><a href="https://github.com/PureJsImage/PureJsImage/blob/main/docs/geo-optical.md">Sentinel-2 and Landsat guide →</a><a href="https://github.com/PureJsImage/PureJsImage/blob/main/scripts/render-sentinel2-showcase.ts">Image script →</a></div></div>
+      </section>
+
       <section id="capability-matrix" class="geo-doc-section"><div class="geo-section-heading"><div><p class="eyebrow">Capability Matrix</p><h2>Which formats support the operation you need?</h2></div><p>Filter by file format, access method or operation. Find the tests behind each result in <a href="../geo-capabilities.json">geo-capabilities.json</a>.</p></div><div class="geo-matrix-filters" aria-label="Capability matrix filters"><label>Format<select data-geo-matrix-filter="format"><option value="">All formats</option>{geoCapabilities.formats.map((format) => <option value={format.id}>{format.name}</option>)}</select></label><label>Access<select data-geo-matrix-filter="access"><option value="">Local or remote</option><option value="local">Local</option><option value="remote">Remote</option></select></label><label>Shape<select data-geo-matrix-filter="shape"><option value="">Any shape</option><option value="multiscale">Multiscale</option><option value="multidimensional">Multidimensional</option></select></label><label>Grid<select data-geo-matrix-filter="grid"><option value="">Any grid</option><option value="reprojection">Reprojection</option></select></label><label>Mode<select data-geo-matrix-filter="mode"><option value="">Read or write</option><option value="read">Read</option><option value="write">Write</option></select></label><label>Evidence<select data-geo-matrix-filter="state"><option value="">Any state</option><option value="state-tested">Tested</option><option value="state-partial">Partial</option><option value="state-unsupported">Unsupported present</option></select></label></div><p id="geo-matrix-count" aria-live="polite">{geoCapabilities.formats.length} formats shown</p><div class="table-wrap geo-matrix-wrap"><table><thead><tr><th>Format</th>{geoCapabilities.capabilities.map((capability) => <th>{capability.label}</th>)}</tr></thead><tbody>{geoCapabilities.formats.map((format) => <tr data-geo-format-row data-format={format.id} data-capabilities={rowCapabilities(format)}><td><strong>{format.name}</strong><br /><code>{format.publicEntry}</code></td>{geoCapabilities.capabilities.map((capability) => { const state = format.states[capability.id as keyof typeof format.states] ?? 'none'; return <td><span class={`geo-state geo-state-${state}`}>{stateLabels[state] ?? 'Unavailable'}</span></td> })}</tr>)}</tbody></table></div></section>
 
       <section id="package-boundaries" class="geo-safety">
@@ -204,5 +258,12 @@ const telemetrySecondary = [
   .geo-code-footer a{font-size:.78rem;font-weight:750;white-space:nowrap}
   @media(max-width:820px){.geo-hero{padding:20px 0}.geo-hero-grid{grid-template-columns:1fr;gap:14px}.geo-hero-dataset-card{width:100%;height:auto;min-height:128px}.geo-proof-pills{margin-top:10px}#cog-range-lab .geo-section-heading{grid-template-columns:1fr;gap:5px}}
   @media(max-width:820px){.geo-code-footer{grid-template-columns:1fr}.geo-code-footer>div{justify-content:flex-start}}
+  .geo-satellite-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:1.5rem}
+  .geo-satellite-figure{margin:0;overflow:hidden;border:1px solid #303d35;border-radius:1.2rem;background:#101713}
+  .geo-satellite-figure img{display:block;width:100%;height:auto}
+  .geo-satellite-figure figcaption{padding:.85rem 1.1rem 1rem;color:#93a097;font-size:.78rem;line-height:1.55}
+  .geo-satellite-grid .code-window{margin-top:0}
+  .geo-satellite-grid pre{max-height:31rem}
+  @media(max-width:1100px){.geo-satellite-grid{grid-template-columns:1fr}}
   @media(max-width:560px){.geo-hero{padding:16px 0}.geo-hero h1{font-size:1.75rem}.geo-hero-dataset-card{min-height:0}.geo-hero-stats{grid-template-columns:repeat(4,1fr)}}
 </style>
