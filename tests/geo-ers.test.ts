@@ -144,15 +144,15 @@ describe('ER Mapper rasters', () => {
       )
       const channels = rgb ? 3 : 1
       expect(calls).toEqual(
-        Array.from({ length: 33 * channels }, (_, i) => [
-          (rgb ? 0 : 512) + (967 * channels + i + 1) * 1000000 * (bytes / 2) - bytes,
+        Array.from({ length: 33 }, (_, i) => [
+          (rgb ? 0 : 512) + ((967 + i) * channels + 1) * 1000000 * (bytes / 2) - bytes,
           bytes,
         ]),
       )
       await expect(windowValues(ds, [0], 0, 0, 1, 1, AbortSignal.abort())).rejects.toMatchObject({
         name: 'AbortError',
       })
-      expect(calls).toHaveLength(33 * channels)
+      expect(calls).toHaveLength(33)
     })
   }
   it('checks the header signature, companion path, size and read limits', async () => {
@@ -180,7 +180,7 @@ describe('ER Mapper rasters', () => {
       }),
     )
     await expect(
-      windowValues(await large.openDataset('grid'), [0], 0, 0, 25000000, 1),
+      windowValues(await large.openDataset('grid'), [0, 1, 2], 0, 0, 25000000, 1),
     ).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
   })
   it('rejects malformed or conflicting header fields and missing geometry', async () => {

@@ -27,10 +27,11 @@ function datasetFor(
   source: ImageSource,
   header: ReturnType<typeof parseErsHeader>,
   metadata: ScientificMetadataObject,
+  band?: number,
 ): ScientificDataset {
   const { width, height, bands, offset, noData } = header
   if (header.rgb)
-    return byteBilDataset(source, { width, height, bands, offset, storage: 'int8' }, metadata)
+    return byteBilDataset(source, { width, height, bands, offset, storage: 'int8' }, metadata, band)
   const axes = [
     { id: 'x', kind: 'space', length: width, coordinates: { type: 'index' } },
     { id: 'y', kind: 'space', length: height, coordinates: { type: 'index' } },
@@ -139,6 +140,9 @@ const reader: GeoRasterReader = {
       metadata,
     )
     const grid = createGeoDatasetFromScientific(await arrays.openDataset('grid'), {
+      ...(rgb
+        ? { singleBand: (index: number) => datasetFor(payload.source, header, metadata, index) }
+        : {}),
       id: 'grid',
       pixelRegistration: 'pixel-is-area',
       pixelToWorld: transform,

@@ -685,7 +685,7 @@
       "publicEntry": "purejsimage/geo/readers/ehdr",
       "states": {
         "local-open": "tested",
-        "remote-open": "limited",
+        "remote-open": "tested",
         "range-access": "tested",
         "region-read": "tested",
         "multiscale": "none",
@@ -709,7 +709,7 @@
       "publicEntry": "purejsimage/geo/readers/ers",
       "states": {
         "local-open": "tested",
-        "remote-open": "limited",
+        "remote-open": "tested",
         "range-access": "tested",
         "region-read": "tested",
         "multiscale": "none",
@@ -733,7 +733,7 @@
       "publicEntry": "purejsimage/geo/readers/lan",
       "states": {
         "local-open": "tested",
-        "remote-open": "limited",
+        "remote-open": "tested",
         "range-access": "tested",
         "region-read": "tested",
         "multiscale": "none",
@@ -757,7 +757,7 @@
       "publicEntry": "purejsimage/geo/readers/pcraster",
       "states": {
         "local-open": "tested",
-        "remote-open": "limited",
+        "remote-open": "tested",
         "range-access": "tested",
         "region-read": "tested",
         "multiscale": "none",
@@ -781,7 +781,7 @@
       "publicEntry": "purejsimage/geo/readers/lcp",
       "states": {
         "local-open": "tested",
-        "remote-open": "limited",
+        "remote-open": "tested",
         "range-access": "tested",
         "region-read": "tested",
         "multiscale": "none",
@@ -829,7 +829,7 @@
       "publicEntry": "purejsimage/geo/readers/nwt-grd",
       "states": {
         "local-open": "tested",
-        "remote-open": "limited",
+        "remote-open": "tested",
         "range-access": "tested",
         "region-read": "tested",
         "multiscale": "none",

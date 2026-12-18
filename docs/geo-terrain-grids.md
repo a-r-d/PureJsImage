@@ -1,5 +1,36 @@
 # Terrain, elevation and datum grids
 
+## Large remote windows
+
+Use `HttpRangeSource` for a server that serves byte ranges. A single LAN or ER Mapper
+RGB band now reads just that band's columns. Selecting several bands still interleaves
+all bands before selection. LCP stores all themes together in each pixel.
+
+Run `npm run browser:test -- browser-tests/geo-ranges.pw.ts` for a loopback HTTP check.
+It serves sparse 40,000 by 40,000 grids, with local header companions for EHdr and ERS.
+Each test cancels one pending fetch, retries the last three columns of the last two rows
+and repeats the window from cache. Each request can read at most 4 KiB. The client
+allows 8 KiB of cached payload and 16,385 bytes of successful transfers including the
+one-byte probe. These limits describe HTTP bodies and cache storage, not peak process memory.
+
+| Reader | Selected band (one-based) | Logical bytes | Transferred bytes |
+| --- | ---: | ---: | ---: |
+| LAN | 5 | 8,000,000,128 | 8,321 |
+| LCP | 10 | 32,000,007,316 | 15,509 |
+| PCRaster | 1 | 1,600,000,256 | 8,449 |
+| Northwood GRD | codes and elevations | 3,200,001,028 | 9,221 |
+| EHdr | 1 | 6,400,000,000 | 8,193 |
+| ER Mapper | 1 | 6,400,000,512 | 4,609 |
+
+To reproduce the reference check, truncate a sparse file to the size from
+`sparseGrid` in [the test helper](../tests/helpers/geo-ranges.ts). Write each patch
+at its byte offset and save the companion text as `tile.hdr` or `tile.ers` when present.
+Rasterio 1.5.2 with GDAL 3.12.2 reads window `((39998,40000),(39997,40000))`.
+Compare GRD's fourth band with the scaled values and the stored bytes with the codes.
+Only the selected window and headers carry test data.
+
+## Opening a grid
+
 Open one band with the [geo raster API](geo-architecture.md). A registered raster exposes a
 dataset named `grid`. A pixel read returns the native values described below. Apply
 the band's scale and offset after excluding missing values.

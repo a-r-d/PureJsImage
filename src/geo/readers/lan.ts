@@ -99,6 +99,9 @@ const reader: GeoRasterReader = {
         },
       })
     const grid = createGeoDatasetFromScientific(await arrays.openDataset('grid'), {
+      ...(bands.length > 1
+        ? { singleBand: (index: number) => byteBilDataset(source, layout, metadata, index) }
+        : {}),
       id: 'grid',
       pixelRegistration: 'pixel-is-area',
       pixelToWorld: transform,

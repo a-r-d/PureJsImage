@@ -686,9 +686,10 @@ const geoTile = (
   sourceBands: readonly number[],
   fixedIndices: readonly GeoAxisIndex[],
   levelId: string,
+  preselected: boolean,
 ): GeoNumericTile => {
   validateNumericTile(source)
-  if (allBandsInOrder(sourceBands, source.componentCount)) {
+  if (preselected || allBandsInOrder(sourceBands, source.componentCount)) {
     return Object.freeze({
       ...source,
       fixedIndices,
@@ -739,12 +740,15 @@ class ScientificGeoRasterView implements GeoRasterView {
   readonly selection: GeoRasterViewSelection
   readonly level: GeoRasterLevel
   readonly #tileSource: NumericTileSource
+  readonly #preselected: boolean
 
   constructor(
     dataset: GeoRasterDataset,
     selection: GeoRasterViewSelection,
     tileSource: NumericTileSource,
+    preselected = false,
   ) {
+    this.#preselected = preselected
     this.dataset = dataset
     this.selection = selection
     const level = dataset.descriptor.levels.find(({ id }) => id === selection.levelId)
@@ -774,7 +778,13 @@ class ScientificGeoRasterView implements GeoRasterView {
           ? {}
           : { targetSampleType: request.targetSampleType }),
       })) {
-        yield geoTile(tile, this.selection.sourceBands, fixedIndices, this.level.id)
+        yield geoTile(
+          tile,
+          this.selection.sourceBands,
+          fixedIndices,
+          this.level.id,
+          this.#preselected,
+        )
       }
     }
   }
@@ -793,6 +803,19 @@ class ScientificGeoRasterView implements GeoRasterView {
       ...(request.signal === undefined ? {} : { signal: request.signal }),
     })
   }
+}
+
+// Internal BIL fast path. Keep the validated view and original band label,
+// but read a plane that already contains exactly the requested component.
+export function singleBandView(view: GeoRasterView, source: ScientificDataset): GeoRasterView {
+  if (view.selection.sourceBands.length !== 1 || source.descriptor.components.length !== 1)
+    throw invalidInput('Expected a single selected band')
+  return new ScientificGeoRasterView(
+    view.dataset,
+    view.selection,
+    resolveNumericTileSource(source),
+    true,
+  )
 }
 
 class ScientificGeoRasterDataset implements GeoRasterDataset {

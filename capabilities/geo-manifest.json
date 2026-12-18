@@ -225,6 +225,18 @@
       "path": "tests/geo-ehdr.test.ts",
       "kind": "test",
       "note": "EHdr byte order, sidecars, float32 no-data, corner and center coordinates, pixel-only fallback and bounded reads."
+    },
+    {
+      "id": "test-ranges",
+      "path": "tests/geo-ranges.test.ts",
+      "kind": "test",
+      "note": "Sparse 40,000 by 40,000 rasters, bounded transfers, in-flight cancellation and cached retries."
+    },
+    {
+      "id": "browser-ranges",
+      "path": "browser-tests/geo-ranges.pw.ts",
+      "kind": "test",
+      "note": "Browser fetch and a loopback HTTP 206 server with strict range budgets."
     }
   ],
   "formats": [
@@ -2571,9 +2583,9 @@
           "evidence": ["test-ehdr", "oracle-terrain-grids"]
         },
         "remote-open": {
-          "state": "implemented-fixture-limited",
-          "detail": "A caller can supply a range source. Verification uses local bytes.",
-          "evidence": ["test-ehdr"]
+          "state": "implemented-tested",
+          "detail": "A 3 by 2 corner window over HTTP ranges with an 8 KiB payload cache. The label is supplied separately. Tests cover cancellation and retry.",
+          "evidence": ["test-ehdr", "test-ranges", "browser-ranges"]
         },
         "range-access": {
           "state": "implemented-tested",
@@ -2664,9 +2676,9 @@
           "evidence": ["test-ers", "oracle-terrain-grids"]
         },
         "remote-open": {
-          "state": "implemented-fixture-limited",
-          "detail": "A caller can supply a range source. Verification uses local bytes.",
-          "evidence": ["test-ers"]
+          "state": "implemented-tested",
+          "detail": "A 3 by 2 corner window over HTTP ranges with an 8 KiB payload cache. The label is supplied separately. Tests cover cancellation and retry.",
+          "evidence": ["test-ers", "test-ranges", "browser-ranges"]
         },
         "range-access": {
           "state": "implemented-tested",
@@ -2757,9 +2769,9 @@
           "evidence": ["test-lan", "oracle-tiled"]
         },
         "remote-open": {
-          "state": "implemented-fixture-limited",
-          "detail": "A caller can supply a range source. Verification uses local bytes.",
-          "evidence": ["test-lan"]
+          "state": "implemented-tested",
+          "detail": "A 3 by 2 corner window over HTTP ranges with an 8 KiB payload cache. Tests cover cancellation and retry.",
+          "evidence": ["test-lan", "test-ranges", "browser-ranges"]
         },
         "range-access": {
           "state": "implemented-tested",
@@ -2850,9 +2862,9 @@
           "evidence": ["test-pcraster", "oracle-tiled"]
         },
         "remote-open": {
-          "state": "implemented-fixture-limited",
-          "detail": "A caller can supply a range source. Verification uses local bytes.",
-          "evidence": ["test-pcraster"]
+          "state": "implemented-tested",
+          "detail": "A 3 by 2 corner window over HTTP ranges with an 8 KiB payload cache. Tests cover cancellation and retry.",
+          "evidence": ["test-pcraster", "test-ranges", "browser-ranges"]
         },
         "range-access": {
           "state": "implemented-tested",
@@ -2943,9 +2955,9 @@
           "evidence": ["test-lcp", "oracle-tiled"]
         },
         "remote-open": {
-          "state": "implemented-fixture-limited",
-          "detail": "A caller can supply a range source. Verification uses local bytes.",
-          "evidence": ["test-lcp"]
+          "state": "implemented-tested",
+          "detail": "A 3 by 2 corner window over HTTP ranges with an 8 KiB payload cache. Tests cover cancellation and retry.",
+          "evidence": ["test-lcp", "test-ranges", "browser-ranges"]
         },
         "range-access": {
           "state": "implemented-tested",
@@ -3129,9 +3141,9 @@
           "evidence": ["test-nwt-grd", "oracle-tiled"]
         },
         "remote-open": {
-          "state": "implemented-fixture-limited",
-          "detail": "A caller can supply a range source. Verification uses local bytes.",
-          "evidence": ["test-nwt-grd"]
+          "state": "implemented-tested",
+          "detail": "A 3 by 2 corner window over HTTP ranges with an 8 KiB payload cache. Tests cover cancellation and retry.",
+          "evidence": ["test-nwt-grd", "test-ranges", "browser-ranges"]
         },
         "range-access": {
           "state": "implemented-tested",

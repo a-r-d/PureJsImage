@@ -29,9 +29,10 @@ import type {
   GeoSpatialReference,
 } from '../contracts.ts'
 import { normalizeGeoRasterDescriptor } from '../contracts.ts'
-import { adaptScientificDatasetToGeo } from '../scientific-adapter.ts'
+import { adaptScientificDatasetToGeo, singleBandView } from '../scientific-adapter.ts'
 
 export interface GeoScientificDatasetOptions {
+  readonly singleBand?: (index: number) => ScientificDataset
   readonly id: string
   readonly title?: string
   readonly xAxisId?: string
@@ -176,15 +177,26 @@ class NormalizedGeoDataset implements GeoRasterDataset {
   readonly descriptor: GeoRasterDescriptor
   readonly scientificDataset: ScientificDataset
   readonly #delegate: GeoRasterDataset
+  readonly #singleBand: GeoScientificDatasetOptions['singleBand']
 
-  constructor(delegate: GeoRasterDataset, descriptor: GeoRasterDescriptor) {
+  constructor(
+    delegate: GeoRasterDataset,
+    descriptor: GeoRasterDescriptor,
+    singleBand: GeoScientificDatasetOptions['singleBand'],
+  ) {
+    this.#singleBand = singleBand
     this.#delegate = delegate
     this.scientificDataset = delegate.scientificDataset
     this.descriptor = descriptor
   }
 
   createView(selection: Readonly<GeoRasterViewSelection>): GeoRasterView {
-    const view = this.#delegate.createView(selection)
+    const original = this.#delegate.createView(selection)
+    const bands = original.selection.sourceBands
+    const view =
+      this.#singleBand && bands.length === 1 && bands[0] !== undefined
+        ? singleBandView(original, this.#singleBand(bands[0]))
+        : original
     const level = this.descriptor.levels.find(({ id }) => id === view.level.id)
     if (level === undefined) throw invalidInput(`Geo view level ${view.level.id} is unavailable`)
     return Object.freeze({
@@ -250,5 +262,5 @@ export const createGeoDatasetFromScientific = (
     },
     scientific.descriptor.components.length,
   )
-  return new NormalizedGeoDataset(adapted.dataset, descriptor)
+  return new NormalizedGeoDataset(adapted.dataset, descriptor, options.singleBand)
 }

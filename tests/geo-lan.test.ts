@@ -30,6 +30,7 @@ async function crop(
   })) {
     try {
       if (!(tile.data instanceof Uint8Array)) throw Error('Expected native bytes')
+      expect(tile.sourceBands).toEqual(sourceBands)
       for (let row = 0; row < tile.height; row++) {
         const offset = tile.rowStrideElements * row
         values.push(...tile.data.subarray(offset, offset + tile.width * sourceBands.length))
@@ -146,11 +147,13 @@ describe('ERDAS LAN HEAD74', () => {
     const ds = await (await lanReader.open({ primary: { id: 'lan', source } })).openDataset('grid')
     expect(calls).toEqual([])
     expect(await crop(ds, [4], 1999997, 998, 3, 2)).toEqual([10, 15, 0, 10, 15, 0])
-    expect(calls).toEqual(Array.from({ length: 10 }, (_, i) => [128 + (4991 + i) * 1000000 - 2, 2]))
+    expect(calls).toEqual(
+      Array.from({ length: 2 }, (_, i) => [128 + (4995 + 5 * i) * 1000000 - 2, 2]),
+    )
     await expect(crop(ds, [0], 1, 1, 1, 1, AbortSignal.abort())).rejects.toMatchObject({
       name: 'AbortError',
     })
-    expect(calls).toHaveLength(10)
+    expect(calls).toHaveLength(2)
   })
   it('rejects odd-width packed rows instead of guessing padding at band and row boundaries', async () => {
     for (const bytes of [30, 36]) {

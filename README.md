@@ -1757,13 +1757,13 @@ with regular dimension scales. Both readers preserve stored values.
 | National Imagery Transmission Format | Yes | Limited | Yes | No | No |
 | PCIDSK | Yes | Limited | Yes | No | No |
 | BSB | Yes | Limited | Yes | No | No |
-| EHdr | Yes | Limited | Yes | No | No |
-| ER Mapper | Yes | Limited | Yes | No | No |
-| ERDAS LAN | Yes | Limited | Yes | No | No |
-| PCRaster | Yes | Limited | Yes | No | No |
-| FARSITE LCP | Yes | Limited | Yes | No | No |
+| EHdr | Yes | Yes | Yes | No | No |
+| ER Mapper | Yes | Yes | Yes | No | No |
+| ERDAS LAN | Yes | Yes | Yes | No | No |
+| PCRaster | Yes | Yes | Yes | No | No |
+| FARSITE LCP | Yes | Yes | Yes | No | No |
 | Northwood GRC | Yes | Limited | Yes | No | No |
-| Northwood GRD | Yes | Limited | Yes | No | No |
+| Northwood GRD | Yes | Yes | Yes | No | No |
 | Vaisala IRIS CAPPI | Yes | Limited | Yes | No | No |
 | USGS DEM | Yes | Limited | Yes | No | No |
 | DTED Level 0 | Yes | Limited | Yes | No | Limited |
@@ -1843,8 +1843,8 @@ Generated from the repository manifests and recorded package metrics (package ve
 | All stable codecs | 1765.2 KiB | 635.2 KiB | 509.7 KiB |
 | Scientific platform | 247.7 KiB | 80.6 KiB | 68.7 KiB |
 | All scientific readers | 1839.8 KiB | 579.3 KiB | 455.7 KiB |
-| Geo raster platform | 139.1 KiB | 37.8 KiB | 32.3 KiB |
-| All Geo readers | 925.6 KiB | 284.6 KiB | 230.3 KiB |
+| Geo raster platform | 139.2 KiB | 37.9 KiB | 32.4 KiB |
+| All Geo readers | 926.0 KiB | 284.8 KiB | 230.4 KiB |
 
 The extracted npm package is 13.5 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->
