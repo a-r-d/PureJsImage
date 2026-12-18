@@ -1,0 +1,66 @@
+src/geo/readers/sentinel2.ts
+  s_ed89003ae1de69::t_90f45a7cb332af 3,6,11
+  s_ed89003ae1de69::t_1ef5161a1a2c00 246
+  s_ed89003ae1de69::t_50d81aeea51093 87,105,107-108,123,130,196,241,243,248,251,261,281-282,292
+  s_ed89003ae1de69::t_83c1c35ff54432 84-86,88-104,106,109-122,124-129,191-195,220-221,233-240,242,247,249-250,252-260,276,295-299
+docs/scientific-roadmap-progress.md
+  s_ed89003ae1de69::t_ed52cf53853178 32-36
+docs-astro/public/geo-capabilities.json
+  s_ed89003ae1de69::t_8cc2b6290bd9f2 3520,3524,3539,3569,3584,3589,3613,3617,3632,3662,3677,3682
+capabilities/geo-manifest.json
+  s_ed89003ae1de69::t_90f45a7cb332af 3520,3524,3539,3569,3584,3589,3613,3617,3632,3662,3677,3682
+src/geo/readers/sentinel2-jp2.ts
+  s_ed89003ae1de69::t_90f45a7cb332af 7,13
+  s_ed89003ae1de69::t_fdaaa0104c5264 78-79,99,108,120,123,149,152-153,155-156
+  s_ed89003ae1de69::t_83c1c35ff54432 150-151,154
+src/geo/readers/landsat.ts
+  s_ed89003ae1de69::t_83c1c35ff54432 131-132,140-146,161,165-166,168-200,250,261-267,277,340
+  s_ed89003ae1de69::t_90f45a7cb332af 11
+  s_ed89003ae1de69::t_55c5300f110f48 30,46,48,126-130,133-139,147-148,157-160,162-164,167,249,251-252,256,258-260,268-276,278,300,306,339
+tests/fixtures/optical/MTD_MSIL2A.xml
+  s_ed89003ae1de69::t_fa5ddbd85511b0 17-18,25-39
+tests/helpers/optical.ts
+  s_ed89003ae1de69::t_90f45a7cb332af 1,4
+  s_ed89003ae1de69::t_42c0f9990fadb6 36-41,134-136,138
+  s_ed89003ae1de69::t_ed648da64dd9c7 43-59,108-133,143
+  s_ed89003ae1de69::t_3d612e65888013 42
+tests/geo-optical.test.ts
+  s_ed89003ae1de69::t_90f45a7cb332af 2,4,7,13
+  s_ed89003ae1de69::t_ed648da64dd9c7 3,5-6,8,72-94,96-118,182-184
+  s_ed89003ae1de69::t_9a584efb2ff330 95,119,126
+docs/geo-optical.md
+  s_ed89003ae1de69::t_bc72c511cf7a4f 59-73,102-121,159-171
+src/geo/readers/optical.ts
+  s_ed89003ae1de69::t_90f45a7cb332af 11
+  s_ed89003ae1de69::t_ed5791789d6dd4 14,71-73,86,98-101,111,117,120-122
+tests/fixtures/landsat-point/LC08_L2SP_044034_20250304_20250308_02_T1_MTL.txt
+  s_ed89003ae1de69::t_fa5ddbd85511b0 10-17,37-39,41-44
+tests/generated/geo-capability-expectations.json
+  s_ed89003ae1de69::t_8cc2b6290bd9f2 3201,3216,3246,3261,3266,3292,3307,3337,3352,3357
+tests/fixtures/optical/GRANULE/L2A_T10SEG_A000001_20250304T000000/MTD_TL.xml
+  s_ed89003ae1de69::t_fa5ddbd85511b0 16-20
+README.md
+  s_ed89003ae1de69::t_7a9db191a9a802 1849
+benchmark/generated/package-metrics.json
+  s_ed89003ae1de69::t_c9bd0069badb19 179,1617,1620,1623
+docs-astro/src/data/documentation-data.json
+  s_ed89003ae1de69::t_c96eeab100fc91 209-211,239
+docs-astro/src/data/package-metrics.json
+  s_ed89003ae1de69::t_7c16efa7a9062e 179,1617,1620,1623
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "78ebd1cd8dd6056c3f7364c9f2a6959b7fcd94ca",
+  "prompts": {},
+  "sessions": {
+    "s_ed89003ae1de69": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28536-854b-71d0-a5a5-120f41ff4fa9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
