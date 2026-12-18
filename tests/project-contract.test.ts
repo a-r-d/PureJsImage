@@ -1483,6 +1483,7 @@ describe('package contract', () => {
       './geo/readers/byn',
       './geo/readers/gtx',
       './geo/readers/ntv2',
+      './geo/readers/rmf',
       './geo/readers/dted',
       './geo/conventions/geozarr',
       './operations',

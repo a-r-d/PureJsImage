@@ -1044,6 +1044,11 @@
       "import": "./dist/geo/readers/ntv2.js",
       "default": "./dist/geo/readers/ntv2.js"
     },
+    "./geo/readers/rmf": {
+      "types": "./dist/geo/readers/rmf.d.ts",
+      "import": "./dist/geo/readers/rmf.js",
+      "default": "./dist/geo/readers/rmf.js"
+    },
     "./geo/readers/dted": {
       "types": "./dist/geo/readers/dted.d.ts",
       "import": "./dist/geo/readers/dted.js",

@@ -1,0 +1,111 @@
+import { geoReaders } from '../../src/geo/readers/all.ts'
+import { BlobSource } from '../../src/source.ts'
+import type { tiledReferences } from './tiled-references.ts'
+
+export async function digest(data: Uint8Array<ArrayBuffer>) {
+  const hash = await crypto.subtle.digest('SHA-256', data)
+  return Array.from(new Uint8Array(hash), (n) => n.toString(16).padStart(2, '0')).join('')
+}
+
+// The public file is supplied by the caller from its verified cache.
+export async function verifyRaster(file: Blob, ref: (typeof tiledReferences)[number]) {
+  const { name, width, height, expected, type, transform, noData } = ref
+  const fail = (reason: string) => {
+    throw Error(`${name} ${reason}`)
+  }
+  if ((await digest(new Uint8Array(await file.arrayBuffer()))) !== ref.input) fail('input hash')
+  const selected = geoReaders.find((r) => r.descriptor.id === `purejsimage/geo/${ref.reader}`)
+  const context = { primary: { id: ref.input, name, source: new BlobSource(file) } }
+  if (!selected || !(await selected.probe(context)).confidence)
+    throw Error(`Missing reader for ${name}`)
+  const doc = await selected.open(context)
+  try {
+    const mapped = transform ? await doc.openDataset('grid') : undefined
+    if (mapped && transform) {
+      const { grid, bands, sampleType } = mapped.descriptor
+      if (
+        grid.width !== width ||
+        grid.height !== height ||
+        type !== sampleType ||
+        bands.length !== expected.length ||
+        grid.pixelRegistration !== 'pixel-is-area' ||
+        (grid.noData.kind === 'scalar' ? grid.noData.value : null) !== noData
+      )
+        fail('grid metadata')
+      for (const [i, v] of transform.entries())
+        if (!(Math.abs((grid.pixelToWorld[i] ?? NaN) - v) < 1e-8)) fail('affine')
+    } else if (doc.datasets.length || doc.pixelSpace?.datasets.length !== expected.length)
+      fail('expected pixel arrays only')
+    const bytes = type === 'uint8' ? 1 : type === 'float64' ? 8 : 4
+    for (const [band, hash] of expected.entries()) {
+      const count = width * height
+      const output = new Uint8Array(count * (bytes + 1))
+      const values = new DataView(output.buffer)
+      const mask = output.subarray(count * bytes)
+      let seen = 0
+      function record(x: number, y: number, n: number) {
+        const p = y * width + x
+        if (x < 0 || x >= width || y < 0 || y >= height || mask[p])
+          fail('missing or duplicate pixel')
+        if (type === 'uint8') values.setUint8(p, n)
+        else if (type === 'float64') values.setFloat64(8 * p, n)
+        else if (type === 'float32') values.setFloat32(4 * p, n)
+        else values.setInt32(4 * p, n)
+        mask[p] = n === noData ? 1 : 255
+        seen++
+      }
+      if (mapped) {
+        const view = mapped.createView({
+          levelId: mapped.descriptor.primaryLevelId,
+          spatialDimensions: ['x', 'y'],
+          nonSpatial: [],
+          sourceBands: [band],
+        })
+        for await (const t of view.readPixelRegion({ region: { x: 0, y: 0, width, height } })) {
+          try {
+            for (let y = 0; y < t.height; y++)
+              for (let x = 0; x < t.width; x++)
+                record(t.x + x, t.y + y, Number(t.data[y * t.rowStrideElements + x]))
+          } finally {
+            t.release()
+          }
+        }
+      } else {
+        const arrays = doc.pixelSpace
+        const id = arrays?.datasets[band]?.id
+        if (!id || !arrays || type !== 'uint8') throw Error('Expected native byte band')
+        const ds = await arrays.openDataset(id)
+        const d = ds.descriptor
+        if (
+          d.sampleType !== type ||
+          d.axes[0]?.length !== width ||
+          d.axes[1]?.length !== height ||
+          (d.noDataValue ?? null) !== noData
+        )
+          fail('array metadata')
+        for await (const t of ds.readPlane({
+          displayAxes: ['x', 'y'],
+          fixedIndices: [],
+          x: 0,
+          y: 0,
+          width,
+          height,
+        })) {
+          try {
+            for (let y = 0; y < t.height; y++)
+              for (let x = 0; x < t.width; x++)
+                record(t.x + x, t.y + y, t.data[y * t.stride + x] ?? NaN)
+          } finally {
+            t.release?.()
+          }
+        }
+      }
+      if (seen !== count) fail('incomplete band')
+      for (let i = 0; i < mask.length; i++) if (mask[i] === 1) mask[i] = 0
+      if ((await digest(output)) !== hash) fail(`sample or mask mismatch in band ${band}`)
+    }
+  } finally {
+    await doc.close?.()
+  }
+  return width * height * expected.length
+}

@@ -284,7 +284,8 @@ in this guide. OME-Zarr keeps its existing microscopy semantics under
   the existing geo raster analysis operations.
 - `purejsimage/geo/readers` exports the geo reader type boundary.
 - `purejsimage/geo/readers/all` exports the explicit `geoReaders` set containing GeoTIFF, GeoZarr,
-  world-file image, ENVI, Esri ASCII Grid, SRTM HGT, classic NetCDF, NetCDF-4 and the
+  world-file image, ENVI, Esri ASCII Grid, SRTM HGT, classic NetCDF, NetCDF-4,
+  [RMF](./geo-tiled-rasters.md) and the
   [eleven terrain and datum grid readers](./geo-terrain-grids.md).
 - `purejsimage/geo/readers/geotiff` exports the GeoTIFF adapter and structural report contracts.
 - `purejsimage/geo/readers/geozarr` exports the portable GeoZarr reader, caller-supplied object-store

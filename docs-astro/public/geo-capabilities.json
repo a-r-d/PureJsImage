@@ -99,6 +99,18 @@
       "path": "tests/geo-netcdf4-reader.test.ts",
       "kind": "test",
       "note": "An independent netCDF C fixture checks native packed values, fill, time selection and descending latitude."
+    },
+    {
+      "id": "oracle-tiled",
+      "path": "scripts/check-tiled-rasters.ts",
+      "kind": "oracle",
+      "note": "Checks every native band and scalar validity mask against Rasterio, including all JPEG tiles at zero tolerance."
+    },
+    {
+      "id": "test-rmf",
+      "path": "tests/geo-rmf.test.ts",
+      "kind": "test",
+      "note": "Packed indices, bounded tiles, byte order, compression and missing map transforms."
     }
   ],
   "formats": [
@@ -1865,6 +1877,99 @@
         "writer": {
           "state": "intentionally-out-of-scope",
           "detail": "The terrain readers are read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "rmf",
+      "name": "Raster Matrix Format",
+      "publicEntry": "purejsimage/geo/readers/rmf",
+      "boundary": "Primary RSW 1-bit and 4-bit palette indices, 24-bit BGR, 32-bit BGRX and raw float64 MTW. Selected LZW and 4:2:0 JPEG tiles. Unregistered maps expose native pixel arrays.",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "Primary RSW 1-bit and 4-bit palette indices, 24-bit BGR, 32-bit BGRX and raw float64 MTW. Selected LZW and 4:2:0 JPEG tiles. Unregistered maps expose native pixel arrays.",
+          "evidence": ["test-rmf", "oracle-tiled"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can supply a range source. Verification uses local bytes.",
+          "evidence": ["test-rmf"]
+        },
+        "range-access": {
+          "state": "implemented-tested",
+          "detail": "Reads the directory and fetches complete tiles intersecting the request.",
+          "evidence": ["test-rmf", "oracle-tiled"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "Returns native values, including unexpanded palette indices.",
+          "evidence": ["test-rmf", "oracle-tiled"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "implemented-tested",
+          "detail": "Registered files expose a corner-based affine.",
+          "evidence": ["test-rmf", "oracle-tiled"]
+        },
+        "pixel-is-point": {
+          "state": "unavailable",
+          "detail": "No point registration is assigned.",
+          "evidence": []
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "A missing map transform leaves the array in pixel space. Mapped grids retain an unresolved CRS.",
+          "evidence": ["test-rmf", "oracle-tiled"]
+        },
+        "bands": {
+          "state": "implemented-tested",
+          "detail": "RGB is selectable by source band on grids and by channel name on pixel arrays.",
+          "evidence": ["test-rmf", "oracle-tiled"]
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "implemented-tested",
+          "detail": "Scalar no-data metadata is preserved without replacing native values.",
+          "evidence": ["test-rmf", "oracle-tiled"]
+        },
+        "scale-offset": {
+          "state": "unavailable",
+          "detail": "No additional scaling is applied.",
+          "evidence": []
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-rmf"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "The source CRS is unknown.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The tiled raster reader is read-only.",
           "evidence": ["policy-geo"]
         }
       }

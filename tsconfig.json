@@ -70,6 +70,7 @@
       "purejsimage/geo/readers/byn": ["./src/geo/readers/byn.ts"],
       "purejsimage/geo/readers/gtx": ["./src/geo/readers/gtx.ts"],
       "purejsimage/geo/readers/ntv2": ["./src/geo/readers/ntv2.ts"],
+      "purejsimage/geo/readers/rmf": ["./src/geo/readers/rmf.ts"],
       "purejsimage/geo/readers/dted": ["./src/geo/readers/dted.ts"],
       "purejsimage/geo/conventions/geozarr": ["./src/geo/conventions/geozarr/index.ts"],
       "purejsimage/operations": ["./src/operations/index.ts"],
