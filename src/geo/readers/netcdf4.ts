@@ -31,7 +31,7 @@ const descriptor: ScientificReaderDescriptor = Object.freeze({
   extensions: Object.freeze(['nc', 'nc4', 'netcdf']),
   mediaTypes: Object.freeze(['application/x-netcdf']),
   capabilities: Object.freeze({
-    datasets: 'root-variables',
+    datasets: 'rectilinear-grids',
     regionReads: true,
     remoteRangeReads: true,
   }),
@@ -71,6 +71,8 @@ const reader: GeoRasterReader = {
         upper,
         mapping,
         mappingName,
+        mappingPath,
+        links,
         wkt,
         coordinates,
       } of file.variables) {
@@ -101,8 +103,20 @@ const reader: GeoRasterReader = {
         const authority = wkt?.match(
           /(?:ID|AUTHORITY)\s*\[\s*"([^"]+)"\s*,\s*"?(\d+)"?\s*\]\s*\]\s*$/iu,
         )
+        if (links && crsType !== 'geographic') continue
+        const conflict = links?.find((link) => link.conflictingName)
         const evidence = normalizeScientificMetadataObject({
           variable: id,
+          ...(links
+            ? {
+                dimensions: links.map((link) => ({
+                  scale: link.scale,
+                  coordinate: link.path,
+                  ...(link.conflictingName ? { standard_name: link.conflictingName } : {}),
+                })),
+                gridMappingPath: mappingPath,
+              }
+            : {}),
           xCoordinate: x.id,
           yCoordinate: y.id,
           ...(x.unit ? { xUnit: x.unit } : {}),
@@ -132,7 +146,7 @@ const reader: GeoRasterReader = {
             {
               kind: 'embedded',
               sourceId: context.primary.id,
-              locator: `/${id}`,
+              locator: links ? id : `/${id}`,
               metadata: evidence,
             },
           ],
@@ -201,13 +215,24 @@ const reader: GeoRasterReader = {
             ],
             sourceFormat: { id: 'netcdf4', name: descriptor.format },
             formatEvidence: evidence,
+            ...(conflict
+              ? {
+                  diagnostics: [
+                    {
+                      code: 'netcdf-coordinate-name-conflict',
+                      severity: 'warning',
+                      path: conflict.path,
+                      message:
+                        'The latitude vector declares standard_name=longitude. Its dimension scale, long_name and degrees_north units identify latitude.',
+                    },
+                  ],
+                }
+              : {}),
           }),
         )
       }
       if (!entries.size)
-        throw unsupportedOperation(
-          'NetCDF-4 requires a root variable with distinct, regular X and Y dimension scales',
-        )
+        throw unsupportedOperation('NetCDF-4 requires distinct, regular X and Y dimension scales')
       return Object.freeze({
         reader: Object.freeze({ id: descriptor.id, version: descriptor.version }),
         format: descriptor.format,

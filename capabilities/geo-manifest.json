@@ -952,11 +952,11 @@
       "id": "netcdf4",
       "name": "NetCDF-4 / CF",
       "publicEntry": "purejsimage/geo/readers/netcdf4",
-      "boundary": "Root numeric grids with NetCDF-4 dimension IDs and regular X and Y scales. No curvilinear, grouped or implicit dimension lookup.",
+      "boundary": "Regular root grids with NetCDF-4 dimension IDs and two-dimensional subgroup grids with explicit HDF5 dimension references, regular float32 latitude and longitude vectors and a geographic grid mapping. No curvilinear or implicit dimension lookup.",
       "capabilities": {
         "local-open": {
           "state": "implemented-tested",
-          "detail": "Opens root grids with explicit NetCDF-4 scale IDs in memory or from a Blob.",
+          "detail": "Opens root grids by name and supported subgroup grids by absolute path in memory or from a Blob.",
           "evidence": ["test-netcdf4"]
         },
         "remote-open": {

@@ -61,6 +61,7 @@ export type GeoDiagnosticCode =
   | 'ascii-grid-sequential-read'
   | 'bsb-affine-fit'
   | 'netcdf-index-dimensions'
+  | 'netcdf-coordinate-name-conflict'
   | 'netcdf-irregular-rectilinear-grid'
   | 'netcdf-curvilinear-grid'
   | 'netcdf-unsupported-grid-mapping'

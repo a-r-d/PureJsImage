@@ -180,7 +180,7 @@ const dimension = (value: number) => {
   return value
 }
 
-const coordinateAxis = async (
+export const netcdf4CoordinateAxis = async (
   raw: Hdf5ScientificDataset,
   path: string,
   resourceId: string,
@@ -279,14 +279,17 @@ export const netcdf4VariableLayouts = async (
         remaining -= dataset.descriptor.axes[0]?.length ?? 0
         if (remaining < 0)
           throw limitExceeded('NetCDF-4 coordinate data exceeds maxCoordinateValues')
-        dimensions.set(key, await coordinateAxis(dataset, id, resourceId, attrs, packing, options))
+        dimensions.set(
+          key,
+          await netcdf4CoordinateAxis(dataset, id, resourceId, attrs, packing, options),
+        )
         ids = [key]
       }
     }
     variables.push({ id, dataset, unit: text(attrs, 'units'), packing, ids })
   }
   // Never guess a coordinate by comparing lengths. Latitude and longitude often have equal sizes.
-  return variables.map(({ id, dataset, unit, packing, ids }) => {
+  const layouts = variables.map(({ id, dataset, unit, packing, ids }) => {
     const axes = dataset.descriptor.axes.map((axis, index) => {
       const key = ids?.[index]
       const scale = key === undefined ? undefined : dimensions.get(key)
@@ -302,8 +305,9 @@ export const netcdf4VariableLayouts = async (
       }
       return { ...scale, id: axis.id }
     })
-    return { id, dataset, axes, unit, packing }
+    return { id, dataset, axes, unit, packing, hasDimensionIds: ids !== undefined }
   })
+  return { variables: layouts, remaining }
 }
 
 export const netcdf4CFVariables = async (
@@ -312,7 +316,7 @@ export const netcdf4CFVariables = async (
   maximum: number,
   options: AbortOptions,
 ) => {
-  const variables = await netcdf4VariableLayouts(file, resourceId, maximum, options)
+  const { variables } = await netcdf4VariableLayouts(file, resourceId, maximum, options)
   return variables.map(({ id, dataset, axes, unit, packing }) => ({
     id,
     name: id,

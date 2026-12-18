@@ -8,10 +8,10 @@ The [roadmap](scientific-roadmap-progress.md) tracks a separate set of 60 target
 | Domain | Baseline passes | Current passes | Unsupported |
 | --- | ---: | ---: | ---: |
 | Scientific | 421 | 497 | 0 |
-| Geospatial | 39 | 99 | 8 |
+| Geospatial | 39 | 101 | 6 |
 | Ordinary images | 63 | 63 | 0 |
 | Expected rejections | 15 | 15 | 0 |
-| **Total** | **538** | **674** | **8** |
+| **Total** | **538** | **676** | **6** |
 
 All runs had zero failures, crashes, timeouts and missing inputs. The scientific registry grew from
 106 to 135 reader entries, including ordinary image adapters. The 29 new readers and two
@@ -21,13 +21,18 @@ The first batch reached 614 passes. The [terrain grid readers](geo-terrain-grids
 added 12 passes across eight geospatial formats. The corpus checks selected regions.
 A separate comparison against Rasterio covers all 37,170 cells in those 12 files.
 
-The [NetCDF adapters](netcdf-cf.md) added six passes. The three classic files use
+The first [NetCDF adapters](netcdf-cf.md) added six passes. The three classic files use
 named pixel indices and the three NetCDF-4 grids use regular dimension scales.
 The latter include two different HDF5 chunk layouts and a weather grid with a
 time coordinate. A local check with netCDF4 1.7.5.1.post1 compared all 810
 classic samples and 1,200 NetCDF-4 samples in file order, including the selected
 five-dimensional variable. The same samples and axis coordinates matched in
 Chromium, Firefox and WebKit.
+
+Two [NetCDF-4 subgroup grids](netcdf-cf.md#subgroup-coordinates) added two more passes.
+netCDF4 and h5py agreed on all 330 temperatures, the fill masks and all 52
+coordinate values. The reader keeps native row order and reports a conflicting
+latitude label in the sibling group example.
 
 The [datum grids](geo-terrain-grids.md#read-datum-grid-values) added four passes
 across GTX, BYN and both NTv2 byte orders. All 1,415 samples and mask values
@@ -171,6 +176,10 @@ Complex TIFF added 742 minified bytes and 347 gzip bytes to the combined
 geo entry, 744 and 331 to the scientific TIFF reader, and 765 and 340
 to the combined scientific entry. The TIFF codec grew by 573 minified
 bytes and 234 gzip bytes. The base geo and scientific entries stayed the same.
+NetCDF-4 subgroup support added 3,746 minified bytes and 1,311 gzip bytes to the
+geo NetCDF-4 reader and 3,730 and 1,301 to the combined geo entry. Shared HDF5
+attribute handling added 747 minified bytes and 304 gzip bytes to the combined
+scientific entry. The scientific NetCDF-4 reader grew by 764 and 320 bytes.
 
 ## Limits and next checks
 
@@ -178,7 +187,7 @@ Consult the [capability manifest](../capabilities/manifest.json) for individual 
 Small single-file instrument readers that use the shared array parser buffer up to
 32 MiB of input and accept up to 8,388,608 array samples. Compressed members have
 separate decoded limits. MINC1 and DATX support selected reads from the source.
-The remaining eight geospatial cases use a separate API. See the
+The remaining six geospatial cases use a separate API. See the
 [terrain verification notes](geo-terrain-grids.md#remaining-work) for the next groups.
 
 The separate `byte_rpc.tif` case has RPC coefficients and no affine transform.

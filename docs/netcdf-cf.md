@@ -169,7 +169,7 @@ The band scale is 0.25 and the offset is 240 K. The valid temperatures are
 241 K, 241.25 K and 242 K. The latitude step is negative. The other grid in
 this file, `height`, has a positive Y step.
 
-The supported profile requires `_NCProperties`, root variables, and explicit
+Both profiles require `_NCProperties`. Root grids use explicit
 `_Netcdf4Coordinates` links to root scales with `_Netcdf4Dimid`. The reader
 selects X and Y by their names, or longitude and latitude by their names and
 angular units. Both scales must be exactly regular. It preserves file order
@@ -180,6 +180,56 @@ Opening reads up to 65,536 coordinate values across the file. A plane request
 can return up to 256 MiB. A chunked source may require decompressing complete
 intersecting chunks. Close the document to release HDF5 state.
 
-This profile excludes nested variables, missing dimension links, nonuniform
-spatial scales, unsigned reinterpretation and multiple missing-value markers.
-For direct array reads by HDF5 path use the scientific NetCDF-4 reader.
+### Subgroup coordinates
+
+Use the absolute path from `doc.datasets`, such as `/science/grids/data/temp`.
+Root IDs such as `temp` keep their original spelling. Use the X and Y IDs in
+`dataset.descriptor.spatialDimensions` to create the view. Storage order may
+be longitude first, even when both dimensions have the same length.
+
+The subgroup reader supports two-dimensional variables whose HDF5
+`DIMENSION_LIST` contains one 64-bit object reference per dimension.
+Each data axis and its coordinate vector must reference the same named
+[empty root scale](https://docs.unidata.ucar.edu/netcdf-c/current/file_format_specifications.html).
+The coordinates can be in a sibling group. The reader requires a unique
+unpacked float32 vector per scale, named `lat` or `latitude` in `degrees_north`
+and `lon` or `longitude` in `degrees_east`. It follows a bare `grid_mapping` name
+from the variable's group toward the root and requires a scalar
+`latitude_longitude` mapping. Check `formatEvidence.dimensions` for the scale
+and vector paths in storage order, and `formatEvidence.gridMappingPath` for
+the mapping used.
+
+The first and last centers define the signed step. Each center must reproduce
+the stored float32 value after rounding. Missing or duplicate links, irregular
+spacing, auxiliary `coordinates`, unsigned reinterpretation and multiple missing
+markers are outside this profile. Use the scientific NetCDF-4 reader for raw
+arrays by HDF5 path.
+
+### Check native order and registration
+
+Run `node scripts/check-netcdf4-subgroups.ts ../PureJsImage-corpus` after caching
+`cf_dimsindiff_4326.nc` and `cf_nasa_4326.nc`. Both store 15 rows of 11 temperatures
+from 273 to 437 K. The first row is at 30° south. The point transform is
+`[4, 0, -50, 0, 60/14, -30]`. The last center is at (−10°, 30°).
+The outside edges lie half a step farther out, at −52° and −8° longitude
+and ±(30 + 30/14)° latitude. The reader reports the bounds of the centers.
+
+Rasterio 1.5.2 with GDAL 3.12.2 displayed both grids north first. Its NASA
+corner transform was `[4, 0, -52, 0, -60/14, 30 + 30/14]`. This display reversal
+does not change the stored samples. GDAL supplied no affine for the sibling
+group example. In that file, `/dims/lat` declares `standard_name=longitude`.
+The reader reports `netcdf-coordinate-name-conflict` and retains the label.
+The shared `/lat` object, `long_name=latitude`, [latitude units](https://cfconventions.org/cf-conventions/cf-conventions.html#latitude-coordinate)
+and the vector itself identify the latitude axis. Both files include EPSG
+4326 in the mapping WKT. The reader still marks the CRS incomplete.
+
+To reproduce the [checks](../tests/helpers/netcdf4-subgroups.ts), disable
+automatic masking and scaling in netCDF4, read the same slices in h5py and
+compare the dimensions and attached objects with `get_dims()` and `dims[i][0]`.
+For each window hash the row-major little-endian float64 values followed by
+one byte per cell, 1 for valid and 0 for −9999. Hash latitude followed by
+longitude separately as little-endian float32. Both real files have only
+valid cells. The [synthetic test](../tests/geo-netcdf4-reader.test.ts) includes
+a missing cell. The real window reads stay between the first and last requested
+sample, including intervening row gaps. At open, 4 KiB metadata pages may also
+contain samples and together can cover these small files.

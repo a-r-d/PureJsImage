@@ -66,7 +66,7 @@ Classic NetCDF is another portable adapter over the scientific dataset engine. T
 and selected data regions, and publishes one dataset per regular rectilinear CF raster variable.
 It preserves labeled non-spatial dimensions and native values. The separate NetCDF-4 reader
 uses the `scientific/readers/netcdf4-bridge.ts` adapter to reuse HDF5 storage and CF dimension
-discovery. It exposes regular root grids and preserves native band values. The
+discovery. It exposes regular root grids and selected subgroup grids and preserves native band values. The
 [NetCDF and CF guide](./netcdf-cf.md) records the supported metadata and grid rules.
 
 The [BAG reader](./geo-tiled-rasters.md#bathymetric-attributed-grid) uses
@@ -344,8 +344,9 @@ in this guide. OME-Zarr keeps its existing microscopy semantics under
   contained-format readers.
 - `purejsimage/geo/readers/netcdf` exports the portable CDF-1, CDF-2, and bounded CF rectilinear
   reader plus its metadata-only grid-mapping registry.
-- `purejsimage/geo/readers/netcdf4` exports `geoNetCdf4Reader` for HDF5-backed root grids with
-  explicit CF dimension scales.
+- `purejsimage/geo/readers/netcdf4` exports `geoNetCdf4Reader` for root grids with
+  explicit CF dimension IDs and [subgroup grids](./netcdf-cf.md#subgroup-coordinates)
+  with shared HDF5 dimension references.
 - `purejsimage/geo/conventions/geozarr` exports the read-only, version-aware GeoZarr convention
   metadata layer.
 

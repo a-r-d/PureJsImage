@@ -735,7 +735,7 @@
       "capabilities": {
         "local-open": {
           "state": "implemented-tested",
-          "detail": "Opens root grids with explicit NetCDF-4 scale IDs in memory or from a Blob.",
+          "detail": "Opens root grids by name and supported subgroup grids by absolute path in memory or from a Blob.",
           "evidence": ["test-netcdf4"]
         },
         "remote-open": {

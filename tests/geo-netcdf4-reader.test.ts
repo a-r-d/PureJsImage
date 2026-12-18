@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { geoNetCdf4Reader as reader } from '../src/geo/readers/netcdf4.ts'
+import { hdf5MetadataChecksum } from '../src/scientific/formats/hdf5.ts'
 import { MemorySource } from '../src/source.ts'
+import { readSubgroupWindow } from './helpers/netcdf4-subgroups.ts'
 
 const context = (name = 'rectilinear.nc') => ({
   primary: {
@@ -12,6 +14,71 @@ const context = (name = 'rectilinear.nc') => ({
 })
 
 describe('NetCDF-4 CF grids', () => {
+  it('links equal-sized subgroup axes in storage order and retains a missing cell in a transposed crop', async () => {
+    const doc = await reader.open(context('nested.nc'))
+    try {
+      const ds = await doc.openDataset('/measure/temp')
+      const { grid, bands, spatialReference, formatEvidence } = ds.descriptor
+      expect(grid).toMatchObject({
+        width: 4,
+        height: 4,
+        spatialDimensions: {
+          x: { id: 'lon', dimensionIndex: 0 },
+          y: { id: 'lat', dimensionIndex: 1 },
+        },
+        pixelToWorld: [2, 0, 10, 0, -10 / 3, 20],
+        pixelRegistration: 'pixel-is-point',
+        worldBounds: { minX: 10, minY: 10, maxX: 16, maxY: 20 },
+        noData: { kind: 'scalar', value: -9999 },
+      })
+      expect(formatEvidence).toMatchObject({
+        dimensions: [
+          { scale: '/lon', coordinate: '/measure/lon' },
+          { scale: '/lat', coordinate: '/measure/lat' },
+        ],
+        gridMappingPath: '/measure/crs',
+      })
+      expect(spatialReference.code).toBeUndefined()
+      expect(bands[0]).toMatchObject({ dataType: 'int16', unit: 'K', noData: -9999 })
+      expect([...(await readSubgroupWindow(ds, { x: 1, y: 1, width: 3, height: 2 }))]).toEqual([
+        105, -9999, 113, 106, 110, 114,
+      ])
+      await expect(doc.openDataset('temp')).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    } finally {
+      await doc.close?.()
+    }
+  })
+
+  it.each([
+    'unlinked',
+    'duplicate',
+    'wrong-scale',
+    'irregular',
+    'multiple',
+    'region-reference',
+    'bad-index',
+  ])('does not infer axes from equal sizes or names for %s subgroup metadata', async (fault) => {
+    const bytes = readFileSync('tests/fixtures/scientific-containers/nested.nc')
+    // Heap records 1 and 2 identify the vector dimensions. Records 4
+    // and 5 identify the two dimensions of the temperature variable.
+    if (fault === 'unlinked') bytes.writeBigUInt64LE(0n, 0x850)
+    if (fault === 'duplicate') bytes.copy(bytes, 0x850, 0x868, 0x870)
+    if (fault === 'wrong-scale') bytes.copy(bytes, 0x820, 0x838, 0x840)
+    // Move just one coordinate one float32 ULP.
+    if (fault === 'irregular') bytes.writeUInt32LE(bytes.readUInt32LE(6148) + 1, 6148)
+    // Mutate only the temperature attribute, retaining a valid object header.
+    const type = 8898 + 15
+    const descriptor = type + 16 + 20
+    if (fault === 'multiple') bytes.writeUInt32LE(2, descriptor)
+    if (fault === 'bad-index') bytes.writeUInt32LE(99, descriptor + 12)
+    if (fault === 'region-reference') bytes[type + 9] = 1
+    bytes.writeUInt32LE(hdf5MetadataChecksum(bytes.subarray(8606, 9056)), 9056)
+    const input = { primary: { id: 'bad', name: 'bad.nc', source: new MemorySource(bytes) } }
+    await expect(reader.open(input)).rejects.toMatchObject({
+      code: fault === 'bad-index' ? 'INVALID_INPUT' : 'UNSUPPORTED_OPERATION',
+    })
+  })
+
   it('associates equal-length dimension scales by ID and reads native values across chunk edges', async () => {
     const input = context()
     expect((await reader.probe(input)).confidence).toBeGreaterThan(0)
