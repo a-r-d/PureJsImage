@@ -186,6 +186,27 @@ each band, then selects the output bands. A pixel-space read fetches only
 the chosen band. The limits are 2,147,483,647 cells per grid, 64 MiB per
 interleaved row and 1,048,576 payload reads per request.
 
+## PCRaster local drain direction
+
+Use `pcrasterReader` from `purejsimage/geo/readers/pcraster` for a CSF 2
+local drain direction map. Open `grid` and select band 0. The returned
+unsigned bytes are categories. Use the band’s `categories` to label them.
+
+| Northwest 7 | North 8 | Northeast 9 |
+| --- | --- | --- |
+| West 4 | Pit 5 | East 6 |
+| Southwest 1 | South 2 | Southeast 3 |
+
+Code [5 identifies a pit](https://pcraster.geo.uu.nl/pcraster/4.4.2/documentation/pcraster_manual/sphinx/op_pit.html).
+Code 255 marks a missing cell. The reader rejects other codes in the
+requested window. It does not traverse a drainage network when opening a file.
+
+Both header byte orders are supported. The upper-left corner and square
+cell size give the grid location, with rows running south. The CRS is
+unknown. The reader checks the 256-byte header and reads selected spans
+in blocks of up to 32 rows and 64 MiB. Other value scales, other cell
+types, attribute tables, rotated grids and reversed row order are unsupported.
+
 ## Check real files
 
 Use the [paired corpus revision](scientific-corpus-expansion.md#reproduce).
@@ -195,21 +216,29 @@ and run the checks from adjacent checkouts, use the following commands.
 ```sh
 cd ../PureJsImage-corpus
 npm run --silent corpus -- list --domain geo |
-  awk '$2 ~ /^(rmf|hfa|bag|nitf|pcidsk|bsb|lan)$/ { print $1 }' |
+  awk '$2 ~ /^(rmf|hfa|bag|nitf|pcidsk|bsb|lan|pcraster)$/ { print $1 }' |
   while read -r id; do npm run corpus -- sync --case "$id" || exit 1; done
 cd ../PureJsImage
 node scripts/check-tiled-rasters.ts ../PureJsImage-corpus
 PUREJSIMAGE_CORPUS=../PureJsImage-corpus npm run browser:test -- browser-tests/geo-tiled-rasters.pw.ts
 ```
 
-The [reference digests](../tests/helpers/tiled-references.ts) cover 1,052,877 native
-samples in 34 bands across six RMF, five HFA, four BAG, three PCIDSK, three BSB and two LAN files.
+The [reference digests](../tests/helpers/tiled-references.ts) cover 1,060,877 native
+samples in 35 bands across six RMF, five HFA, four BAG, three PCIDSK, three BSB,
+two LAN and one PCRaster file.
 For each band, use `read(i)` in
 Rasterio 1.5.2 with GDAL 3.12.2. Serialize samples in row-major order with
 big-endian byte order, then append the bytes of `read_masks(i)` and take SHA-256.
 Compare every band exactly, including the JPEG tiles. Record the dimensions,
 sample type, scalar no-data marker and affine separately. For the six files
 without a map transform the checker requires pixel arrays.
+
+For [PCRaster](https://gdal.org/en/stable/drivers/raster/pcraster.html), check
+`PCRASTER_VALUESCALE=VS_LDD` and compare the stored bytes with band 1.
+The 80 by 100 map has 3,844 missing cells. Following the keypad directions
+from each of the 4,156 valid cells reaches the single pit at zero-based
+column 22, row 29. The [checker](../tests/helpers/tiled-oracle.ts) also
+compares five windows, including the pit and the bottom-right edge.
 
 For LAN, the [GDAL LAN driver](https://gdal.org/en/stable/drivers/raster/lan.html)
 returns rows `[1, 2]` and `[3, 4]` in both files. The center of pixel (0, 0)

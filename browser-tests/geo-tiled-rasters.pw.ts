@@ -5,6 +5,7 @@ import { chartBytes } from '../tests/helpers/bsb.ts'
 import { lanBytes } from '../tests/helpers/lan.ts'
 import { nitfReferences } from '../tests/helpers/nitf-references.ts'
 import { pciBytes } from '../tests/helpers/pcidsk.ts'
+import { pcrasterBytes } from '../tests/helpers/pcraster.ts'
 import { rmfBytes } from '../tests/helpers/rmf.ts'
 import { tiledReferences } from '../tests/helpers/tiled-references.ts'
 import { loadBundles } from './load-bundles.ts'
@@ -18,6 +19,44 @@ declare const hfa: typeof import('../src/geo/readers/hfa.ts')
 declare const bag: typeof import('../src/geo/readers/bag.ts')
 declare const rmf: typeof import('../src/geo/readers/rmf.ts')
 declare const sources: typeof import('../src/source.ts')
+declare const pcraster: typeof import('../src/geo/readers/pcraster.ts')
+
+test('PCRaster reads native pit and missing codes from a big-endian map Blob', async ({ page }) => {
+  await loadBundles(page, { pcraster: 'src/geo/readers/pcraster.ts', sources: 'src/source.ts' })
+  const result = await page.evaluate(
+    async (data) => {
+      const doc = await pcraster.pcrasterReader.open({
+        primary: { id: 'ldd', source: new sources.BlobSource(new Blob([Uint8Array.from(data)])) },
+      })
+      const ds = await doc.openDataset('grid')
+      const view = ds.createView({
+        levelId: ds.descriptor.primaryLevelId,
+        spatialDimensions: ['x', 'y'],
+        sourceBands: [0],
+        nonSpatial: [],
+      })
+      const values: number[] = []
+      for await (const t of view.readPixelRegion({ region: { x: 3, y: 0, width: 2, height: 3 } })) {
+        try {
+          values.push(...Array.from(t.data, Number))
+        } finally {
+          t.release()
+        }
+      }
+      return {
+        values,
+        marker: ds.descriptor.bands[0]?.noData,
+        pit: ds.descriptor.bands[0]?.categories?.[4],
+      }
+    },
+    Array.from(pcrasterBytes(false)),
+  )
+  expect(result).toEqual({
+    values: [4, 5, 9, 255, 6, 5],
+    marker: 255,
+    pit: { value: 5, label: 'Pit' },
+  })
+})
 
 test('ERDAS LAN reorders packed bands at a low nibble and keeps unregistered bytes in pixel space', async ({
   page,

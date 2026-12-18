@@ -1492,6 +1492,7 @@ describe('package contract', () => {
       './geo/readers/ehdr',
       './geo/readers/ers',
       './geo/readers/lan',
+      './geo/readers/pcraster',
       './geo/readers/dted',
       './geo/conventions/geozarr',
       './operations',

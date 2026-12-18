@@ -34,7 +34,18 @@ export async function verifyRaster(file: Blob, ref: (typeof tiledReferences)[num
       )
         fail('grid metadata')
       const marker = grid.noData
-      if (ref.reader === 'pcidsk' || ref.reader === 'lan') {
+      if (ref.reader === 'pcidsk' || ref.reader === 'lan' || ref.reader === 'pcraster') {
+        if (
+          ref.reader === 'pcraster' &&
+          (!bands[0]?.categorical ||
+            bands[0].categories?.length !== 9 ||
+            bands[0].categories[4]?.label !== 'Pit' ||
+            mapped.descriptor.spatialReference.state !== 'unknown' ||
+            doc.metadata.valueScale !== 'VS_LDD' ||
+            marker.kind !== 'scalar' ||
+            marker.value !== 255)
+        )
+          fail('PCRaster direction or missing code')
         if (ref.reader === 'lan') {
           const crs = mapped.descriptor.spatialReference
           const [a, , c, , , f] = grid.pixelToWorld
@@ -49,10 +60,10 @@ export async function verifyRaster(file: Blob, ref: (typeof tiledReferences)[num
             fail('LAN sample depth, registration or coordinate system')
         }
         if (
-          marker.kind !== 'none' ||
+          (ref.reader !== 'pcraster' && marker.kind !== 'none') ||
           transform.some((value, i) => grid.pixelToWorld[i] !== value) ||
           bands[0]?.colorInterpretation !== 'undefined' ||
-          bands[0]?.noData !== undefined ||
+          bands[0]?.noData !== (ref.noData ?? undefined) ||
           bands[0]?.sourceComponentIndex !== 0
         )
           fail('native byte band or mask')
@@ -232,6 +243,28 @@ export async function verifyRaster(file: Blob, ref: (typeof tiledReferences)[num
         }
       }
       if (seen !== count) fail('incomplete band')
+      if (ref.reader === 'pcraster') {
+        // In this input every valid cell drains to the only pit at (22,29).
+        const pit = 29 * width + 22
+        if (output[pit] !== 5) fail('missing pit')
+        let valid = 0
+        for (let i = 0; i < count; i++) {
+          if (output[i] === 255) continue
+          valid++
+          let j = i
+          for (let step = 0; j !== pit; step++) {
+            const code = output[j] ?? 0
+            if (step >= count || code < 1 || code > 9 || code === 5)
+              throw Error('Invalid PCRaster flow path')
+            const x = (j % width) + ((code - 1) % 3) - 1
+            const y = Math.floor(j / width) + 1 - Math.floor((code - 1) / 3)
+            if (x < 0 || x >= width || y < 0 || y >= height)
+              throw Error('PCRaster direction outside grid')
+            j = y * width + x
+          }
+        }
+        if (valid !== 4156) fail('PCRaster mask count')
+      }
       if (ref.reader === 'bsb') {
         const colors = doc.metadata.paletteRgba
         if (!Array.isArray(colors) || (await digest(Uint8Array.from(colors))) !== ref.palette)

@@ -22,6 +22,7 @@ import { geoNetCdf4Reader } from './netcdf4.ts'
 import { nitfReader } from './nitf.ts'
 import { ntv2Reader } from './ntv2.ts'
 import { pcidskReader } from './pcidsk.ts'
+import { pcrasterReader } from './pcraster.ts'
 import { rmfReader } from './rmf.ts'
 import { srtmHgtReader } from './srtm-hgt.ts'
 import { surferReader } from './surfer.ts'
@@ -57,5 +58,6 @@ export const geoReaders: readonly GeoRasterReader[] = Object.freeze([
   ehdrReader,
   ersReader,
   lanReader,
+  pcrasterReader,
   dtedReader,
 ])

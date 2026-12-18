@@ -2550,6 +2550,97 @@
       }
     },
     {
+      "id": "pcraster",
+      "publicEntry": "purejsimage/geo/readers/pcraster",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "CSF 2 local drain direction grids with unsigned byte codes, unrotated north-up registration and either header byte order. No attribute tables or value scale conversion.",
+          "evidence": ["test-pcraster", "oracle-tiled"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can supply a range source. Verification uses local bytes.",
+          "evidence": ["test-pcraster"]
+        },
+        "range-access": {
+          "state": "implemented-tested",
+          "detail": "Reads the 256-byte header and only requested row spans. Direction validation is local to the read.",
+          "evidence": ["test-pcraster", "oracle-tiled"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "Returns native keypad codes 1 to 9 and missing value 255.",
+          "evidence": ["test-pcraster", "oracle-tiled"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "implemented-tested",
+          "detail": "Uses the upper-left outer corner and positive square cell size.",
+          "evidence": ["test-pcraster", "oracle-tiled"]
+        },
+        "pixel-is-point": {
+          "state": "unavailable",
+          "detail": "No point registration is assigned.",
+          "evidence": []
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "The header gives row direction and grid location. The CRS stays unknown.",
+          "evidence": ["test-pcraster", "oracle-tiled"]
+        },
+        "bands": {
+          "state": "implemented-tested",
+          "detail": "One categorical band with eight flow directions and pit code 5.",
+          "evidence": ["test-pcraster", "oracle-tiled"]
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "implemented-tested",
+          "detail": "Code 255 is missing. Direction and pit codes remain valid.",
+          "evidence": ["test-pcraster", "oracle-tiled"]
+        },
+        "scale-offset": {
+          "state": "unavailable",
+          "detail": "No additional scaling is applied.",
+          "evidence": []
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-pcraster"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "The source CRS is unknown.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The PCRaster reader is read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
       "id": "dted",
       "publicEntry": "purejsimage/geo/readers/dted",
       "capabilities": {

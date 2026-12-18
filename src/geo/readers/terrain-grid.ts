@@ -1,5 +1,6 @@
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded } from '../../errors.ts'
+import { rasterSampleBytes } from '../../raster.ts'
 import { normalizeScientificMetadataObject } from '../../scientific/dataset.ts'
 import {
   createScientificDatasetIdentity,
@@ -11,6 +12,7 @@ import { createContiguousArrayDataset } from '../../scientific/readers/interchan
 import { type ImageSource, MemorySource, readExactly } from '../../source.ts'
 import {
   type GeoAffineTransform,
+  type GeoBandDescriptor,
   type GeoPixelRegistration,
   type GeoSpatialReference,
   geoRasterSchemaVersion,
@@ -95,6 +97,10 @@ export interface Grid {
   readonly datum?: Datum | 'geographic'
   readonly evidence?: Readonly<Record<string, string | number>>
   readonly bandNames?: readonly string[]
+  readonly bands?: readonly Omit<
+    GeoBandDescriptor,
+    'dataType' | 'sourceComponentIndex' | 'noData'
+  >[]
   readonly rightToLeft?: boolean
   readonly bigEndian?: boolean
   readonly noData?: number
@@ -103,7 +109,7 @@ export interface Grid {
   readonly offset?: number
   readonly bottomUp?: boolean
   readonly elevation?: boolean
-  readonly type: 'int16' | 'int32' | 'float32' | 'float64'
+  readonly type: 'uint8' | 'int16' | 'int32' | 'float32' | 'float64'
   readonly payload:
     | { readonly source: ImageSource; readonly start: number }
     | Int16Array
@@ -184,9 +190,19 @@ export function gridReader(
       if (!transform.every(Number.isFinite) || transform[0] <= 0 || !transform[4])
         throw invalidInput('Invalid terrain grid spacing')
       const direct = 'source' in payload
-      const bytes = type === 'float64' ? 8 : type === 'int16' ? 2 : 4
+      const bytes = rasterSampleBytes(type)
       const names = grid.bandNames ?? [grid.elevation ? 'Elevation' : 'Value']
-      const channels = names.length
+      const bands =
+        grid.bands ??
+        names.map((name) => ({
+          name,
+          colorInterpretation: grid.elevation ? ('elevation' as const) : ('undefined' as const),
+          categorical: false,
+          ...(grid.unit ? { unit: grid.unit } : {}),
+          ...(grid.scale !== undefined ? { scale: grid.scale } : {}),
+          ...(grid.offset !== undefined ? { offset: grid.offset } : {}),
+        }))
+      const channels = bands.length
       if (!direct && (payload.length !== count * channels || payload.BYTES_PER_ELEMENT !== bytes))
         throw invalidInput('Grid shape mismatch')
       const source = direct
@@ -207,7 +223,7 @@ export function gridReader(
           { id: 'x', kind: 'space', length: width, coordinates: { type: 'index' } },
           { id: 'y', kind: 'space', length: height, coordinates: { type: 'index' } },
         ],
-        components: names.map((_, i) => ({
+        components: bands.map((_, i) => ({
           id: channels === 1 ? 'value' : `band${i}`,
           kind: 'scalar',
         })),
@@ -233,22 +249,22 @@ export function gridReader(
         pixelRegistration: grid.registration ?? 'pixel-is-area',
         spatialReference: gridReference(context.primary.id, format, grid.datum),
         ...(noData === undefined ? {} : { noData: { kind: 'scalar', value: noData } }),
-        bands: names.map((name, sourceComponentIndex) => ({
+        bands: bands.map((band, sourceComponentIndex) => ({
+          ...band,
           sourceComponentIndex,
-          name,
-          colorInterpretation: grid.elevation ? 'elevation' : 'undefined',
           dataType: type,
-          categorical: false,
           ...(noData === undefined ? {} : { noData }),
-          ...(grid.unit ? { unit: grid.unit } : {}),
-          ...(grid.scale !== undefined ? { scale: grid.scale } : {}),
-          ...(grid.offset !== undefined ? { offset: grid.offset } : {}),
         })),
         sourceFormat: { id, name: format },
         formatEvidence: metadata,
         storage: {
           organization: direct ? 'contiguous' : 'unknown',
-          byteOrder: direct ? (grid.bigEndian ? 'big-endian' : 'little-endian') : 'not-applicable',
+          byteOrder:
+            direct && bytes > 1
+              ? grid.bigEndian
+                ? 'big-endian'
+                : 'little-endian'
+              : 'not-applicable',
           metadata,
         },
       })

@@ -8,10 +8,10 @@ The [roadmap](scientific-roadmap-progress.md) tracks a separate set of 60 target
 | Domain | Baseline passes | Current passes | Unsupported |
 | --- | ---: | ---: | ---: |
 | Scientific | 421 | 497 | 0 |
-| Geospatial | 39 | 92 | 15 |
+| Geospatial | 39 | 93 | 14 |
 | Ordinary images | 63 | 63 | 0 |
 | Expected rejections | 15 | 15 | 0 |
-| **Total** | **538** | **667** | **15** |
+| **Total** | **538** | **668** | **14** |
 
 All runs had zero failures, crashes, timeouts and missing inputs. The scientific registry grew from
 106 to 135 reader entries, including ordinary image adapters. The 29 new readers and two
@@ -70,6 +70,10 @@ Both [ERDAS LAN files](geo-tiled-rasters.md#erdas-lan) passed. Rasterio
 confirmed all eight samples, validity masks, edge windows and center
 coordinates. Another 56 generated rasters cover both header byte orders
 and up to seven bands. All 4,928 values matched.
+
+The [PCRaster map](geo-tiled-rasters.md#pcraster-local-drain-direction)
+matched all 8,000 native bytes and validity marks. Every valid drainage
+path leads to the same pit.
 
 ## What was measured
 
@@ -133,6 +137,7 @@ bytes and 1,522 gzip bytes to that entry. ER Mapper added 7,664 minified
 bytes and 2,561 gzip bytes to the combined geo entry. ERDAS LAN added 3,462
 minified bytes and 999 gzip bytes to that entry. The shared row reader
 added 576 minified bytes and 262 gzip bytes to the ER Mapper import.
+PCRaster added 1,738 minified bytes and 546 gzip bytes to the combined geo entry.
 
 ## Limits and next checks
 
@@ -140,7 +145,7 @@ Consult the [capability manifest](../capabilities/manifest.json) for individual 
 Small single-file instrument readers that use the shared array parser buffer up to
 32 MiB of input and accept up to 8,388,608 array samples. Compressed members have
 separate decoded limits. MINC1 and DATX support selected reads from the source.
-The remaining 15 geospatial cases use a separate API. See the
+The remaining 14 geospatial cases use a separate API. See the
 [terrain verification notes](geo-terrain-grids.md#remaining-work) for the next groups.
 
 For stronger coverage, add a nonzero ARINA acquisition with explicit scan geometry,

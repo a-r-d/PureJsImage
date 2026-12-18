@@ -1,6 +1,36 @@
 // Rasterio 1.5.2 with GDAL 3.12.2. See docs/geo-tiled-rasters.md.
 export const tiledReferences = [
   {
+    name: 'ldd.map',
+    reader: 'pcraster',
+    input: '75999d11603317be2580a6db181d16633d1b65519d11ceb019078d422277f5dc',
+    expected: ['0aaaa3fc47dfe418504bfa2f1b85faa0de9bbd21f680e2b096c259eaf48ac8b2'],
+    width: 80,
+    height: 100,
+    type: 'uint8',
+    noData: 255,
+    transform: [10, 0, 182140, 0, -10, 327880],
+    windows: [
+      {
+        x: 20,
+        y: 28,
+        width: 5,
+        height: 4,
+        values: [255, 255, 2, 4, 4, 255, 255, 5, 4, 4, 255, 255, 8, 7, 7, 255, 255, 8, 7, 7],
+      },
+      {
+        x: 55,
+        y: 1,
+        width: 6,
+        height: 3,
+        values: [255, 255, 255, 3, 255, 255, 255, 255, 3, 3, 2, 255, 1, 3, 3, 3, 3, 255],
+      },
+      { x: 48, y: 38, width: 5, height: 3, values: [8, 6, 6, 9, 8, 6, 6, 6, 8, 4, 6, 6, 9, 8, 8] },
+      { x: 77, y: 25, width: 3, height: 3, values: [1, 1, 255, 1, 4, 255, 255, 255, 255] },
+      { x: 77, y: 98, width: 3, height: 2, values: [255, 255, 255, 255, 255, 255] },
+    ],
+  },
+  {
     name: 'fakelan.lan',
     reader: 'lan',
     bits: 8,

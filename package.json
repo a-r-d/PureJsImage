@@ -1089,6 +1089,11 @@
       "import": "./dist/geo/readers/lan.js",
       "default": "./dist/geo/readers/lan.js"
     },
+    "./geo/readers/pcraster": {
+      "types": "./dist/geo/readers/pcraster.d.ts",
+      "import": "./dist/geo/readers/pcraster.js",
+      "default": "./dist/geo/readers/pcraster.js"
+    },
     "./geo/readers/dted": {
       "types": "./dist/geo/readers/dted.d.ts",
       "import": "./dist/geo/readers/dted.js",
