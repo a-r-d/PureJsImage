@@ -1,0 +1,35 @@
+tests/helpers/sentinel2-stac-example.ts
+  s_5dbd95f3a22c33::t_475b288525ecdb 35-36,46
+docs/satellite-archives.md
+  s_5dbd95f3a22c33::t_e987a88d9834a2 58,74,79,81,99-103,111-117,130-133
+docs-astro/src/data/documentation-data.json
+  s_5dbd95f3a22c33::t_3dbf7ca28325d3 245
+CHANGELOG.md
+  s_5dbd95f3a22c33::t_e987a88d9834a2 23-29
+tests/geo-sentinel2-stac.test.ts
+  s_5dbd95f3a22c33::t_475b288525ecdb 59-63,85,87,107-112,115,250-256,266-274,276-316
+  s_5dbd95f3a22c33::t_0324a53246c55f 275
+  s_5dbd95f3a22c33::t_057c3e42823cf5 317-318
+src/geo/readers/sentinel2-stac.ts
+  s_5dbd95f3a22c33::t_0324a53246c55f 45-46,66-70,73-76,84-92,105,115,131-132
+benchmark/generated/package-metrics.json
+  s_5dbd95f3a22c33::t_3dbf7ca28325d3 179
+docs-astro/src/data/package-metrics.json
+  s_5dbd95f3a22c33::t_3dbf7ca28325d3 179
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "43dc36b0684acb3de9345f9d1a8acc51d93dc205",
+  "prompts": {},
+  "sessions": {
+    "s_5dbd95f3a22c33": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "00e13834-4bd2-4dd6-b36d-3d3a3b2748ff",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
