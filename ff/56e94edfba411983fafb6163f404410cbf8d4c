@@ -1,0 +1,78 @@
+tests/generated/capability-expectations.json
+  s_ed89003ae1de69::t_2e9180b61c568f 168-170,977-979
+docs/geo-architecture.md
+  s_ed89003ae1de69::t_4a1a81737a9533 125-166
+tests/geo-complex-geotiff.test.ts
+  s_ed89003ae1de69::t_9de377f66c5312 160-162
+  s_ed89003ae1de69::t_99f86126c4a6a7 1-2,11-60,62-153,157,163-178,180-198
+  s_ed89003ae1de69::t_bafe69e5f41baa 3-10,61,154-156,179,199
+  s_ed89003ae1de69::t_e65d775fc47bf0 158-159
+docs-astro/public/capabilities.json
+  s_ed89003ae1de69::t_2e9180b61c568f 1935-1937,2026-2029,8336,8342-8344
+README.md
+  s_ed89003ae1de69::t_2e9180b61c568f 1861,1863
+  s_ed89003ae1de69::t_116a97c885beaf 1842,1844,1846
+tests/generated/geo-capability-expectations.json
+  s_ed89003ae1de69::t_2e9180b61c568f 26,55-56
+docs/geo-terrain-grids.md
+  s_ed89003ae1de69::t_2e784b80ef85b6 262-263
+capabilities/manifest.json
+  s_ed89003ae1de69::t_d99928231bb4d6 322,328-330,3328-3330,3363
+tests/helpers/complex-geotiff-oracle.ts
+  s_ed89003ae1de69::t_a2c6d05d49b4cf 1-7,52-56,133,137,140-141,146
+  s_ed89003ae1de69::t_99f86126c4a6a7 8-51,57-132,134-136,138-139,142-145
+docs-astro/src/data/package-metrics.json
+  s_ed89003ae1de69::t_2e9180b61c568f 179,1617,1620,1623,1992,1995,1998,2007,2010,2013,2037,2040,2043,2472,2475,2478,2577,2580,2583,2607,2610,2613,3027,3030,3033,3147,3150,3153,3162,3165,3168,3177,3180,3183,3732,3735,3738,3762,3765,3768,3837,3840,3843,4034,4037,4040,4079,4082,4085
+src/scientific/readers/tiff.ts
+  s_ed89003ae1de69::t_994b9e29e1a6e4 270-272,276,287-291
+tests/helpers/complex-geotiff.ts
+  s_ed89003ae1de69::t_99f86126c4a6a7 14-16,19-24,26-40,42-44,47-61
+  s_ed89003ae1de69::t_24d90a81cea2d4 1-13,17-18,25,41,45-46,62-64
+docs-astro/public/geo-capabilities.json
+  s_ed89003ae1de69::t_2e9180b61c568f 19-30,211,231,260-261
+scripts/jpegxl-showcase-assets.ts
+  s_ed89003ae1de69::t_a801a160397a0a 242-243
+scripts/check-complex-geotiff.ts
+  s_ed89003ae1de69::t_99f86126c4a6a7 1-3,5-11
+  s_ed89003ae1de69::t_d686a9727cfdf2 4,12
+capabilities/geo-manifest.json
+  s_ed89003ae1de69::t_d99928231bb4d6 19-30,211,231,260-261
+docs/scientific-corpus-expansion.md
+  s_ed89003ae1de69::t_bf19e736c369d1 11,14,98-102,170-173,181,184,193,211-214
+docs/jpegxl-showcase-handoff.md
+  s_ed89003ae1de69::t_a1323010ccf4a3 59
+src/codecs/tiff-read.ts
+  s_ed89003ae1de69::t_ff010d5bfbcbbc 142-143,1312,1327,1335-1347,1350-1356
+  s_ed89003ae1de69::t_a0a6e7bab663e4 1830-1846
+  s_ed89003ae1de69::t_56fc7d16b6da6d 1348-1349
+  s_ed89003ae1de69::t_16685cce452d43 1286-1292,1323-1326,5396,5402
+docs-astro/src/data/documentation-data.json
+  s_ed89003ae1de69::t_116a97c885beaf 209-211,214-216,219-221,239,935
+docs/generated/geo-compatibility.md
+  s_ed89003ae1de69::t_2e9180b61c568f 60-63
+docs/codecs/tiff-codec-support.md
+  s_ed89003ae1de69::t_2e9180b61c568f 32
+benchmark/generated/package-metrics.json
+  s_ed89003ae1de69::t_2e9180b61c568f 179,1617,1620,1623,1992,1995,1998,2007,2010,2013,2037,2040,2043,2472,2475,2478,2577,2580,2583,2607,2610,2613,3027,3030,3033,3147,3150,3153,3162,3165,3168,3177,3180,3183,3732,3735,3738,3762,3765,3768,3837,3840,3843,4034,4037,4040,4079,4082,4085
+browser-tests/geo-complex-geotiff.pw.ts
+  s_ed89003ae1de69::t_99f86126c4a6a7 1-6,8-9,11-27,30-47
+  s_ed89003ae1de69::t_68b22bef4359fb 7,10,28-29
+src/scientific/browser-reader-catalog.generated.ts
+  s_ed89003ae1de69::t_3deaf1c87b9c73 443
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ff56e94edfba411983fafb6163f404410cbf8d4c",
+  "prompts": {},
+  "sessions": {
+    "s_ed89003ae1de69": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28536-854b-71d0-a5a5-120f41ff4fa9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
