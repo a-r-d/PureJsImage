@@ -158,7 +158,7 @@ const reader: GeoRasterReader = {
           return unpack(matrix && little ? new Uint8Array(payload) : payload, bits, little, w * h)
         if (codec === 1) return unpack(rmfLzw(payload, decoded), bits, little, w * h)
         if (codec !== 2) throw invalidInput('Truncated RMF tile')
-        const { rmfJpeg } = await import('./rmf-jpeg.ts')
+        const { rmfJpeg } = await import('./raster-jpeg.ts')
         const stride = Math.ceil(w / 4) * 4
         if (stride < 8 || stride * h > 1048576)
           throw unsupportedOperation('Unsupported padded RMF JPEG tile dimensions')

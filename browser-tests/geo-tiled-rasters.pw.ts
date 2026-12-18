@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { nitfReferences } from '../tests/helpers/nitf-references.ts'
 import { rmfBytes } from '../tests/helpers/rmf.ts'
 import { tiledReferences } from '../tests/helpers/tiled-references.ts'
 import { loadBundles } from './load-bundles.ts'
 
 declare const verify: typeof import('../tests/helpers/tiled-oracle.ts')
+declare const nitf: typeof import('../src/geo/readers/nitf.ts')
 declare const hfa: typeof import('../src/geo/readers/hfa.ts')
 declare const bag: typeof import('../src/geo/readers/bag.ts')
 declare const rmf: typeof import('../src/geo/readers/rmf.ts')
@@ -98,21 +100,56 @@ test('BAG reads north-first uncertainty from a chunked Blob', async ({ page }) =
   expect(values).toEqual([1.375, 1.5, 1.625, 0.75, 0.875, 1e6])
 })
 
+test('NITF reads both compressed images in a multi-image Blob', async ({ page }) => {
+  await loadBundles(page, { nitf: 'src/geo/readers/nitf.ts', sources: 'src/source.ts' })
+  const result = await page.evaluate(
+    async (bytes) => {
+      const source = new sources.BlobSource(new Blob([Uint8Array.from(bytes)]))
+      const doc = await nitf.nitfReader.open({ primary: { id: 'images', source } })
+      const result: number[] = []
+      for (const id of ['image-2', 'image-3']) {
+        const ds = await doc.pixelSpace?.openDataset(id)
+        if (!ds) throw Error('Missing NITF image')
+        for await (const t of ds.readPlane({
+          displayAxes: ['x', 'y'],
+          fixedIndices: [],
+          x: 14,
+          y: 2,
+          width: 4,
+          height: 2,
+        }))
+          result.push(...t.data)
+      }
+      return result
+    },
+    Array.from(readFileSync('tests/fixtures/geo/synthetic-images.ntf')),
+  )
+  expect(result).toEqual([89, 93, 99, 103, 97, 101, 107, 111, 88, 93, 98, 103, 97, 102, 107, 112])
+})
+
 const corpus = process.env.PUREJSIMAGE_CORPUS
 if (corpus)
   test('checks all pinned tiled raster samples, masks and coordinates', async ({ page }) => {
     await page.goto('/')
     await page.setContent('<input type="file">')
     await loadBundles(page, { verify: 'tests/helpers/tiled-oracle.ts' })
-    for (const ref of tiledReferences) {
+    for (const ref of [...tiledReferences, ...nitfReferences]) {
       await page
         .locator('input')
         .setInputFiles(resolve(corpus, '.cache/blobs/sha256', ref.input.slice(0, 2), ref.input))
       const count = await page.evaluate(async (ref) => {
         const file = document.querySelector('input')?.files?.[0]
         if (!file) throw Error('Missing pinned input')
-        return verify.verifyRaster(file, ref)
+        return 'images' in ref ? verify.verifyNitf(file, ref) : verify.verifyRaster(file, ref)
       }, ref)
-      expect(count).toBe(ref.width * ref.height * ref.expected.length)
+      expect(count).toBe(
+        'images' in ref
+          ? ref.images.reduce(
+              (total, img) =>
+                total + img.width * img.height * (img.dtype === 'complex64' ? 2 : img.count),
+              0,
+            )
+          : ref.width * ref.height * ref.expected.length,
+      )
     }
   })

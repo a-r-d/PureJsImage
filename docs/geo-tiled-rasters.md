@@ -1,4 +1,4 @@
-# Map, elevation and bathymetry rasters
+# Map, elevation, bathymetry and imagery rasters
 
 A registered file exposes a geo dataset named `grid`. The reader keeps its
 affine and leaves the CRS unresolved. An unregistered file has an empty
@@ -78,6 +78,32 @@ decompression can require a complete chunk, capped at 16 MiB decoded.
 Variable-resolution refinements and tracking lists are excluded.
 `metadata.hasVariableResolution` indicates that refinement records are present.
 
+## National Imagery Transmission Format
+
+Import `nitfReader` from `purejsimage/geo/readers/nitf`. It reads selected
+unencrypted NITF 2.1 images. The [GDAL NITF driver](https://gdal.org/en/stable/drivers/raster/nitf.html)
+provides independent image and coordinate checks.
+
+- For a single image with four north-up geographic corner centers in degrees,
+  minutes and seconds, open `grid`. The reader derives a corner-based affine
+  and keeps the CRS unresolved. These locations can be approximate.
+- For images without coordinates or with four identical corners, use
+  `document.pixelSpace.openDataset('image-1')` after checking for pixel space.
+  Images are numbered from one in file order. A scene with several registered
+  images or a mix of registered and unregistered images is unsupported.
+- Uncompressed blocks support byte grayscale and RGB with band or pixel
+  interleaving. The reader fetches only intersecting blocks. An unregistered
+  single-block SAR image with interleaved big-endian float32 I and Q samples
+  exposes both components in that order. The reader does not apply calibration,
+  convert to magnitude or interpret SICD sensor geometry.
+- C3 and C8 require one grayscale block covering the image. C3 uses sequential
+  JPEG with embedded tables. C8 uses a raw JPEG 2000 codestream. Both return
+  unsigned 8-bit samples and decode the whole block for a crop.
+- Limits are 64 images per file, 1,048,576 blocks per image and 1,048,576
+  pixels per block. Each compressed image can use up to 8 MiB of input plus
+  codec working memory. NITF 2.0, C1 compression, lookup tables, encrypted
+  or masked blocks and skewed corner coordinates are unsupported.
+
 ## Check real files
 
 Use the [paired corpus revision](scientific-corpus-expansion.md#reproduce).
@@ -87,7 +113,7 @@ and run the checks from adjacent checkouts, use the following commands.
 ```sh
 cd ../PureJsImage-corpus
 npm run --silent corpus -- list --domain geo |
-  awk '$2 == "rmf" || $2 == "hfa" || $2 == "bag" { print $1 }' |
+  awk '$2 == "rmf" || $2 == "hfa" || $2 == "bag" || $2 == "nitf" { print $1 }' |
   while read -r id; do npm run corpus -- sync --case "$id" || exit 1; done
 cd ../PureJsImage
 node scripts/check-tiled-rasters.ts ../PureJsImage-corpus
@@ -113,6 +139,21 @@ row-major index `i`, use `-i - 0.5` for elevation, `i / 8` for big-endian
 uncertainty and `i + 20` for nominal elevation. Set indices 12, 8 and 6
 respectively to the fill values 1,000,000, 1,000,000 and 0. The southwest
 node is (100, 200) and the column and row intervals are 2 and 3.
+
+The [NITF digests](../tests/helpers/nitf-references.ts) cover 9,200 sample
+components in six images across four files. Read every Rasterio subdataset
+in order. Check that all masks are valid. Take SHA-256 of pixel-interleaved
+RGB, grayscale bytes or big-endian complex64 samples. Compare the registered
+image's transform separately. Both multi-image files have a blank first
+image and a nonzero compressed second image. The checks compare each image
+exactly.
+
+The synthetic RGB fixture uses two 16 by 16 blocks and the value
+`64 * band + 2 * y + x` with zero-based indices. The three-image fixture
+uses `(5 * x + 9 * y) % 256` in a 32 by 16 grayscale frame. Store it as raw
+bytes, a quality 85 JPEG and a reversible JPEG 2000 codestream using Pillow.
+The SAR fixture stores `i - 3.25` and `-i - 0.5` for each row-major index
+in a 5 by 3 image. Rasterio verified each synthetic image.
 
 The offline JPEG test uses a separate synthetic tile. NumPy 2.5.5 generated
 `default_rng(37).integers(10, 246, size=(69, 84, 3), dtype="u1")`. Pillow 13.0.0

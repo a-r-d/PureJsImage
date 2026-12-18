@@ -27,6 +27,7 @@ import { jdemReader } from '../src/geo/readers/jdem.ts'
 import { levellerReader } from '../src/geo/readers/leveller.ts'
 import * as geoNetCdfReaderApi from '../src/geo/readers/netcdf.ts'
 import { geoNetCdf4Reader } from '../src/geo/readers/netcdf4.ts'
+import { nitfReader } from '../src/geo/readers/nitf.ts'
 import { ntv2Reader } from '../src/geo/readers/ntv2.ts'
 import { rmfReader } from '../src/geo/readers/rmf.ts'
 import * as hgtReaderApi from '../src/geo/readers/srtm-hgt.ts'
@@ -194,6 +195,7 @@ describe('geo architecture boundaries', () => {
       rmfReader,
       hfaReader,
       bagReader,
+      nitfReader,
       dtedReader,
     ])
     expect(Object.keys(geoTiffReaderApi).sort()).toEqual([

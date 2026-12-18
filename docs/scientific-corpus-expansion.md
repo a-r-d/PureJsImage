@@ -8,10 +8,10 @@ The [roadmap](scientific-roadmap-progress.md) tracks a separate set of 60 target
 | Domain | Baseline passes | Current passes | Unsupported |
 | --- | ---: | ---: | ---: |
 | Scientific | 421 | 497 | 0 |
-| Geospatial | 39 | 76 | 31 |
+| Geospatial | 39 | 80 | 27 |
 | Ordinary images | 63 | 63 | 0 |
 | Expected rejections | 15 | 15 | 0 |
-| **Total** | **538** | **651** | **31** |
+| **Total** | **538** | **655** | **27** |
 
 All runs had zero failures, crashes, timeouts and missing inputs. The scientific registry grew from
 106 to 135 reader entries, including ordinary image adapters. The 29 new readers and two
@@ -41,6 +41,10 @@ The four [BAG files](geo-tiled-rasters.md#bathymetric-attributed-grid) add four
 base grids. All 7,780 samples and masks in nine bands matched Rasterio. A
 separate h5py comparison checked the southern row first, the fill value of
 each surface and the reversal needed for a north-first view.
+
+Four [NITF 2.1 files](geo-tiled-rasters.md#national-imagery-transmission-format)
+passed. The complete image checks compared 9,200 sample components, including
+unscaled SAR I/Q pairs and the second image in each multi-image file.
 
 ## What was measured
 
@@ -96,6 +100,7 @@ scientific entry. Most of the geo increase comes from including the shared HDF5 
 The datum grid batch added 4,409 minified bytes to the combined geo entry and
 168 bytes to the base geo entry. RMF added 10,202 minified bytes and HFA
 added 6,952 to the combined geo entry. BAG added 7,303 bytes to that entry.
+NITF added another 8,505 bytes.
 
 ## Limits and next checks
 
@@ -103,7 +108,7 @@ Consult the [capability manifest](../capabilities/manifest.json) for individual 
 Small single-file instrument readers that use the shared array parser buffer up to
 32 MiB of input and accept up to 8,388,608 array samples. Compressed members have
 separate decoded limits. MINC1 and DATX support selected reads from the source.
-The remaining 31 geospatial cases use a separate API. See the
+The remaining 27 geospatial cases use a separate API. See the
 [terrain verification notes](geo-terrain-grids.md#remaining-work) for the next groups.
 
 For stronger coverage, add a nonzero ARINA acquisition with explicit scan geometry,
@@ -113,9 +118,9 @@ lookup tests. These readers are for research use.
 
 ## Reproduce
 
-For the current counts use corpus revision `57f295b73ed729b4ae3a5c6eae0aaf9948df4876`
+For the current counts use corpus revision `a1dc291dc21e0663c51324ba6f8931f1c9165d1b`
 on the local `codex/scientific-corpus-expansion` branch. Its `generated/cases.jsonl`
-SHA-256 is `b2bfa0bec9db7b44e030e9b4d0763deb6adb57be3b062e2b2ee91c63437b62b5`.
+SHA-256 is `5abeffde4b34dc1277bf0d66ded07c33b74c8dfb0d888e5e204ac250036cece2`.
 The revision selects the pixel-space API for the three classic NetCDF files
 and checks index axes and the time vector. Input hashes, selections and sample
 expectations are unchanged. The earlier corpus requests a map grid for those
@@ -125,6 +130,9 @@ The header coordinates independently confirm these positions. The GTX mask
 check now compares the original no-data metadata and the stored float32 marker
 separately. Four unregistered RMF maps and one HFA thematic layer use native
 pixel arrays with scalar no-data and mask checks.
+Three NITF files use pixel arrays. For each two-image file, Rasterio supplies
+a separate selection for the compressed image in addition to the original
+blank first image.
 
 Use adjacent checkouts of PureJsImage and the corpus. Build the library and install
 the corpus development dependencies with `npm ci`. Follow the

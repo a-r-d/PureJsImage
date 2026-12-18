@@ -1059,6 +1059,11 @@
       "import": "./dist/geo/readers/bag.js",
       "default": "./dist/geo/readers/bag.js"
     },
+    "./geo/readers/nitf": {
+      "types": "./dist/geo/readers/nitf.d.ts",
+      "import": "./dist/geo/readers/nitf.js",
+      "default": "./dist/geo/readers/nitf.js"
+    },
     "./geo/readers/dted": {
       "types": "./dist/geo/readers/dted.d.ts",
       "import": "./dist/geo/readers/dted.js",

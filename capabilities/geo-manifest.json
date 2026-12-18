@@ -123,6 +123,12 @@
       "path": "tests/geo-bag.test.ts",
       "kind": "test",
       "note": "Cross-chunk crops, independent missing values, byte order, point coordinates and conflicting extents."
+    },
+    {
+      "id": "test-nitf",
+      "path": "tests/geo-nitf.test.ts",
+      "kind": "test",
+      "note": "NITF 2.1 block layout, selective band reads, image directory, geographic coordinates and Rasterio digests for compressed images."
     }
   ],
   "formats": [
@@ -2168,6 +2174,99 @@
         "writer": {
           "state": "intentionally-out-of-scope",
           "detail": "The BAG reader is read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "nitf",
+      "name": "National Imagery Transmission Format",
+      "publicEntry": "purejsimage/geo/readers/nitf",
+      "boundary": "NITF 2.1 raw byte RGB and grayscale, single-block float32 SAR I/Q and selected single-block 8-bit grayscale C3 JPEG and C8 JPEG 2000 images. No encryption, masked blocks or NITF 2.0.",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "NITF 2.1 raw byte RGB and grayscale, single-block float32 SAR I/Q and selected single-block 8-bit grayscale C3 JPEG and C8 JPEG 2000 images. No encryption, masked blocks or NITF 2.0.",
+          "evidence": ["test-nitf", "oracle-tiled"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can supply a range source. Verification uses local bytes.",
+          "evidence": ["test-nitf"]
+        },
+        "range-access": {
+          "state": "implemented-tested",
+          "detail": "Reads segment headers and selected blocks. Compressed image segments require a complete bounded codestream.",
+          "evidence": ["test-nitf", "oracle-tiled"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "Returns RGB, grayscale or interleaved unscaled SAR I/Q components. Each unregistered image is a separate array.",
+          "evidence": ["test-nitf", "oracle-tiled"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "implemented-tested",
+          "detail": "A single registered image can use an affine from four north-up geographic pixel centers.",
+          "evidence": ["test-nitf", "oracle-tiled"]
+        },
+        "pixel-is-point": {
+          "state": "unavailable",
+          "detail": "No point registration is assigned.",
+          "evidence": []
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "Preserves pixel coordinates when corners are missing or repeated. The CRS is unresolved.",
+          "evidence": ["test-nitf", "oracle-tiled"]
+        },
+        "bands": {
+          "state": "implemented-tested",
+          "detail": "Select native RGB bands on a registered grid.",
+          "evidence": ["test-nitf", "oracle-tiled"]
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "unavailable",
+          "detail": "No mask or no-data interpretation.",
+          "evidence": []
+        },
+        "scale-offset": {
+          "state": "unavailable",
+          "detail": "No additional scaling is applied.",
+          "evidence": []
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-nitf"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "The source CRS is unknown.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The NITF reader is read-only.",
           "evidence": ["policy-geo"]
         }
       }

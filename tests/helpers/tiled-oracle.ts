@@ -1,5 +1,6 @@
 import { geoReaders } from '../../src/geo/readers/all.ts'
 import { BlobSource } from '../../src/source.ts'
+import type { nitfReferences } from './nitf-references.ts'
 import type { tiledReferences } from './tiled-references.ts'
 
 export async function digest(data: Uint8Array<ArrayBuffer>) {
@@ -122,4 +123,81 @@ export async function verifyRaster(file: Blob, ref: (typeof tiledReferences)[num
     await doc.close?.()
   }
   return width * height * expected.length
+}
+
+// Rasterio reports the I/Q pair as one complex64 band. Hash the interleaved
+// big-endian float components, or interleaved bytes in file band order.
+export async function verifyNitf(file: Blob, ref: (typeof nitfReferences)[number]) {
+  const reader = geoReaders.find((r) => r.descriptor.id === 'purejsimage/geo/nitf')
+  if (!reader || (await digest(new Uint8Array(await file.arrayBuffer()))) !== ref.input)
+    throw Error('Missing NITF reader or incorrect input')
+  const context = { primary: { id: ref.input, name: ref.name, source: new BlobSource(file) } }
+  if (!(await reader.probe(context)).confidence) throw Error('Missing NITF probe')
+  const doc = await reader.open(context)
+  try {
+    let samples = 0
+    if (
+      ref.transform
+        ? doc.datasets.length !== 1 || doc.pixelSpace
+        : doc.datasets.length || doc.pixelSpace?.datasets.length !== ref.images.length
+    )
+      throw Error('NITF registration or image count')
+    for (const [i, image] of ref.images.entries()) {
+      const { width, height, dtype, count } = image
+      const grid = ref.transform ? await doc.openDataset('grid') : undefined
+      if (grid && ref.transform) {
+        const geometry = grid.descriptor.grid
+        if (
+          geometry.noData.kind !== 'none' ||
+          geometry.pixelRegistration !== 'pixel-is-area' ||
+          ref.transform.some(
+            (v, j) => !(Math.abs(v - (geometry.pixelToWorld[j] ?? NaN)) < 1e-10),
+          ) ||
+          grid.descriptor.bands.map((b) => b.colorInterpretation).join() !== 'red,green,blue'
+        )
+          throw Error('NITF affine or bands')
+      }
+      const ds = grid?.scientificDataset ?? (await doc.pixelSpace?.openDataset(`image-${i + 1}`))
+      if (!ds) throw Error('Missing NITF image')
+      const d = ds.descriptor
+      const complex = dtype === 'complex64'
+      if (
+        d.sampleType !== (complex ? 'float32' : 'uint8') ||
+        d.noDataValue !== undefined ||
+        d.components.length !== (complex ? 2 : count) ||
+        d.axes[0]?.length !== width ||
+        d.axes[1]?.length !== height ||
+        (complex && d.components.map((c) => c.id).join() !== 'I,Q')
+      )
+        throw Error('NITF array metadata')
+      const stride = complex ? 8 : count
+      const bytes = new Uint8Array(width * height * stride)
+      const seen = new Uint8Array(width * height)
+      for await (const t of ds.readPlane({ displayAxes: ['x', 'y'], fixedIndices: [] })) {
+        try {
+          for (let y = 0; y < t.height; y++) {
+            const p = (t.y + y) * width + t.x
+            if (
+              t.x < 0 ||
+              t.y < 0 ||
+              t.x + t.width > width ||
+              t.y + t.height > height ||
+              seen.subarray(p, p + t.width).includes(1)
+            )
+              throw Error('Invalid NITF block')
+            seen.fill(1, p, p + t.width)
+            bytes.set(t.data.subarray(y * t.stride, y * t.stride + t.width * stride), p * stride)
+          }
+        } finally {
+          t.release?.()
+        }
+      }
+      if (seen.includes(0) || (await digest(bytes)) !== image.expected)
+        throw Error(`${ref.name} NITF image ${i + 1}`)
+      samples += width * height * d.components.length
+    }
+    return samples
+  } finally {
+    await doc.close?.()
+  }
 }

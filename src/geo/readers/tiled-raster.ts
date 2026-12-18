@@ -21,7 +21,7 @@ import {
 import type { GeoRasterDocument } from './index.ts'
 import { createGeoDatasetFromScientific } from './shared.ts'
 
-interface TiledRaster {
+export interface TiledRaster {
   readonly width: number
   readonly height: number
   readonly tileWidth: number
@@ -38,7 +38,7 @@ interface TiledRaster {
   readTile(index: number, width: number, height: number, options: AbortOptions): Promise<Uint8Array>
 }
 
-function tileDataset(grid: TiledRaster, band?: number): ScientificDataset {
+export function tileDataset(grid: TiledRaster, band?: number): ScientificDataset {
   const { width, height, type, noData, bands, tileWidth: tw, tileHeight: th } = grid
   const descriptor = normalizeScientificDatasetDescriptor({
     schemaVersion: 1,

@@ -55,12 +55,33 @@ function chroma(c: Uint8ClampedArray, a: number, b: number, d: number, e: number
   return ((9 * (c[a] ?? 0) + 3 * ((c[b] ?? 0) + (c[d] ?? 0)) + (c[e] ?? 0) + bias) >> 4) - 128
 }
 
-export async function rmfJpeg(data: Uint8Array, width: number, height: number) {
-  const jpeg = await parseJpegCoefficientImage(
+export async function nitfGrayJpeg(data: Uint8Array, width: number, height: number) {
+  const jpeg = await coefficients(data, width, height)
+  const gray = jpeg?.components[0]
+  if (
+    !jpeg ||
+    jpeg.progressive ||
+    jpeg.colorTransform !== 'gray' ||
+    jpeg.components.length !== 1 ||
+    !gray ||
+    gray.horizontalSampling !== 1 ||
+    gray.verticalSampling !== 1
+  )
+    throw unsupportedOperation('Expected sequential grayscale NITF JPEG')
+  if (jpeg.width !== width || jpeg.height !== height) throw invalidInput('NITF JPEG size mismatch')
+  return new Uint8Array(plane(gray, width, height).buffer)
+}
+
+function coefficients(data: Uint8Array, width: number, height: number) {
+  return parseJpegCoefficientImage(
     new MemorySource(data),
     resolveLimits({ maxWidth: width, maxHeight: height, maxPixels: width * height }),
     8 * 1024 * 1024,
   )
+}
+
+export async function rmfJpeg(data: Uint8Array, width: number, height: number) {
+  const jpeg = await coefficients(data, width, height)
   if (!jpeg || jpeg.progressive || jpeg.colorTransform !== 'ycbcr' || jpeg.components.length !== 3)
     throw unsupportedOperation('Expected sequential YCbCr RMF JPEG')
   if (jpeg.width !== width || jpeg.height !== height) throw invalidInput('RMF JPEG size mismatch')
