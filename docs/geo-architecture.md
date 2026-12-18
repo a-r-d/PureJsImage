@@ -299,7 +299,7 @@ count-limited, and string-limited.
 
 The geo core excludes:
 
-- STAC clients, search, and catalog browsing;
+- recursive STAC catalog browsing and pagination. [Item Search and asset reads](satellite-archives.md) are available separately.
 - application workflows, projects, persistence, and credentials;
 - user interfaces and map viewers;
 - agents and automated application actions;
