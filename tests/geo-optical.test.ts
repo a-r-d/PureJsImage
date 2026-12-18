@@ -162,7 +162,36 @@ describe('satellite reflectance products', () => {
       }),
     ).rejects.toThrow('companion')
   })
-  it('rejects corrupt lengths, duplicate tile ids, split tile parts and incomplete codestreams', async () => {
+  it('checks 15-bit samples across split tiles and verifies every PLT length', async () => {
+    const band = b2.replace('_B02_', '_B08_')
+    const split = readFileSync(`${root}split.jp2`)
+    const open = async (data: Buffer) => {
+      const { context } = setup(xml, (path, b) => (path === band ? data : b))
+      return (await sentinel2Reader.open(context)).openDataset('B08')
+    }
+    const window = { x: 62, y: 31, width: 4, height: 1 }
+    const original = await open(split)
+    expect(await northwoodWindow(original, [0], window)).toEqual(
+      [62, 63, 64, 65].map((x) => 4800 + 37 * x + 61 * 31),
+    )
+    const first = split.indexOf(Buffer.from([255, 144]))
+    const second = first + split.readUInt32BE(first + 6)
+    for (const [offset, value] of [
+      [first + 16, 1],
+      [first + 18, 0],
+      [first + 18, 255],
+      [second + 10, 0],
+      [second + 11, 2],
+      [first + 11, 17],
+    ] as const) {
+      const input = Buffer.from(split)
+      input[offset] = value
+      await expect(northwoodWindow(await open(input), [0], window)).rejects.toMatchObject({
+        name: 'ImageError',
+      })
+    }
+  })
+  it('rejects corrupt lengths, duplicate tile ids, missing tile parts and incomplete codestreams', async () => {
     for (const corrupt of [
       (b: Buffer) => b.writeUInt32BE(65535, 228),
       (b: Buffer) => b.writeUInt16BE(0, 1439),

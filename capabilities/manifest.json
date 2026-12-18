@@ -3918,6 +3918,8 @@
         "browser-tests/geometry.pw.ts",
         "browser-tests/color-pipeline.pw.ts",
         "tests/jpeg2000-hardening.test.ts",
+        "tests/geo-optical.test.ts",
+        "browser-tests/geo-optical.pw.ts",
         "browser-tests/compatibility.pw.ts"
       ],
       "document": [
@@ -4106,7 +4108,9 @@
         "- [ ] Progression-order changes (`POC`)",
         "- [ ] Packed packet headers in main (`PPM`) and tile-part (`PPT`) headers",
         "- [x] Start-of-packet (`SOP`) and end-of-packet-header (`EPH`) markers",
-        "- [ ] Tile-part length (`TLM`), packet length (`PLM`/`PLT`), component",
+        "- [x] Check one packet length table (`PLT`) per tile part against the inline",
+        "  packets, without SOP or EPH markers",
+        "- [ ] Tile-part length (`TLM`), packet length (`PLM`), component",
         "  registration (`CRG`), and comment (`COM`) markers",
         "- [x] Maxshift region-of-interest (`RGN`) reconstruction",
         "- [ ] Arbitrary unsigned and signed integer component precision up to the",

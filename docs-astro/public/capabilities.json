@@ -3170,6 +3170,8 @@
         "browser-tests/geometry.pw.ts",
         "browser-tests/color-pipeline.pw.ts",
         "tests/jpeg2000-hardening.test.ts",
+        "tests/geo-optical.test.ts",
+        "browser-tests/geo-optical.pw.ts",
         "browser-tests/compatibility.pw.ts"
       ],
       "lossyPixelValidation": {
@@ -3480,8 +3482,12 @@
           "text": "Start-of-packet (`SOP`) and end-of-packet-header (`EPH`) markers"
         },
         {
+          "status": "supported",
+          "text": "Check one packet length table (`PLT`) per tile part against the inline packets, without SOP or EPH markers"
+        },
+        {
           "status": "planned",
-          "text": "Tile-part length (`TLM`), packet length (`PLM`/`PLT`), component registration (`CRG`), and comment (`COM`) markers"
+          "text": "Tile-part length (`TLM`), packet length (`PLM`), component registration (`CRG`), and comment (`COM`) markers"
         },
         {
           "status": "supported",

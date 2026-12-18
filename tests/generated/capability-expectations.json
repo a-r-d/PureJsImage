@@ -236,6 +236,8 @@
         "browser-tests/geometry.pw.ts",
         "browser-tests/color-pipeline.pw.ts",
         "tests/jpeg2000-hardening.test.ts",
+        "tests/geo-optical.test.ts",
+        "browser-tests/geo-optical.pw.ts",
         "browser-tests/compatibility.pw.ts"
       ],
       "lossyPixelValidation": {

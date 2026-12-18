@@ -15,7 +15,10 @@ test('resolves nested SAFE files and Landsat TIFFs and checks every DN', async (
     scientific: 'src/scientific/browser.ts',
   })
   const result = await page.evaluate(async (files) => {
+    const split = files.find((f) => f.name === 'split.jp2')
+    if (!split) throw Error('Missing split tile control')
     const inputs = files.map(({ name, bytes }) => {
+      if (name.endsWith('_B08_10m.jp2')) bytes = split.bytes
       const file = new File([Uint8Array.from(bytes)], name.split('/').pop() ?? name)
       Object.defineProperty(file, 'webkitRelativePath', { value: `scene/${name}` })
       return file

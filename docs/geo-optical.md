@@ -59,9 +59,11 @@ See the [Copernicus product description](https://sentiwiki.copernicus.eu/web/s2-
 Opening reads companion metadata and JP2 headers. The first region read indexes
 the selected band's tile parts by their declared lengths. Subsequent reads reuse
 the index. Each selected tile needs one bounded packet body read and one native
-reconstruction. A band must be reversible grayscale unsigned 16-bit JP2 with a
-zero origin, at most 4,096 tiles, a main header up to 64 KiB and one sized part
-per tile up to 16 MiB and 4,194,304 pixels. Split tile parts, incomplete coding
+reconstruction. The reader preserves unsigned 15- and 16-bit samples in uint16.
+Each reversible grayscale JP2 must have a zero origin, at most 4,096 tiles and
+a main header up to 64 KiB. Each tile can have up to 16 contiguous sized parts
+and a total of 16 MiB and 4,194,304 pixels. The decoder checks each PLT packet
+length against the inline packet. Interleaved tile parts, incomplete coding
 passes, mosaics, Level-1C, resampled copies and display composites are outside this
 profile. Tile metadata supplies the coordinates. Embedded JP2 map boxes are not
 used to establish registration.
@@ -86,7 +88,10 @@ are test labels. No satellite acquisition or complete archive is represented.
    `600 * bandNumber + 37 * x + 61 * y` with zero-based indices.
 2. With Rasterio 1.5.2 and GDAL 3.12.2, write B02, B08, B09 and B11 using
    JP2OpenJPEG with reversible coding, quality 100, three resolutions and
-   requested block sizes of 64 by 64. Write SR_B4 and SR_B5 using tiled Deflate
+   requested block sizes of 64 by 64. For `split.jp2`, repeat B08 with
+   `NBITS=15`, `PLT=YES` and `TILEPARTS=RESOLUTIONS`. The browser test
+   uses it in place of B08 and compares the same reference digest.
+   Write SR_B4 and SR_B5 using tiled Deflate
    GTiff with 16 by 16 blocks, EPSG:32610, origin (500000, 4200000), pixel steps
    (30, -30) and no-data zero.
 3. Open the SAFE product XML through GDAL SENTINEL2. Use bands 3 and 4 of the

@@ -681,9 +681,29 @@ const floorLog2 = (value: number): number => {
   return Math.floor(Math.log2(value))
 }
 
-const parsePacketData = (data: Uint8Array, start: number, end: number, tile: Tile): number => {
+const parsePacketData = (
+  data: Uint8Array,
+  start: number,
+  end: number,
+  tile: Tile,
+  plt?: Uint8Array,
+): number => {
   const bits = new PacketBitReader(data, start, end)
+  let lengthIndex = 0
+  let expectedEnd = start
   while (tile.nextPacket < tile.packets.length && bits.position < end) {
+    if (plt) {
+      if (bits.position !== expectedEnd) throw invalidInput('JPEG 2000 PLT length mismatch')
+      let length = 0
+      for (let i = 0; ; i++) {
+        const byte = plt[lengthIndex++]
+        if (byte === undefined || i >= 5) throw invalidInput('Invalid JPEG 2000 PLT entry')
+        length = length * 128 + (byte & 127)
+        if (byte < 128) break
+      }
+      expectedEnd += length
+      if (!length || expectedEnd > end) throw invalidInput('Invalid JPEG 2000 PLT length')
+    }
     bits.align()
     if (tile.style.sop) {
       if (bits.byte() !== 0xff || bits.byte(1) !== 0x91) {
@@ -771,6 +791,8 @@ const parsePacketData = (data: Uint8Array, start: number, end: number, tile: Til
       bits.skip(contribution.length)
     }
   }
+  if (plt && (lengthIndex !== plt.length || bits.position !== expectedEnd))
+    throw invalidInput('JPEG 2000 PLT length or count mismatch')
   return bits.position
 }
 
@@ -923,6 +945,7 @@ export const parseCodestream = (
       const tileComponentQuantizations = new Map(componentQuantizations)
       let headerPosition = segment.end
       let sawData = false
+      let plt: Uint8Array | undefined
       const existingTile = tiles.get(tileIndex)
       if (partIndex !== (existingTile?.nextPart ?? 0)) {
         throw invalidInput(`JPEG 2000 tile ${tileIndex} part ${partIndex} is out of order`)
@@ -985,7 +1008,10 @@ export const parseCodestream = (
         } else if (tileMarker === 0xff64) {
           // COM is bounded opaque metadata and does not alter reconstruction.
         } else if (tileMarker === 0xff58) {
-          throw unsupportedOperation('JPEG 2000 PLT packet-length markers are unsupported')
+          if (plt || tileSegment.payload[0] !== 0)
+            throw unsupportedOperation('Expected one JPEG 2000 PLT marker per tile-part')
+          if (tileSegment.payload.length < 2) throw invalidInput('Empty JPEG 2000 PLT')
+          plt = tileSegment.payload.subarray(1)
         } else {
           throw unsupportedOperation(
             `JPEG 2000 tile marker 0x${tileMarker.toString(16)} is unsupported`,
@@ -1007,7 +1033,9 @@ export const parseCodestream = (
           blockCounter,
         })
       if (partCount !== 0) tile.partCount = partCount
-      const consumed = parsePacketData(data, headerPosition, tileEnd, tile)
+      if (plt && (tile.style.sop || tile.style.eph))
+        throw unsupportedOperation('JPEG 2000 PLT with SOP or EPH is unsupported')
+      const consumed = parsePacketData(data, headerPosition, tileEnd, tile, plt)
       if (consumed !== tileEnd) {
         throw invalidInput(`JPEG 2000 tile ${tileIndex} has unconsumed packet data`)
       }

@@ -19,7 +19,7 @@ interface Part {
 }
 
 // Index the SOT records of the selected band. Skip packet bodies by Psot.
-// A single part per tile keeps the index bounded and excludes split resolutions.
+// Contiguous parts allow one read per selected tile, including split resolutions.
 async function indexParts(
   source: ImageSource,
   start: number,
@@ -29,6 +29,10 @@ async function indexParts(
 ) {
   const parts = new Map<number, Part>()
   let offset = start
+  let pending = 0,
+    next = 0,
+    total = 0,
+    tileStart = 0
   while (offset < end - 2) {
     throwIfAborted(options.signal)
     if (offset + 14 > end - 2) throw invalidInput('Truncated Sentinel-2 tile part')
@@ -37,15 +41,28 @@ async function indexParts(
       length = be32(h, 6)
     if (be16(h, 0) !== 0xff90 || be16(h, 2) !== 10 || index >= count || parts.has(index))
       throw invalidInput('Invalid Sentinel-2 tile index')
-    if (h[10] !== 0 || (h[11] !== 0 && h[11] !== 1) || !length)
-      throw unsupportedOperation('Sentinel-2 requires one sized part per tile')
+    const countInHeader = h[11] || 1
+    if (countInHeader > 16 || !length)
+      throw unsupportedOperation('Sentinel-2 requires at most 16 sized parts per tile')
+    if (next === 0) {
+      pending = index
+      total = countInHeader
+      tileStart = offset
+    }
+    if (pending !== index || h[10] !== next || countInHeader !== total)
+      throw invalidInput('Inconsistent Sentinel-2 tile parts')
     if (length < 14 || offset + length > end - 2)
       throw invalidInput('Invalid Sentinel-2 tile extent')
-    if (length > 16 * 1024 * 1024) throw limitExceeded('Sentinel-2 encoded tile exceeds 16 MiB')
-    parts.set(index, { offset, length })
     offset += length
+    if (offset - tileStart > 16 * 1024 * 1024)
+      throw limitExceeded('Sentinel-2 encoded tile exceeds 16 MiB')
+    if (++next === total) {
+      parts.set(index, { offset: tileStart, length: offset - tileStart })
+      next = 0
+    }
   }
   if (
+    next !== 0 ||
     parts.size !== count ||
     offset !== end - 2 ||
     be16(await readExactly(source, offset, 2, options), 0) !== 0xffd9
@@ -77,7 +94,7 @@ export async function openSentinelBand(
     container.components !== 1 ||
     !spec ||
     spec.signed ||
-    spec.precision !== 16 ||
+    (spec.precision !== 15 && spec.precision !== 16) ||
     spec.xSampling !== 1 ||
     spec.ySampling !== 1 ||
     size.xOrigin ||
@@ -85,7 +102,9 @@ export async function openSentinelBand(
     size.tileXOrigin ||
     size.tileYOrigin
   )
-    throw unsupportedOperation('Expected a reversible unsigned 16-bit grayscale Sentinel-2 JP2')
+    throw unsupportedOperation(
+      'Expected a reversible unsigned 15- or 16-bit grayscale Sentinel-2 JP2',
+    )
   if (tileWidth * tileHeight > 4194304 || tiles > 4096)
     throw limitExceeded('Sentinel-2 tile dimensions or count exceed limits')
   const start = container.codestreamOffset

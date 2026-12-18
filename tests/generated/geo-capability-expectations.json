@@ -3198,7 +3198,7 @@
       "capabilities": {
         "local-open": {
           "state": "implemented-fixture-limited",
-          "detail": "One extracted compact granule with explicit BOA offsets, native 10, 20 and 60 m bands and reversible uint16 JP2 tiles. Excludes resampled copies, classification, masks and mosaics.",
+          "detail": "One extracted compact granule with explicit BOA offsets, native 10, 20 and 60 m bands and reversible unsigned 15- or 16-bit JP2 tiles with up to 16 contiguous parts. Excludes resampled copies, classification, masks and mosaics.",
           "evidence": ["test-optical", "browser-optical"]
         },
         "remote-open": {
