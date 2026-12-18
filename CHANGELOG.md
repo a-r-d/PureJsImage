@@ -461,6 +461,8 @@ Version 0.22.0 returned the stored values without applying the scale or offset.
   Labels require a font supplied by the caller.
 - Try JPEG upload limits in the browser and reproduce the file size experiment
   in Node.js. New guides cover Uppy, thumbnails, responsive images and Jimp pixels.
+- Document the first run of the JPEG upload starter with a sample photo and its
+  expected result.
 
 ### Changed
 
