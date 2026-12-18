@@ -29,6 +29,10 @@ All notable changes to PureJsImage are documented in this file.
   `bsb-affine-fit`, `netcdf-index-dimensions` and `netcdf-coordinate-name-conflict`.
 - Use `overlappingGeoGridExtents()` for grids that cross the antimeridian.
   The singular helper rejects overlaps that need two separate rectangles.
+- CCITT fax errors from TIFF now start with "CCITT fax" instead of "TIFF CCITT
+  fax". Group 3 and Modified Huffman errors name their own coding instead of
+  Group 4. A TIFF directory with complex float64 samples (BitsPerSample 128,
+  SampleFormat 6) raises `UNSUPPORTED_OPERATION` instead of `INVALID_INPUT`.
 
 ### Fixed
 
@@ -43,6 +47,11 @@ All notable changes to PureJsImage are documented in this file.
   fragments, and `openStacAsset` records the unsigned asset URL as the source
   identity. STAC search and asset reads reject redirected responses even when a
   custom `fetch` follows redirects.
+- Reject TIFF files with JPEG XL compression when they are opened or probed for
+  metadata unless `openJpegXlSequence` is configured. Before, they failed only
+  at decode.
+- Reject irreversible or quantized JPEG 2000 segments in TIFF from their headers,
+  before any tile is decoded.
 
 ## [0.26.0] - 2026-12-17
 

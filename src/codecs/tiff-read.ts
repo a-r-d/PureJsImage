@@ -118,8 +118,11 @@ const resolveTiffLimits = (options: Readonly<TiffDocumentOptions>): Readonly<Tif
     ),
   })
 
-const withDefaultTiffLimits = (limits: Readonly<ImageLimits>): Readonly<TiffLimits> =>
-  Object.freeze({ ...limits, ...defaultTiffStructuralLimits })
+const withDefaultTiffLimits = (
+  limits: Readonly<ImageLimits>,
+  openJpegXlSequence?: TiffDocumentOptions['openJpegXlSequence'],
+): Readonly<TiffLimits> =>
+  Object.freeze({ ...limits, ...defaultTiffStructuralLimits, openJpegXlSequence })
 const blockRows = 32
 const compressionNone = 1
 const compressionCcittModifiedHuffman = 2
@@ -1164,6 +1167,10 @@ const describeTiffIfd = async (
     compressionCapability.decodeSupport === 'unsupported'
   ) {
     throw unsupportedCompression(compression)
+  }
+  // Reject here so metadata probes do not report segments that cannot be decoded.
+  if (compression === compressionJpegXl && limits.openJpegXlSequence === undefined) {
+    throw unsupportedOperation('TIFF JPEG XL requires openJpegXlSequence from purejsimage/jpegxl')
   }
   const byteRasterCompression =
     compression === compressionNone ||
@@ -5058,22 +5065,30 @@ export const readTiffMetadata = async (
   source: ImageSource,
   limits: ImageLimits,
   decoderOptions: Readonly<DecoderOptions> = {},
+  openJpegXlSequence?: TiffDocumentOptions['openJpegXlSequence'],
 ): Promise<ImageMetadata> => {
   const boundSource = bindImageSourceSignal(source, decoderOptions.signal)
-  return metadata(await describeTiff(boundSource, withDefaultTiffLimits(limits), decoderOptions))
+  return metadata(
+    await describeTiff(
+      boundSource,
+      withDefaultTiffLimits(limits, openJpegXlSequence),
+      decoderOptions,
+    ),
+  )
 }
 
 export const preserveTiffMetadata = async (
   source: ImageSource,
   limits: ImageLimits,
   preserveOptions?: Readonly<MetadataPreservationOptions>,
+  openJpegXlSequence?: TiffDocumentOptions['openJpegXlSequence'],
 ): Promise<PreservedMetadata> => {
   if (preserveOptions?.exif)
     throw unsupportedOperation('Preserving EXIF from TIFF input is not implemented')
   const boundSource = bindImageSourceSignal(source, preserveOptions?.signal)
   const description = await describeTiff(
     boundSource,
-    withDefaultTiffLimits(limits),
+    withDefaultTiffLimits(limits, openJpegXlSequence),
     preserveOptions,
   )
   return description.iccProfile ? { icc: Uint8Array.from(description.iccProfile) } : {}
@@ -5087,7 +5102,7 @@ export const createTiffDecoder = async (
   openJpegXlSequence?: TiffDocumentOptions['openJpegXlSequence'],
 ): Promise<ImageDecoder> => {
   const boundSource = bindImageSourceSignal(source, decoderOptions.signal)
-  const tiffLimits = { ...withDefaultTiffLimits(limits), openJpegXlSequence }
+  const tiffLimits = withDefaultTiffLimits(limits, openJpegXlSequence)
   const description = await describeTiff(boundSource, tiffLimits, decoderOptions)
   const applyColorTransform = description.colorTransform && decoderOptions.preserveIcc !== true
   const decoderDescription: TiffDescription =

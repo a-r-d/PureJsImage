@@ -830,6 +830,8 @@ export const parseCodestream = (
     readonly allowTrailingBytes?: boolean
     // Only for an indexed JP2 tile with the original main header and a checked EOC.
     readonly isolatedTileIndex?: number
+    // Error message for a tile with irreversible or quantized coding, thrown before its packets.
+    readonly requireReversible?: string
   } = {},
 ): ParsedCodestream => {
   if (data.byteLength < 6 || be16(data, 0) !== 0xff4f) {
@@ -1034,6 +1036,16 @@ export const parseCodestream = (
         headerPosition = tileSegment.end
       }
       if (!sawData) throw invalidInput('JPEG 2000 SOD marker is missing')
+      // Later tile-parts cannot change coding, so check each tile once before building it.
+      if (existingTile === undefined && options.requireReversible !== undefined) {
+        for (let component = 0; component < size.components.length; component += 1) {
+          const style = tileComponentStyles.get(component) ?? tileStyle
+          const quantization = tileComponentQuantizations.get(component) ?? tileQuantization
+          if (!style.reversible || quantization.style !== 0) {
+            throw unsupportedOperation(options.requireReversible)
+          }
+        }
+      }
       const tile =
         existingTile ??
         createTile({

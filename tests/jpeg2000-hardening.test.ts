@@ -2,10 +2,16 @@ import { readFile } from 'node:fs/promises'
 import { describe, expect, it } from 'vitest'
 
 import { jpeg2000Codec } from '../src/codecs/jpeg2000.ts'
+import { decodeJpeg2000NativeGrayFrame } from '../src/codecs/jpeg2000-native.ts'
 import { pngCodec } from '../src/codecs/png.ts'
 import { ImageError } from '../src/errors.ts'
 import { createImageLibrary } from '../src/image.ts'
 import { defaultImageLimits } from '../src/limits.ts'
+import {
+  jpeg2000WithIrreversibleComponentCoc,
+  jpeg2000WithScalarQuantization,
+  jpeg2000WithTruncatedCodingPasses,
+} from './dicom/jpeg2000-qualify-fixtures.ts'
 
 const images = createImageLibrary([jpeg2000Codec, pngCodec])
 const smallFixture = (): Promise<Buffer> =>
@@ -221,5 +227,28 @@ describe('JPEG 2000 allocation limits', () => {
       code: 'LIMIT_EXCEEDED',
       message: expect.stringContaining('maxDecodedBytes'),
     })
+  })
+})
+
+describe('JPEG 2000 native gray bit-preserving requirement', () => {
+  const message = 'Requires complete reversible coding'
+
+  it('rejects lossy coding only when requested and keeps lossless output unchanged', async () => {
+    const lossless = await readFile('tests/fixtures/dicom/lossless-gray8.j2k')
+    const plain = decodeJpeg2000NativeGrayFrame(lossless)
+    expect(plain.bitPreserving).toBe(true)
+    expect(
+      decodeJpeg2000NativeGrayFrame(lossless, { requireBitPreserving: message }),
+    ).toStrictEqual(plain)
+    for (const lossy of [
+      jpeg2000WithIrreversibleComponentCoc(lossless),
+      jpeg2000WithScalarQuantization(lossless),
+      jpeg2000WithTruncatedCodingPasses(lossless),
+    ]) {
+      expect(decodeJpeg2000NativeGrayFrame(lossy).bitPreserving).toBe(false)
+      expect(() => decodeJpeg2000NativeGrayFrame(lossy, { requireBitPreserving: message })).toThrow(
+        expect.objectContaining({ code: 'UNSUPPORTED_OPERATION', message }),
+      )
+    }
   })
 })

@@ -77,7 +77,16 @@ export interface Jpeg2000NativeGrayFrame {
 
 export const decodeJpeg2000NativeGrayFrame = (
   codestream: Uint8Array,
-  options: Readonly<ImageLimitOptions & { readonly allowTrailingBytes?: boolean }> = {},
+  options: Readonly<
+    ImageLimitOptions & {
+      readonly allowTrailingBytes?: boolean
+      /**
+       * Error message for codestreams without complete reversible unquantized coding. When set,
+       * the check runs before packets are parsed or tiles are reconstructed.
+       */
+      readonly requireBitPreserving?: string
+    }
+  > = {},
 ): Jpeg2000NativeGrayFrame => {
   const limits = resolveLimits(options)
   validateInputSize(codestream.byteLength, limits)
@@ -85,6 +94,9 @@ export const decodeJpeg2000NativeGrayFrame = (
     ...(options.allowTrailingBytes === undefined
       ? {}
       : { allowTrailingBytes: options.allowTrailingBytes }),
+    ...(options.requireBitPreserving === undefined
+      ? {}
+      : { requireReversible: options.requireBitPreserving }),
   })
   const specification = parsed.size.components[0]
   if (parsed.size.components.length !== 1 || specification === undefined) {
@@ -103,9 +115,13 @@ export const decodeJpeg2000NativeGrayFrame = (
       `JPEG 2000 component precision ${specification.precision} is unsupported`,
     )
   }
+  const qualification = qualifyJpeg2000Codestream(parsed)
+  // Truncated coding passes are only known after packet headers are parsed.
+  if (options.requireBitPreserving !== undefined && !qualification.bitPreserving) {
+    throw unsupportedOperation(options.requireBitPreserving)
+  }
   const bytesPerSample = specification.precision <= 8 ? 1 : 2
   const samples = new Uint8Array(width * height * bytesPerSample)
-  const qualification = qualifyJpeg2000Codestream(parsed)
   for (const tile of parsed.tiles) {
     const rendered = reconstructTile(codestream, parsed, tile, 1)
     const component = rendered.components[0]

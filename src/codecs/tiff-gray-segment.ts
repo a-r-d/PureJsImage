@@ -18,7 +18,11 @@ export async function decodeTiffGraySegment(
     throw limitExceeded('TIFF grayscale codestream exceeds the segment working limit')
   const bounded = { ...limits, maxWidth: width, maxHeight: height, maxPixels: pixels, maxFrames: 1 }
   if (!jpegXl) {
-    const frame = decodeJpeg2000NativeGrayFrame(encoded, bounded)
+    // Reject irreversible or quantized coding before any packet or tile work.
+    const frame = decodeJpeg2000NativeGrayFrame(encoded, {
+      ...bounded,
+      requireBitPreserving: 'TIFF JPEG 2000 requires complete reversible coding',
+    })
     if (
       frame.width !== width ||
       frame.height !== height ||
@@ -26,8 +30,6 @@ export async function decodeTiffGraySegment(
       frame.signed
     )
       throw invalidInput('JPEG 2000 sample layout disagrees with the TIFF segment')
-    if (!frame.bitPreserving)
-      throw unsupportedOperation('TIFF JPEG 2000 requires complete reversible coding')
     return frame.samplesLittleEndian
   }
   if (!openSequence)
@@ -76,14 +78,21 @@ export async function decodeTiffGraySegment(
         samples.length !== pixels
       )
         throw invalidInput('Invalid TIFF JPEG XL plane')
-      const bytes = new Uint8Array(pixels * (depth / 8))
-      const max = (1 << depth) - 1
-      let offset = 0
-      for (let i = 0; i < pixels; i++) {
+      if (depth === 8) {
+        const bytes = new Uint8Array(pixels)
+        for (let i = 0; i < pixels; i++) {
+          const v = samples[i] ?? -1
+          if (v < 0 || v > 255) throw invalidInput('JPEG XL sample outside TIFF range')
+          bytes[i] = v
+        }
+        return bytes
+      }
+      const bytes = new Uint8Array(pixels * 2)
+      for (let i = 0, offset = 0; i < pixels; i++, offset += 2) {
         const v = samples[i] ?? -1
-        if (v < 0 || v > max) throw invalidInput('JPEG XL sample outside TIFF range')
-        bytes[offset++] = v
-        if (depth === 16) bytes[offset++] = v >>> 8
+        if (v < 0 || v > 65_535) throw invalidInput('JPEG XL sample outside TIFF range')
+        bytes[offset] = v
+        bytes[offset + 1] = v >>> 8
       }
       return bytes
     }

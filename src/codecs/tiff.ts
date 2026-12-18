@@ -42,11 +42,11 @@ export const createTiffCodec = (options: Readonly<TiffCodecOptions> = {}): Image
     detect: isTiff,
     async metadata(source, limits, decoderOptions) {
       const { readTiffMetadata } = await import('./tiff-read.ts')
-      return readTiffMetadata(source, limits, decoderOptions)
+      return readTiffMetadata(source, limits, decoderOptions, options.openJpegXlSequence)
     },
     async preservedMetadata(source, limits, preserveOptions) {
       const { preserveTiffMetadata } = await import('./tiff-read.ts')
-      return preserveTiffMetadata(source, limits, preserveOptions)
+      return preserveTiffMetadata(source, limits, preserveOptions, options.openJpegXlSequence)
     },
     async createDecoder(source, limits, decoderOptions) {
       const { createTiffDecoder } = await import('./tiff-read.ts')
