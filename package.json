@@ -1064,6 +1064,11 @@
       "import": "./dist/geo/readers/nitf.js",
       "default": "./dist/geo/readers/nitf.js"
     },
+    "./geo/readers/pcidsk": {
+      "types": "./dist/geo/readers/pcidsk.d.ts",
+      "import": "./dist/geo/readers/pcidsk.js",
+      "default": "./dist/geo/readers/pcidsk.js"
+    },
     "./geo/readers/dted": {
       "types": "./dist/geo/readers/dted.d.ts",
       "import": "./dist/geo/readers/dted.js",

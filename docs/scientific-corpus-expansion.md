@@ -8,10 +8,10 @@ The [roadmap](scientific-roadmap-progress.md) tracks a separate set of 60 target
 | Domain | Baseline passes | Current passes | Unsupported |
 | --- | ---: | ---: | ---: |
 | Scientific | 421 | 497 | 0 |
-| Geospatial | 39 | 80 | 27 |
+| Geospatial | 39 | 83 | 24 |
 | Ordinary images | 63 | 63 | 0 |
 | Expected rejections | 15 | 15 | 0 |
-| **Total** | **538** | **655** | **27** |
+| **Total** | **538** | **658** | **24** |
 
 All runs had zero failures, crashes, timeouts and missing inputs. The scientific registry grew from
 106 to 135 reader entries, including ordinary image adapters. The 29 new readers and two
@@ -45,6 +45,11 @@ each surface and the reversal needed for a north-first view.
 Four [NITF 2.1 files](geo-tiled-rasters.md#national-imagery-transmission-format)
 passed. The complete image checks compared 9,200 sample components, including
 unscaled SAR I/Q pairs and the second image in each multi-image file.
+
+All three [PCIDSK files](geo-tiled-rasters.md#pcidsk) passed. The contiguous
+and tiled images matched Rasterio for all 11,950 samples and masks, 12
+windows and three affine transforms. Each real file has a single band.
+Synthetic images cover selection and reordering of up to four bands.
 
 ## What was measured
 
@@ -100,7 +105,9 @@ scientific entry. Most of the geo increase comes from including the shared HDF5 
 The datum grid batch added 4,409 minified bytes to the combined geo entry and
 168 bytes to the base geo entry. RMF added 10,202 minified bytes and HFA
 added 6,952 to the combined geo entry. BAG added 7,303 bytes to that entry.
-NITF added another 8,505 bytes.
+NITF added another 8,505 bytes. PCIDSK added 8,080 minified bytes and
+2,961 gzip bytes to the combined geo entry. The other measured entry
+points stayed the same in the PCIDSK batch.
 
 ## Limits and next checks
 
@@ -108,7 +115,7 @@ Consult the [capability manifest](../capabilities/manifest.json) for individual 
 Small single-file instrument readers that use the shared array parser buffer up to
 32 MiB of input and accept up to 8,388,608 array samples. Compressed members have
 separate decoded limits. MINC1 and DATX support selected reads from the source.
-The remaining 27 geospatial cases use a separate API. See the
+The remaining 24 geospatial cases use a separate API. See the
 [terrain verification notes](geo-terrain-grids.md#remaining-work) for the next groups.
 
 For stronger coverage, add a nonzero ARINA acquisition with explicit scan geometry,

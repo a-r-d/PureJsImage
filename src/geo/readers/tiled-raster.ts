@@ -28,11 +28,14 @@ export interface TiledRaster {
   readonly tileHeight: number
   readonly type: 'uint8' | 'float64' | 'float32' | 'int32'
   readonly bands: readonly GeoColorInterpretation[]
+  readonly bandNames?: readonly string[]
+  readonly organization?: 'contiguous' | 'tiled'
   readonly transform: GeoAffineTransform | undefined
   readonly noData: number | undefined
   readonly unit?: string
   readonly compression: string
-  readonly little: boolean
+  /** Omit for samples with no byte order. */
+  readonly little?: boolean
   readonly metadata: ScientificMetadataObject
   // Return only the logical rectangle of an edge tile, in canonical byte order.
   readTile(index: number, width: number, height: number, options: AbortOptions): Promise<Uint8Array>
@@ -48,8 +51,8 @@ export function tileDataset(grid: TiledRaster, band?: number): ScientificDataset
     ],
     sampleType: type,
     components: bands
-      .filter((_, i) => band === undefined || band === i)
-      .map((id) => ({ id, kind: 'scalar' })),
+      .map((id, i) => ({ id: grid.bandNames?.[i] ?? id, kind: 'scalar' }))
+      .filter((_, i) => band === undefined || band === i),
     ...(noData === undefined ? {} : { noDataValue: noData }),
     metadata: grid.metadata,
     capabilities: {
@@ -162,7 +165,7 @@ export async function tiledRasterDocument(
     ...(noData === undefined ? {} : { noData: { kind: 'scalar', value: noData } }),
     bands: bands.map((colorInterpretation, sourceComponentIndex) => ({
       sourceComponentIndex,
-      name: colorInterpretation,
+      name: grid.bandNames?.[sourceComponentIndex] ?? colorInterpretation,
       dataType: type,
       colorInterpretation,
       categorical: colorInterpretation === 'palette',
@@ -172,10 +175,13 @@ export async function tiledRasterDocument(
     sourceFormat: { id, name: reader.format },
     formatEvidence: metadata,
     storage: {
-      organization: 'tiled',
-      chunkShape: [grid.tileHeight, grid.tileWidth],
+      organization: grid.organization ?? 'tiled',
+      ...(grid.organization === 'contiguous'
+        ? {}
+        : { chunkShape: [grid.tileHeight, grid.tileWidth] }),
       compression: grid.compression,
-      byteOrder: grid.little ? 'little-endian' : 'big-endian',
+      byteOrder:
+        grid.little === undefined ? 'not-applicable' : grid.little ? 'little-endian' : 'big-endian',
       metadata,
     },
   })

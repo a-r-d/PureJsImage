@@ -2,12 +2,14 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { nitfReferences } from '../tests/helpers/nitf-references.ts'
+import { pciBytes } from '../tests/helpers/pcidsk.ts'
 import { rmfBytes } from '../tests/helpers/rmf.ts'
 import { tiledReferences } from '../tests/helpers/tiled-references.ts'
 import { loadBundles } from './load-bundles.ts'
 
 declare const verify: typeof import('../tests/helpers/tiled-oracle.ts')
 declare const nitf: typeof import('../src/geo/readers/nitf.ts')
+declare const pcidsk: typeof import('../src/geo/readers/pcidsk.ts')
 declare const hfa: typeof import('../src/geo/readers/hfa.ts')
 declare const bag: typeof import('../src/geo/readers/bag.ts')
 declare const rmf: typeof import('../src/geo/readers/rmf.ts')
@@ -125,6 +127,36 @@ test('NITF reads both compressed images in a multi-image Blob', async ({ page })
     Array.from(readFileSync('tests/fixtures/geo/synthetic-images.ntf')),
   )
   expect(result).toEqual([89, 93, 99, 103, 97, 101, 107, 111, 88, 93, 98, 103, 97, 102, 107, 112])
+})
+
+test('PCIDSK reads reordered planes and partial edge tiles from Blobs', async ({ page }) => {
+  await loadBundles(page, { pcidsk: 'src/geo/readers/pcidsk.ts', sources: 'src/source.ts' })
+  for (const layout of ['BAND', 'TILEV1', 'TILEV2', 'TILEV2-WIDE'] as const) {
+    const multi = layout === 'BAND'
+    const result = await page.evaluate(
+      async ({ bytes, bands }) => {
+        const source = new sources.BlobSource(new Blob([Uint8Array.from(bytes)]))
+        const doc = await pcidsk.pcidskReader.open({ primary: { id: 'test.pix', source } })
+        const ds = await doc.openDataset('grid')
+        const view = ds.createView({
+          levelId: ds.descriptor.primaryLevelId,
+          spatialDimensions: ['x', 'y'],
+          nonSpatial: [],
+          sourceBands: bands,
+        })
+        const values: number[] = []
+        for await (const t of view.readPixelRegion({
+          region: { x: 64, y: 64, width: 1, height: 1 },
+        })) {
+          values.push(...Array.from(t.data, Number))
+          t.release()
+        }
+        return values
+      },
+      { bytes: Array.from(pciBytes(layout, multi ? 3 : 1)), bands: multi ? [2, 0] : [0] },
+    )
+    expect(result).toEqual(multi ? [187, 149] : [149])
+  }
 })
 
 const corpus = process.env.PUREJSIMAGE_CORPUS

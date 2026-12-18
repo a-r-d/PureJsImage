@@ -104,6 +104,30 @@ provides independent image and coordinate checks.
   codec working memory. NITF 2.0, C1 compression, lookup tables, encrypted
   or masked blocks and skewed corner coordinates are unsupported.
 
+## PCIDSK
+
+Import `pcidskReader` from `purejsimage/geo/readers/pcidsk`. Open `grid` for
+the primary north-up raster. The reader uses the six affine coefficients from
+a `POLYNOMIAL` or `PROJECTION` segment and keeps the original projection label
+in `descriptor.formatEvidence.projection`. It leaves the CRS unresolved.
+
+- `BAND` holds one to four contiguous unsigned byte planes. Read bands in
+  any order with zero-based `sourceBands`. Each row read fetches spans of
+  up to 4,096 samples from every plane before selecting bands.
+- `FILE` must reference a single internal, uncompressed byte layer at
+  `/SIS=0`. TILEV1.1 uses linked 8 KiB pages. TILEV2 uses a binary page
+  table and power-of-two page sizes from 8 KiB to 1 MiB. Both directories
+  must be little-endian. The reader loads the index, fetches intersecting
+  tiles and removes padding at the right and bottom edges.
+- The segment table is limited to 128 KiB, metadata to 1 MiB and the
+  directory to 8 MiB. A tiled layer can use up to 2 GiB, 262,144 pages
+  and 262,144 tiles of up to 1,048,576 pixels each.
+- Only rasters with all samples valid are supported. The reader rejects
+  sparse tiles, tile fill values and explicit no-data metadata. It reads
+  the primary file alone. GDAL masks or no-data values held in sidecars
+  such as `.aux.xml` are outside this profile. Overviews, external images,
+  pixel interleaving, compressed tiles and rotated grids are unsupported.
+
 ## Check real files
 
 Use the [paired corpus revision](scientific-corpus-expansion.md#reproduce).
@@ -113,20 +137,34 @@ and run the checks from adjacent checkouts, use the following commands.
 ```sh
 cd ../PureJsImage-corpus
 npm run --silent corpus -- list --domain geo |
-  awk '$2 == "rmf" || $2 == "hfa" || $2 == "bag" || $2 == "nitf" { print $1 }' |
+  awk '$2 == "rmf" || $2 == "hfa" || $2 == "bag" || $2 == "nitf" || $2 == "pcidsk" { print $1 }' |
   while read -r id; do npm run corpus -- sync --case "$id" || exit 1; done
 cd ../PureJsImage
 node scripts/check-tiled-rasters.ts ../PureJsImage-corpus
 PUREJSIMAGE_CORPUS=../PureJsImage-corpus npm run browser:test -- browser-tests/geo-tiled-rasters.pw.ts
 ```
 
-The [reference digests](../tests/helpers/tiled-references.ts) cover 735,919 native
-samples in 26 bands across six RMF, five HFA and four BAG files. For each band, use `read(i)` in
+The [reference digests](../tests/helpers/tiled-references.ts) cover 747,869 native
+samples in 29 bands across six RMF, five HFA, four BAG and three PCIDSK files.
+For each band, use `read(i)` in
 Rasterio 1.5.2 with GDAL 3.12.2. Serialize samples in row-major order with
 big-endian byte order, then append the bytes of `read_masks(i)` and take SHA-256.
 Compare every band exactly, including the JPEG tiles. Record the dimensions,
 sample type, scalar no-data marker and affine separately. For the five files
 without a map transform the checker requires pixel arrays.
+
+For PCIDSK, open each `.pix` with the [GDAL PCIDSK driver](https://gdal.org/en/stable/drivers/raster/pcidsk.html).
+Each file has one byte band, an unset no-data marker and a mask of 255 throughout.
+Compare all six affine terms exactly and check that only band index zero is
+selectable. For each of the four windows per file, compare `read(1, window=Window(x, y, width, height))`
+in row order. The two tiled images share the same samples and coordinates
+but have different directories. The 5 by 4 window crosses four tiles.
+
+The [synthetic PCIDSK files](../tests/helpers/pcidsk.ts) use 65 rows and
+65 columns with `(7 * x + 11 * y + 19 * band + 1) % 251` for zero-based
+indices. Rasterio verified all samples and the transform
+`from_origin(500000, 4100000, 2, 3)` for one to four contiguous planes,
+both tiled directories with reordered pages and TILEV2 with 16 KiB pages.
 
 For BAG, open the file with its `.bag` extension and confirm the driver is
 `BAG`. Use `xy(0, 0)` to compare the origin of the point grid. Check each

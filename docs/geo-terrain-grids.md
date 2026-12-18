@@ -125,8 +125,8 @@ The [unit tests](../tests/geo-terrain-grids.test.ts) and
 
 ## Remaining work
 
-After the [RMF, HFA, BAG and NITF changes](geo-tiled-rasters.md), 27 geospatial
+After the [RMF, HFA, BAG, NITF and PCIDSK changes](geo-tiled-rasters.md), 24 geospatial
 datasets remain unsupported. The remaining NITF file uses version 2.0 with C1
-compression. BSB, GeoTIFF and PCIDSK each have three cases. Three NetCDF-4 files
+compression. BSB and GeoTIFF each have three cases. Three NetCDF-4 files
 still need work. Two have data in subgroups without the dimension ID links used
 by the reader. The older grouped file lacks `_NCProperties`.

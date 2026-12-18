@@ -129,6 +129,12 @@
       "path": "tests/geo-nitf.test.ts",
       "kind": "test",
       "note": "NITF 2.1 block layout, selective band reads, image directory, geographic coordinates and Rasterio digests for compressed images."
+    },
+    {
+      "id": "test-pcidsk",
+      "path": "tests/geo-pcidsk.test.ts",
+      "kind": "test",
+      "note": "PCIDSK page chains, byte planes, reordered bands, partial tiles, coordinate transforms and range reads."
     }
   ],
   "formats": [
@@ -2267,6 +2273,99 @@
         "writer": {
           "state": "intentionally-out-of-scope",
           "detail": "The NITF reader is read-only.",
+          "evidence": ["policy-geo"]
+        }
+      }
+    },
+    {
+      "id": "pcidsk",
+      "name": "PCIDSK",
+      "publicEntry": "purejsimage/geo/readers/pcidsk",
+      "boundary": "North-up PCIDSK byte rasters with one to four contiguous BAND planes or a single uncompressed internal TILEV1.1 or TILEV2 layer. No external images, overviews, sparse tiles or compression.",
+      "capabilities": {
+        "local-open": {
+          "state": "implemented-tested",
+          "detail": "North-up PCIDSK byte rasters with one to four contiguous BAND planes or a single uncompressed internal TILEV1.1 or TILEV2 layer. No external images, overviews, sparse tiles or compression.",
+          "evidence": ["test-pcidsk", "oracle-tiled"]
+        },
+        "remote-open": {
+          "state": "implemented-fixture-limited",
+          "detail": "A caller can supply a range source. Verification uses local bytes.",
+          "evidence": ["test-pcidsk"]
+        },
+        "range-access": {
+          "state": "implemented-tested",
+          "detail": "Reads bounded row spans or selected tiles through the internal block directory.",
+          "evidence": ["test-pcidsk", "oracle-tiled"]
+        },
+        "region-read": {
+          "state": "implemented-tested",
+          "detail": "Returns native uint8 samples without tile padding.",
+          "evidence": ["test-pcidsk", "oracle-tiled"]
+        },
+        "multiscale": {
+          "state": "unavailable",
+          "detail": "One resolution is available.",
+          "evidence": []
+        },
+        "rotated-affine": {
+          "state": "unavailable",
+          "detail": "Only axis-aligned grids are supported.",
+          "evidence": []
+        },
+        "pixel-is-area": {
+          "state": "implemented-tested",
+          "detail": "Uses embedded north-up polynomial or projection coefficients.",
+          "evidence": ["test-pcidsk", "oracle-tiled"]
+        },
+        "pixel-is-point": {
+          "state": "unavailable",
+          "detail": "No point registration is assigned.",
+          "evidence": []
+        },
+        "unknown-crs": {
+          "state": "implemented-tested",
+          "detail": "Preserves the projection label and affine with an unresolved CRS.",
+          "evidence": ["test-pcidsk", "oracle-tiled"]
+        },
+        "bands": {
+          "state": "implemented-tested",
+          "detail": "Select and reorder up to four native byte bands in BAND layout.",
+          "evidence": ["test-pcidsk", "oracle-tiled"]
+        },
+        "time-dimension": {
+          "state": "unavailable",
+          "detail": "No time axis is available.",
+          "evidence": []
+        },
+        "vertical-dimension": {
+          "state": "unavailable",
+          "detail": "There is no vertical array axis.",
+          "evidence": []
+        },
+        "nodata": {
+          "state": "unavailable",
+          "detail": "Only files without explicit missing-value metadata are supported.",
+          "evidence": []
+        },
+        "scale-offset": {
+          "state": "unavailable",
+          "detail": "No additional scaling is applied.",
+          "evidence": []
+        },
+        "target-grid-read": {
+          "state": "implemented-fixture-limited",
+          "detail": "The shared target-grid path can sample this grid.",
+          "evidence": ["test-grid", "test-pcidsk"]
+        },
+        "reprojection": {
+          "state": "unavailable",
+          "detail": "The source CRS is unknown.",
+          "evidence": []
+        },
+        "writer": {
+          "state": "intentionally-out-of-scope",
+          "detail": "The PCIDSK reader is read-only.",
           "evidence": ["policy-geo"]
         }
       }

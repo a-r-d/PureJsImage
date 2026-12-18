@@ -33,6 +33,56 @@ export async function verifyRaster(file: Blob, ref: (typeof tiledReferences)[num
       )
         fail('grid metadata')
       const marker = grid.noData
+      if (ref.reader === 'pcidsk') {
+        if (
+          marker.kind !== 'none' ||
+          transform.some((value, i) => grid.pixelToWorld[i] !== value) ||
+          bands[0]?.colorInterpretation !== 'undefined' ||
+          bands[0]?.noData !== undefined ||
+          bands[0]?.sourceComponentIndex !== 0
+        )
+          fail('PCIDSK band or mask')
+        const select = (index: number) =>
+          mapped.createView({
+            levelId: mapped.descriptor.primaryLevelId,
+            spatialDimensions: ['x', 'y'],
+            nonSpatial: [],
+            sourceBands: [index],
+          })
+        let rejected = false
+        try {
+          select(1)
+        } catch (error) {
+          if (!(error instanceof Error && 'code' in error && error.code === 'INVALID_INPUT'))
+            throw error
+          rejected = true
+        }
+        if (!rejected) fail('unexpected second band')
+        const view = select(0)
+        for (const { values, ...region } of ref.windows) {
+          const actual = new Int16Array(region.width * region.height).fill(-1)
+          for await (const t of view.readPixelRegion({ region })) {
+            try {
+              if (
+                t.x < region.x ||
+                t.y < region.y ||
+                t.x + t.width > region.x + region.width ||
+                t.y + t.height > region.y + region.height
+              )
+                fail('outside window')
+              for (let y = 0; y < t.height; y++)
+                for (let x = 0; x < t.width; x++) {
+                  const i = (t.y + y - region.y) * region.width + t.x + x - region.x
+                  if (actual[i] !== -1) fail('overlapping window')
+                  actual[i] = Number(t.data[y * t.rowStrideElements + x])
+                }
+            } finally {
+              t.release()
+            }
+          }
+          if (actual.some((v, i) => v !== values[i])) fail('edge window')
+        }
+      }
       if (ref.reader === 'bag') {
         if (
           marker.kind !== 'components' ||
