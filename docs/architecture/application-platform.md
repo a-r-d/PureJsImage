@@ -2532,7 +2532,13 @@ independent of this work. New APIs are provisional.
       passed, including the blind map2 check (C.04). The
       [offline ENVI controls](../verified-scientific-measurements.md#offline-envi-controls)
       matched all masks and preserved raw reads without units (C.02, C.05).
-- [ ] M3. Verify compressed HDF5 chunk reuse, eviction, cleanup and measured costs.
+- [x] M3. Verify compressed HDF5 chunk reuse, eviction, cleanup and measured costs.
+      [Delmic and independent HSpy controls](../verified-scientific-measurements.md#independent-hdf5-checks)
+      matched nine new selections, including a wavelength seam and an
+      unallocated chunk (M3.01, C.06).
+      [File and HTTP trials](../verified-scientific-measurements.md#hdf5-reuse-measurements)
+      needed only two Delmic inflations and eleven HSpy inflations with
+      enough space. Repeats needed none (M3.02–04).
 - [ ] M4. Inspect real inputs and plan measurements without reading during a dry run.
 - [ ] M5. Execute the plan, save a project and independently verify results and masks.
 - [ ] M6. Write, resume and independently reopen a calibrated multichannel OME-Zarr stack.

@@ -14,7 +14,8 @@ import type {
 import { arrayDocument, resourceHasHint } from '../readers/shared.ts'
 import { probeHdf5Signature } from './hdf5.ts'
 import { type Hdf5Attribute, hdf5StringAttributeValue } from './hdf5-attributes.ts'
-import { type Hdf5DatasetObject, type Hdf5File, openHdf5File } from './hdf5-file.ts'
+import { openHdf5FileWithCache } from './hdf5-chunk-cache.ts'
+import type { Hdf5DatasetObject, Hdf5File } from './hdf5-file.ts'
 import { Hdf5ScientificDataset, hdf5SampleType, packedHdf5Samples } from './hdf5-raster.ts'
 
 type Container = 'hdf5' | 'ims' | 'nexus' | 'netcdf4'
@@ -242,6 +243,20 @@ export const hdf5NumericArrays = async (file: Hdf5File, kind: Container, options
   return entries.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
 }
 
+export async function probeHdf5Container(
+  context: Readonly<ScientificOpenContext>,
+  kind: Container,
+  { extensions, mediaTypes }: ScientificReaderDescriptor,
+) {
+  const hinted = resourceHasHint(context.primary, extensions, mediaTypes)
+  if (kind !== 'hdf5' && !hinted) return { confidence: 0 }
+  const signature = await probeHdf5Signature(context.primary.source, {
+    maxOffsets: hinted ? 8 : 1,
+    ...(context.signal ? { signal: context.signal } : {}),
+  })
+  return { confidence: signature === undefined ? 0 : kind === 'hdf5' ? 0.65 : 0.9 }
+}
+
 export const createHdf5ContainerReader = (
   kind: Container,
   format: string,
@@ -258,14 +273,8 @@ export const createHdf5ContainerReader = (
   })
   return Object.freeze({
     descriptor,
-    async probe(context: Readonly<ScientificOpenContext>) {
-      const hinted = resourceHasHint(context.primary, extensions, mediaTypes)
-      if (kind !== 'hdf5' && !hinted) return { confidence: 0 }
-      const signature = await probeHdf5Signature(context.primary.source, {
-        maxOffsets: hinted ? 8 : 1,
-        ...(context.signal ? { signal: context.signal } : {}),
-      })
-      return { confidence: signature === undefined ? 0 : kind === 'hdf5' ? 0.65 : 0.9 }
+    probe(context: Readonly<ScientificOpenContext>) {
+      return probeHdf5Container(context, kind, descriptor)
     },
     async open(context: Readonly<ScientificOpenContext>) {
       return openHdf5Document(context, descriptor, (file, options) =>
@@ -285,7 +294,13 @@ export const openHdf5Document = async (
   resource: ScientificResource = context.primary,
 ) => {
   const options = context.signal ? { signal: context.signal } : {}
-  const file = await openHdf5File(resource.source, options)
+  const file = await openHdf5FileWithCache(resource.source, {
+    ...options,
+    ...(context.hdf5ChunkCacheBytes === undefined
+      ? {}
+      : { decodedChunkCacheBytes: context.hdf5ChunkCacheBytes }),
+    ...(context.evidence ? { evidence: context.evidence } : {}),
+  })
   try {
     const arrays = await enumerate(file, options)
     if (!arrays.length)

@@ -19370,3 +19370,53 @@ The new path has a strict limit on active tiles and reports its planned
 execution buffers separately from process RSS. A subsequent conservative
 increase in the reservation for partial scalar tile assembly leaves the
 benchmark tile sizes unchanged.
+
+### Compressed HDF5 chunks, December 19, 2026
+
+**HDF5-001, 07:35 UTC.** On top of `c7fbd3b4`, measure an opt-in decoded
+chunk cache on three fixed inputs from PureJsImage-corpus `e6fa3ff`.
+Use [these commands](../docs/verified-scientific-measurements.md#hdf5-reuse-measurements).
+Inputs, exact expected output digests and window definitions live in
+[the runner](scientific/run-hdf5-windows.ts). The h5py control has 11
+allocated chunks of 96 bytes and one unallocated chunk. With room for
+two chunks, the first version scanned each plane before moving to the
+next. A seven-trial screen gave 40 inflations and zero hits. The local
+first and repeat medians were 36.72 and 19.49 ms (MAD 0.34 and 0.25).
+HTTP took 33.40 and 18.95 ms (MAD 0.56 and 0.50). Do not rely on
+eviction order alone when the spatial selection exceeds the cache.
+
+**HDF5-002, 07:40 UTC.** Keep the cache opt-in. For a large footprint,
+group channels by spatial chunk boundaries. Repeat the same scan at 192
+bytes. Both local runs now need 11 inflations and 29 hits. Nine trials
+gave 26.22 and 10.24 ms (MAD 0.42 and 0.28). HTTP took 23.87 and 9.92 ms
+(MAD 0.20 and 0.12). Nine cold evictions and eleven on repeat. At 1,056
+bytes all eleven chunks fit. Each repeat has 40 hits. Four lookups
+of unallocated data need no inflation.
+
+Nine trials per budget and transport rotate the three budgets. Each trial
+starts a fresh Node 26.15.0 process on Linux x64, Intel Core i7-10700.
+The first and repeat operations share one document. Collect garbage before
+opening and before the repeat. The process peak is absolute and includes
+open and prior execution. Input hashing and serving happen in the parent.
+Tracing, result collection and validation of sample counts are timed.
+Digest comparison and process accounting are outside compute time.
+The following cells show first and repeat in that order. Rates count
+distinct input samples per selected pixel, including storage fill. Patches
+count output sample requests, including their overlap.
+
+| Input | Budget B | File ms MAD | File samples/s | HTTP ms MAD | HTTP samples/s | Median peak MiB file / HTTP |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Delmic | 0 | 0.27 / 0.36 | 7,845 / 16,801 | 0.24 / 0.52 | 8,446 / 14,021 | 104.2 / 104.2 |
+| Delmic | 16,384 | 0.12 / 0.04 | 11,448 / 51,412 | 0.14 / 0.04 | 12,326 / 51,162 | 103.6 / 105.3 |
+| HSpy | 0 | 0.14 / 0.23 | 3,924 / 7,867 | 0.13 / 0.31 | 4,308 / 7,903 | 103.8 / 105.1 |
+| HSpy | 1,056 | 0.24 / 0.04 | 5,319 / 29,526 | 0.11 / 0.12 | 5,769 / 29,252 | 103.7 / 104.2 |
+| Patches | 0 | 0.28 / 0.17 | 1,374 / 3,267 | 0.34 / 0.18 | 1,274 / 3,477 | 104.8 / 104.5 |
+| Patches | 32 | 0.38 / 0.03 | 1,322 / 26,632 | 0.41 / 0.01 | 1,239 / 26,769 | 104.0 / 104.0 |
+
+The highest client peak was 108.29 MiB. The cache sizes are too small to
+infer an RSS improvement. The trace proves bounded retention and release.
+The first patch pair saves two inflations but takes slightly longer.
+For Delmic, grouping cuts 22 inflations to two even at 8,192 bytes.
+The first HTTP measurement still needs three requests and 12,288 bytes.
+A repeat at 16,384 decoded bytes avoids all three. The page cache alone
+holds only two 4 KiB pages. Loopback latency is specific to this test.

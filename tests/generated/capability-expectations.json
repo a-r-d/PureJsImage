@@ -1287,7 +1287,8 @@
       "evidence": [
         "tests/scientific-containers.test.ts",
         "browser-tests/scientific.pw.ts",
-        "tests/hdf5-filters.test.ts"
+        "tests/hdf5-filters.test.ts",
+        "tests/hdf5-chunk-cache.test.ts"
       ],
       "fixtures": [
         "tests/fixtures/scientific-containers/packed.hspy",
@@ -1483,7 +1484,12 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "spectrum", "spectrum-image"],
       "directRangeReads": true,
-      "evidence": ["tests/scientific-delmic.test.ts", "browser-tests/scientific.pw.ts"],
+      "evidence": [
+        "tests/scientific-delmic.test.ts",
+        "tests/hdf5-chunk-cache.test.ts",
+        "browser-tests/scientific.pw.ts",
+        "browser-tests/scientific-spectral-windows.pw.ts"
+      ],
       "fixtures": ["tests/fixtures/scientific-containers/odemis.h5"]
     },
     {

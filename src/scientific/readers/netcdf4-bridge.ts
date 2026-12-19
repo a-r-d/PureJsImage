@@ -8,9 +8,8 @@ import { attributeMap } from '../formats/hdf5-reader.ts'
 import { netcdf4CoordinateAxis, netcdf4VariableLayouts } from '../formats/netcdf4-cf.ts'
 import { legacyNetcdf4Arrays } from '../formats/netcdf4-legacy.ts'
 import type { ScientificOpenContext } from '../reader.ts'
-import { netcdf4Reader } from './netcdf4.ts'
 
-export const probeNetcdf4 = netcdf4Reader.probe
+export { probeHdf5Container } from '../formats/hdf5-reader.ts'
 
 function stringValue(attrs: ReadonlyMap<string, Hdf5Attribute>, key: string) {
   const attr = attrs.get(key)

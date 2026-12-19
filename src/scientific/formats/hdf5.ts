@@ -225,7 +225,7 @@ export class Hdf5MetadataPageCache {
     this.#residentBytes = 0
   }
 
-  async #assertSourceIdentity(options: Readonly<ImageSourceReadOptions>): Promise<void> {
+  async assertSourceIdentity(options: Readonly<ImageSourceReadOptions>): Promise<void> {
     throwIfAborted(options.signal)
     const identity = await getImageSourceIdentity(this.#source)
     throwIfAborted(options.signal)
@@ -327,7 +327,7 @@ export class Hdf5MetadataPageCache {
     }
     if (length === 0) return new Uint8Array()
 
-    await this.#assertSourceIdentity(options)
+    await this.assertSourceIdentity(options)
     if (generation !== this.#generation) {
       throw invalidInput('HDF5 metadata read was invalidated')
     }

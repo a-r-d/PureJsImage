@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { build } from 'esbuild'
 import { wdfMap } from '../benchmark/scientific/wdf-map.ts'
@@ -9,9 +10,7 @@ type Consumer = Pick<
   Pick<typeof import('purejsimage/scientific/readers/wdf'), 'wdfReader'> &
   Pick<typeof import('purejsimage/scientific/readers/envi'), 'enviReader'>
 
-test('measures native WDF and ENVI spectra with bounded reads from browser Blobs', async ({
-  page,
-}) => {
+test.beforeEach(async ({ page }) => {
   const bundle = await build({
     stdin: {
       resolveDir: process.cwd(),
@@ -19,6 +18,8 @@ test('measures native WDF and ENVI spectra with bounded reads from browser Blobs
       export { ScientificReaderRegistry, prepareSpectralWindows, reduceSpectralRange } from 'purejsimage/scientific'
       export { wdfReader } from 'purejsimage/scientific/readers/wdf'
       export { enviReader } from 'purejsimage/scientific/readers/envi'
+      export { delmicReader } from 'purejsimage/scientific/readers/delmic'
+      export { createEvidenceSession } from 'purejsimage/evidence'
     `,
     },
     tsconfigRaw: {},
@@ -36,6 +37,76 @@ test('measures native WDF and ENVI spectra with bounded reads from browser Blobs
     route.fulfill({ contentType: 'text/html', body: '' }),
   )
   await page.goto('/windows.html')
+})
+
+test('reuses the compressed Delmic chunk for two browser XY selections', async ({ page }) => {
+  type Hdf5Consumer = Consumer &
+    Pick<typeof import('purejsimage/scientific/readers/delmic'), 'delmicReader'> &
+    Pick<typeof import('purejsimage/evidence'), 'createEvidenceSession'>
+  const body = await readFile('tests/fixtures/scientific-containers/odemis.h5')
+  await page.route('/input.h5', (route) =>
+    route.fulfill({ body, contentType: 'application/x-hdf5' }),
+  )
+  const result = await page.evaluate(async (url) => {
+    const {
+      delmicReader,
+      ScientificReaderRegistry,
+      prepareSpectralWindows,
+      createEvidenceSession,
+    }: Hdf5Consumer = await import(url)
+    const input = await (await fetch('/input.h5')).blob()
+    const session = createEvidenceSession()
+    const doc = await new ScientificReaderRegistry([delmicReader]).open({
+      primary: {
+        id: 'recording',
+        source: {
+          size: input.size,
+          async read(offset, length) {
+            return new Uint8Array(await input.slice(offset, offset + length).arrayBuffer())
+          },
+        },
+      },
+      readerId: delmicReader.descriptor.id,
+      hdf5ChunkCacheBytes: 192,
+      evidence: session.context,
+    })
+    const sums: number[] = []
+    try {
+      const dataset = await doc.openDataset('/Acquisition1')
+      for (const time of [0, 2]) {
+        const job = prepareSpectralWindows(dataset, {
+          spectralAxis: 'wavelength',
+          unit: 'm',
+          selection: { displayAxes: ['x', 'y'], fixedIndices: [{ axisId: 'time', index: time }] },
+          windows: [{ name: 'band', from: 5e-7, to: 7.5e-7, reduction: 'sum' }],
+        })
+        for await (const tile of job.read()) {
+          sums.push(...tile.data)
+          tile.release()
+        }
+      }
+    } finally {
+      await doc.close?.()
+    }
+    const report = session.finalize()
+    return {
+      sums,
+      inflations: report.operations.find((e) => e.operationId === 'hdf5-inflate')?.count,
+      hits: report.physicalTransfers.cacheHits,
+      retained: report.managedMemory.retainedCacheBytes,
+    }
+  }, '/windows.js')
+  expect(result).toEqual({
+    sums: [72, 75, 78, 81, 96, 99, 102, 105],
+    inflations: 1,
+    hits: 5,
+    retained: 0,
+  })
+})
+
+test('measures native WDF and ENVI spectra with bounded reads from browser Blobs', async ({
+  page,
+}) => {
   const { bytes } = wdfMap(4, 3, 8, 'y')
   const result = await page.evaluate(
     async ({ url, map }) => {

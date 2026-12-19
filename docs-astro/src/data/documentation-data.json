@@ -212,14 +212,14 @@
   },
   "sizes": {
     "allGeoReaders": {
-      "brotliBytes": 245555,
-      "gzipBytes": 304185,
-      "minifiedBytes": 982683
+      "brotliBytes": 245466,
+      "gzipBytes": 303973,
+      "minifiedBytes": 982269
     },
     "allReaders": {
-      "brotliBytes": 472693,
-      "gzipBytes": 600058,
-      "minifiedBytes": 1902827
+      "brotliBytes": 473359,
+      "gzipBytes": 600941,
+      "minifiedBytes": 1905333
     },
     "allStableCodecs": {
       "brotliBytes": 522893,
@@ -237,19 +237,19 @@
       "minifiedBytes": 28668
     },
     "geoPlatform": {
-      "brotliBytes": 37483,
+      "brotliBytes": 37459,
       "gzipBytes": 43832,
       "minifiedBytes": 155206
     },
     "installedPackage": {
-      "bytes": 14413005,
+      "bytes": 14424982,
       "productionPackageCount": 1
     },
     "packageVersion": "0.27.0",
     "scientificPlatform": {
-      "brotliBytes": 74022,
-      "gzipBytes": 87081,
-      "minifiedBytes": 266597
+      "brotliBytes": 74496,
+      "gzipBytes": 87336,
+      "minifiedBytes": 267337
     }
   },
   "ordinary": {
@@ -1223,7 +1223,7 @@
       "oracle": "",
       "packageExport": "purejsimage/scientific/readers/hdf5",
       "resourceModel": "single",
-      "supportBoundary": "Read numeric arrays by absolute path, in storage order. Read tightly packed real and imaginary float pairs and unsigned RGB or RGBA components. List links and read compact attributes or managed dense attributes with an eight-byte heap ID and type 8 name index, inspect shapes and read rectangular selections from compact, contiguous and chunked datasets. Supports Deflate, LZ4, bitshuffle with LZ4, Shuffle, Fletcher32 and lossless Scale-Offset for little-endian 8, 16 and 32-bit integers. External links are never followed. No shared attributes, virtual datasets or lossy filters."
+      "supportBoundary": "Read numeric arrays by absolute path, in storage order. Read tightly packed real and imaginary float pairs and unsigned RGB or RGBA components. List links and read compact attributes or managed dense attributes with an eight-byte heap ID and type 8 name index, inspect shapes and read rectangular selections from compact, contiguous and chunked datasets. Supports Deflate, LZ4, bitshuffle with LZ4, Shuffle, Fletcher32 and lossless Scale-Offset for little-endian 8, 16 and 32-bit integers. A caller can set a byte limit to reuse decoded chunks within one open file. External links are never followed. No shared attributes, virtual datasets or lossy filters."
     },
     {
       "benchmarkCoverage": {
@@ -1432,7 +1432,7 @@
       "oracle": "",
       "packageExport": "purejsimage/scientific/readers/delmic",
       "resourceModel": "single",
-      "supportBoundary": "Read five-dimensional Delmic acquisitions with singleton Z, including intensity, wavelength, time and angle signals. Group rectangular angular scans by stage position and polarization. Exclude surveys and drift anchors. Use index coordinates where angular calibration has gaps."
+      "supportBoundary": "Read five-dimensional Delmic acquisitions with singleton Z, including intensity, wavelength, time and angle signals. Read XY maps at selected wavelengths when both spatial axes are present. Group rectangular angular scans by stage position and polarization. Exclude surveys and drift anchors. Use index coordinates where angular calibration has gaps."
     },
     {
       "benchmarkCoverage": {

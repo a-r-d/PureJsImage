@@ -13,8 +13,8 @@ import {
 } from '../../scientific/reader.ts'
 import {
   openNetcdf4NativeVariables,
+  probeHdf5Container,
   readNetcdf4Temperature,
-  probeNetcdf4,
 } from '../../scientific/readers/netcdf4-bridge.ts'
 import {
   type GeoAxisKind,
@@ -60,7 +60,9 @@ function spatialRole(axis: ScientificAxisDescriptor) {
 
 const reader: GeoRasterReader = {
   descriptor,
-  probe: probeNetcdf4,
+  probe(context) {
+    return probeHdf5Container(context, 'netcdf4', descriptor)
+  },
   async open(context) {
     const file = await openNetcdf4NativeVariables(context)
     try {

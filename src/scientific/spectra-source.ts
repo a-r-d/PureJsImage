@@ -1,6 +1,6 @@
 import type { EvidenceContext } from '../evidence.ts'
 import type { ImageSource } from '../source.ts'
-import type { ScientificDataset } from './dataset.ts'
+import type { NormalizedScientificDatasetDescriptor, ScientificDataset } from './dataset.ts'
 import type { MultidimensionalRasterDataset } from './legacy-dataset.ts'
 
 /**
@@ -24,6 +24,12 @@ export interface InterleavedSpectra {
 // adapters that keep the native XY index space and sample values unchanged.
 type Dataset = ScientificDataset | MultidimensionalRasterDataset
 export const interleavedSpectra = new WeakMap<Dataset, InterleavedSpectra>()
+
+// A tiling hint only. Selections still use the public plane reader and its limits.
+export const spectralChunkGrids = new WeakMap<
+  NormalizedScientificDatasetDescriptor,
+  { readonly lengths: ReadonlyMap<string, number>; readonly capacity: number }
+>()
 
 export function inheritInterleavedSpectra(source: Dataset, target: ScientificDataset): void {
   const layout = interleavedSpectra.get(source)

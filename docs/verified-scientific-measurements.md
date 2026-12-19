@@ -321,17 +321,118 @@ together grew by 2,734 bytes. No size ceiling or runtime dependency changed.
 
 Follow M2 and the file survey in C.06. Keep sparse event storage separate.
 
-- [ ] **M3.01** Inspect a real acquisition with an independent reader. Verify
+- [x] **M3.01** Inspect a real acquisition with an independent reader. Verify
   filters, chunk dimensions, storage order and calibrated signal coordinates.
   Also generate a three-dimensional control. A 2D array tests mechanics only.
-- [ ] **M3.02** Group overlapping selections by native chunk. Bound reads,
+- [x] **M3.02** Group overlapping selections by native chunk. Bound reads,
   leases and retained bytes. Preserve edge geometry, fill, masks and source
   identity through cancellation and failure.
-- [ ] **M3.03** Count inflations and hits separately on seam, repeated,
+- [x] **M3.03** Count inflations and hits separately on seam, repeated,
   disjoint and partial final chunks. Require one decode per required chunk
   when the working set fits. Force eviction and compare with the pinned oracle.
-- [ ] **M3.04** Report costs through execution evidence. Compare local and
+- [x] **M3.04** Report costs through execution evidence. Compare local and
   range reads and exercise overlapping spatial patches.
+
+### HDF5 acquisition and cache
+
+The h5py survey found two useful controls for spatial reads. `deflate.h5` has
+20 × 20 uint8 values in 1 × 2 chunks. HSpy `example2_v3.1.hspy` has one
+compressed 16 × 16 diffraction image. Neither supplies a calibrated signal
+cube. The small NCEM signal example had no compression. Velox detector event
+streams stay on their sparse reader.
+
+The [Delmic reader](../src/scientific/readers/delmic.ts) exposes XY at a
+fixed wavelength as well as the original pair of display axes. Acquisition 2
+in `test_hyperspectral.h5` stores uint16 in wavelength, time, Z, Y, X order.
+h5py 3.16.0 found 512 × 1 × 1 × 4 × 4 values and two 256 × 1 × 1 × 4 × 4
+gzip level 4 chunks. `ImageData/DimensionScaleC` has 512 increasing centers,
+from 3.7631634521484377e-7 to 8.208825073242188e-7 m. The four intervals
+use indices 252–259, 250–253, 504–511 and 300–303. These are measured
+wavelengths. The spatial positions are pixel indices.
+
+To reuse decoded chunks, pass a positive `hdf5ChunkCacheBytes` to
+`ScientificReaderRegistry.open` with Delmic, HSpy or the generic HDF5
+reader. For direct access pass `decodedChunkCacheBytes` to
+`openHdf5File` from `purejsimage/scientific/readers/hdf5`. Both options
+default to off. Specialized readers that open files directly, including
+NCEM and Velox, do not use the registry option. Close the document or file
+before finalizing the evidence session.
+
+The [cache](../src/scientific/formats/hdf5-chunk-cache.ts) uses the object
+address and native chunk coordinates within one file. It checks source
+identity on hits and after decoding. It retains at most the byte limit and
+4,096 entries, using the least recently used entry for eviction. A larger
+chunk still obeys the decoder limits and passes through without retention.
+Allow space separately for the HDF5 index and metadata pages, one active
+encoded chunk, filter scratch, the current decoded chunk and each returned
+selection. Up to 32 active and queued chunk requests share one decoder.
+Each output owns its bytes. A paused consumer keeps no cache lease. The
+reader materializes only the requested part of an unallocated chunk.
+Storage fill alone never invalidates a sample.
+
+For Delmic and HSpy, the named window planner detects consecutive selected
+channels in a common chunk. When one plane spans more chunks than the
+cache holds, `chunk-aligned-planes` finishes channels for a group of spatial
+chunks before advancing. A partial starting chunk ends at its native
+boundary. The measurement's own byte and tile limits still apply. Small
+output tiles that split a chunk, other simultaneous requests and
+undersized caches can cause additional reads.
+
+### HDF5 reuse measurements
+
+After syncing the corpus collection, run these from the library checkout.
+The [benchmark](../benchmark/scientific/run-hdf5-windows.ts) verifies
+the input SHA-256, the numerical output and every validity bit. It uses a
+private loopback range server. Its last two optional arguments set HTTP
+page and cache bytes. The defaults are 4,096 and 8,192.
+
+```sh
+data=../PureJsImage-corpus/.cache/materialized/scientific
+node benchmark/scientific/run-hdf5-windows.ts delmic "$data/delmic/delmic-test-hyperspectral-h5/test_hyperspectral.h5" 9
+node benchmark/scientific/run-hdf5-windows.ts hspy "$data/hspy/signal/signal.hspy" 9
+node benchmark/scientific/run-hdf5-windows.ts patch "$data/hdf5/hdf5-deflate-h5/deflate.h5" 9
+```
+
+Each cell below shows the first execution after open and a repeat on the
+same document. Times are medians of nine fresh processes per configuration.
+Each execution resolves the windows again. The patch job reads two 5 × 3
+regions at (11, 16) and (15, 17). The time to open is separate.
+
+| Input | Cache bytes | Inflations | Hits | Requested bytes | HTTP transfer bytes | File ms | HTTP ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Delmic | off | 22 / 22 | 0 / 0 | 90,454 / 90,454 | 12,288 / 12,288 | 25.24 / 11.78 | 23.44 / 14.12 |
+| Delmic | 8,192 | 2 / 2 | 20 / 20 | 8,214 / 8,214 | 12,288 / 12,288 | 17.50 / 5.47 | 16.40 / 8.02 |
+| Delmic | 16,384 | 2 / 0 | 20 / 22 | 8,214 / 0 | 12,288 / 0 | 17.29 / 3.85 | 16.06 / 3.87 |
+| HSpy | off | 40 / 40 | 0 / 0 | 2,746 / 2,746 | 105 / 0 | 33.64 / 16.78 | 30.64 / 16.70 |
+| HSpy | 192 | 11 / 11 | 29 / 29 | 759 / 759 | 105 / 0 | 26.22 / 10.24 | 23.87 / 9.92 |
+| HSpy | 1,056 | 11 / 0 | 29 / 40 | 759 / 0 | 105 / 0 | 24.82 / 4.47 | 22.88 / 4.51 |
+| Patches | off | 18 / 18 | 0 / 0 | 14,312 / 180 | 14,132 / 0 | 21.84 / 9.18 | 23.55 / 8.63 |
+| Patches | 8 | 16 / 16 | 2 / 2 | 14,292 / 160 | 14,132 / 0 | 22.66 / 9.08 | 24.44 / 8.71 |
+| Patches | 32 | 16 / 0 | 2 / 18 | 14,292 / 0 | 14,132 / 0 | 22.69 / 1.13 | 24.22 / 1.12 |
+
+The uncached file and HTTP open medians were 19.91 and 59.57 ms for
+Delmic, 15.45 and 37.46 ms for HSpy, 11.49 and 31.22 ms for the patches.
+HTTP also caches encoded pages. Most HSpy data arrived during open.
+The first patch read included four index reads. With a 32-byte decoded
+cache the first local patch pair cost 0.85 ms extra and the repeat saved
+8.05 ms. Keep retention off for isolated reads.
+
+In an evidence trace, count completed `hdf5-inflate` operations and cache
+events in the `hdf5-chunks` scope separately. A lookup of a missing chunk
+is a miss with no inflation. The `hdf5-decoded-chunks` category gives
+managed resident bytes. All runs returned to zero on close. The
+[cache tests](../tests/hdf5-chunk-cache.test.ts) cover eviction, late
+results, changing identity, a full queue, both spatial orders, cancellation
+and retry. The [browser test](../browser-tests/scientific-spectral-windows.pw.ts)
+checks six planes with one inflation. See the
+[experiment log](../benchmark/optimization-log.md#compressed-hdf5-chunks-december-19-2026)
+for variability and memory.
+
+The scientific entry with core grew 740 minified bytes to 267,337.
+All scientific readers together grew 2,506 bytes to 1,905,333. Keeping
+cache construction out of the two EMD readers and sharing only the
+netCDF-4 probe with geo kept all ceilings intact. The combined geo readers
+shrank by 414 bytes to 982,269. Core stayed at 28,668 bytes.
 
 ## M4. Inspect and plan
 
@@ -420,7 +521,7 @@ generated controls and refusals separately. Follow the companion repository's
 - [x] **C.05** Add four ENVI checks. Distinguish the existing scientific and
   geographic int16 cases. Generate matched BIP, BIL and BSQ acquisitions with
   asymmetric values, irregular wavelengths, a known ratio and an uncalibrated control.
-- [ ] **C.06** Add four HDF5 checks. Inspect deflate.h5, HSpy example2 v3.1
+- [x] **C.06** Add four HDF5 checks. Inspect deflate.h5, HSpy example2 v3.1
   and other dialects with h5py. Test seams, partial final chunks, overlap and
   contiguous versus compressed storage.
 - [ ] **C.07** Add three BCF checks. Compare the 16 × 16 and 30 × 30 packed
@@ -541,6 +642,27 @@ passed 10/10 on the branch and 2/10 on the base. All eight base differences
 were missing support for named windows. Both collections passed independent
 replay. The corpus now has 708 cases, 630 numerical cases and 895 regions.
 The additional selections include equivalent encodings and controls.
+
+### Independent HDF5 checks
+
+Corpus `e6fa3ff` adds nine regions. Two overlapping patches on the GDAL
+Deflate file reach the last column. A third patch checks HSpy example2.
+The Delmic ratio and the last wavelength add two more. The offline
+`scientific/hspy/signal` control adds four. The pinned h5py recipe in
+`oracles/hdf5_windows.py` regenerates the 16,489-byte file before opening it.
+Contiguous and shuffled, Deflate-compressed, Fletcher32-protected versions
+of the same signed big-endian scan agree on all 5 × 7 × 11 values. Compare
+the seven products and masks over (3, 2) through (6, 4) in both versions.
+Check the unallocated chunk at channel 5 and partial final chunk at 10
+separately. The physical interval centers have a 0.25 eV step from 10 eV.
+
+The first comparison exposed an XY refusal on Delmic. The reader now
+supports that plane without changing the original view. An initial test
+budget counted only the new patches and refused the HSpy full decode.
+Keeping the original full-decode limits resolved it. All 14 focused cases
+passed with the built library and independent replay. The base passed four
+and reported ten unsupported measurements. The new file is the only
+addition to Git for this group.
 
 ## QA. Integration and review
 

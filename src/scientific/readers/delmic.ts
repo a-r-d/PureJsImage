@@ -11,6 +11,7 @@ import {
 } from '../dataset.ts'
 import { probeHdf5Signature } from '../formats/hdf5.ts'
 import { hdf5StringAttributeValue } from '../formats/hdf5-attributes.ts'
+import { recordSpectralChunkGrid } from '../formats/hdf5-chunk-cache.ts'
 import { type Hdf5File, openHdf5File } from '../formats/hdf5-file.ts'
 import { Hdf5ScientificDataset, hdf5SampleType } from '../formats/hdf5-raster.ts'
 import { openHdf5Document } from '../formats/hdf5-reader.ts'
@@ -264,6 +265,8 @@ export const delmicReader: ScientificReader = Object.freeze({
         const axes = [wavelength, second, x, y].filter((a) => a.length > 1)
         const [first, vertical] = axes
         if (!first) continue
+        const pairs: [string, string][] = vertical ? [[first.id, vertical.id]] : []
+        if (!angular && c > 1 && w > 1 && h > 1) pairs.push(['x', 'y'])
         const descriptor = normalizeScientificDatasetDescriptor({
           schemaVersion: 1,
           axes,
@@ -273,9 +276,7 @@ export const delmicReader: ScientificReader = Object.freeze({
           capabilities: {
             regionReads: true,
             resolutionLevels: false,
-            planeReads: vertical
-              ? { kind: 'ordered-axis-pairs', pairs: [[first.id, vertical.id]] }
-              : { kind: 'none' },
+            planeReads: vertical ? { kind: 'ordered-axis-pairs', pairs } : { kind: 'none' },
             seriesReads: { kind: 'any-axis' },
           },
         })
@@ -288,6 +289,7 @@ export const delmicReader: ScientificReader = Object.freeze({
           storage,
         )
         if (!angular) {
+          recordSpectralChunkGrid(descriptor, image, context.hdf5ChunkCacheBytes, storage)
           entries.push({ id: path, name: title, dataset })
           continue
         }

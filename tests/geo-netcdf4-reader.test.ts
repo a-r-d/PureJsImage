@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { geoNetCdf4Reader as reader } from '../src/geo/readers/netcdf4.ts'
 import { hdf5MetadataChecksum } from '../src/scientific/formats/hdf5.ts'
+import { netcdf4Reader } from '../src/scientific/readers/netcdf4.ts'
 import { MemorySource } from '../src/source.ts'
 import { legacyPlane } from './helpers/netcdf4-legacy.ts'
 import { readSubgroupWindow } from './helpers/netcdf4-subgroups.ts'
@@ -12,6 +13,20 @@ const context = (name = 'rectilinear.nc') => ({
     name,
     source: new MemorySource(readFileSync(`tests/fixtures/scientific-containers/${name}`)),
   },
+})
+
+it('matches the scientific NetCDF-4 probe for hints, unhinted HDF5 and invalid signatures', async () => {
+  const { primary } = context()
+  for (const resource of [
+    primary,
+    { ...primary, name: 'other.h5' },
+    { ...primary, name: 'other.bin', mediaType: 'application/x-netcdf' },
+    { ...primary, source: new MemorySource(new Uint8Array(100)) },
+  ]) {
+    expect(await reader.probe({ primary: resource })).toEqual(
+      await netcdf4Reader.probe({ primary: resource }),
+    )
+  }
 })
 
 describe('Legacy NetCDF-4 record arrays', () => {

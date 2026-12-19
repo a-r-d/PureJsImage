@@ -1,17 +1,19 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
-import type { Hdf5DatasetMetadata } from './hdf5-dataset.ts'
-import type { Hdf5Filter, Hdf5FilterPipeline } from './hdf5-filter-message.ts'
-import { decodeHdf5Lz4 } from './hdf5-lz4.ts'
+import type { EvidenceContext } from '../../evidence.ts'
 import type { Hdf5FileLayer } from './hdf5.ts'
 import {
-  readHdf5EncodedChunkBlocks,
   type Hdf5ChunkReadOptions,
   type Hdf5HyperslabSelection,
   type Hdf5LocatedChunk,
   type Hdf5PlannedChunk,
+  planHdf5ChunkHyperslab,
+  readHdf5EncodedChunk,
 } from './hdf5-chunks.ts'
+import type { Hdf5DatasetMetadata } from './hdf5-dataset.ts'
+import type { Hdf5Filter, Hdf5FilterPipeline } from './hdf5-filter-message.ts'
+import { decodeHdf5Lz4 } from './hdf5-lz4.ts'
 
 export interface Hdf5FilterDecodeLimits {
   readonly maxDecodedChunkBytes?: number
@@ -21,6 +23,7 @@ export interface Hdf5FilterDecodeLimits {
 export interface Hdf5FilterDecodeOptions extends AbortOptions, Hdf5FilterDecodeLimits {
   readonly objectPath?: string
   readonly datatype?: Hdf5DatasetMetadata['datatype']
+  readonly evidence?: EvidenceContext
 }
 
 export interface Hdf5DecodedChunkBlock extends Hdf5PlannedChunk, Hdf5LocatedChunk {
@@ -84,6 +87,10 @@ const decodeDeflateBounded = async (
       outputBytes += result.value.byteLength
     }
   } catch (error) {
+    if (signal?.aborted) {
+      await reader?.cancel().catch(() => undefined)
+      signal.throwIfAborted()
+    }
     if (error instanceof ImageError) throw error
     throw invalidInput(`${label} stream is invalid`)
   } finally {
@@ -308,6 +315,7 @@ export const decodeHdf5ChunkFilters = async (
       const level = values[0] ?? 0
       if (level > 9) throw invalidInput(`${label} level ${level} is invalid`)
       current = await decodeDeflateBounded(current, maxFilterScratchBytes, label, options.signal)
+      options.evidence?.operation({ operationId: 'hdf5-inflate', phase: 'complete' })
     } else if (filter.id === 2) {
       const values = requireClientData(filter, 1, label)
       const declaredElementBytes = values[0] ?? 0
@@ -341,6 +349,32 @@ export const decodeHdf5ChunkFilters = async (
   return isExactArrayBufferView(current) ? current : current.slice()
 }
 
+export const readHdf5DecodedChunk = async (
+  file: Hdf5FileLayer,
+  metadata: Hdf5DatasetMetadata,
+  plan: Hdf5PlannedChunk,
+  options: Readonly<Hdf5ChunkReadOptions>,
+): Promise<Hdf5DecodedChunkBlock> => {
+  if (metadata.layout.kind !== 'chunked') {
+    throw unsupportedOperation('HDF5 decoded chunk streaming requires chunked storage')
+  }
+  const { encoded, ...description } = await readHdf5EncodedChunk(file, metadata, plan, options)
+  throwIfAborted(options.signal)
+  const decoded =
+    encoded === undefined
+      ? undefined
+      : await decodeHdf5ChunkFilters(
+          encoded,
+          metadata.layout.chunkBytes,
+          metadata.datatype.byteLength,
+          metadata.filterPipeline,
+          description.filterMask,
+          { ...options, datatype: metadata.datatype },
+        )
+  throwIfAborted(options.signal)
+  return Object.freeze({ ...description, decoded })
+}
+
 export const readHdf5DecodedChunkBlocks = async function* (
   file: Hdf5FileLayer,
   metadata: Hdf5DatasetMetadata,
@@ -350,21 +384,7 @@ export const readHdf5DecodedChunkBlocks = async function* (
   if (metadata.layout.kind !== 'chunked') {
     throw unsupportedOperation('HDF5 decoded chunk streaming requires chunked storage')
   }
-  for await (const block of readHdf5EncodedChunkBlocks(file, metadata, selection, options)) {
-    throwIfAborted(options.signal)
-    const { encoded, ...description } = block
-    const decoded =
-      encoded === undefined
-        ? undefined
-        : await decodeHdf5ChunkFilters(
-            encoded,
-            metadata.layout.chunkBytes,
-            metadata.datatype.byteLength,
-            metadata.filterPipeline,
-            block.filterMask,
-            { ...options, datatype: metadata.datatype },
-          )
-    throwIfAborted(options.signal)
-    yield Object.freeze({ ...description, decoded })
+  for (const plan of planHdf5ChunkHyperslab(metadata, selection, options)) {
+    yield await readHdf5DecodedChunk(file, metadata, plan, options)
   }
 }

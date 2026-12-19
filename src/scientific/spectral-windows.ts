@@ -10,6 +10,7 @@ import {
 import { type NumericArray, type NumericTile, nativeView } from './numeric-tile.ts'
 import { type ScalarNoData, scalarNoData, usableScalar } from './scalar-no-data.ts'
 import { readScalarStrips } from './scalar-strips.ts'
+import { spectralChunkGrids } from './spectra-source.ts'
 import { resolveSpectralWindows, type SpectralWindowRequest } from './spectral-window-plan.ts'
 import { planSpectrumRuns, readSpectrumRuns } from './spectrum-runs.ts'
 
@@ -18,7 +19,11 @@ type Resolved = ReturnType<typeof resolveSpectralWindows>
 type Runs = NonNullable<ReturnType<typeof planSpectrumRuns>>
 
 export interface SpectralWindowPlan extends Resolved {
-  readonly access: 'interleaved-spectra' | 'selected-intervals' | 'selected-planes'
+  readonly access:
+    | 'interleaved-spectra'
+    | 'selected-intervals'
+    | 'selected-planes'
+    | 'chunk-aligned-planes'
   readonly tileWidth: number
   readonly tileHeight: number
   readonly maximumWorkingBytes: number
@@ -54,6 +59,32 @@ function sampleTypeOf(type: Resolved['sampleType']) {
   return type
 }
 
+// Consecutive planes of a signal can use the same decoded spatial chunks.
+// Finish each group while it fits, including a partial first row or column.
+function planeGroup(
+  dataset: ScientificDataset,
+  { selection, spectralAxis, selectedIndices }: Resolved,
+) {
+  const grid = spectralChunkGrids.get(dataset.descriptor)
+  if (!grid) return
+  const x = grid.lengths.get(selection.displayAxes[0])
+  const y = grid.lengths.get(selection.displayAxes[1])
+  const k = grid.lengths.get(spectralAxis)
+  if (!x || !y || !k || k === 1) return
+  const across = Math.ceil(((selection.x % x) + selection.width) / x)
+  const down = Math.ceil(((selection.y % y) + selection.height) / y)
+  if (across * down <= grid.capacity) return
+  if (
+    !selectedIndices.some(
+      (value, i) => Math.floor(value / k) === Math.floor((selectedIndices[i - 1] ?? -1) / k),
+    )
+  )
+    return
+  return across > grid.capacity
+    ? { width: grid.capacity * x, height: y }
+    : { width: undefined, height: Math.floor(grid.capacity / across) * y }
+}
+
 function storage(dataset: ScientificDataset, resolved: Resolved) {
   const { selection, spectralAxis, selectedIndices, limits, outputs, retainSamples } = resolved
   const sampleType = sampleTypeOf(resolved.sampleType)
@@ -78,7 +109,14 @@ function storage(dataset: ScientificDataset, resolved: Resolved) {
     native && planSpectrumRuns(dataset, spectralAxis, selection, selectedIndices, readLimit)
   const fastLength = native?.layout.fastAxis === 'y' ? selection.height : selection.width
   const packed = native && (!runs || (fastLength === 1 && runs.span > selectedIndices.length))
-  const access = packed ? 'selected-intervals' : runs ? 'interleaved-spectra' : 'selected-planes'
+  const group = native ? undefined : planeGroup(dataset, resolved)
+  const access = packed
+    ? 'selected-intervals'
+    : runs
+      ? 'interleaved-spectra'
+      : group
+        ? 'chunk-aligned-planes'
+        : 'selected-planes'
   // Dense runs operate directly on source samples. Scalar sums can accumulate a
   // whole plane at a time. Integrals need calibrated order, which can be reversed.
   const stage = retainSamples || packed || (!native && integral)
@@ -99,8 +137,13 @@ function storage(dataset: ScientificDataset, resolved: Resolved) {
   )
   if (capacity < 1)
     throw limitExceeded('Spectral maxWorkingBytes cannot fit a pixel and its products')
-  const tileWidth = Math.min(selection.width, capacity)
-  const tileHeight = Math.min(64, selection.height, Math.floor(capacity / tileWidth))
+  const tileWidth = Math.min(selection.width, capacity, group?.width ?? selection.width)
+  const tileHeight = Math.min(
+    64,
+    selection.height,
+    Math.floor(capacity / tileWidth),
+    group?.height ?? 64,
+  )
   const maximumReadBytes = native ? maxSpan : size * tileWidth * tileHeight
   const missing = scalarNoData(dataset.descriptor, selection.resolutionLevel)
   const plan: SpectralWindowPlan = Object.freeze({
@@ -115,7 +158,7 @@ function storage(dataset: ScientificDataset, resolved: Resolved) {
       ...new Set([missing.sample, missing.spatial].filter(Number.isFinite)),
     ]),
   })
-  return { plan, native, runs, missing, kernelBytes, bytesPerPixel, sampleType, sampleBytes }
+  return { plan, native, runs, missing, kernelBytes, bytesPerPixel, sampleType, sampleBytes, group }
 }
 
 interface Kernel {
@@ -383,11 +426,19 @@ export function prepareSpectralWindows(
       const kernelLease = evidence?.allocate('spectral-window-offsets', s.kernelBytes)
       active = true
       try {
-        for (let y = region.y; y < region.y + region.height; y += tileHeight) {
-          const height = Math.min(tileHeight, region.y + region.height - y)
-          for (let x = region.x; x < region.x + region.width; x += tileWidth) {
+        for (let y = region.y; y < region.y + region.height; ) {
+          const height = Math.min(
+            tileHeight,
+            region.y + region.height - y,
+            s.group ? s.group.height - (y % s.group.height) : tileHeight,
+          )
+          for (let x = region.x; x < region.x + region.width; ) {
             throwIfAborted(signal)
-            const width = Math.min(tileWidth, region.x + region.width - x)
+            const width = Math.min(
+              tileWidth,
+              region.x + region.width - x,
+              s.group?.width ? s.group.width - (x % s.group.width) : tileWidth,
+            )
             const pixels = width * height
             const lease = evidence?.allocate('spectral-window-products', pixels * s.bytesPerPixel)
             let released = false
@@ -430,7 +481,9 @@ export function prepareSpectralWindows(
               if (!held) release()
             }
             if (held) throw limitExceeded('Release the spectral tile before requesting another')
+            x += width
           }
+          y += height
         }
       } finally {
         kernelLease?.release()

@@ -85,6 +85,8 @@ export interface ScientificOpenContext extends AbortOptions {
   /** Disambiguate explicitly registered versions of one reader ID. */
   readonly readerVersion?: string
   readonly probeLimits?: ScientificProbeLimitOptions
+  /** Opt-in decoded chunk retention for HDF5 document readers. Disabled by default. */
+  readonly hdf5ChunkCacheBytes?: number
   /** Optional caller-owned execution evidence. No collector is created by default. */
   readonly evidence?: EvidenceContext
 }
@@ -586,6 +588,9 @@ const normalizeContext = (
     ...(readerId === undefined ? {} : { readerId }),
     ...(readerVersion === undefined ? {} : { readerVersion }),
     probeLimits,
+    ...(context.hdf5ChunkCacheBytes === undefined
+      ? {}
+      : { hdf5ChunkCacheBytes: context.hdf5ChunkCacheBytes }),
     ...(context.signal === undefined ? {} : { signal: context.signal }),
     ...(context.evidence === undefined ? {} : { evidence: context.evidence }),
   })
