@@ -1,0 +1,61 @@
+docs-astro/src/data/measurement-guides.ts
+  s_54f3aec499a630::t_97b45e0b87a28d 7
+scripts/measurement-site-samples.ts
+  s_54f3aec499a630::t_23ed36ff6ce1b7 70-74,86-97,125-126
+browser-tests/site/measurement-verifier.spec.ts
+  s_54f3aec499a630::t_1fca9eaa667dd2 357
+  s_54f3aec499a630::t_da53877e48db3b 3-5,22-48,308,410
+  s_54f3aec499a630::t_76f8c748ab0c2b 401,404,407-408
+  s_54f3aec499a630::t_da781c66ea3bd9 400,402-403,405-406
+  s_54f3aec499a630::t_5b50334353bb54 336-356,358-399,409,411-419
+docs-astro/src/scripts/measurements/verifier.ts
+  s_54f3aec499a630::t_208b88f4011455 123
+  s_54f3aec499a630::t_20613e7ca29f9d 71-74,278-281
+  s_54f3aec499a630::t_c3623d5eb591d6 46,75,282-286
+docs/measurement-replay.md
+  s_54f3aec499a630::t_46302bb09f0fa4 109-129,131-137,141
+  s_54f3aec499a630::t_76f8c748ab0c2b 138-140
+  s_54f3aec499a630::t_20613e7ca29f9d 130
+docs/scientific-measurement-site.md
+  s_54f3aec499a630::t_b1fa2cd3b82c45 63,112-113
+docs-astro/src/pages/scientific/envi.astro
+  s_54f3aec499a630::t_97b45e0b87a28d 48-50
+docs/measurement-spectral.md
+  s_54f3aec499a630::t_97b45e0b87a28d 114-115
+docs-astro/src/scripts/measurements/verifier-runtime.ts
+  s_54f3aec499a630::t_4327cc69ea69ea 220-224
+  s_54f3aec499a630::t_c3623d5eb591d6 16,156-157,176-177,181-184,216-217,225-228
+  s_54f3aec499a630::t_20613e7ca29f9d 159-161,164-168,170-174,218-219
+docs/ome-zarr-stack.md
+  s_54f3aec499a630::t_97b45e0b87a28d 37-41
+docs/measurement-workflow.md
+  s_54f3aec499a630::t_97b45e0b87a28d 14,54-73,81-83
+docs-astro/src/scripts/measurements/verifier-view.ts
+  s_54f3aec499a630::t_1fca9eaa667dd2 224-225,229
+  s_54f3aec499a630::t_20613e7ca29f9d 160,176-177,179,239,295-298,317-319,326-330
+  s_54f3aec499a630::t_208b88f4011455 174-175,178,227-228,237-238,299,311,321,325
+docs/measurement-cli.md
+  s_54f3aec499a630::t_97b45e0b87a28d 90,107-108,114-116,134-135,138-140
+  s_54f3aec499a630::t_3ba0592bd9904b 141
+tests/measurement-site-samples.test.ts
+  s_54f3aec499a630::t_23ed36ff6ce1b7 35-43
+docs-astro/src/components/MeasurementVerifier.astro
+  s_54f3aec499a630::t_4b90d296234665 253
+  s_54f3aec499a630::t_c3623d5eb591d6 64-65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3ba290dbdefa68779c03f6b76b1ccf1abbed5c62",
+  "prompts": {},
+  "sessions": {
+    "s_54f3aec499a630": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28cf2-b981-7850-ad6b-45e7a404712c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
