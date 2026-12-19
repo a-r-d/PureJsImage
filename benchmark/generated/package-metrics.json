@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.27.0",
-    "unpackedPackageBytes": 14630935,
+    "unpackedPackageBytes": 14630937,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1635,13 +1635,13 @@
         "packageExports": ["purejsimage/geo/readers/all"],
         "sourceEntries": ["./src/geo/readers/all.ts"]
       },
-      "gzipBytes": 304032,
+      "gzipBytes": 304035,
       "id": "geo-readers-all",
       "implementation": "package-core",
-      "minifiedJsBytes": 982473,
+      "minifiedJsBytes": 982484,
       "name": "Geo readers: all",
       "recordedBaselineMinifiedBytes": 626956,
-      "brotliBytes": 245607
+      "brotliBytes": 245551
     },
     {
       "category": "purejsimage-entry",
@@ -1845,13 +1845,13 @@
         "packageExports": ["purejsimage/scientific/readers/envi"],
         "sourceEntries": ["./src/scientific/readers/envi.ts"]
       },
-      "gzipBytes": 20740,
+      "gzipBytes": 20743,
       "id": "scientific-reader-envi",
       "implementation": "package-core",
-      "minifiedJsBytes": 68439,
+      "minifiedJsBytes": 68450,
       "name": "Scientific reader: ENVI",
       "recordedBaselineMinifiedBytes": 56958,
-      "brotliBytes": 18253
+      "brotliBytes": 18227
     },
     {
       "category": "purejsimage-entry",
@@ -3795,13 +3795,13 @@
         "packageExports": ["purejsimage/scientific/readers/all"],
         "sourceEntries": ["./src/scientific/readers/all.ts"]
       },
-      "gzipBytes": 601002,
+      "gzipBytes": 601007,
       "id": "scientific-readers-all",
       "implementation": "package-core",
-      "minifiedJsBytes": 1905500,
+      "minifiedJsBytes": 1905511,
       "name": "Scientific readers: all",
       "recordedBaselineMinifiedBytes": 844813,
-      "brotliBytes": 473312
+      "brotliBytes": 473075
     },
     {
       "category": "purejsimage-entry",

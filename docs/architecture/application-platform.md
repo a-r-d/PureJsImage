@@ -2532,6 +2532,8 @@ independent of this work. New APIs are provisional.
       passed, including the blind map2 check (C.04). The
       [offline ENVI controls](../verified-scientific-measurements.md#offline-envi-controls)
       matched all masks and preserved raw reads without units (C.02, C.05).
+      [Single-band crops](../verified-scientific-measurements.md#single-band-envi-crops)
+      retain the three source calls in both geographic workloads.
 - [x] M3. Verify compressed HDF5 chunk reuse, eviction, cleanup and measured costs.
       [Delmic and independent HSpy controls](../verified-scientific-measurements.md#independent-hdf5-checks)
       matched nine new selections, including a wavelength seam and an

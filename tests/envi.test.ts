@@ -163,6 +163,33 @@ const readValues = async (
 }
 
 describe('ENVI Standard scientific rasters', () => {
+  it('reuses one buffered read for repeated crops of a single-band source', async () => {
+    const { header, data } = fixture({
+      samples: 64,
+      lines: 64,
+      bands: 1,
+      dataType: 12,
+      interleave: 'bsq',
+      byteOrder: 0,
+    })
+    const reads: number[] = []
+    const opened = await openEnvi({
+      header,
+      data: {
+        size: data.length,
+        async read(offset, length) {
+          reads.push(length)
+          return data.subarray(offset, offset + length)
+        },
+      },
+    })
+    for (let pass = 0; pass < 2; pass++) {
+      expect(await readValues(opened, [0])).toEqual([1, 2, 11, 12])
+    }
+    expect(reads).toEqual([data.length])
+    expect(opened.sourceBytesRead).toBe(16)
+  })
+
   for (const interleave of ['bip', 'bil', 'bsq'] as const) {
     it.each([0, 1] as const)(
       `measures a calibrated ${interleave} crop at byte order %i without extra planes`,

@@ -317,6 +317,20 @@ for core plus the scientific entry, up 12,834 bytes from the base. The
 ceiling is 300,000. Core alone remains 28,668 bytes. All scientific readers
 together grew by 2,734 bytes. No size ceiling or runtime dependency changed.
 
+### Single-band ENVI crops
+
+The first version disabled read-ahead for every uncompressed ENVI file.
+This protected BSQ band boundaries but raised request counts in
+`npm run bench:geo:check`. On the 64 × 64 single-band fixture, a crop went
+from 3 to 10 requests (8,664 to 600 bytes). The native and reprojected
+pair went from 3 to 66 (8,664 to 4,568 bytes). Keep automatic buffering
+for a single band and exact ranges for uncompressed cubes. Both geographic
+workloads again use three requests and return 8,664 bytes with the same
+checksums. The [Node test](../tests/envi.test.ts) distinguishes logical
+row bytes from the one underlying buffer fill. The
+[Blob test](../browser-tests/scientific-spectral-windows.pw.ts) checks
+neighboring rows against their source values.
+
 ## M3. Reuse compressed HDF5 chunks
 
 Follow M2 and the file survey in C.06. Keep sparse event storage separate.

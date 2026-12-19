@@ -687,11 +687,11 @@ export const openEnvi = async (options: Readonly<EnviOpenOptions>): Promise<Envi
   if (header.bands > limits.maxFrames) {
     throw limitExceeded(`ENVI band count ${header.bands} exceeds maxFrames ${limits.maxFrames}`)
   }
-  // The native row and spectrum requests already account for the storage order.
-  // Read-ahead here can fetch other BSQ bands even for a single selected plane.
+  // Read-ahead helps nearby crops in a single-band raster. On a cube it
+  // can pull in unrelated bands even for a single selected BSQ plane.
   const compression = header.metadata['file compression'] ?? '0'
   const source = await createImageSource(options.data, limits, {
-    buffering: compression === '0' ? 'none' : 'automatic',
+    buffering: compression === '0' && header.bands > 1 ? 'none' : 'automatic',
   })
   const bytesPerSample = BigInt(rasterSampleBytes(sampleType(header.dataType)))
   const payloadBytes =

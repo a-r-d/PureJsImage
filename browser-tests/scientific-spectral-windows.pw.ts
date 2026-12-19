@@ -157,6 +157,65 @@ test('reuses the compressed Delmic chunk for two browser XY selections', async (
   })
 })
 
+test('buffers neighboring rows of a single-band ENVI Blob', async ({ page }) => {
+  const result = await page.evaluate(async (url) => {
+    const { enviReader }: Consumer = await import(url)
+    const header = new TextEncoder().encode(
+      'ENVI\nsamples = 4\nlines = 3\nbands = 1\nheader offset = 0\nfile type = ENVI Standard\ndata type = 1\ninterleave = bsq\nbyte order = 0\n',
+    )
+    const blob = new Blob([Uint8Array.from({ length: 12 }, (_, i) => i)])
+    const reads: number[] = []
+    const doc = await enviReader.open({
+      primary: {
+        id: 'header',
+        name: 'scene.hdr',
+        source: {
+          size: header.length,
+          async read(offset, length) {
+            return header.slice(offset, offset + length)
+          },
+        },
+      },
+      companions: {
+        async resolve() {
+          return {
+            id: 'data',
+            source: {
+              size: blob.size,
+              async read(offset, length) {
+                reads.push(length)
+                return new Uint8Array(await blob.slice(offset, offset + length).arrayBuffer())
+              },
+            },
+          }
+        },
+      },
+    })
+    try {
+      const dataset = await doc.openDataset('raster')
+      const pixels: number[] = []
+      for await (const tile of dataset.readPlane({
+        displayAxes: ['x', 'y'],
+        fixedIndices: [{ axisId: 'channel', index: 0 }],
+        x: 1,
+        y: 1,
+        width: 2,
+        height: 2,
+      })) {
+        try {
+          pixels.push(...tile.data)
+        } finally {
+          tile.release?.()
+        }
+      }
+      return { reads, pixels }
+    } finally {
+      await doc.close?.()
+    }
+  }, '/windows.js')
+  expect(result).toEqual({ reads: [12], pixels: [5, 6, 9, 10] })
+})
+
 test('measures native WDF and ENVI spectra with bounded reads from browser Blobs', async ({
   page,
 }) => {
