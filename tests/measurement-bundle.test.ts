@@ -92,6 +92,168 @@ function repack(
 }
 
 describe('measurement artifact verification', () => {
+  it('separates recorded provenance from the current verifier and keeps the old bytes', async () => {
+    const result = await measure()
+    const { files } = await createMeasurementBundle(result)
+    const { createdWith } = result.project
+    const producer = {
+      ...createdWith,
+      packageVersion: createdWith.packageVersion === '0.28.0' ? '0.28.1' : '0.28.0',
+    }
+    const project = { ...result.project, createdWith: producer }
+    const edited = repack(files, (manifest, saved) => {
+      manifest.implementation = {
+        ...recordValue(manifest.implementation, 'implementation'),
+        ...producer,
+      }
+      saved.set('project.json', json(project))
+    })
+    const before = new Map([...edited].map(([name, bytes]) => [name, bytes.slice()]))
+    const source = await openMeasurementFile('wdf', path)
+    try {
+      for (const options of [
+        { mode: 'integrity' },
+        { mode: 'subset' },
+        { mode: 'original', source },
+      ] as const) {
+        await expect(verifyMeasurement(edited, options)).resolves.toMatchObject({
+          verified: true,
+          producer,
+          verifier: createdWith,
+          replay: { reason: null },
+        })
+      }
+    } finally {
+      await source.close()
+    }
+    expect(edited).toEqual(before)
+    await expect(createMeasurementBundle({ ...result, project })).rejects.toThrow('different build')
+    const stale = repack(files, (_, saved) => saved.set('project.json', json(project)))
+    await expect(verifyMeasurement(stale, { mode: 'integrity' })).rejects.toThrow(
+      'producer differs',
+    )
+  })
+
+  it('checks a saved invocation without executing an unavailable provider or implementation', async () => {
+    const result = await measure()
+    const { files } = await createMeasurementBundle(result)
+    const policy = result.project.providerPolicy
+    if (policy?.mode !== 'pinned') throw new Error('Expected pinned measurements')
+    const source = await openMeasurementFile('wdf', path)
+    try {
+      for (const [pin, implementation] of [
+        [{ providerId: 'external.lab' }, { providerId: 'external.lab' }],
+        [{ providerVersion: 2 }, { providerVersion: 2 }],
+        [{ buildFingerprint: 'other-build' }, {}],
+        [{}, { implementationVersion: '2.0.0' }],
+      ] as const) {
+        const different = repack(files, (manifest, saved) => {
+          saved.set(
+            'project.json',
+            json({ ...result.project, providerPolicy: { ...policy, ...pin } }),
+          )
+          manifest.implementation = {
+            ...recordValue(manifest.implementation, 'implementation'),
+            ...implementation,
+          }
+        })
+        const integrity = await verifyMeasurement(different, { mode: 'integrity' })
+        expect(integrity).toMatchObject({
+          verified: true,
+          replay: { subset: 'incompatible', original: 'incompatible', reason: expect.any(String) },
+          checks: { numericValuesAndMaskMatched: null, originalContentMatched: false },
+        })
+        for (const options of [
+          { mode: 'subset' },
+          {
+            mode: 'original',
+            source: {
+              ...source,
+              async run(): Promise<never> {
+                throw new Error('Unexpected replay')
+              },
+            },
+          },
+        ] as const) {
+          await expect(verifyMeasurement(different, options)).rejects.toMatchObject({
+            code: 'UNSUPPORTED_OPERATION',
+            message: integrity.replay.reason,
+          })
+        }
+      }
+      const exactPin = repack(files, (_, saved) => {
+        const providerPolicy = {
+          ...policy,
+          buildFingerprint: result.project.createdWith.buildFingerprint,
+        }
+        saved.set('project.json', json({ ...result.project, providerPolicy }))
+      })
+      await expect(
+        verifyMeasurement(exactPin, { mode: 'original', source }),
+      ).resolves.toMatchObject({ verified: true })
+    } finally {
+      await source.close()
+    }
+  })
+
+  it('declines unexpected operation versions and conflicting or missing pins after rehashing', async () => {
+    const result = await measure()
+    const { files } = await createMeasurementBundle(result)
+    const { project } = result
+    const graph = {
+      ...project.graph,
+      nodes: project.graph.nodes.map((node) => ({
+        ...node,
+        operation: { ...node.operation, version: 2 },
+      })),
+    }
+    for (const [fields, diagnostic] of [
+      [{ graph }, /operation or version/u],
+      [{ graph: { ...project.graph, schemaVersion: 2 } }, /graph version/u],
+      [{ providerPolicy: { mode: 'reference-only' } }, /requires a pinned provider/u],
+      [{ providerPolicy: { ...project.providerPolicy, providerVersion: 2 } }, /provider pin/u],
+      [{ hashes: { ...project.hashes, invocation: '0'.repeat(64) } }, /recipe and hashes/u],
+    ] as const) {
+      const changed = repack(files, (_, saved) =>
+        saved.set('project.json', json({ ...project, ...fields })),
+      )
+      await expect(verifyMeasurement(changed, { mode: 'integrity' })).rejects.toThrow(diagnostic)
+    }
+    const forged = repack(files, (manifest) => {
+      manifest.implementation = {
+        ...recordValue(manifest.implementation, 'implementation'),
+        details: 'arbitrary',
+      }
+    })
+    await expect(verifyMeasurement(forged, { mode: 'integrity' })).rejects.toThrow(
+      'producer differs',
+    )
+  })
+
+  it('still checks the summary, masks and preview when replay is unavailable', async () => {
+    const { files } = await createMeasurementBundle(await measure())
+    for (const [name, diagnostic] of [
+      ['summary.json', /summary differs/u],
+      ['mask.npy', /mask|validity/iu],
+      ['preview.bmp', /preview differs/u],
+    ] as const) {
+      const broken = repack(files, (manifest, saved) => {
+        manifest.implementation = {
+          ...recordValue(manifest.implementation, 'implementation'),
+          implementationVersion: '2.0.0',
+        }
+        const bytes = file(saved, name).slice()
+        if (name === 'summary.json') {
+          saved.set(name, json({ ...decode(bytes), embeddedSampleBytes: 0 }))
+        } else {
+          bytes[bytes.length - 1] = 2
+          saved.set(name, bytes)
+        }
+      })
+      await expect(verifyMeasurement(broken, { mode: 'integrity' })).rejects.toThrow(diagnostic)
+    }
+  })
+
   it('checks the exact Sentinel-2 grid, 20 m classes and their effect on 10 m pixels', async () => {
     const source = await openMeasurementFile('sentinel2', 'tests/fixtures/optical/MTD_MSIL2A.xml')
     try {
@@ -474,6 +636,11 @@ describe('measurement artifact verification', () => {
     const badJob = repack(files, (m) => {
       m.job = { ...result.job, [marker]: 0 }
     })
+    const badProducer = repack(files, (m, saved) => {
+      const createdWith = { ...result.project.createdWith, buildFingerprint: marker }
+      m.implementation = { ...recordValue(m.implementation, 'implementation'), ...createdWith }
+      saved.set('project.json', json({ ...result.project, createdWith }))
+    })
     const badGrid = repack(files, (m) => {
       const [x, y] = result.job.spatialAxes
       m.job = { ...result.job, spatialAxes: [{ ...x, [marker]: 0 }, y] }
@@ -492,7 +659,7 @@ describe('measurement artifact verification', () => {
       })
       map.set('project.json', json({ ...project, bindings: changed }))
     })
-    for (const changed of [badJob, badCost, badGrid, badProject]) {
+    for (const changed of [badJob, badCost, badGrid, badProject, badProducer]) {
       await expect(verifyMeasurement(changed, { mode: 'integrity' })).rejects.toMatchObject({
         code: 'INVALID_INPUT',
         message: expect.not.stringContaining(marker),
@@ -569,11 +736,20 @@ describe('measurement artifact verification', () => {
       map.set('samples.npy', data)
     })
     await expect(verifyMeasurement(wrongShape, { mode: 'integrity' })).rejects.toThrow('NPY')
-    const wrongProject = repack(files, (_, map) => {
-      const project = decode(file(map, 'project.json'))
-      map.set('project.json', json({ ...project, schemaVersion: 99 }))
-    })
-    await expect(verifyMeasurement(wrongProject, { mode: 'integrity' })).rejects.toThrow()
+    for (const [name, diagnostic] of [
+      ['project.json', /project version/u],
+      ['summary.json', /summary version/u],
+      ['complete.json', /receipt version/u],
+    ] as const) {
+      const edited = json({ ...decode(file(files, name)), schemaVersion: 99 })
+      const wrongVersion =
+        name === 'complete.json'
+          ? new Map(files).set(name, edited)
+          : repack(files, (_, map) => map.set(name, edited))
+      await expect(verifyMeasurement(wrongVersion, { mode: 'integrity' })).rejects.toThrow(
+        diagnostic,
+      )
+    }
     const incorrectReadLedger = repack(files, (m) => {
       const observed = recordValue(m.observed, 'observed')
       m.observed = { ...observed, identityAfter: { reads: 1, bytes: 1, largestRead: 1 } }

@@ -20,6 +20,51 @@ variant.
 | eds | 2 × 3 × 4 uint32 counts | Six valid ratios between −0.075 and 0.6 |
 | ndvi | 3 × 5 red and near-infrared pixels, six classification cells | Four valid values and eleven masked cells |
 
+## Which checks are possible?
+
+The verifier reports the saved `producer` and the installed `verifier`
+separately. Read `checks` for the checks that ran. A `null` comparison
+means it did not run. The `replay` fields describe what this verifier can
+run and give a reason when numerical replay is incompatible.
+
+| Saved data | Integrity | Subset | Original |
+| --- | --- | --- | --- |
+| Understood v1 job, same numerical contract, different package or source build | Check | Recompute | Recompute from matching input |
+| No embedded samples | Check | Unavailable | Recompute from matching input |
+| Unavailable provider, version, required build or numerical implementation | Check | Unavailable | Unavailable |
+| Unknown schema, reader or operation version | Reject | Reject | Reject |
+| Missing or conflicting provider pin, inconsistent producer, changed digest or invalid contents | Reject | Reject | Reject |
+| Different original input, intact bundle | Check | Recompute if embedded | Reject |
+
+Integrity checks the receipt, file list, lengths and digests. It also
+reconstructs the project, recipe, calibration, selection, budgets, array
+shapes and types, mask, summary and preview. This cannot prove who produced
+the files or establish the identity of an input you did not supply.
+
+Replay recognizes the v1 `peak-ratio` and `ndvi` operations, reader version
+`1.0.0`, the pinned `purejsimage.measurements.reference` provider at
+version `1` and numerical implementation `1.0.0`. An explicit provider build
+pin must also match this verifier. The independent NumPy checker in
+`PureJsImage-corpus/oracles/verify_measurement.py` requires embedded samples
+and declines build-specific JavaScript pins. Neither check rewrites a file.
+There is no automatic migration.
+
+## How this development build identifies itself
+
+The package version comes from `package.json`. The development fingerprint
+starts with `purejsimage-measurements-dev-sha256-` and identifies the portable
+measurement sources. It excludes its generated module and the Node CLI.
+It is independent of checkout location and line endings. The source, compiled
+modules and packaged browser and Node entries share the generated values.
+
+After a change to the portable measurement code or package version, run
+`npm run measurement:build-id` and commit the updated module.
+`npm run measurement:build-id:check` detects stale metadata without updating it.
+Run `npm test -- tests/measurement-golden.test.ts tests/measurement-bundle.test.ts`
+to exercise the compatibility matrix.
+
+## Reproduce the original files
+
 To reproduce the bytes, use a separate checkout of the commit above with
 `npm ci` and `npm run build`. Run from its root, with a new destination.
 

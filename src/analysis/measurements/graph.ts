@@ -26,6 +26,7 @@ import {
   normalizeRoi,
   roiValueTypeId,
 } from '../roi.ts'
+import { measurementBuild } from './build-id.generated.ts'
 import type {
   MeasurementArrays,
   MeasurementDefinition,
@@ -34,19 +35,16 @@ import type {
 } from './model.ts'
 import { type MeasurementRequest, measurementJson } from './request.ts'
 
-export const measurementBuild = Object.freeze({
-  packageVersion: '0.27.0',
-  buildFingerprint: 'purejsimage-measurements-v1',
-})
-const policy = Object.freeze({
+export { measurementBuild }
+export const measurementPolicy = Object.freeze({
   mode: 'pinned' as const,
   providerId: 'purejsimage.measurements.reference',
   providerVersion: 1,
 })
 export const measurementImplementation = Object.freeze({
   ...measurementBuild,
-  providerId: policy.providerId,
-  providerVersion: policy.providerVersion,
+  providerId: measurementPolicy.providerId,
+  providerVersion: measurementPolicy.providerVersion,
   implementationVersion: '1.0.0',
 })
 const sourceType = { id: scientificDatasetValueTypeId, version: 1 }
@@ -197,6 +195,10 @@ type Recipe = Awaited<ReturnType<typeof measurementGraph>>
 export async function createMeasurementProject(
   recipe: Recipe,
   identity: ScientificDatasetIdentity,
+  provenance: {
+    readonly createdWith: AnalysisProjectV1['createdWith']
+    readonly providerPolicy: Extract<AnalysisProjectV1['providerPolicy'], { mode: 'pinned' }>
+  } = { createdWith: measurementBuild, providerPolicy: measurementPolicy },
 ): Promise<AnalysisProjectV1> {
   const { graph, roi, roiIdentity, context } = recipe
   const content: Omit<AnalysisProjectV1, 'hashes'> = {
@@ -218,8 +220,8 @@ export async function createMeasurementProject(
       },
     ],
     sourceReferences: [{ id: 'acquisition', identity }],
-    providerPolicy: policy,
-    createdWith: measurementBuild,
+    providerPolicy: provenance.providerPolicy,
+    createdWith: provenance.createdWith,
   }
   return normalizeAnalysisProjectV1(
     { ...content, hashes: await computeAnalysisProjectHashes(content) },
@@ -235,8 +237,8 @@ function controllerFor(prepared: PreparedMeasurement, recipe: Recipe, embedSubse
   const estimate = embedSubset && withSubset ? withSubset : { ...access, ...costs }
   const provider = createOperationProvider({
     descriptor: {
-      id: policy.providerId,
-      version: policy.providerVersion,
+      id: measurementPolicy.providerId,
+      version: measurementPolicy.providerVersion,
       kind: 'reference',
       buildFingerprint: measurementBuild.buildFingerprint,
     },
@@ -293,7 +295,7 @@ function graphOptions(
   options: AbortOptions,
 ) {
   return {
-    policy,
+    policy: measurementPolicy,
     bindings: {
       source: {
         value: prepared.dataset,

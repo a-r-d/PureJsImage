@@ -1,9 +1,10 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, unsupportedOperation } from '../../errors.ts'
 import { type MeasurementFiles, openMeasurementBundle } from './bundle.ts'
+import { measurementBuild, measurementPolicy } from './graph.ts'
 import type { MeasurementArrays, MeasurementDefinition } from './model.ts'
 import type { MeasurementSummary } from './payload.ts'
-import { requireEqual } from './replay.ts'
+import { type MeasurementProducer, requireEqual } from './replay.ts'
 import type { MeasurementSession } from './session.ts'
 
 export type MeasurementVerificationOptions = AbortOptions &
@@ -26,6 +27,15 @@ export interface MeasurementVerification {
   readonly schemaVersion: 1
   readonly mode: MeasurementVerificationOptions['mode']
   readonly verified: boolean
+  /** Recorded metadata is validated for consistency, not authenticated. */
+  readonly producer: MeasurementProducer
+  readonly verifier: { readonly packageVersion: string; readonly buildFingerprint: string }
+  /** Local replay capabilities. Only checks below describe work actually done. */
+  readonly replay: {
+    readonly subset: 'available' | 'missing-samples' | 'incompatible'
+    readonly original: 'requires-source' | 'incompatible'
+    readonly reason: string | null
+  }
   readonly checks: {
     readonly integrity: true
     readonly originalContentMatched: boolean
@@ -136,7 +146,9 @@ export async function verifyOpenedMeasurement(
 ): Promise<MeasurementVerification> {
   const { mode, signal } = options
   const abort = signal ? { signal } : {}
-  const { definition, arrays, summary, job, identity, project, replay } = saved
+  const { definition, arrays, summary, job, identity, project, replay, producer, replayIssue } =
+    saved
+  if (mode !== 'integrity' && replayIssue) throw unsupportedOperation(replayIssue)
   let computed: MeasurementArrays | undefined
   if (mode === 'subset') {
     if (!arrays.samples)
@@ -151,7 +163,13 @@ export async function verifyOpenedMeasurement(
       embedSubset: arrays.samples !== undefined,
       expectedIdentity: identity,
     })
-    requireEqual(result.project, project, 'Replayed project differs from the recorded invocation')
+    // The new execution must reproduce the complete invocation. Its producer
+    // is this build. The saved project and its provider pin stay unchanged.
+    requireEqual(
+      result.project,
+      { ...project, createdWith: measurementBuild, providerPolicy: measurementPolicy },
+      'Replayed project differs from the recorded invocation',
+    )
     requireEqual(result.job, job, 'Replayed job differs from the recorded choices')
     if (
       result.values.constructor !== arrays.values.constructor ||
@@ -170,6 +188,13 @@ export async function verifyOpenedMeasurement(
     schemaVersion: 1,
     mode,
     verified: firstDifference === null,
+    producer,
+    verifier: measurementBuild,
+    replay: {
+      subset: replayIssue ? 'incompatible' : arrays.samples ? 'available' : 'missing-samples',
+      original: replayIssue ? 'incompatible' : 'requires-source',
+      reason: replayIssue,
+    },
     firstDifference,
     summary,
     checks: {

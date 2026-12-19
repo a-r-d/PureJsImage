@@ -11,8 +11,8 @@ import { bcfReaderDescriptor } from '../../scientific/readers/bcf.ts'
 import { wdfReaderDescriptor } from '../../scientific/readers/wdf.ts'
 import { resolveSpectralWindows } from '../../scientific/spectral-window-plan.ts'
 import { reduceSelectedSpectra } from '../../scientific/spectral-windows.ts'
-import { validateAnalysisProjectV1 } from '../project.ts'
-import { createMeasurementProject, measurementGraph } from './graph.ts'
+import { type AnalysisProjectV1, validateAnalysisProjectV1 } from '../project.ts'
+import { createMeasurementProject, measurementGraph, measurementImplementation } from './graph.ts'
 import { describeAxis } from './inspect.ts'
 import type { MeasurementArrays, MeasurementDefinition } from './model.ts'
 import { restoreNdvi } from './ndvi.ts'
@@ -208,7 +208,55 @@ function restoreSpectral(job: Record<string, unknown>, request: PeakRatioRequest
   return { definition, replay }
 }
 
-export async function restoreMeasurement(rawJob: unknown, rawProject: unknown) {
+export type MeasurementProducer = AnalysisProjectV1['createdWith'] & {
+  readonly providerId: string
+  readonly providerVersion: number
+  readonly implementationVersion: string
+}
+
+// Keep untrusted paths, URLs and control characters out of verification results.
+function identifier(value: unknown) {
+  if (typeof value !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9.+:_-]{0,127}$/u.test(value))
+    throw invalidInput('Invalid measurement producer identifier')
+  return value
+}
+
+// The package label and build describe the producer. Executability depends on
+// the operation contract, the implementation and the project's provider pin.
+function recordedImplementation(raw: unknown, project: AnalysisProjectV1) {
+  const policy = project.providerPolicy
+  if (policy?.mode !== 'pinned') throw invalidInput('Measurement requires a pinned provider')
+  if (policy.buildFingerprint !== undefined) identifier(policy.buildFingerprint)
+  const entry = recordValue(raw, 'Measurement implementation')
+  const producer: MeasurementProducer = Object.freeze({
+    packageVersion: identifier(project.createdWith.packageVersion),
+    buildFingerprint: identifier(project.createdWith.buildFingerprint),
+    providerId: identifier(policy.providerId),
+    providerVersion: policy.providerVersion,
+    implementationVersion: identifier(entry.implementationVersion),
+  })
+  requireEqual(raw, producer, 'Measurement producer differs from the project or provider pin')
+  let replayIssue: string | null = null
+  if (
+    producer.providerId !== measurementImplementation.providerId ||
+    producer.providerVersion !== measurementImplementation.providerVersion
+  )
+    replayIssue = 'The pinned measurement provider or version is unavailable'
+  else if (
+    policy.buildFingerprint !== undefined &&
+    policy.buildFingerprint !== measurementImplementation.buildFingerprint
+  )
+    replayIssue = 'The pinned measurement provider build is unavailable'
+  else if (producer.implementationVersion !== measurementImplementation.implementationVersion)
+    replayIssue = 'Unsupported measurement implementation version for replay'
+  return { producer, policy, replayIssue }
+}
+
+export async function restoreMeasurement(
+  rawJob: unknown,
+  rawProject: unknown,
+  implementation: unknown,
+) {
   const job = recordValue(rawJob, 'Measurement job')
   measurementKeys(
     job,
@@ -254,9 +302,21 @@ export async function restoreMeasurement(rawJob: unknown, rawProject: unknown) {
     'Measurement output type, shape or tolerance changed',
   )
   const recipe = await measurementGraph(definition)
+  const document = recordValue(rawProject, 'Measurement project')
+  if (document.schemaVersion !== 1) throw invalidInput('Unsupported measurement project version')
+  const graph = recordValue(document.graph, 'Measurement graph')
+  if (graph.schemaVersion !== 1) throw invalidInput('Unsupported measurement graph version')
+  const nodes = arrayValue(graph.nodes, 'Measurement nodes')
+  const node = recordValue(nodes[0], 'Measurement node')
+  requireEqual(
+    node.operation,
+    recipe.graph.nodes[0]?.operation,
+    'Unsupported measurement operation or version',
+  )
   const { project } = await validateAnalysisProjectV1(rawProject, recipe.context)
   if (!project)
     throw invalidInput('Invalid measurement project. Check bindings, recipe and hashes.')
+  const { producer, policy, replayIssue } = recordedImplementation(implementation, project)
   const identity = project.sourceReferences[0]?.identity
   const expected =
     request.operation === 'ndvi'
@@ -272,10 +332,13 @@ export async function restoreMeasurement(rawJob: unknown, rawProject: unknown) {
   requireEqual(identity.reader, definition.reader, 'Measurement reader differs from project')
   requireEqual(
     rawProject,
-    await createMeasurementProject(recipe, identity),
+    await createMeasurementProject(recipe, identity, {
+      createdWith: project.createdWith,
+      providerPolicy: policy,
+    }),
     'Analysis project differs from measurement',
   )
   if (job.graphHash !== project.hashes.graph || job.roiHash !== recipe.roiIdentity.sha256)
     throw invalidInput('Measurement graph or ROI hash differs')
-  return { definition, project, identity, replay }
+  return { definition, project, identity, replay, producer, replayIssue }
 }

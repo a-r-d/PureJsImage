@@ -1,7 +1,11 @@
 import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 import { expect, it } from 'vitest'
 import { verifyMeasurement } from '../src/analysis/measurements/index.ts'
 import { openMeasurementFile, readMeasurementDirectory } from '../src/analysis/measurements/node.ts'
+import { recordValue } from '../src/scientific/dataset.ts'
+
+const pkg = recordValue(JSON.parse(await readFile('package.json', 'utf8')), 'package')
 
 // Each receipt pins the manifest, which in turn pins every payload.
 const cases = [
@@ -44,6 +48,22 @@ for (const sample of cases) {
       expect(createHash('sha256').update(receipt).digest('hex')).toBe(sample[encoding])
       const integrity = await verifyMeasurement(files, { mode: 'integrity' })
       expect(integrity.verified).toBe(true)
+      expect(integrity.producer).toEqual({
+        packageVersion: '0.27.0',
+        buildFingerprint: 'purejsimage-measurements-v1',
+        implementationVersion: '1.0.0',
+        providerId: 'purejsimage.measurements.reference',
+        providerVersion: 1,
+      })
+      expect(integrity.verifier.packageVersion).toBe(pkg.version)
+      expect(integrity.verifier.buildFingerprint).toMatch(
+        /^purejsimage-measurements-dev-sha256-[a-f0-9]{64}$/u,
+      )
+      expect(integrity.replay).toEqual({
+        subset: encoding === 'embedded' ? 'available' : 'missing-samples',
+        original: 'requires-source',
+        reason: null,
+      })
       expect(integrity.summary.products.at(-1)).toMatchObject({
         valid: sample.valid,
         invalid: sample.invalid,

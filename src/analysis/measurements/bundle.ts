@@ -3,7 +3,7 @@ import { invalidInput, limitExceeded } from '../../errors.ts'
 import { recordValue } from '../../scientific/dataset.ts'
 import { MemorySource } from '../../source.ts'
 import { hashImageSource } from '../../source-identity.ts'
-import { measurementImplementation } from './graph.ts'
+import { measurementBuild, measurementImplementation, measurementPolicy } from './graph.ts'
 import {
   classShape,
   decodeArrays,
@@ -113,6 +113,14 @@ export async function createMeasurementBundle(
 ): Promise<MeasurementBundle> {
   throwIfAborted(options.signal)
   const { job, project, observed, values, mask, samples } = result
+  if (!job || !project) throw invalidInput('Measurement bundle requires a full run')
+  // A writer must not silently stamp a different producer on a stored project.
+  requireEqual(
+    project.createdWith,
+    measurementBuild,
+    'Measurement result came from a different build',
+  )
+  requireEqual(project.providerPolicy, measurementPolicy, 'Unexpected measurement provider pin')
   const summary = summarizeMeasurement(job, project.hashes, result)
   const shape = measurementShape(job)
   const files = new Map<string, Uint8Array>()
@@ -143,6 +151,8 @@ export async function createMeasurementBundle(
  * bytes the parser and replay consume, even for mutable caller buffers. */
 export async function openMeasurementBundle(input: MeasurementFiles, options: AbortOptions) {
   throwIfAborted(options.signal)
+  if (!input || typeof input.get !== 'function' || typeof input.keys !== 'function')
+    throw invalidInput('Expected a map of measurement bundle files')
   if (input.size > bundleNames.length) throw invalidInput('Unexpected measurement files')
   const files = new Map<string, Uint8Array>()
   for (const name of input.keys()) {
@@ -151,6 +161,7 @@ export async function openMeasurementBundle(input: MeasurementFiles, options: Ab
     files.set(name, Uint8Array.from(requireFile(input, name)))
   }
   const complete = readJson(files, 'complete.json')
+  if (complete.schemaVersion !== 1) throw invalidInput('Unsupported measurement receipt version')
   const bytes = requireFile(files, 'measurement.json')
   requireEqual(
     complete,
@@ -160,31 +171,26 @@ export async function openMeasurementBundle(input: MeasurementFiles, options: Ab
   const manifest = readJson(files, 'measurement.json')
   if (manifest.schemaVersion !== 1 || manifest.profile !== profile)
     throw invalidInput('Unsupported measurement artifact version')
-  requireEqual(
-    manifest.implementation,
-    measurementImplementation,
-    'Unsupported measurement implementation',
-  )
   const actual = await fileIndex(files, options)
   const expected = recordValue(manifest.files, 'Measurement file index')
   for (const name of Object.keys(actual)) {
     requireEqual(expected[name], actual[name], `Measurement size or digest mismatch for ${name}`)
   }
   requireEqual(expected, actual, 'Measurement files differ from manifest')
-  const { job, observed } = manifest
+  const { job, observed, implementation } = manifest
   requireEqual(
     manifest,
     {
       profile,
       schemaVersion: 1,
-      implementation: measurementImplementation,
+      implementation,
       job,
       observed,
       files: actual,
     },
     'Unexpected measurement manifest field',
   )
-  const saved = await restoreMeasurement(job, readJson(files, 'project.json'))
+  const saved = await restoreMeasurement(job, readJson(files, 'project.json'), implementation)
   checkRecordedCost(job, observed, saved.definition, saved.identity, files.has('samples.npy'))
   const arrays = decodeArrays(
     saved.definition,
@@ -194,7 +200,10 @@ export async function openMeasurementBundle(input: MeasurementFiles, options: Ab
     files.get('classes.npy'),
   )
   const summary = summarizeMeasurement(saved.definition, saved.project.hashes, arrays)
-  requireEqual(readJson(files, 'summary.json'), summary, 'Measurement summary differs from output')
+  const recordedSummary = readJson(files, 'summary.json')
+  if (recordedSummary.schemaVersion !== 1)
+    throw invalidInput('Unsupported measurement summary version')
+  requireEqual(recordedSummary, summary, 'Measurement summary differs from output')
   if (
     !sameBytes(
       requireFile(files, 'preview.bmp'),
