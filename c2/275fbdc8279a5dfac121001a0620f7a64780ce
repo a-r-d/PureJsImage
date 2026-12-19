@@ -1,0 +1,33 @@
+docs-astro/src/components/SpectralWorkbench.astro
+  s_54f3aec499a630::t_49960b71ed6e9f 115-120
+  s_54f3aec499a630::t_ba42cf11ef1d5d 65
+docs-astro/src/styles/spectral-workbench.css
+  s_54f3aec499a630::t_49960b71ed6e9f 287-293
+  s_54f3aec499a630::t_ba42cf11ef1d5d 294-296,601-612,614-636
+  s_54f3aec499a630::t_6e62a19b16083c 613
+browser-tests/site/measurement-raman.spec.ts
+  s_54f3aec499a630::t_ba42cf11ef1d5d 319-320,322-326
+docs/architecture/application-platform.md
+  s_54f3aec499a630::t_f3cb61162e8382 2730-2732
+docs-astro/src/scripts/measurements/spectral-workbench.ts
+  s_54f3aec499a630::t_ba42cf11ef1d5d 126-130,133,208,329,344,366
+docs/scientific-measurement-site.md
+  s_54f3aec499a630::t_f3cb61162e8382 75-113
+  s_54f3aec499a630::t_b7cadfd1c1ae1f 42-45,153-154
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c2275fbdc8279a5dfac121001a0620f7a64780ce",
+  "prompts": {},
+  "sessions": {
+    "s_54f3aec499a630": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28cf2-b981-7850-ad6b-45e7a404712c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
