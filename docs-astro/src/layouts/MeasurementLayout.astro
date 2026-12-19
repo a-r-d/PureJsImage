@@ -4,19 +4,32 @@ import SiteLayout from './SiteLayout.astro'
 import { measurementGuides } from '../data/measurement-guides.ts'
 import { measurementDocument } from '../data/measurement-pages.ts'
 
-const guide = measurementGuides.find(item => item.href === Astro.url.pathname)
+const guide = measurementGuides.find((item) => item.href === Astro.url.pathname)
 if (!guide) throw new Error(`Missing guide metadata at ${Astro.url.pathname}`)
 const sources = import.meta.glob<MarkdownInstance<Record<string, unknown>>>(
-  '../../../docs/measurement-*.md', { eager:true },
+  '../../../docs/measurement-*.md',
+  { eager: true },
 )
 const doc = sources[measurementDocument(guide.href)]
 if (!doc) throw new Error(`Missing source for ${guide.href}`)
 const html = await doc.compiledContent()
-const introduction = html.replace(/^[\s\S]*?<\/h1>/u,'').replace(/^\s*<h2[^>]*>Quick Answer<\/h2>/u,'')
+const introduction = html
+  .replace(/^[\s\S]*?<\/h1>/u, '')
+  .replace(/^\s*<h2[^>]*>Quick Answer<\/h2>/u, '')
 const start = introduction.indexOf('<h2')
-const sections = doc.getHeadings().filter(({depth,slug}) => depth === 2 && slug !== 'quick-answer')
-const labs = ['/scientific/raman/', '/scientific/eds/', '/scientific/ome-zarr-writing/', '/scientific/reproducibility/']
-const related = measurementGuides.filter(({href})=>href!==guide.href && [...labs,'/scientific/measurements/','/cli/'].includes(href))
+const sections = doc
+  .getHeadings()
+  .filter(({ depth, slug }) => depth === 2 && slug !== 'quick-answer')
+const labs = [
+  '/scientific/raman/',
+  '/scientific/eds/',
+  '/scientific/ome-zarr-writing/',
+  '/scientific/reproducibility/',
+]
+const related = measurementGuides.filter(
+  ({ href }) =>
+    href !== guide.href && [...labs, '/scientific/measurements/', '/cli/'].includes(href),
+)
 ---
 <SiteLayout title={`${guide.title} | PureJsImage`} description={guide.description}
   canonical={`https://purejsimage.com${guide.href}`} markdownPath={guide.markdown} analytics={false} noReferrer>

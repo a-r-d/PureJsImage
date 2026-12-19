@@ -1,18 +1,27 @@
 ---
-import { intervals, products, roiFields, windowLabels } from '../scripts/measurements/spectral-model.ts'
+import {
+  intervals,
+  products,
+  roiFields,
+  windowLabels,
+} from '../scripts/measurements/spectral-model.ts'
 
-interface Props {kind: 'wdf'|'bcf'}
+interface Props {
+  kind: 'wdf' | 'bcf'
+}
 const { kind } = Astro.props
 const raman = kind === 'wdf'
 const format = raman ? 'WDF' : 'BCF'
-const options = raman ? [
-  ['wood.wdf','Wood · Raman map'],
-  ['raman.wdf','Four-channel control'],
-] : [
-  ['bcf-map.bcf','Complete EDS map'],
-  ['partial.bcf','Partial map'],
-  ['raw.bcf','Missing calibration'],
-]
+const options = raman
+  ? [
+      ['wood.wdf', 'Wood · Raman map'],
+      ['raman.wdf', 'Four-channel control'],
+    ]
+  : [
+      ['bcf-map.bcf', 'Complete EDS map'],
+      ['partial.bcf', 'Partial map'],
+      ['raw.bcf', 'Missing calibration'],
+    ]
 ---
 <section class="spectral" id="workbench" data-kind={kind} aria-label={`${format} measurement workbench`}>
   <header class="source">
