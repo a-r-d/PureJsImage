@@ -2565,7 +2565,8 @@ independent of this work. New APIs are provisional.
       reports field losses, bounded storage and calibration refusals (M6.02).
       [Chunk writes and recovery](../verified-scientific-measurements.md#chunk-writes-and-recovery)
       passed on Node and three browsers. Two interrupted Leica exports
-      resumed with byte-identical results (M6.03–04).
+      resumed with byte-identical results. The packed example also resumed
+      after moving the source directory (M6.03–04).
 - [ ] C. Check the companion corpus, new measurements, rights and coverage deltas.
       [Base inventory](../verified-scientific-measurements.md#baseline-evidence)
       verified 989 distinct input blobs and 700 passes in 701 cases (C.01).

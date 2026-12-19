@@ -791,6 +791,11 @@ The explicit `purejsimage/scientific/writers/ome-zarr` entry measured
 10% for changes. The writer and Node adapter stay out of default imports.
 The browser build, both benchmark typechecks, generated metadata checks
 and packed consumer (1,823 files) passed.
+The [packed consumer](../scripts/check-package-types.ts) also moves the
+source directory between runs. The first example used filesystem paths
+in calibration evidence. Using relative object IDs allows the new process
+to verify and reuse five complete chunks and regenerate the missing sixth
+with the same receipt.
 
 ## C. Independent corpus checks
 

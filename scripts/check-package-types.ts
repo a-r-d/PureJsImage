@@ -502,6 +502,7 @@ try {
           'index.ts',
           'runtime.ts',
           'measurement/index.ts',
+          'measurement/memory-zarr.ts',
           'browser.ts',
           'hdr.ts',
           'text.ts',
@@ -1267,12 +1268,20 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
 
   const demo = join(repositoryRoot, 'examples/verified-measurements')
   await mkdir(join(consumerDirectory, 'measurement'))
-  for (const file of ['index.ts', 'check.ts', 'raman.json', 'eds.json', 'ndvi.json'])
+  for (const file of [
+    'index.ts',
+    'check.ts',
+    'memory-zarr.ts',
+    'export-stack.ts',
+    'raman.json',
+    'eds.json',
+    'ndvi.json',
+  ])
     await copyFile(join(demo, file), join(consumerDirectory, 'measurement', file))
   await cp(join(repositoryRoot, 'tests/fixtures/optical'), join(consumerDirectory, 'optical'), {
     recursive: true,
   })
-  for (const file of ['raman.wdf', 'bcf-map.bcf'])
+  for (const file of ['raman.wdf', 'bcf-map.bcf', 'channels.lif'])
     await copyFile(
       join(repositoryRoot, 'tests/fixtures/scientific-containers', file),
       join(consumerDirectory, file),
@@ -1354,6 +1363,40 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
   await expectBuildFailure('browser-node-import.ts', consumerDirectory, /node:|built into node/iu)
 
   await assertPortableBundle('measurement/index.ts', consumerDirectory)
+  await assertPortableBundle('measurement/memory-zarr.ts', consumerDirectory)
+  const exportStack = (...args: string[]) =>
+    run(
+      process.execPath,
+      ['measurement/export-stack.ts', ...args, '--report'],
+      consumerDirectory,
+      environment,
+    )
+  exportStack('create', 'lif', 'channels.lif', 'Scan', 'source.zarr')
+  exportStack('create', 'ome-zarr', 'source.zarr/.zgroup', 'image', 'complete.zarr')
+  // Stop the local copy one chunk short. Rebind using another path in a fresh process.
+  const original = join(consumerDirectory, 'complete.zarr')
+  const partial = join(consumerDirectory, 'partial.zarr')
+  await cp(original, partial, { recursive: true })
+  const corner = '0/2/1/0/0'
+  await rm(join(partial, '.zgroup'))
+  await rm(join(partial, corner))
+  await cp(join(consumerDirectory, 'source.zarr'), join(consumerDirectory, 'moved.zarr'), {
+    recursive: true,
+  })
+  const resumed: unknown = JSON.parse(
+    exportStack('resume', 'ome-zarr', 'moved.zarr/.zgroup', 'image', 'partial.zarr'),
+  )
+  if (
+    !resumed ||
+    typeof resumed !== 'object' ||
+    !('reusedChunks' in resumed) ||
+    resumed.reusedChunks !== 5
+  )
+    throw new Error('The packed writer did not reuse five verified chunks after moving the input')
+  for (const key of ['.zgroup', 'purejsimage.json', corner]) {
+    if (!(await readFile(join(original, key))).equals(await readFile(join(partial, key))))
+      throw new Error(`The packed writer changed ${key} after resuming`)
+  }
   run(
     process.execPath,
     ['measurement/check.ts', 'raman.wdf', 'bcf-map.bcf', 'optical'],

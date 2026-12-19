@@ -18,7 +18,7 @@ example=examples/verified-measurements/export-stack.ts
 node "$example" plan lif "$input" Scan
 ```
 
-The first command that plans a conversion exits with status 2. Review
+The plan command exits with status 2. Review
 `fields` in the JSON. This file contains channel voltages, calibration
 evidence and reader metadata that cannot all fit in standard fields.
 If the reported treatment is appropriate, run the same selection with
@@ -61,7 +61,10 @@ It requires bounded XY rectangle reads. It refuses extra axes, separate
 spatial references, inconsistent level-zero calibration, uncalibrated
 or irregular grids, label images and pyramids. Check the receipt
 before sharing it. Source dataset identifiers and calibration locators
-can contain private information.
+can contain private information. The example uses `primary` as the
+input ID and relative OME-Zarr object keys as companion IDs. If you
+provide your own open context, use reproducible IDs so moving the same
+input preserves the calibration evidence required for resume.
 
 ## Write from an open dataset
 

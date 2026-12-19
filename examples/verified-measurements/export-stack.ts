@@ -41,7 +41,23 @@ process.once('SIGINT', stop)
 process.once('SIGTERM', stop)
 const { signal } = controller
 const reader = format === 'lif' ? lifReader : format === 'czi' ? cziReader : omeZarrReader
-const doc = await reader.open(await createScientificPathContext(input, { id: 'primary', signal }))
+const context = await createScientificPathContext(input, { id: 'primary', signal })
+const companions = context.companions
+// Keep calibration locators reproducible when the same directory moves.
+const doc = await reader.open(
+  format === 'ome-zarr' && companions
+    ? {
+        ...context,
+        companions: {
+          async resolve(request, options) {
+            const resource = await companions.resolve(request, options)
+            const name = request.kind === 'relative-name' ? request.name : request.relativeName
+            return resource && name ? { ...resource, id: name } : resource
+          },
+        },
+      }
+    : context,
+)
 try {
   const dataset = await doc.openDataset(id, { signal })
   const check = preflightOmeZarrStack(dataset.descriptor, conversion)
