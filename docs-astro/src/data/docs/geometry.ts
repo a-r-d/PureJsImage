@@ -291,7 +291,7 @@ const { image, region } = await smartCrop(photo, { width: 160, height: 160 })
 console.log(region)
 await image.jpeg().toFile('avatar.jpg')`,
     expected:
-      'With the sample JPEG, 0.26.0 selects `{ x: 188, y: 0, width: 864, height: 864 }` and writes a 160 × 160 `avatar.jpg`.',
+      'With the sample JPEG, 0.27.0 selects `{ x: 188, y: 0, width: 864, height: 864 }` and writes a 160 × 160 `avatar.jpg`.',
     pitfall:
       'Attention can favor a textured background over a face. If you know the subject position, pass a focal point. Calling `autoOrient()` or `resize()` before this helper raises `UNSUPPORTED_OPERATION`.',
     memory:
@@ -391,7 +391,7 @@ console.log(preview.format, ...preview.data)`,
         name: 'options.format',
         type: 'ConvertiblePixelFormat',
         description:
-          'Choose `gray8`, `gray16`, `rgb8`, `rgb16`, `rgba8` or `rgba16` for output. This method can read those formats plus `grayf32`, `rgbf32` and `rgbaf32`. Float output is unsupported in 0.26.0.',
+          'Choose `gray8`, `gray16`, `rgb8`, `rgb16`, `rgba8` or `rgba16` for output. This method can read those formats plus `grayf32`, `rgbf32` and `rgbaf32`. Float output is unsupported in 0.27.0.',
       },
       {
         name: 'options.range',

@@ -4,6 +4,8 @@ All notable changes to PureJsImage are documented in this file.
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-18
+
 ### Added
 
 - The [scientific registry](docs/scientific-reader-registry.md) now has 135
@@ -2824,4 +2826,5 @@ Speeds below are paired medians against 0.20.0 on an idle machine.
 [0.24.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.23.0...v0.24.0
 [0.25.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.24.0...v0.25.0
 [0.26.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.25.0...v0.26.0
-[Unreleased]: https://github.com/PureJsImage/PureJsImage/compare/v0.26.0...HEAD
+[0.27.0]: https://github.com/PureJsImage/PureJsImage/compare/v0.26.0...v0.27.0
+[Unreleased]: https://github.com/PureJsImage/PureJsImage/compare/v0.27.0...HEAD

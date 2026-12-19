@@ -1,6 +1,6 @@
 # Read a satellite window from a public archive
 
-Use Node 24 or a modern browser with the local build on this branch. The
+Use PureJsImage 0.27.0 or later with Node.js 24 or a modern browser. The
 `geo/browser` entry works in both. Search by longitude, latitude and time,
 choose an item, then open a single asset with HTTP Range.
 
