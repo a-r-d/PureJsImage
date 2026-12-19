@@ -1,0 +1,52 @@
+tests/helpers/bcf.ts
+  s_54f3aec499a630::t_5e9695de63b7e1 5
+  s_54f3aec499a630::t_68e2e7d487f92f 1-4,6-16
+browser-tests/scientific-spectral-windows.pw.ts
+  s_54f3aec499a630::t_5e9695de63b7e1 5,12,22,45-48,52-55,62-68,71-77,80-92
+  s_54f3aec499a630::t_b2737b8d915ea9 49-51,56-61,69-70,78-79
+  s_54f3aec499a630::t_f2f13bd5d94eb7 93-94
+src/scientific/readers/bcf.ts
+  s_54f3aec499a630::t_48a6ff44906cec 4,91-118,125,144,189
+capabilities/manifest.json
+  s_54f3aec499a630::t_5e9695de63b7e1 1827
+  s_54f3aec499a630::t_b2737b8d915ea9 1823
+docs/verified-scientific-measurements.md
+  s_54f3aec499a630::t_7e8e5fe5f2397f 592
+  s_54f3aec499a630::t_54dda4ada74065 732-736,738-765,769
+  s_54f3aec499a630::t_26191328a23dd3 737,766-768
+tests/scientific-bcf-map.test.ts
+  s_54f3aec499a630::t_4271a45d846703 85-88,97-112
+  s_54f3aec499a630::t_6ce48e462deeee 6,13,72-84,89-96,113-118
+docs/architecture/application-platform.md
+  s_54f3aec499a630::t_54dda4ada74065 2558-2560
+README.md
+  s_54f3aec499a630::t_b9d1aed56f016d 1868,1887
+benchmark/generated/package-metrics.json
+  s_54f3aec499a630::t_7679e1a5a3210f 179,3258,3261,3264,3768,3771,3774
+docs-astro/public/capabilities.json
+  s_54f3aec499a630::t_60ff15b66103a4 9870,9874
+docs-astro/src/data/documentation-data.json
+  s_54f3aec499a630::t_5a7d468bea93bd 220-222,245,2548
+docs-astro/src/data/package-metrics.json
+  s_54f3aec499a630::t_434a5ba46fc6a2 179,3258,3261,3264,3768,3771,3774
+src/scientific/browser-reader-catalog.generated.ts
+  s_54f3aec499a630::t_139353299b84f8 2103
+tests/generated/capability-expectations.json
+  s_54f3aec499a630::t_9fb475dca45f33 2400
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "173e54d058345d60e0f4cbef06139dcdcdc5010d",
+  "prompts": {},
+  "sessions": {
+    "s_54f3aec499a630": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28cf2-b981-7850-ad6b-45e7a404712c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
