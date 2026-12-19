@@ -1,0 +1,29 @@
+docs-astro/src/data/documentation-data.json
+  s_54f3aec499a630::t_fd5109e7ff06e2 245
+docs-astro/src/components/SpectralWorkbench.astro
+  s_54f3aec499a630::t_0e7bd5dd648e7e 2-7,9-11,15-24
+docs/scientific-measurement-site.md
+  s_54f3aec499a630::t_0934d94e1644a2 15,157-158
+docs-astro/src/layouts/MeasurementLayout.astro
+  s_54f3aec499a630::t_0e7bd5dd648e7e 7,10-11,16-18,20-32
+benchmark/generated/package-metrics.json
+  s_54f3aec499a630::t_f1942925b559dc 179
+docs-astro/src/data/package-metrics.json
+  s_54f3aec499a630::t_cffc0761c209ef 179
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "659302f25d1efddfd1d622f67de86556a5cdd9d4",
+  "prompts": {},
+  "sessions": {
+    "s_54f3aec499a630": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28cf2-b981-7850-ad6b-45e7a404712c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
