@@ -2521,6 +2521,8 @@ Reader code stays independent of analysis. The ordinary image entries stay
 independent of this work. New APIs are provisional.
 
 - [ ] M1. Verify bounded WDF reductions in both scan orders and on a real map.
+      [Base measurements](../verified-scientific-measurements.md#wdf-baseline)
+      reproduce the repeated reads and match both references (M1.01–03).
 - [ ] M2. Resolve named physical windows once and measure them together on WDF
       and ENVI. Compare raw and corrected results with independent calculations.
 - [ ] M3. Verify compressed HDF5 chunk reuse, eviction, cleanup and measured costs.
@@ -2528,4 +2530,6 @@ independent of this work. New APIs are provisional.
 - [ ] M5. Execute the plan, save a project and independently verify results and masks.
 - [ ] M6. Write, resume and independently reopen a calibrated multichannel OME-Zarr stack.
 - [ ] C. Check the companion corpus, new measurements, rights and coverage deltas.
+      [Base inventory](../verified-scientific-measurements.md#baseline-evidence)
+      verified 989 distinct input blobs and 700 passes in 701 cases (C.01).
 - [ ] QA. Verify the packed package, browsers, benchmarks and offline comparisons.

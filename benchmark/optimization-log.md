@@ -19272,3 +19272,19 @@ passed. A separate h5py comparison reproduced all 30,576 float32 values
 with the channel axis horizontal and the default output hash in block
 order. The Node adapter and shared reader add 148 minified bytes to core,
 67 to the execution chunk and 622 to each of the NCEM and Velox readers.
+
+## WDF window reads, December 19, 2026
+
+**WDF-001, 06:26 UTC.** Base `0f238025`, Node 26.15.0, Linux x64. The
+[new 64-channel benchmark](../docs/verified-scientific-measurements.md#wdf-baseline)
+reproduced 2,032.016 and 2,016.031 MiB of logical reads on 32 MiB X-fast
+and Y-fast maps. Forwarding planes alone gave identical requests and hashes.
+On the StreamLine acquisition the base requested 217,877,760 bytes in 2,880
+calls. With 256 KiB HTTP blocks and a 1 MiB cache, compute transferred
+234,618,880 bytes in 895 requests. All three cold and warm trials matched
+the independent output. Logs are in `.tmp/verified-measurements/` as
+`wdf-base.jsonl`, `wdf-generic.jsonl` and `streamline-before.jsonl`.
+This is a control. First avoid rereading adjacent channels in
+`scientific/spectral.ts` and `scientific/readers/wdf.ts`, then examine
+request count and intermediate sample conversion. The existing
+`container-wdf` smoke case measures plane reads only.

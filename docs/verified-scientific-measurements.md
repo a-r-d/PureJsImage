@@ -35,16 +35,16 @@ Start with the [Renishaw reader](../src/scientific/readers/wdf.ts),
 wrappers and [WDF tests](../tests/scientific-wdf.test.ts). Compare on the
 same bytes and the same selection before and after the change.
 
-- [ ] **M1.01** Trace reads from a reduction to the source. Measure the base
+- [x] **M1.01** Trace reads from a reduction to the source. Measure the base
   before changing behavior. Retain a callable generic plane path for comparison.
-- [ ] **M1.02** Generate X-fast and Y-fast 128 × 64 × 1,024 float32 maps with
+- [x] **M1.02** Generate X-fast and Y-fast 128 × 64 × 1,024 float32 maps with
   32 MiB of DATA. Set the stage to (x, y) µm, shift to `500 + k` cm⁻¹ and
   intensity to `x + 256*y + k`. Open with the real reader, reset the counters
   and call `reduceSpectralRange` for 1, 8, 32 and 64 channels from index 100.
   For the inclusive interval [600, 599 + N], check every pixel against
   `N*(x + 256*y + 100) + N*(N - 1)/2` and a separate native-order scan.
   Keep the full TypeScript benchmark outside the fast test suite.
-- [ ] **M1.03** Compare requested MiB with the historical X-fast series
+- [x] **M1.03** Compare requested MiB with the historical X-fast series
   31.75, 254, 1,016, 2,032 and Y-fast series 31.50, 252, 1,008, 2,016.
   Explain differences. Report logical bytes and calls separately from unique
   bytes, network transfer, inflations, managed bytes, process RSS and time.
@@ -59,6 +59,42 @@ same bytes and the same selection before and after the change.
 - [ ] **M1.06** On a genuine map, separate open and compute for cold and warm
   local and controlled HTTP Range runs. Record input identity, environment,
   repeats, requests, bytes, elapsed time, throughput and peak memory.
+
+### WDF baseline
+
+Use Node 26 from the library root. The [benchmark](../benchmark/scientific/run-wdf-reductions.ts)
+generates the maps in memory and opens them through the registry. For
+isolated timings, append a direction and a count, for example `reader y 64`.
+The separate [file benchmark](../benchmark/scientific/run-wdf-io.ts) checks
+the input hash and every output byte against independent NumPy sums.
+
+```sh
+node --expose-gc benchmark/scientific/run-wdf-reductions.ts generic
+node --expose-gc benchmark/scientific/run-wdf-reductions.ts reader
+file=../PureJsImage-corpus/.cache/materialized/scientific/wdf/renishaw-renishaw-test-streamline-wdf/renishaw_test_streamline.wdf
+node benchmark/scientific/run-wdf-io.ts streamline "$file" 3
+```
+
+The generic control forwards only `descriptor` and `readPlane`. On the base
+it reproduced the reader's requests and pixel hashes in all eight cases.
+The reducer reads [scalar strips](../src/scientific/scalar-strips.ts) for one
+plane at a time. For L pixels along the fast axis a WDF read spans
+`4 * ((L - 1) * 1024 + 1)` bytes. Each new channel shifts this span by
+four bytes. This explains both the amplification and the small fractions
+above the rounded historical figures.
+
+| Channels | X-fast MiB | X calls | Y-fast MiB | Y calls |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 31.750244 | 64 | 31.500488 | 128 |
+| 8 | 254.001953 | 512 | 252.003906 | 1,024 |
+| 32 | 1,016.007813 | 2,048 | 1,008.015625 | 4,096 |
+| 64 | 2,032.015625 | 4,096 | 2,016.031250 | 8,192 |
+
+At 64 channels the respective unique spans were 33,308,672 and 33,062,912
+bytes. The independent dense reference read 33,554,432 bytes in 32 calls
+each time. All pixels matched the formula and reference. The generated
+input itself accounts for 32 MiB plus headers in the memory benchmark.
+Neither memory input incurs network transfer or decompression.
 
 ## M2. Measure named windows together
 
