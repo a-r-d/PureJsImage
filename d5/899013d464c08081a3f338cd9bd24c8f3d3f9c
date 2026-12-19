@@ -1,0 +1,75 @@
+docs-astro/src/pages/ome-zarr.astro
+  s_54f3aec499a630::t_2ae97ae801650e 404
+  s_54f3aec499a630::t_2d6dcbde7a78b4 192,408
+docs-astro/public/llms.txt
+  s_54f3aec499a630::t_92107a56f45f0e 32-44
+docs-astro/src/pages/scientific-formats.astro
+  s_54f3aec499a630::t_2d6dcbde7a78b4 67-68,82
+tests/docs-reference.test.ts
+  s_54f3aec499a630::t_df7521275e4c9d 5-6,58-92
+  s_54f3aec499a630::t_544953825f1268 93
+docs-astro/src/pages/scientific/envi.astro
+  s_54f3aec499a630::t_e48f54d04ffe8f 48
+README.md
+  s_54f3aec499a630::t_d124a5b3703ed1 1623-1629
+docs-astro/src/pages/search.json.ts
+  s_54f3aec499a630::t_2752d1f8a4e923 6,99-103
+  s_54f3aec499a630::t_71820abd2ec569 104
+docs/scientific-corpus-expansion.md
+  s_54f3aec499a630::t_d124a5b3703ed1 3,5-20,24,85,278-281,301
+docs/README.md
+  s_54f3aec499a630::t_d124a5b3703ed1 18,26-28
+docs/scientific-measurement-site.md
+  s_54f3aec499a630::t_501bef2f15ecc2 17-20,108-109
+docs-astro/src/pages/guides.astro
+  s_54f3aec499a630::t_2d6dcbde7a78b4 352
+docs-astro/src/pages/api.astro
+  s_54f3aec499a630::t_2ae97ae801650e 439,443-453,558
+docs-astro/src/data/docs/markdown.ts
+  s_54f3aec499a630::t_2752d1f8a4e923 1,112,116
+docs-astro/src/data/docs/overview.ts
+  s_54f3aec499a630::t_2752d1f8a4e923 104-121
+docs-astro/src/pages/geo.astro
+  s_54f3aec499a630::t_2ae97ae801650e 217
+  s_54f3aec499a630::t_2d6dcbde7a78b4 214-216,218-223
+  s_54f3aec499a630::t_fe5694e92a91bc 268
+docs-astro/src/components/ScientificFormatCard.astro
+  s_54f3aec499a630::t_2ae97ae801650e 2-3,65,114-115,117-119
+  s_54f3aec499a630::t_fe5694e92a91bc 116
+docs-astro/src/pages/scientific.astro
+  s_54f3aec499a630::t_fe5694e92a91bc 34
+  s_54f3aec499a630::t_e48f54d04ffe8f 430-433
+docs/scientific-reader-registry.md
+  s_54f3aec499a630::t_d124a5b3703ed1 70-76,165-168,235-238,652-657
+browser-tests/site/measurement-discovery.spec.ts
+  s_54f3aec499a630::t_229b24f230875e 1-91
+  s_54f3aec499a630::t_30515c37f1e473 92-126
+docs-astro/src/data/docs/catalog.ts
+  s_54f3aec499a630::t_2752d1f8a4e923 48-57,59-68,86-89
+docs/geo-optical.md
+  s_54f3aec499a630::t_d124a5b3703ed1 86-90
+docs/scientific-roadmap-progress.md
+  s_54f3aec499a630::t_d124a5b3703ed1 14-18
+docs-astro/src/pages/scientific/platform.astro
+  s_54f3aec499a630::t_e48f54d04ffe8f 30
+docs-astro/src/components/SiteHeader.astro
+  s_54f3aec499a630::t_9e921e5a468678 26
+docs-astro/src/pages/index.astro
+  s_54f3aec499a630::t_5d72f853657d25 305
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d5899013d464c08081a3f338cd9bd24c8f3d3f9c",
+  "prompts": {},
+  "sessions": {
+    "s_54f3aec499a630": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28cf2-b981-7850-ad6b-45e7a404712c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
