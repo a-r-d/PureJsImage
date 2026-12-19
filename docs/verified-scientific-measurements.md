@@ -48,15 +48,15 @@ same bytes and the same selection before and after the change.
   31.75, 254, 1,016, 2,032 and Y-fast series 31.50, 252, 1,008, 2,016.
   Explain differences. Report logical bytes and calls separately from unique
   bytes, network transfer, inflations, managed bytes, process RSS and time.
-- [ ] **M1.04** Read bounded groups of contiguous spectra. Preserve accumulation
+- [x] **M1.04** Read bounded groups of contiguous spectra. Preserve accumulation
   order, precision, axes, crop origins, components, units, masks, nonfinite
   behavior, plane and series reads, and buffer ownership. Keep narrow reads selective.
-- [ ] **M1.05** Require at most 40 MiB after open for either 64-channel map,
+- [x] **M1.05** Require at most 40 MiB after open for either 64-channel map,
   exact pixels and no full cube allocation or second pass. Gate a small fixture
   in CI. Check off-origin rectangles, the last row and column, skinny crops,
   a point, descending and uneven fractional coordinates, nonfinite samples,
   cancellation, failed reads and cleanup.
-- [ ] **M1.06** On a genuine map, separate open and compute for cold and warm
+- [x] **M1.06** On a genuine map, separate open and compute for cold and warm
   local and controlled HTTP Range runs. Record input identity, environment,
   repeats, requests, bytes, elapsed time, throughput and peak memory.
 
@@ -95,6 +95,79 @@ bytes. The independent dense reference read 33,554,432 bytes in 32 calls
 each time. All pixels matched the formula and reference. The generated
 input itself accounts for 32 MiB plus headers in the memory benchmark.
 Neither memory input incurs network transfer or decompression.
+
+### WDF results
+
+The reader identifies adjacent spectra after validating the map. The
+[run iterator](../src/scientific/spectrum-runs.ts) visits the native fast
+axis, starting at the first selected channel and stopping at the last
+selected channel of the last point in a run. It borrows at most 1 MiB per
+read. A misaligned address or a different byte order needs one reusable
+scratch buffer of at most 1 MiB. The reducer adds samples in index order
+with float64 arithmetic. Each strip contains at most 64 rows and 1,048,576
+pixels. An ordinary dataset can still supply one plane at a time.
+
+| Channels | X-fast MiB | X calls | Y-fast MiB | Y calls |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 31.750244 | 64 | 31.500488 | 128 |
+| 8 | 31.751953 | 64 | 31.503906 | 128 |
+| 32 | 31.757813 | 64 | 31.515625 | 128 |
+| 64 | 31.765625 | 64 | 31.531250 | 128 |
+
+Requested bytes equalled unique bytes in all eight cases. Every pixel
+matched the two references. The [small byte gates](../tests/scientific-wdf-reduction.test.ts)
+cover both directions, partial strips and a one-point 256-byte read. The
+tests also check rounding order, invalid values, descending unequal steps,
+borrowed unaligned buffers, failure, cancellation and retry. The same
+capability works on [ENVI BIP](../tests/envi.test.ts) through both adapters.
+
+### Instrument maps
+
+Use the file benchmark above with `7 both` for StreamLine and `5 both`
+for the wood map. The input and independent output SHA-256 values are
+[pinned in the benchmark](../benchmark/scientific/run-wdf-io.ts). Both
+measurements sum channels 100 through 163 inclusive. The NumPy reference
+accumulates the native DATA in float64 and places each point using the two
+ORGN coordinate records. The byte comparison covers all 2,205 StreamLine
+and 22,500 wood pixels. The wood input is
+`Delignified_SE-acetylated_map.wdf` from [Sultan et al.](https://zenodo.org/records/20675391).
+
+Node 26.15.0 on Linux x64, Intel Core i7-10700. Each pair alternated the
+order of two client processes. Cold means the first open in a new client.
+Warm means a second open on the same source after garbage collection. OS
+page caches were left intact. A separate process served the bytes over
+loopback HTTP Range. The client used 256 KiB blocks and a 1 MiB cache.
+The table gives medians, with the plane control first and the reader second.
+RSS is the process high-water mark through compute, so the warm peak includes
+the cold run. The rate counts selected source samples, in millions per second.
+
+| File | Source | Open ms | Compute ms | Rate | Peak RSS MiB |
+| --- | --- | ---: | ---: | ---: | ---: |
+| StreamLine | File cold | 6.13 / 6.05 | 127.04 / 7.65 | 1.11 / 18.44 | 105.82 / 100.77 |
+| StreamLine | File warm | 1.67 / 2.04 | 143.66 / 6.10 | 0.98 / 23.13 | 106.89 / 100.77 |
+| StreamLine | HTTP cold | 28.21 / 27.78 | 707.25 / 26.37 | 0.20 / 5.35 | 142.39 / 107.99 |
+| StreamLine | HTTP warm | 4.57 / 3.39 | 666.22 / 15.57 | 0.21 / 9.06 | 145.56 / 107.99 |
+| Wood | File cold | 9.26 / 9.05 | 1,469.83 / 56.80 | 0.98 / 25.35 | 175.56 / 131.85 |
+| Wood | File warm | 8.15 / 4.42 | 1,371.76 / 49.10 | 1.05 / 29.33 | 178.17 / 131.85 |
+| Wood | HTTP cold | 37.42 / 38.02 | 13,838.22 / 307.88 | 0.10 / 4.68 | 196.84 / 130.84 |
+| Wood | HTTP warm | 9.55 / 9.63 | 12,314.29 / 312.52 | 0.12 / 4.61 | 198.02 / 139.71 |
+
+| Map and phase | Logical calls | Logical bytes | HTTP requests | HTTP payload bytes |
+| --- | ---: | ---: | ---: | ---: |
+| StreamLine open cold | 29 | 37,792 | 4 | 544,146 |
+| StreamLine open warm | 29 | 37,792 | 2 | 282,001 |
+| StreamLine planes | 2,880 | 217,877,760 | 895 | 234,618,880 |
+| StreamLine runs | 45 | 3,415,680 | 13 | 3,407,872 |
+| Wood open cold | 35 | 365,028 | 8 | 1,835,009 |
+| Wood open warm | 35 | 365,028 | 6 | 1,572,864 |
+| Wood planes | 9,600 | 5,807,462,400 | 22,462 | 5,888,278,528 |
+| Wood runs | 150 | 90,779,400 | 349 | 91,488,256 |
+
+Open costs exclude compute. The compute byte counts apply to both states.
+Unique bytes were identical for both methods on each map and equalled the
+run totals. HTTP transfer can differ from logical requests because of cached
+or partially used blocks. No decompression was needed. These timings measure
+this client, cache and server. See [paired variability](../benchmark/optimization-log.md#wdf-window-reads-december-19-2026).
 
 ## M2. Measure named windows together
 

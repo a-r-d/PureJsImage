@@ -2,12 +2,6 @@ import { throwIfAborted } from '../abort.ts'
 import { invalidInput, unsupportedOperation } from '../errors.ts'
 import type { RasterBlock } from '../raster.ts'
 import type {
-  MultidimensionalRasterDataset,
-  PhysicalPixelSize,
-  RasterChannelInfo,
-  RasterPlaneRequest,
-} from './legacy-dataset.ts'
-import type {
   NormalizedScientificDatasetDescriptor,
   ScientificAxisDescriptor,
   ScientificAxisEntryDescriptor,
@@ -23,6 +17,13 @@ import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
 } from './dataset.ts'
+import type {
+  MultidimensionalRasterDataset,
+  PhysicalPixelSize,
+  RasterChannelInfo,
+  RasterPlaneRequest,
+} from './legacy-dataset.ts'
+import { inheritInterleavedSpectra } from './spectra-source.ts'
 
 const xAxisId = 'x'
 const yAxisId = 'y'
@@ -355,6 +356,8 @@ class FixedAxisScientificDataset implements ScientificDataset {
         planeReads: { kind: 'ordered-axis-pairs', pairs: [[xAxisId, yAxisId]] },
       },
     })
+    if (model.samplesPerPixel === 1 && model.logicalChannels === source.sizeC)
+      inheritInterleavedSpectra(source, this)
   }
 
   async *readPlane(request: Readonly<ScientificPlaneReadRequest>): AsyncIterable<RasterBlock> {

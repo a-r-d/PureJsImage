@@ -13,6 +13,7 @@ import {
   type ScientificSeriesReadRequest,
 } from '../dataset.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
+import { interleavedSpectra } from '../spectra-source.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
 import { checkExtent, microscopyLimits, uint64, viewOf } from './microscopy-shared.ts'
 import { singleDatasetDocument } from './shared.ts'
@@ -345,7 +346,7 @@ const mapDataset = (
   })
   const position = (x: number, y: number, shift: number) =>
     offset + ((yFast ? x * height + y : y * width + x) * bands + shift) * 4
-  return Object.freeze({
+  const dataset = Object.freeze({
     descriptor,
     async *readPlane(request: Readonly<ScientificPlaneReadRequest>): AsyncIterable<RasterBlock> {
       const plane = normalizeScientificPlaneReadRequest(descriptor, request)
@@ -386,6 +387,16 @@ const mapDataset = (
       yield { start, length, format, data }
     },
   })
+  interleavedSpectra.set(dataset, {
+    axisId: 'shift',
+    resource: source,
+    fastAxis: yFast ? 'y' : 'x',
+    bands,
+    littleEndian: true,
+    read: (x, y, k, bytes, signal) =>
+      readExactly(source, position(x, y, k), bytes, signal ? { signal } : {}),
+  })
+  return dataset
 }
 
 export const wdfReader: ScientificReader = Object.freeze({

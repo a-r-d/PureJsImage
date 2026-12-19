@@ -5,6 +5,7 @@ import { gzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { type RasterSampleType, rasterSampleBytes } from '../src/raster.ts'
 import { renderEnviClassification } from '../src/scientific/classification.ts'
+import { toScientificDataset } from '../src/scientific/dataset-adapters.ts'
 import {
   type EnviInterleave,
   openEnvi,
@@ -15,6 +16,7 @@ import { createScientificPathContext } from '../src/scientific/node.ts'
 import { enviReader } from '../src/scientific/readers/envi.ts'
 import { encodeGsf, gsfReader } from '../src/scientific/readers/gsf.ts'
 import { readRasterSample } from '../src/scientific/samples.ts'
+import { reduceSpectralRange } from '../src/scientific/spectral.ts'
 import { BlobSource, MemorySource } from '../src/source.ts'
 
 interface EnviFixtureOptions {
@@ -155,6 +157,62 @@ const readValues = async (
 }
 
 describe('ENVI Standard scientific rasters', () => {
+  it.each([0, 1] as const)(
+    'reduces BIP spectra in one bounded row read with byte order %i',
+    async (byteOrder) => {
+      const input = fixture({
+        samples: 5,
+        lines: 4,
+        bands: 5,
+        dataType: 4,
+        interleave: 'bip',
+        byteOrder,
+        headerOffset: 3,
+        extraHeader:
+          'wavelength = {400, 510.5, 522, 540, 612}\nwavelength units = nm\ndata ignore value = -0.1\n',
+        value: (x, y, k) => (x === 4 && y === 2 && k === 2 ? -0.1 : x + 10 * y + k * 100),
+      })
+      const original = input.data.slice()
+      const legacy = await openEnvi(input)
+      for (const dataset of [
+        toScientificDataset(legacy),
+        await openScientificEnvi(input.header, input.data),
+      ]) {
+        const result = reduceSpectralRange(dataset, {
+          spectralAxis: 'channel',
+          from: 510.5,
+          to: 540,
+          reduction: 'mean',
+        })
+        const output: number[] = []
+        for await (const block of result.readPlane({
+          displayAxes: ['x', 'y'],
+          fixedIndices: [],
+          x: 2,
+          y: 2,
+          width: 3,
+          height: 2,
+        })) {
+          try {
+            const view = new DataView(
+              block.data.buffer,
+              block.data.byteOffset,
+              block.data.byteLength,
+            )
+            for (let y = 0; y < block.height; y++)
+              for (let x = 0; x < block.width; x++)
+                output.push(view.getFloat64(y * block.stride + x * 8))
+          } finally {
+            block.release?.()
+          }
+        }
+        expect(output).toEqual([222, 223, NaN, 232, 233, 234])
+      }
+      expect(legacy.sourceBytesRead).toBe(2 * (2 * 5 + 3) * 4)
+      expect(input.data).toEqual(original)
+    },
+  )
+
   it('checks compressed size and reads an offset, big-endian crop from gzip pages', async () => {
     const { header, data } = fixture({
       samples: 3,

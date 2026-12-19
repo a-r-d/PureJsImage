@@ -2520,9 +2520,10 @@ scientific readers, graph controller, Analysis Project v1 and execution evidence
 Reader code stays independent of analysis. The ordinary image entries stay
 independent of this work. New APIs are provisional.
 
-- [ ] M1. Verify bounded WDF reductions in both scan orders and on a real map.
-      [Base measurements](../verified-scientific-measurements.md#wdf-baseline)
-      reproduce the repeated reads and match both references (M1.01–03).
+- [x] M1. Verify bounded WDF reductions in both scan orders and on a real map.
+      [WDF results](../verified-scientific-measurements.md#wdf-results)
+      show 31.77 and 31.53 MiB for 64 channels. Two instrument maps matched
+      independent sums in cold and warm file and HTTP trials (M1.01–06).
 - [ ] M2. Resolve named physical windows once and measure them together on WDF
       and ENVI. Compare raw and corrected results with independent calculations.
 - [ ] M3. Verify compressed HDF5 chunk reuse, eviction, cleanup and measured costs.

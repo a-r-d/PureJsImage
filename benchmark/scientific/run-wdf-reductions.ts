@@ -115,6 +115,11 @@ async function measure(fast: 'x' | 'y', n: number) {
     const memory = process.memoryUsage()
     const peakRssKiB = process.resourceUsage().maxRSS
     const logical = metrics(active)
+    if (mode === 'reader') {
+      assert.ok(logical.requestedBytes <= 40 * 1024 * 1024)
+      assert.equal(logical.requestedBytes, logical.uniqueSourceBytesTouched)
+      assert.ok(logical.largestIndividualReadBytes <= 1024 * 1024)
+    }
     const native = new CountingImageSource(raw)
     const scan = performance.now()
     const expected = await reference(native, dataOffset, fast, n)

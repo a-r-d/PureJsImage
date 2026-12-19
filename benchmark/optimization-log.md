@@ -7,6 +7,10 @@ repeat a dead end without new evidence.
 
 ## Current state
 
+- December 19, [WDF window reads](#wdf-window-reads-december-19-2026).
+  Keep bounded interleaved reads for WDF maps and ENVI BIP. The 64-channel
+  StreamLine sum took 45 logical reads and matched the independent reference.
+
 - December 18, [strided NCEM EMD planes](#strided-ncem-emd-planes-december-18-2026).
   Reuse a file handle during a strided HDF5 selection. Keep the exact
   requested byte ranges, read order and emitted blocks.
@@ -19288,3 +19292,35 @@ This is a control. First avoid rereading adjacent channels in
 `scientific/spectral.ts` and `scientific/readers/wdf.ts`, then examine
 request count and intermediate sample conversion. The existing
 `container-wdf` smoke case measures plane reads only.
+
+**WDF-002, 06:38 UTC.** Material, retained. On top of `68b9ba2e` with
+library base `0f238025`, `scientific/spectra-source.ts` and
+`scientific/spectrum-runs.ts` let `spectral.ts` read the shared WDF and
+ENVI BIP layout directly. The single-pass sums prevent the repeated
+source reads measured in WDF-001. The generic plane control produced
+the same requested lengths as the base. All eight deterministic sums
+and all real-map hashes matched. Every reader compute trial was faster.
+
+| Map | Transport | State | Plane ms ± MAD | Reader ms ± MAD | Median paired time change |
+| --- | --- | --- | ---: | ---: | ---: |
+| StreamLine | File | Cold | 127.04 ± 0.53 | 7.65 ± 0.17 | −93.97% |
+| StreamLine | File | Warm | 143.66 ± 1.58 | 6.10 ± 0.35 | −95.80% |
+| StreamLine | HTTP | Cold | 707.25 ± 22.52 | 26.37 ± 1.28 | −96.22% |
+| StreamLine | HTTP | Warm | 666.22 ± 13.36 | 15.57 ± 0.46 | −97.73% |
+| Wood | File | Cold | 1,469.83 ± 52.10 | 56.80 ± 0.27 | −96.28% |
+| Wood | File | Warm | 1,371.76 ± 139.41 | 49.10 ± 1.26 | −96.39% |
+| Wood | HTTP | Cold | 13,838.22 ± 574.57 | 307.88 ± 7.50 | −97.69% |
+| Wood | HTTP | Warm | 12,314.29 ± 205.05 | 312.52 ± 15.80 | −97.54% |
+
+Peak RSS medians decreased for every comparison. Request count decreased
+and each byte was read at most once per compute. The
+[instrument results](../docs/verified-scientific-measurements.md#instrument-maps)
+give input identities, the open phase, byte counts, throughput and RSS.
+Local logs under `.tmp/verified-measurements/` are `wdf-reader.jsonl`,
+`streamline-paired.jsonl` (seven pairs) and `wood-paired.jsonl` (five pairs).
+
+**WDF-002a, 06:38 UTC.** The adjacent plane control was inconclusive
+for timing. `bench:hillclimb` accepts only the scaling profile for scientific
+trials. `container-wdf` is a smoke case so the first base trial produced no
+artifact (`hill-wdf.log`). Both builds passed. The rebuilt candidate
+passed `npm run bench:scientific:smoke -- --workload container-wdf`.

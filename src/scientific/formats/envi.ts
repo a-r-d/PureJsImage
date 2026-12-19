@@ -8,7 +8,7 @@ import type {
   RasterChannelInfo,
   RasterPlaneRequest,
 } from '../legacy-dataset.ts'
-
+import { interleavedSpectra } from '../spectra-source.ts'
 import { openPagedGzip } from './paged-gzip.ts'
 
 export type EnviInterleave = 'bsq' | 'bil' | 'bip'
@@ -485,6 +485,7 @@ class EnviRasterDataset implements EnviDataset {
     header: ParsedEnviHeader,
     limits: Readonly<ImageLimits>,
     rowsPerBlock: number,
+    input: ImageInput,
   ) {
     this.#data = data
     this.#limits = limits
@@ -499,6 +500,23 @@ class EnviRasterDataset implements EnviDataset {
     this.headerOffset = header.headerOffset
     this.fileType = header.fileType
     this.metadata = header.metadata
+    if (header.interleave === 'bip') {
+      const size = rasterSampleBytes(this.sampleType)
+      interleavedSpectra.set(this, {
+        axisId: 'channel',
+        ...('read' in input ? { resource: input } : {}),
+        fastAxis: 'x',
+        bands: header.bands,
+        littleEndian: header.byteOrder === 0,
+        maxDecodedBytes: limits.maxDecodedBytes,
+        read: (x, y, k, bytes, signal) =>
+          this.#read(
+            this.headerOffset + ((y * this.sizeX + x) * this.sizeC + k) * size,
+            bytes,
+            signal,
+          ),
+      })
+    }
     if (header.classes !== undefined) this.classes = header.classes
     if (header.noDataValue !== undefined) this.noDataValue = header.noDataValue
     if (header.description !== undefined) this.description = header.description
@@ -686,5 +704,5 @@ export const openEnvi = async (options: Readonly<EnviOpenOptions>): Promise<Envi
     throw truncatedInput('ENVI binary raster is truncated')
   if (expectedBytes < BigInt(dataSource.size))
     throw invalidInput('ENVI binary raster contains unexpected trailing data')
-  return new EnviRasterDataset(dataSource, header, limits, rowsPerBlock)
+  return new EnviRasterDataset(dataSource, header, limits, rowsPerBlock, options.data)
 }

@@ -30,8 +30,9 @@ import {
   type ScientificPlaneRenderOptions,
   type ScientificRenderedPlane,
 } from './render.ts'
-import { readScalarStrips, type ScalarStrip } from './scalar-strips.ts'
 import { type ScalarNoData, scalarNoData, usableScalar } from './scalar-no-data.ts'
+import { readScalarStrips, type ScalarStrip } from './scalar-strips.ts'
+import { planSpectrumRuns, readSpectrumRuns } from './spectrum-runs.ts'
 
 type NumberNumericArray = Exclude<NumericArray, BigUint64Array | BigInt64Array>
 
@@ -738,25 +739,49 @@ class DerivedScientificSpectralDataset implements SpectralDerivedDataset {
     if (rows < 1) throw limitExceeded('Spectral reduction exceeds 1,048,576 samples per row')
     const sums = new Float64Array(width * rows)
     const missing = scalarNoData(this.#source.descriptor, request.resolutionLevel)
+    const plan = planSpectrumRuns(this.#source, this.spectralAxis, request, this.sourceIndices)
     for (let y = request.y; y < request.y + request.height; y += rows) {
       const height = Math.min(rows, request.y + request.height - y)
-      sums.fill(0, 0, width * height)
-      for (const index of this.sourceIndices) {
-        throwIfAborted(signal)
-        const plane = normalizeScientificPlaneReadRequest(this.#source.descriptor, {
-          ...request,
-          y,
-          height,
-          fixedIndices: [...request.fixedIndices, { axisId: this.spectralAxis, index }],
-        })
-        for await (const tile of readScalarStrips(this.#source, plane)) {
-          let target = (tile.y - y) * width
-          for (let row = 0; row < tile.height; row++) {
-            let source = row * tile.rowStrideElements
-            for (let x = 0; x < width; x++) {
-              const value = tile.data[source++] ?? Number.NaN
-              sums[target] = usableScalar(value, missing) ? (sums[target] ?? 0) + value : Number.NaN
-              target++
+      if (plan) {
+        const indices = this.sourceIndices
+        for await (const run of readSpectrumRuns(plan, { ...request, y, height })) {
+          let target = run.target
+          for (let point = 0; point < run.count; point++) {
+            const start = point * plan.layout.bands - plan.first
+            let sum = 0
+            for (let i = 0; i < indices.length; i++) {
+              const value = run.data[start + (indices[i] ?? 0)] ?? Number.NaN
+              if (!usableScalar(value, missing)) {
+                sum = Number.NaN
+                break
+              }
+              sum += value
+            }
+            sums[target] = sum
+            target += run.targetStride
+          }
+        }
+      } else {
+        sums.fill(0, 0, width * height)
+        for (const index of this.sourceIndices) {
+          throwIfAborted(signal)
+          const plane = normalizeScientificPlaneReadRequest(this.#source.descriptor, {
+            ...request,
+            y,
+            height,
+            fixedIndices: [...request.fixedIndices, { axisId: this.spectralAxis, index }],
+          })
+          for await (const tile of readScalarStrips(this.#source, plane)) {
+            let target = (tile.y - y) * width
+            for (let row = 0; row < tile.height; row++) {
+              let source = row * tile.rowStrideElements
+              for (let x = 0; x < width; x++) {
+                const value = tile.data[source++] ?? Number.NaN
+                sums[target] = usableScalar(value, missing)
+                  ? (sums[target] ?? 0) + value
+                  : Number.NaN
+                target++
+              }
             }
           }
         }

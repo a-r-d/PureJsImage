@@ -1,0 +1,31 @@
+import type { EvidenceContext } from '../evidence.ts'
+import type { ImageSource } from '../source.ts'
+import type { ScientificDataset } from './dataset.ts'
+import type { MultidimensionalRasterDataset } from './legacy-dataset.ts'
+
+/**
+ * Internal capability for validated XY maps of contiguous scalar spectra.
+ * A run starts at channel k, varying channel first, then the native fast axis.
+ * The returned span belongs to the source until the next read.
+ */
+export interface InterleavedSpectra {
+  readonly axisId: string
+  readonly fastAxis: 'x' | 'y'
+  readonly bands: number
+  readonly littleEndian: boolean
+  readonly maxDecodedBytes?: number
+  /** May be a binary companion, distinct from the document's primary header. */
+  readonly resource?: ImageSource
+  readonly evidence?: EvidenceContext
+  read(x: number, y: number, k: number, bytes: number, signal?: AbortSignal): Promise<Uint8Array>
+}
+
+// A descriptor alone cannot authorize a storage read. Only forward across
+// adapters that keep the native XY index space and sample values unchanged.
+type Dataset = ScientificDataset | MultidimensionalRasterDataset
+export const interleavedSpectra = new WeakMap<Dataset, InterleavedSpectra>()
+
+export function inheritInterleavedSpectra(source: Dataset, target: ScientificDataset): void {
+  const layout = interleavedSpectra.get(source)
+  if (layout) interleavedSpectra.set(target, layout)
+}
