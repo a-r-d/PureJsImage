@@ -1,0 +1,55 @@
+docs-astro/src/scripts/measurements/verifier-worker.ts
+  s_54f3aec499a630::t_4aead7c93e41fa 2-8,10-13
+  s_54f3aec499a630::t_e4b0af9527c2f5 1,9
+docs/scientific-measurement-site.md
+  s_54f3aec499a630::t_1585816a12ed4a 38-40,100-101
+browser-tests/site/measurement-verifier.spec.ts
+  s_54f3aec499a630::t_2ab81fc1b8e071 44-45,49-50,55-59,61,79-94
+  s_54f3aec499a630::t_0923cdb21a54f9 34-43,46-48,51-53,60,64-78,95-96
+  s_54f3aec499a630::t_0455883cfe5750 2,4-12,14-33,97-253,256-272,327
+  s_54f3aec499a630::t_2284ea969a09a6 1,3,13,254-255,273-326
+  s_54f3aec499a630::t_08a8618fa44643 54,62-63
+docs-astro/src/scripts/measurements/verifier-runtime.ts
+  s_54f3aec499a630::t_4aead7c93e41fa 1-237
+docs-astro/src/scripts/measurements/verifier-types.ts
+  s_54f3aec499a630::t_e4b0af9527c2f5 1-31,33-44,46-57
+  s_54f3aec499a630::t_6d9a67c9eaed4f 32,45
+docs-astro/src/scripts/measurements/verifier.ts
+  s_54f3aec499a630::t_d387d64c27ed62 46-51,59,70,117-118,140-146,276-277,282,288
+  s_54f3aec499a630::t_dbbb55891498e6 341-345
+  s_54f3aec499a630::t_ef2b1438057393 58,63,75-79,168-170,177-178,204-210
+  s_54f3aec499a630::t_11c7d62c5d5190 5,9,60,86-87,102,129-132,294-303
+  s_54f3aec499a630::t_6d9a67c9eaed4f 1-4,6-8,10-45,52-57,61-62,64-69,71-74,80-85,88-101,103-116,119-128,133-139,147-167,171-176,179-203,211-275,278-281,283-287,289-293,304-340,346-361
+docs-astro/src/scripts/measurements/verifier-view.ts
+  s_54f3aec499a630::t_c6dbebb309bc4e 207-208,210,302
+  s_54f3aec499a630::t_ef2b1438057393 252-254
+  s_54f3aec499a630::t_2ab81fc1b8e071 46,48
+  s_54f3aec499a630::t_11c7d62c5d5190 2,152,157,165,179-180,309
+  s_54f3aec499a630::t_f2f275c92b79d5 153-156,158-164,166-178,213
+  s_54f3aec499a630::t_6d9a67c9eaed4f 25-26,188-190,250-251,255-266
+  s_54f3aec499a630::t_64bafb61255b1e 1,3-24,27-45,47,49-151,181-187,191-206,209,211-212,214-249,267-301,303-308,310
+docs-astro/src/components/MeasurementVerifier.astro
+  s_54f3aec499a630::t_f2f275c92b79d5 113-115,117-123
+  s_54f3aec499a630::t_6d9a67c9eaed4f 84,232-235
+  s_54f3aec499a630::t_d387d64c27ed62 2-4,11-12,64-69
+  s_54f3aec499a630::t_505440357e3543 1,5-10,13-63,70-83,85-112,124-224,226-230,236-251,253-262,264-267
+  s_54f3aec499a630::t_c6dbebb309bc4e 116,225,231,252,263
+docs-astro/src/pages/scientific/reproducibility.astro
+  s_54f3aec499a630::t_d6c51e5eeccc46 1-7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cfcc5493aa5319a00760be258c4002eaf89eb257",
+  "prompts": {},
+  "sessions": {
+    "s_54f3aec499a630": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28cf2-b981-7850-ad6b-45e7a404712c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
