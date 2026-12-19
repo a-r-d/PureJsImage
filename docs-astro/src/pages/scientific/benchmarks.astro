@@ -1,5 +1,10 @@
 ---
 import BenchmarkClusterNav from '../../components/BenchmarkClusterNav.astro'
+import RecipeCode from '../../components/RecipeCode.astro'
+import {
+  measurementCells,
+  measurementBenchmarks as measurements,
+} from '../../data/measurement-benchmarks.ts'
 import packageMetrics from '../../data/package-metrics.json'
 import benchmark from '../../data/scientific-reader-benchmark.json'
 import SiteLayout from '../../layouts/SiteLayout.astro'
@@ -56,9 +61,10 @@ const rangeReaderLabels = benchmark.range.readerIds.map(readerLabel).join(', ')
 ---
 
 <SiteLayout
-  title="Scientific reader benchmarks | PureJsImage"
-  description="Recorded PureJsImage scientific reader benchmarks covering source reads, latency, memory, correctness, and representative workload behavior."
+  title="Scientific reader and measurement benchmarks | PureJsImage"
+  description="Compare WDF and BCF window reads, HDF5 decompression, OME-Zarr conversion and verification costs. See timings, logical reads and actual HTTP transfers."
   canonical="https://purejsimage.com/scientific/benchmarks/"
+  markdownPath="/scientific/benchmarks/index.md"
   current="scientific/benchmarks/"
   skipLabel="Skip to benchmark content"
 >
@@ -67,8 +73,8 @@ const rangeReaderLabels = benchmark.range.readerIds.map(readerLabel).join(', ')
     <header class="page-hero">
       <div class="container">
         <p class="eyebrow">Scientific image benchmarks</p>
-        <h1>How much data does each reader load?</h1>
-        <p class="page-lede">Compare the time, peak memory and bytes read for each operation. Check the input size before comparing results from different readers.</p>
+        <h1>How much data does a measurement read?</h1>
+        <p class="page-lede">Compare the time, peak memory and bytes read for the same operation. Start with the <a href="#measurements">measurement experiments</a> or browse the <a href="#overview">reader baseline</a>.</p>
         <div class="page-meta"><span class="pill">Baseline · {recordedDate}</span><span class="pill">{benchmark.summary.readerCount} readers</span><span class="pill">{benchmark.summary.workloadCount} workloads</span><span class="pill">Linux x64 · Node {benchmark.generatedFrom.environment.nodeVersion.replace(/^v/, '')}</span></div>
       </div>
     </header>
@@ -76,14 +82,46 @@ const rangeReaderLabels = benchmark.range.readerIds.map(readerLabel).join(', ')
     <div class="container docs-layout">
       <nav class="side-nav" aria-label="Scientific pages">
         <div class="nav-group"><strong>Benchmarks</strong><a href="../../performance/">Web codec charts</a><a href="../../performance/#scientific-readers">Scientific reader charts</a><a href="./" aria-current="page">Scientific reader tables</a></div>
-        <div class="nav-group"><strong>Scientific</strong><a href="../">Raster Explorer</a><a href="../platform/">Application platform</a><a href="../volumes/">Volumes</a></div>
+        <div class="nav-group"><strong>Scientific</strong><a href="../measurements/">Run a measurement</a><a href="../corpus/">Corpus checks</a><a href="../">Raster Explorer</a><a href="../platform/">Application platform</a><a href="../volumes/">Volumes</a></div>
         <div class="nav-group"><strong>Reference</strong><a href="../../scientific-formats/">Format reference</a><a href="../../api/#scientific">Scientific API</a><a href={benchmarkJsonHref}>JSON snapshot</a><a href="https://github.com/PureJsImage/PureJsImage/blob/main/benchmark/README.md#scientific-reader-source-and-memory-harness">Reproduce locally</a></div>
       </nav>
 
       <article class="content">
+        <section class="quick-answer" aria-labelledby="quick-answer-title">
+          <h2 id="quick-answer-title">Quick Answer</h2>
+          <p>For a 64-channel Raman sum, grouping adjacent spectra reduced HTTP requests from 895 to 13 with identical values. A verified job can still read much more than the selected pixels. On a 45-pixel Sentinel-2 window, source identity alone required two 51,070,214-byte passes.</p>
+          <p><a href={benchmarkJsonHref}>Download the JSON</a> · <a href="./index.md">Read as Markdown</a> · <a href="../corpus/">Check the sources</a></p>
+        </section>
+        <section id="measurements">
+          <p class="eyebrow">Unreleased builds · {measurements.date}</p>
+          <h2>Measurement experiments</h2>
+          <p>These runs used Node {measurements.node} on {measurements.platform} with an {measurements.cpu}. Times are medians. Cold means a new client process. The operating system may still have cached the file. Compare rows within one table.</p>
+          <p>Logical reads count requests to the source. HTTP body bytes count the data returned over loopback after page caching. Peak RSS includes process startup and allocations outside the numerical kernel.</p>
+          <p>Use a checkout with the unreleased examples. Run <code>npm ci</code> and <code>npm run build</code> in the library. The first example generates its own data. For the rest, <a href="../corpus/#repeat">prepare the sibling corpus</a> and sync the measurement collection before running the commands.</p>
+          {measurements.tables.map((table, index)=>(
+            <section class="measurement-result" id={table.id}>
+              <h3>{table.title}</h3>
+              <p>{table.task}</p>
+              <div class="table-wrap">
+                <table aria-label={table.title}>
+                  <thead><tr>{Object.values(table.columns).map(label=><th scope="col">{label}</th>)}</tr></thead>
+                  <tbody>
+                    {measurementCells(table).map(cells=><tr>{cells.map((value,i)=>i===0 ? <th scope="row" data-label={Object.values(table.columns)[0]}>{value}</th> : <td data-label={Object.values(table.columns)[i]}>{value}</td>)}</tr>)}
+                  </tbody>
+                </table>
+              </div>
+              <p>{table.observation}</p>
+              <details open={index===0}>
+                <summary>Run this experiment</summary>
+                <RecipeCode id={`run-${table.id}`} label={`${table.id.toUpperCase()} · Shell`} code={table.command} />
+              </details>
+              <p><a href={table.guide}>Try the workflow</a> · <a href={table.evidence}>Check the method and source</a></p>
+            </section>
+          ))}
+        </section>
         <section id="overview">
-          <h2>How to read the results</h2>
-          <div class="callout">These results come from the run on {recordedDate}. We excluded file preparation and output checks from the timings. <a href={benchmarkJsonHref}>Download the results as JSON</a> or <a href="../../performance/#scientific-readers">compare libraries on the same task</a>.</div>
+          <h2>Reader baseline</h2>
+          <div class="callout">The reader baseline comes from {recordedDate}. We excluded file preparation and output checks from the timings. <a href={benchmarkJsonHref}>Download the results as JSON</a> or <a href="../../performance/#scientific-readers">compare libraries on the same task</a>.</div>
           <div class="stat-grid">
             <div class="card stat-card"><strong>{benchmark.summary.readerCount}</strong><span>readers tested</span></div>
             <div class="card stat-card"><strong>{benchmark.summary.workloadCount}</strong><span>operations measured</span></div>
@@ -91,7 +129,7 @@ const rangeReaderLabels = benchmark.range.readerIds.map(readerLabel).join(', ')
             <div class="card stat-card"><strong>{benchmark.range.readerCount}</strong><span>readers tested with byte ranges</span></div>
           </div>
           <p>The baseline used <strong>{benchmark.generatedFrom.runs} measured runs</strong> after <strong>{benchmark.generatedFrom.warmups} warmup</strong> per workload, with an isolated process for each run. It contains {benchmark.summary.representativeWorkloadCount} performance tests and {benchmark.summary.correctnessOnlyWorkloadCount} checks of output correctness. Use the correctness checks to verify output. Compare speed and memory only for the performance tests.</p>
-          <p>Recorded on {recordedDate} from commit <code>{shortCommit}</code> using {benchmark.generatedFrom.environment.cpuModel ?? 'an unreported CPU'} with {benchmark.generatedFrom.environment.logicalCpuCount} logical CPUs. The benchmark process reported {benchmark.generatedFrom.environment.operatingSystem} {benchmark.generatedFrom.environment.operatingSystemVersion}.</p>
+          <p>Recorded on {recordedDate} from commit <code>{shortCommit}</code> with {benchmark.generatedFrom.engine.id} {benchmark.generatedFrom.engine.version} using {benchmark.generatedFrom.environment.cpuModel ?? 'an unreported CPU'} with {benchmark.generatedFrom.environment.logicalCpuCount} logical CPUs. The benchmark process reported {benchmark.generatedFrom.environment.operatingSystem} {benchmark.generatedFrom.environment.operatingSystemVersion}.</p>
         </section>
 
         <section id="method">
@@ -115,7 +153,7 @@ const rangeReaderLabels = benchmark.range.readerIds.map(readerLabel).join(', ')
 
         <section id="workloads">
           <h2>Baseline workload detail</h2>
-          <p>Timing and source columns show <strong>median / p95</strong> where both are available. Peak RSS is the median absolute process peak. The workload title and support boundary describe the fixture-backed claim; they do not imply a universal guarantee for every file in that format.</p>
+          <p>Timing and source columns show <strong>median / p95</strong> where both are available. Peak RSS is the median absolute process peak. Each result applies to the listed input and workload.</p>
           <div class="table-wrap"><table aria-label="Scientific reader baseline workload results"><thead><tr><th scope="col">Workload</th><th scope="col">Reader</th><th scope="col">Class</th><th scope="col">Status</th><th scope="col">Wall ms</th><th scope="col">First block</th><th scope="col">Reads</th><th scope="col">Overfetch</th><th scope="col">Peak RSS</th></tr></thead><tbody>
             {benchmark.workloads.map((workload) => <tr><th scope="row">{workload.title}</th><td>{readerLabel(workload.readerId)}</td><td>{workload.measurementClass === 'representative' ? 'Representative' : 'Correctness-only'}</td><td>{statusLabel(workload.status)}</td><td>{formatPair(workload.timing.totalWallMilliseconds, formatMilliseconds)}</td><td>{formatPair(workload.timing.timeToFirstEmittedBlockMilliseconds, formatMilliseconds)}</td><td>{formatPair(workload.source.readCalls, formatCount)}</td><td>{formatPair(workload.source.overfetchRatio, formatRatio)}</td><td>{formatBytes(workload.memory.absolutePeakRssBytes?.median ?? null)}</td></tr>)}
           </tbody></table></div>
@@ -140,7 +178,22 @@ npm run bench:scientific:full</code></pre>
         </section>
       </article>
 
-      <aside class="toc" aria-label="On this page"><strong>On this page</strong><a href="#overview">Overview</a><a href="#method">What we measured</a><a href="#readers">Reader coverage</a><a href="#workloads">Workload detail</a><a href="#range">Range coverage</a><a href="#reproduce">Reproduce</a></aside>
+      <aside class="toc" aria-label="On this page"><strong>On this page</strong><a href="#measurement-costs">Preview and full run</a><a href="#wdf">WDF</a><a href="#bcf">BCF</a><a href="#hdf5">HDF5</a><a href="#conversion">OME-Zarr</a><a href="#ndvi">NDVI</a><a href="#overview">Reader baseline</a><a href="#method">What we measured</a><a href="#readers">Reader coverage</a><a href="#workloads">Workload detail</a><a href="#range">Range coverage</a><a href="#reproduce">Reproduce</a></aside>
     </div>
   </main>
 </SiteLayout>
+
+<style>
+  .measurement-result { margin-top:36px; border-top:1px solid var(--line); padding-top:20px }
+  .measurement-result td { font-variant-numeric:tabular-nums }
+  .measurement-result th, .measurement-result td { padding-inline:9px }
+  .measurement-result summary { cursor:pointer; font-weight:650; padding-block:10px }
+  @media(max-width:760px) {
+    .measurement-result table, .measurement-result tbody { display:block }
+    .measurement-result thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+    .measurement-result tr { display:grid }
+    .measurement-result td { display:flex; justify-content:space-between; gap:16px; padding:8px 12px }
+    .measurement-result td::before { content:attr(data-label); color:var(--text) }
+    .measurement-result tbody th::before { content:attr(data-label) " · " }
+  }
+</style>

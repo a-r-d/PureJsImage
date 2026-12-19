@@ -53,10 +53,10 @@ The examples use W1 and W6. Saved results also depend on P1–P4. Cross-runtime 
 - [x] **T1** Pack the executable with a shebang and executable permissions. Keep checkout commands working.
 - [x] **T2** Test help, examples, structured results, diagnostics, budgets, exit codes, cancellation and explicit reader selection.
 - [x] **T3** Run the guide from a clean install with spaces on Node 22, 24 and 26. Verify all modes and refusals.
-- [ ] **C1** Require the eight offline cases, Python regressions and three sibling-corpus tests. Retain the published 0.17 comparison.
+- [x] **C1** Require the eight offline cases, Python regressions and three sibling-corpus tests. Retain the published 0.17 comparison.
 - [ ] **C2** Pin one tested companion revision after the library push and check actual browser exports with read-only jobs.
 - [ ] **C3** Prepare manual and weekly checks of 29 inputs. Validate locally and separate missing inputs from incorrect results.
-- [ ] **C4** Confirm the dated 701 and 713 comparisons, 57 distinct regions and five optical windows across 21 datasets.
+- [x] **C4** Confirm the dated 701 and 713 comparisons, 57 distinct regions and five optical windows across 21 datasets.
 - [x] **L1** Separate source reads, identity, execution, memory, output and unknown transport in code and examples.
 - [x] **L2** Retain full verification by default. Label and constrain cheaper, unverified previews with no archival claim.
 - [x] **L3** Compare repeated range selections. Exercise changes, cancellation, companions and cache invalidation.
@@ -103,3 +103,5 @@ reported two file access findings and one unmatched configuration. Both
 **A1–A6 and D4.** `npm run test:measurement-site -- measurement-raman measurement-roundtrip` passed 18 tests. Controls include X-fast and Y-fast scans, raw indices, partial BCF, nonfinite values, non-square crops, all seven products, editing and cancelling. The [Raman](measurement-raman.md) control reads 2, 12, 22 and 32 and returns 30 / 10 = 3. Independent wood positions matched. All 18 browser-to-browser exchanges and six packed CLI round trips matched the same plans, NumPy data, masks, project, identity and receipts. Both Python checks passed on the three downloaded embedded results.
 
 **B1–B5.** `npm run test:measurement-site -- measurement-conversion` passed 12 cases. Each browser wrote six default chunks after explicit report mode, with independent Zarr and NumPy agreement on 36 samples including reversed Z. A 111,643,445-byte local LIF resumed and verified 112 chunks. The larger example compared 38,400 preview values. The Chromium conflict test used a real OPFS directory with the native picker substituted. Resume is scoped to the current tab. See [conversion limits](measurement-conversion.md).
+
+**C1, C3 and C4.** Corpus `npm run check:measurements` exercised 34 Python tests, all three sibling evaluations and both offline comparisons (8/8) with the reviewed library. A full cached run passed 29/29 on both sides. Empty external storage produced 21 unavailable cases and exit 1. Commit `dd2c985` retains the 0.17 check. The [pinned coverage summary](../docs-astro/src/data/measurement-corpus.json) preserves 712/713, including one unsupported GSC grid, 57 additional regions and five optical windows across 21 datasets. Five unchanged controls do not count as new coverage. All six documented measurement benchmarks completed their correctness checks.
