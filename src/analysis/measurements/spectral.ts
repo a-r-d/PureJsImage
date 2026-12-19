@@ -2,10 +2,13 @@ import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import type { EvidenceContext } from '../../evidence.ts'
 import type { ScientificDataset } from '../../scientific/dataset.ts'
-import type { SpectralWindowRequest } from '../../scientific/spectral-window-plan.ts'
+import {
+  resolveSpectralWindows,
+  type SpectralWindowRequest,
+} from '../../scientific/spectral-window-plan.ts'
 import {
   type PreparedSpectralWindows,
-  prepareSpectralWindows,
+  prepareResolvedSpectralWindows,
   type SpectralWindowPlan,
 } from '../../scientific/spectral-windows.ts'
 import { planSpectrumRuns, spectrumIntervalLength } from '../../scientific/spectrum-runs.ts'
@@ -21,7 +24,6 @@ import { maxChannels, maxPixels, maxSubsetBytes, type PeakRatioRequest } from '.
 export function spectralRequest(
   request: PeakRatioRequest,
   maxWorkingBytes: number,
-  retainSamples = false,
 ): SpectralWindowRequest {
   const { roi, spectralAxis, unit, peakA, peakB, backgroundA, backgroundB } = request
   return {
@@ -40,8 +42,27 @@ export function spectralRequest(
     ],
     ratios: [{ name: 'ratio', numerator: 'netA', denominator: 'netB' }],
     limits: { maxSelectedChannels: maxChannels, maxWorkingBytes },
-    retainSamples,
   }
+}
+
+function wdfScan(dataset: ScientificDataset, plan: SpectralWindowPlan) {
+  const { spectralAxis, selection, selectedIndices, maximumReadBytes } = plan
+  const runs = planSpectrumRuns(dataset, spectralAxis, selection, selectedIndices, maximumReadBytes)
+  if (!runs) throw invalidInput('Missing WDF spectrum layout')
+  const fastY = runs.layout.fastAxis === 'y'
+  return {
+    length: fastY ? selection.height : selection.width,
+    lines: fastY ? selection.width : selection.height,
+    tile: fastY ? plan.tileHeight : plan.tileWidth,
+    stride: runs.layout.bands * runs.bytes,
+    span: runs.span * runs.bytes,
+    selected: selectedIndices.length * runs.bytes,
+    batch: runs.batch,
+  }
+}
+
+function scanLineReads(length: number, tile: number, batch: number) {
+  return Math.floor(length / tile) * Math.ceil(tile / batch) + Math.ceil((length % tile) / batch)
 }
 
 function estimate(dataset: ScientificDataset, plan: SpectralWindowPlan) {
@@ -49,9 +70,9 @@ function estimate(dataset: ScientificDataset, plan: SpectralWindowPlan) {
   // its events takes CPU time but requires no additional ImageSource reads.
   if (dataset.descriptor.metadata?.bcf)
     return { estimatedExecutionBytes: 0, estimatedExecutionReads: 0 }
-  const { spectralAxis, selectedIndices: indices, selection, tileWidth, tileHeight } = plan
-  const { width, height } = selection
   if (plan.access === 'selected-intervals') {
+    const { selectedIndices: indices } = plan
+    const { width, height } = plan.selection
     let intervals = 0
     for (let start = 0; start < indices.length; intervals++) {
       start += spectrumIntervalLength(indices, start, 4, plan.maximumReadBytes)
@@ -61,21 +82,39 @@ function estimate(dataset: ScientificDataset, plan: SpectralWindowPlan) {
       estimatedExecutionReads: width * height * intervals,
     }
   }
-  const runs = planSpectrumRuns(dataset, spectralAxis, selection, indices, plan.maximumReadBytes)
-  if (plan.access !== 'interleaved-spectra' || !runs)
+  if (plan.access !== 'interleaved-spectra')
     return { estimatedExecutionBytes: null, estimatedExecutionReads: null }
-  const fastY = runs.layout.fastAxis === 'y'
-  const length = fastY ? height : width
-  const lines = fastY ? width : height
-  const tile = fastY ? tileHeight : tileWidth
-  const calls =
-    Math.floor(length / tile) * Math.ceil(tile / runs.batch) +
-    Math.ceil((length % tile) / runs.batch)
+  const { length, lines, tile, stride, span, batch } = wdfScan(dataset, plan)
+  const calls = scanLineReads(length, tile, batch)
   return {
-    estimatedExecutionBytes:
-      lines * ((length - calls) * runs.layout.bands + calls * runs.span) * runs.bytes,
+    estimatedExecutionBytes: lines * ((length - calls) * stride + calls * span),
     estimatedExecutionReads: lines * calls,
   }
+}
+
+/** Called only when the default interleaved reads would exceed the byte budget. */
+function tighterWdfReadLimit(dataset: ScientificDataset, plan: SpectralWindowPlan, budget: number) {
+  const { length, lines, tile, stride, span, selected } = wdfScan(dataset, plan)
+  const pixels = length * lines
+  // If even one span per point overreads, use contiguous selected intervals.
+  if (pixels * span > budget) return selected
+  // Every read skips one gap after its last point. Find the largest uniform
+  // batch that skips enough gaps per line, counting the last partial tile.
+  const minimumCalls = Math.ceil((pixels * stride - budget) / (lines * (stride - span)))
+  let low = 1
+  let high = tile
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2)
+    if (scanLineReads(length, tile, mid) >= minimumCalls) low = mid
+    else high = mid - 1
+  }
+  // Balance reads within each tile to reduce scratch at the same cost.
+  const tail = length % tile
+  const batch = Math.max(
+    Math.ceil(tile / Math.ceil(tile / low)),
+    tail ? Math.ceil(tail / Math.ceil(tail / low)) : 0,
+  )
+  return span + (batch - 1) * stride
 }
 
 export async function collectSpectral(
@@ -149,7 +188,30 @@ export function prepareSpectralMeasurement(
   const axis = axes.find((a) => a.id === request.spectralAxis)
   if (!x || !y) throw unsupportedOperation('Measurement requires a spatial map')
   if (!axis) throw invalidInput('Requested spectral axis is unavailable')
-  const prepared = prepareSpectralWindows(dataset, spectralRequest(request, limits.maxWorkingBytes))
+  let resolved = resolveSpectralWindows(
+    dataset.descriptor,
+    spectralRequest(request, limits.maxWorkingBytes),
+  )
+  let prepared = prepareResolvedSpectralWindows(dataset, resolved)
+  let prediction = estimate(dataset, prepared.plan)
+  const { width, height } = request.roi
+  const pixels = width * height
+  const selectedSampleBytes = pixels * resolved.selectedIndices.length * 4
+  const warnings = [
+    ...inspection.warnings,
+    'Strong identity requires two complete source passes. Reader memory and wall time are unknown.',
+  ]
+  if (
+    prepared.plan.access === 'interleaved-spectra' &&
+    (prediction.estimatedExecutionBytes ?? 0) > limits.maxExecutionBytes &&
+    selectedSampleBytes <= limits.maxExecutionBytes
+  ) {
+    const maxReadBytes = tighterWdfReadLimit(dataset, prepared.plan, limits.maxExecutionBytes)
+    resolved = { ...resolved, limits: Object.freeze({ ...resolved.limits, maxReadBytes }) }
+    prepared = prepareResolvedSpectralWindows(dataset, resolved)
+    prediction = estimate(dataset, prepared.plan)
+    warnings.push('The WDF byte limit requires shorter reads during execution.')
+  }
   const { plan } = prepared
   const {
     sampleType,
@@ -163,13 +225,6 @@ export function prepareSpectralMeasurement(
   } = plan
   if (sampleType !== 'float32' && sampleType !== 'uint32')
     throw unsupportedOperation('Unsupported measurement sample type')
-  const { width, height } = request.roi
-  const selectedSampleBytes = width * height * selectedIndices.length * 4
-  const prediction = estimate(dataset, plan)
-  const warnings = [
-    ...inspection.warnings,
-    'Strong identity requires two complete source passes. Reader memory and wall time are unknown.',
-  ]
   if (inspection.bcfCounts)
     warnings.push(
       plan.access === 'packed-spectra'
@@ -188,10 +243,7 @@ export function prepareSpectralMeasurement(
   try {
     if (selectedSampleBytes > maxSubsetBytes)
       throw limitExceeded('Numeric subset exceeds maxSubsetBytes')
-    const candidate = prepareSpectralWindows(
-      dataset,
-      spectralRequest(request, limits.maxWorkingBytes, true),
-    )
+    const candidate = prepareResolvedSpectralWindows(dataset, { ...resolved, retainSamples: true })
     const costs = estimate(dataset, candidate.plan)
     if (
       (costs.estimatedExecutionBytes ?? 0) > limits.maxExecutionBytes ||
@@ -236,7 +288,7 @@ export function prepareSpectralMeasurement(
       identityBytesPerPass: sourceBytes,
       identityPasses: 2,
       selectedSampleBytes,
-      outputBytesWithMask: outputs.length * width * height * 9,
+      outputBytesWithMask: outputs.length * pixels * 9,
       ...prediction,
       estimatedMilliseconds: null,
       readerWorkingBytes: null,

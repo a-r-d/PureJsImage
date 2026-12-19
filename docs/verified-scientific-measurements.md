@@ -1373,6 +1373,52 @@ read counters. The X-fast and Y-fast overlap medians changed from 11.11
 to 11.20 ms and 11.46 to 11.64 ms respectively. Peak RSS changed from
 123.34 to 123.59 MiB and 123.59 to 122.16 MiB. The fix corrects accounting.
 
+### Fitting WDF reads to a byte limit
+
+The [StreamLine job](measurement-jobs.md#repeat-on-streamline-with-an-independent-reader)
+at `6e8a50a3` needed 7,728 bytes in three reads for six pixels.
+It refused a 456-byte execution limit even though the job needs only
+19 float32 samples per pixel. When the first estimate is too large,
+the [planner](../src/analysis/measurements/spectral.ts) now tries shorter
+groups of adjacent spectra or contiguous runs of selected channels.
+It resolves the calibration once and checks the resulting tiles with
+and without saved samples. A 6,000-byte budget took six reads and the
+456-byte budget took 24. All three jobs produced identical values,
+masks, samples and previews.
+
+For the whole 45 × 49 map, set the same request's `roi` to
+`{"x":0,"y":0,"width":45,"height":49}`. Use the bytes and reads below
+for `maxExecutionBytes` and `maxExecutionReads` respectively. Each row
+gives both the predicted and measured cost of the numeric operation.
+The last column includes space for a possible aligned copy of the input.
+
+| Reads | Bytes | Largest read, bytes | Kernel bound with subset, bytes |
+| ---: | ---: | ---: | ---: |
+| 45 | 3,449,160 | 76,648 | 459,867 |
+| 90 | 3,423,240 | 38,824 | 384,219 |
+| 315 | 3,293,640 | 10,456 | 327,483 |
+| 2,205 | 2,205,000 | 1,000 | 308,571 |
+| 8,820 | 167,580 | 28 | 306,723 |
+
+All five cases used 306,571 managed bytes at peak. For each case,
+the independent verifier at corpus `d175ac8` checked 41,895 samples
+and reproduced 15,435 values and flags from the saved subset and the WDF.
+The [timings](../benchmark/optimization-log.md#wdf-execution-budgets)
+show why the default keeps the longer reads.
+
+The [session tests](../tests/measurement-session.test.ts) cover X-fast
+and Y-fast crops, an invalid signal, a final one-row tile, refused byte
+and call limits, and metadata-only plans. The [browser check](../browser-tests/scientific-spectral-windows.pw.ts)
+uses a 120-byte execution limit on a Y-fast Blob. A separate comparison
+on 6,048 combinations of crop, channel count and limits preserved all
+1,222 accepted plans from the previous package. Another 598 fit. All
+3,639 executions matched the previous default numeric results and new
+estimates. Enumerating uniform group sizes on 29 lengths from two through
+1,024 points on both fast axes gave 868 distinct budgets, including 228
+crossing tile boundaries. All 1,736 runs matched the expected largest
+read, total bytes, calls and ratios. The planner does not search arbitrary
+mixtures of group sizes.
+
 ### Reusing input objects
 
 The [file binding regression](../tests/measurement-bundle.test.ts)

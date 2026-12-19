@@ -284,6 +284,123 @@ describe('measured WDF jobs', () => {
     },
   )
 
+  it.each(['x', 'y'] as const)(
+    'fits a %s-fast crop that needs exactly two reads per scan line',
+    async (fast) => {
+      const { source, calls } = map(fast)
+      // Each read skips 16 bytes at its last point. A full line overreads,
+      // while one read per point would exceed the request limit.
+      const reads = fast === 'x' ? 8 : 10
+      const bytes = 5 * 4 * 48 - reads * 16
+      const session = await openMeasurement(
+        { kind: 'wdf', source },
+        { limits: { maxExecutionBytes: bytes, maxExecutionReads: reads } },
+      )
+      try {
+        calls.length = 0
+        const job = await session.plan({ ...request, roi: { x: 1, y: 1, width: 5, height: 4 } })
+        expect(calls).toEqual([])
+        expect(job.costs).toMatchObject({
+          estimatedExecutionBytes: bytes,
+          estimatedExecutionReads: reads,
+        })
+        const result = await session.run(job, { embedSubset: true })
+        // 3 + 2 or 2 + 2 points keeps the longest read as small as possible.
+        expect(result.observed.execution).toEqual({
+          reads,
+          bytes,
+          largestRead: fast === 'x' ? 128 : 80,
+        })
+        expect(result.samples?.slice(-5)).toEqual(Float32Array.from([1029, 1030, 1031, 1033, 1036]))
+        expect(result.values.slice(-20)).toEqual(new Float64Array(20).fill(1))
+      } finally {
+        await session.close()
+      }
+    },
+  )
+
+  it('counts a partial Y-fast tile when budgeting reads across a long column', async () => {
+    const { bytes } = wdfMap(3, 67, 12, 'y')
+    const session = await openMeasurement(
+      { kind: 'wdf', source: new MemorySource(bytes) },
+      { limits: { maxExecutionBytes: 3072, maxExecutionReads: 3 } },
+    )
+    try {
+      // Two groups of 32 points in the first tile, then the last point.
+      const job = await session.plan({ ...request, roi: { x: 1, y: 1, width: 1, height: 65 } })
+      const result = await session.run(job)
+      expect(result.observed.execution).toEqual({ reads: 3, bytes: 3072, largestRead: 1520 })
+      expect(result.values.slice(-65)).toEqual(new Float64Array(65).fill(1))
+    } finally {
+      await session.close()
+    }
+  })
+
+  it.each(['x', 'y'] as const)(
+    'fits a %s-fast crop by reading one spectrum or only the selected intervals per point',
+    async (fast) => {
+      const { source, calls, bytes, set } = map(fast)
+      set(3, 2, 0, Number.NaN)
+      const input = { kind: 'wdf' as const, source }
+      // Channels 0, 1, 2, 4 and 7 span eight of twelve channels at each of six pixels.
+      for (const [maxExecutionBytes, maxExecutionReads, largestRead] of [
+        [192, 6, 32],
+        [120, 18, 12],
+      ] as const) {
+        const session = await openMeasurement(input, {
+          limits: { maxExecutionBytes, maxExecutionReads },
+        })
+        try {
+          calls.length = 0
+          const job = await session.plan(request)
+          expect(calls).toEqual([])
+          const costs = {
+            estimatedExecutionBytes: maxExecutionBytes,
+            estimatedExecutionReads: maxExecutionReads,
+          }
+          expect(job.costs).toMatchObject({ ...costs, selectedSampleBytes: 120 })
+          expect(job.withSubset).toMatchObject(costs)
+          for (const embedSubset of [false, true]) {
+            const result = await session.run(job, { embedSubset })
+            expect(result.observed.execution).toEqual({
+              bytes: maxExecutionBytes,
+              reads: maxExecutionReads,
+              largestRead,
+            })
+            expect(result.observed.identityBefore.bytes).toBe(bytes.length)
+            expect(result.observed.identityAfter).toEqual(result.observed.identityBefore)
+            expect(result.observed.kernel.liveLeases).toBe(0)
+            expect(Array.from(result.values.slice(-6))).toEqual([1, 1, 1, 1, Number.NaN, 1])
+            expect(Array.from(result.mask.slice(-6))).toEqual([1, 1, 1, 1, 0, 1])
+            const { files } = await createMeasurementBundle(result)
+            if (embedSubset)
+              await expect(verifyMeasurement(files, { mode: 'subset' })).resolves.toMatchObject({
+                verified: true,
+              })
+            await expect(
+              verifyMeasurement(files, { mode: 'original', source: session }),
+            ).resolves.toMatchObject({ verified: true })
+          }
+        } finally {
+          await session.close()
+        }
+      }
+      for (const limits of [
+        { maxExecutionBytes: 119 },
+        { maxExecutionBytes: 120, maxExecutionReads: 17 },
+      ]) {
+        const session = await openMeasurement(input, { limits })
+        try {
+          calls.length = 0
+          await expect(session.plan(request)).rejects.toThrow('execution budget')
+          expect(calls).toEqual([])
+        } finally {
+          await session.close()
+        }
+      }
+    },
+  )
+
   it('reports alignment scratch when an unaligned WDF view needs its own float32 copy', async () => {
     const { bytes } = map()
     const partial = new Uint8Array(bytes.length + 1).subarray(1)

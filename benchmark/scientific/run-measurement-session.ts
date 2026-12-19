@@ -10,18 +10,23 @@ import {
   verifyMeasurement,
 } from '../../src/analysis/measurements/index.ts'
 import { openMeasurementFile } from '../../src/analysis/measurements/node.ts'
+import { resolveMeasurementLimits } from '../../src/analysis/measurements/source.ts'
 
-const [format, file, recipe, mode] = process.argv.slice(2)
+const [format, file, recipe, mode, budget, ...extra] = process.argv.slice(2)
 if (
+  extra.length ||
   (format !== 'bcf' && format !== 'wdf' && format !== 'sentinel2') ||
   !file ||
   !recipe ||
   (mode !== 'cold' && mode !== 'warm')
 )
-  throw new Error('Expected wdf|bcf|sentinel2 INPUT REQUEST.json cold|warm')
+  throw new Error('Expected wdf|bcf|sentinel2 INPUT REQUEST.json cold|warm [LIMITS.json]')
 const gc = globalThis.gc
 if (!gc) throw new Error('Use node --expose-gc')
 const request = parseMeasurementRequest(await readJobJson(recipe, {}))
+const limits = resolveMeasurementLimits(
+  budget === undefined ? undefined : await readJobJson(budget, {}),
+)
 
 async function reclaimed(collect: () => void) {
   let previous = -1
@@ -37,7 +42,7 @@ async function reclaimed(collect: () => void) {
 
 async function run(reader: 'wdf' | 'bcf' | 'sentinel2', path: string, collect: () => void) {
   const start = performance.now()
-  const session = await openMeasurementFile(reader, path)
+  const session = await openMeasurementFile(reader, path, { limits })
   try {
     const opened = performance.now()
     const job = await session.plan(request)
@@ -52,6 +57,10 @@ async function run(reader: 'wdf' | 'bcf' | 'sentinel2', path: string, collect: (
     const check = await verifyMeasurement(files, { mode: 'subset' })
     assert(check.verified)
     assert.equal(result.observed.kernel.liveLeases, 0)
+    if (reader === 'wdf') {
+      assert.equal(result.observed.execution.bytes, job.withSubset?.estimatedExecutionBytes)
+      assert.equal(result.observed.execution.reads, job.withSubset?.estimatedExecutionReads)
+    }
     const numericSha256 = createHash('sha256')
       .update(requireFile(files, 'values.npy'))
       .update(requireFile(files, 'mask.npy'))
@@ -62,6 +71,8 @@ async function run(reader: 'wdf' | 'bcf' | 'sentinel2', path: string, collect: (
       numericSha256,
       invocation: summary.hashes.invocation,
       shape: job.output.shape,
+      limits,
+      withSubset: job.withSubset,
       observed: result.observed,
       retained,
       openMs: opened - start,

@@ -2696,3 +2696,9 @@ independent of this work. New APIs are provisional.
       reproduced the same jobs on Node 22, 24 and 26. The browser
       example uses the project serializer so a saved plan also
       matches CLI output byte for byte (M4.05, M5.05, QA.03).
+- [x] [Fit WDF execution to tighter byte limits](../verified-scientific-measurements.md#fitting-wdf-reads-to-a-byte-limit)
+      while retaining the read count and kernel limits. Five full-map
+      plans reproduced all 15,435 values and masks independently with
+      and without the original source. Across 6,048 test budgets, all
+      1,222 previously accepted jobs kept the same plans and 598 more
+      fit (M4.03, M5.01, QA.03).

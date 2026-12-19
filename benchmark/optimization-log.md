@@ -20104,3 +20104,55 @@ tiles instead of 1,370 and inflated 12,709 chunks instead of 17,737.
 Maximum process RSS grew from 216.53 to 220.86 MiB. These runs
 opened a fresh document for each crop and included the checking
 arrays. Cache leases returned to zero on every close.
+
+### WDF execution budgets
+
+**WDF-008, December 19, 2026.** Retain the default read groups and
+fit narrower ones when the WDF job would otherwise exceed its execution
+byte limit. At `6e8a50a3` the real StreamLine map required 3,449,160
+logical bytes after open for 19 selected channels over all 45 × 49
+pixels. All four smaller limits failed during planning. A first attempt
+that read one span per pixel fit 2,205,000 bytes but failed a 90-call
+limit. Counting the gaps skipped by each group also fits intermediate
+limits. Count the final partial tile separately. On a 65-point Y-fast
+line, reading 32, 32 and one point meets a three-call limit.
+
+Follow the [StreamLine instructions](../docs/measurement-jobs.md#repeat-on-streamline-with-an-independent-reader)
+to set `input` and `demo`. Save the
+[whole-map request and limits](../docs/verified-scientific-measurements.md#fitting-wdf-reads-to-a-byte-limit)
+as `whole.json` and `limits.json` in that directory. Run each cell in a
+fresh process. Omit the last file for the default and the earlier version.
+
+```sh
+node --expose-gc benchmark/scientific/run-measurement-session.ts wdf \
+  "$input" "$demo/whole.json" cold "$demo/limits.json"
+node --expose-gc benchmark/scientific/run-measurement-session.ts wdf \
+  "$input" "$demo/whole.json" warm "$demo/limits.json"
+```
+
+Node 26.15.0 on Linux x64. Eleven alternating trials per cell, 132
+fresh processes. The two numbers in each cell give cold and warm medians.
+Each warm process ran the same job once and collected garbage until
+ArrayBuffer bytes stabilized. The OS file cache stayed warm. Peak RSS
+includes startup and any warmup through numeric execution. The timed run
+includes both 3,689,873-byte identity passes and the second metadata open.
+Making the bundle and replaying the subset follow that timer.
+
+| Reads | Open ms | Plan ms | Run ms | Pixels/s | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 45, prior | 6.01 / 2.35 | 19.88 / 2.29 | 78.08 / 86.10 | 28,239 / 25,611 | 109.63 / 117.47 |
+| 45, default | 6.06 / 2.25 | 19.46 / 2.20 | 78.24 / 84.52 | 28,183 / 26,089 | 109.84 / 112.27 |
+| 90 | 6.07 / 2.19 | 19.44 / 2.19 | 78.77 / 85.81 | 27,994 / 25,696 | 109.86 / 111.97 |
+| 315 | 5.99 / 2.28 | 19.58 / 2.19 | 84.12 / 90.50 | 26,214 / 24,365 | 110.01 / 112.41 |
+| 2,205 | 5.94 / 2.08 | 19.48 / 2.12 | 124.16 / 138.61 | 17,760 / 15,908 | 108.19 / 116.18 |
+| 8,820 | 5.95 / 2.00 | 19.41 / 2.12 | 258.66 / 291.69 | 8,525 / 7,559 | 108.82 / 116.56 |
+
+The 90-call plan reduced the longest read from 76,648 to 38,824
+bytes with similar time. The tightest budget cost 3.31 times as much
+cold time as the default. Keep it for situations where the byte limit
+matters more than request cost. All cases returned to baseline ArrayBuffer
+bytes after collection. Median retained external memory was 5,574,506
+bytes, including 155,553 bytes of ArrayBuffers. NumPy checked the values
+and masks separately. Every run matched the SHA-256 of the verified
+`values.npy` followed by `mask.npy`,
+`cc4f1d4314e67d701bf4ed08a86b4f68f8c59b77829d33e06794e56e92aaeca0`.

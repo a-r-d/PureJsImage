@@ -251,9 +251,17 @@ channels between peaks. The selected bytes alone understate that cost.
 Pass a JSON object of positive integers to `--limits FILE` when opening or
 planning. A saved job carries the chosen limits. The CLI restores them for
 run and original verification. The library still enforces fixed ceilings.
-Check `withSubset` before requesting samples. A null estimate for this option
-means the extra storage cannot fit. A plan can also allow embedding while the
-execution byte estimate is unknown. Time and reader memory remain unknown.
+Check `withSubset` before requesting samples. If it is null, embedding would
+exceed a limit. A plan can allow embedding while the execution byte estimate
+is unknown. Time and reader memory remain unknown.
+
+For WDF the planner first groups neighboring spectra. If that would exceed
+`maxExecutionBytes`, it tries smaller groups along the scan line. If the
+span from first to last selected channel at every point still costs too
+much, it reads only contiguous runs of selected channels. Every plan must
+also fit the working memory and read count limits. The planner uses a
+uniform group size within a tile, with a shorter final read when needed.
+It can refuse a budget that would require a custom mix of group sizes.
 
 Execution checks the full source before and after computation. It reopens
 the metadata between the hashes to avoid running on stale reader state.
@@ -282,6 +290,7 @@ node --expose-gc benchmark/scientific/run-measurement-session.ts sentinel2 \
 ```
 
 The script measures opening, planning and a run with the subset enabled.
+To test a budget, pass the limits JSON file after `cold` or `warm`.
 It waits for stable ArrayBuffer bytes after collection. The warm mode
 executes once before measuring and checks that the second invocation
 and numeric digest match. Peak RSS includes startup and warmup. Bundle
@@ -349,3 +358,24 @@ order from stage positions, checks the map grid and selects channels from the
 full signal axis. The first ratio is 1.2346272274741779. The
 [verification record](verified-scientific-measurements.md#wdf-execution)
 includes observed costs and the companion revision.
+
+To cap execution at the exact 456 bytes of float32 samples, allow 24
+reads for this crop. The default groups the same work into three reads
+and transfers 7,728 logical bytes. The two passes to identify the original
+file cost another 3,689,873 bytes each at either setting.
+
+```sh
+printf '%s\n' '{"maxExecutionBytes":456,"maxExecutionReads":24}' > "$demo/limits.json"
+node "$cli" plan --reader wdf --input "$input" --limits "$demo/limits.json" \
+  --request examples/verified-measurements/streamline.json > "$demo/tight.json"
+node "$cli" run --reader wdf --input "$input" --plan "$demo/tight.json" \
+  --output "$demo/tight" --embed-subset
+for name in samples.npy values.npy mask.npy preview.bmp
+do
+  cmp "$demo/result/$name" "$demo/tight/$name"
+done
+```
+
+Fewer bytes can mean slower execution. The
+[full-map comparison](verified-scientific-measurements.md#fitting-wdf-reads-to-a-byte-limit)
+shows how time and memory varied across five limits.

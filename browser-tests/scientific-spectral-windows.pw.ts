@@ -28,6 +28,8 @@ test.beforeEach(async ({ page }) => {
       export { hspyReader } from 'purejsimage/scientific/readers/hspy'
       export { delmicReader } from 'purejsimage/scientific/readers/delmic'
       export { createEvidenceSession } from 'purejsimage/evidence'
+      export { openMeasurement } from 'purejsimage/analysis/measurements'
+      export { BlobSource } from 'purejsimage/browser'
     `,
     },
     tsconfigRaw: {},
@@ -404,6 +406,56 @@ test('buffers neighboring rows of a single-band ENVI Blob', async ({ page }) => 
     }
   }, '/windows.js')
   expect(result).toEqual({ reads: [12], pixels: [5, 6, 9, 10] })
+})
+
+test('reads only selected WDF intervals when the browser job has no spare bytes', async ({
+  page,
+}) => {
+  const { bytes } = wdfMap(6, 5, 12, 'y')
+  await page.route('/map.wdf', (route) => route.fulfill({ body: Buffer.from(bytes) }))
+  const result = await page.evaluate(async (url) => {
+    const {
+      openMeasurement,
+      BlobSource,
+    }: Pick<typeof import('purejsimage/analysis/measurements'), 'openMeasurement'> &
+      Pick<typeof import('purejsimage/browser'), 'BlobSource'> = await import(url)
+    const source = new BlobSource(await (await fetch('/map.wdf')).blob())
+    const session = await openMeasurement(
+      { kind: 'wdf', source },
+      { limits: { maxExecutionBytes: 120, maxExecutionReads: 18 } },
+    )
+    try {
+      const job = await session.plan({
+        schemaVersion: 1,
+        operation: 'peak-ratio',
+        datasetId: 'image',
+        spectralAxis: 'shift',
+        unit: 'cm⁻¹',
+        roi: { x: 2, y: 1, width: 3, height: 2 },
+        peakA: { from: 500, to: 501 },
+        backgroundA: { from: 502, to: 502 },
+        peakB: { from: 504, to: 504 },
+        backgroundB: { from: 507, to: 507 },
+      })
+      const { observed, values, mask } = await session.run(job, { embedSubset: true })
+      return {
+        costs: job.withSubset,
+        execution: observed.execution,
+        live: observed.kernel.liveLeases,
+        ratios: Array.from(values.slice(-6)),
+        valid: Array.from(mask.slice(-6)),
+      }
+    } finally {
+      await session.close()
+    }
+  }, '/windows.js')
+  expect(result).toMatchObject({
+    costs: { estimatedExecutionBytes: 120, estimatedExecutionReads: 18 },
+    execution: { bytes: 120, reads: 18, largestRead: 12 },
+    live: 0,
+    ratios: [1, 1, 1, 1, 1, 1],
+    valid: [1, 1, 1, 1, 1, 1],
+  })
 })
 
 test('measures native WDF and ENVI spectra with bounded reads from browser Blobs', async ({

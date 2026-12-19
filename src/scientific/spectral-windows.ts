@@ -537,7 +537,18 @@ export function prepareSpectralWindows(
   dataset: ScientificDataset,
   request: Readonly<SpectralWindowRequest>,
 ): PreparedSpectralWindows {
-  const s = storage(dataset, resolveSpectralWindows(dataset.descriptor, request))
+  return prepareResolvedSpectralWindows(
+    dataset,
+    resolveSpectralWindows(dataset.descriptor, request),
+  )
+}
+
+/** Job variants can change storage budgets without selecting calibrated centers again. */
+export function prepareResolvedSpectralWindows(
+  dataset: ScientificDataset,
+  resolved: Resolved,
+): PreparedSpectralWindows {
+  const s = storage(dataset, resolved)
   const { plan } = s
   const source = s.native || s.packed || s.planar ? dataset : bindNumericPlaneReader(dataset)
   const { selection: region, outputs, tileWidth, tileHeight } = plan
