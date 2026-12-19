@@ -1,0 +1,45 @@
+src/analysis/measurements/cli.ts
+  s_54f3aec499a630::t_1f44cb85eb1b7d 28-32
+docs/measurement-jobs.md
+  s_54f3aec499a630::t_1f44cb85eb1b7d 103,114-117
+  s_54f3aec499a630::t_eeff8871fef8eb 118
+benchmark/scientific/agent-tasks.ts
+  s_54f3aec499a630::t_27bec2272a1432 38-41,44-49,57,61-62,66-67,85,100
+  s_54f3aec499a630::t_4ce5da21312490 42-43,50-56,58-60,63-65,68-69,71-73,83,106,131
+tests/measurement-cli.test.ts
+  s_54f3aec499a630::t_1f44cb85eb1b7d 51-52,54
+  s_54f3aec499a630::t_4bf565cd40097e 53
+docs/measurements/agent-trials.csv
+  s_54f3aec499a630::t_d4486829b79895 1-55
+docs/measurement-agent-trials.md
+  s_54f3aec499a630::t_5cf756d84d15c8 3,5,44
+  s_54f3aec499a630::t_c4ea959ae4a2b2 1-2,4,6-43,45-118
+docs/scientific-measurement-site.md
+  s_54f3aec499a630::t_ac2969fc3df66d 64-65,155-156
+docs/verified-scientific-measurements.md
+  s_54f3aec499a630::t_5cf756d84d15c8 2173-2175
+benchmark/scientific/agent-eval.ts
+  s_54f3aec499a630::t_27bec2272a1432 18,80,212,241,249
+  s_54f3aec499a630::t_4ce5da21312490 5,69,74-75,77-78,89-90,130-131,134,173,175,180,255-256
+tests/measurement-eval.test.ts
+  s_54f3aec499a630::t_4ce5da21312490 59-62,65
+  s_54f3aec499a630::t_efcb613526b516 304-328
+  s_54f3aec499a630::t_c81d09e329f2f8 63-64
+  s_54f3aec499a630::t_ebb7671e8da90c 329-330
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fdf417f49e9f43f312445035364d7126f616e789",
+  "prompts": {},
+  "sessions": {
+    "s_54f3aec499a630": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28cf2-b981-7850-ad6b-45e7a404712c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
