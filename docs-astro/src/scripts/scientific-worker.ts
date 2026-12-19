@@ -37,12 +37,6 @@ import type {
   ScientificWorkerResponse,
 } from './scientific-types.ts'
 
-interface WorkerScope {
-  onmessage: ((event: MessageEvent<ScientificWorkerRequest>) => void) | null
-  postMessage(message: ScientificWorkerResponse, transfer?: readonly Transferable[]): void
-}
-
-const scope = globalThis as unknown as WorkerScope
 let dataset: ScientificDataset | undefined
 let document: ScientificDocument | undefined
 let documentName = ''
@@ -64,8 +58,8 @@ let latestDisplay:
   | undefined
 const rangeCache = new Map<string, ScientificPlaneMeasurement>()
 
-const post = (message: ScientificWorkerResponse, transfer: readonly Transferable[] = []): void => {
-  scope.postMessage(message, transfer)
+const post = (message: ScientificWorkerResponse, transfer: Transferable[] = []): void => {
+  globalThis.postMessage(message, { transfer })
 }
 
 const errorMessage = (cause: unknown): string =>
@@ -1109,8 +1103,7 @@ const regionSpectrum = async (
   post({ type: 'spectrum', token, spectrum }, [spectrum.coordinates.buffer, spectrum.values.buffer])
 }
 
-scope.onmessage = (event): void => {
-  const request = event.data
+export function receive(request: ScientificWorkerRequest): void {
   if (request.type === 'cancel-crop') {
     currentCrop?.abort()
     return

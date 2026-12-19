@@ -416,7 +416,7 @@ export function startAstronomy() {
         data = new File([await response.blob()], `${which}.fits`)
       }
       if (!data || controller.signal.aborted) return
-      const decoder = new Worker(new URL('./astronomy-worker.ts', import.meta.url), {
+      const decoder = new Worker(new URL('./astronomy-worker-entry.ts', import.meta.url), {
         type: 'module',
       })
       worker = decoder

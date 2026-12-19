@@ -6,6 +6,7 @@ import type {
   ScientificOpenedMetadata,
   ScientificWorkerResponse,
 } from './scientific-types.ts'
+import { isDedicatedWorkerMessage } from './worker-message.ts'
 
 type ElementConstructor<ElementType extends Element> = { new (): ElementType }
 
@@ -434,7 +435,9 @@ export const startScientificExplorer = (): void => {
   const beginOpen = (): Worker => {
     resetDocument()
     empty.hidden = true
-    worker = new Worker(new URL('./scientific-worker.ts', import.meta.url), { type: 'module' })
+    worker = new Worker(new URL('./scientific-worker-entry.ts', import.meta.url), {
+      type: 'module',
+    })
     worker.onmessage = receiveMessage
     return worker
   }
@@ -882,6 +885,7 @@ export const startScientificExplorer = (): void => {
   }
 
   const receiveMessage = (event: MessageEvent<ScientificWorkerResponse>): void => {
+    if (event.currentTarget !== worker || !isDedicatedWorkerMessage(event)) return
     const response = event.data
     if ('sequence' in response && response.sequence !== renderSequence) return
     if (response.type === 'crop' || response.type === 'crop-error') {

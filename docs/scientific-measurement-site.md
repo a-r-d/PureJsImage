@@ -54,8 +54,8 @@ The examples use W1 and W6. Saved results also depend on P1–P4. Cross-runtime 
 - [x] **T2** Test help, examples, structured results, diagnostics, budgets, exit codes, cancellation and explicit reader selection.
 - [x] **T3** Run the guide from a clean install with spaces on Node 22, 24 and 26. Verify all modes and refusals.
 - [x] **C1** Require the eight offline cases, Python regressions and three sibling-corpus tests. Retain the published 0.17 comparison.
-- [ ] **C2** Pin one tested companion revision after the library push and check actual browser exports with read-only jobs.
-- [ ] **C3** Prepare manual and weekly checks of 29 inputs. Validate locally and separate missing inputs from incorrect results.
+- [x] **C2** Pin one tested companion revision after the library push and check actual browser exports with read-only jobs.
+- [x] **C3** Prepare manual and weekly checks of 29 inputs. Validate locally and separate missing inputs from incorrect results.
 - [x] **C4** Confirm the dated 701 and 713 comparisons, 57 distinct regions and five optical windows across 21 datasets.
 - [x] **L1** Separate source reads, identity, execution, memory, output and unknown transport in code and examples.
 - [x] **L2** Retain full verification by default. Label and constrain cheaper, unverified previews with no archival claim.
@@ -68,7 +68,7 @@ The examples use W1 and W6. Saved results also depend on P1–P4. Cross-runtime 
 
 - [x] **Q1** Run both repository gates, scientific benchmarks, packed checks, development examples and the three browser engines.
 - [x] **Q2** Review both diffs and walk through the public site, local inputs, refusals, recovery, terminal replay and independent stack reopening.
-- [ ] **Q3** Recheck remote heads, update only the existing branches and preserve both PR descriptions and review context.
+- [x] **Q3** Recheck remote heads, update only the existing branches and preserve both PR descriptions and review context.
 - [ ] **Q4** Inspect the actual new checks, resolve actionable failures and distinguish scheduled from executed work.
 - [ ] **Q5** Supply revisions, previews, screenshots, runnable instructions, measured results and limits.
 
@@ -174,3 +174,9 @@ A standalone Vite 8.3.8 production build from the tarball used no checkout alias
 **C1, C3, C4 and Q1.** With library [ad5df7a8](https://github.com/PureJsImage/PureJsImage/commit/ad5df7a8425a338bc84cb16f7ebe088b4de93c12) and corpus [509015b](https://github.com/PureJsImage/PureJsImage-corpus/commit/509015b24421869c43593e0fb21449ff23718c5a), the offline smoke and the local full command with `--full --sync` passed all eight and all 29 cases in both implementations. Each run required all 49 Python tests and three companion tests. The 45-case 0.17 baseline matched on Node 22. The [runbook](https://github.com/PureJsImage/PureJsImage-corpus/blob/509015b24421869c43593e0fb21449ff23718c5a/docs/measurement-checks.md) distinguishes local execution from a hosted schedule.
 
 Repeated `npm run report:purejsimage -- --library ../PureJsImage --offline --jobs 2 --output .cache/reports/measurements` against both catalog definitions. The 713 current records matched the earlier full run, including 712 passes and one unsupported GSC grid. On the original catalog at `ed9956d`, all 701 records matched the original library, including 362 ordinary output hashes. Both comparisons exclude elapsed time and peak RSS. The 12 cases expanded later have different evidence by design.
+
+**C2, C3 and Q3.** Updated the existing [library draft](https://github.com/PureJsImage/PureJsImage/pull/106) first and checked its remote revision. The [workflow on the corpus draft](https://github.com/PureJsImage/PureJsImage-corpus/blob/da4461f4a10bce903222f2a9435087981f2c4406/.github/workflows/measurements.yml) pins that exact library commit, `e5c46ee5eb4feb1d584de5aa2174f48e5df24f43`. After the push, both the eight-case and 29-case local comparisons passed again against that revision. Its compiled tree matched the one used for the complete catalogs. We verified the read-only job settings and Bash steps before pushing [corpus da4461f](https://github.com/PureJsImage/PureJsImage-corpus/pull/3). Both descriptions retain their earlier text. The [runbook](https://github.com/PureJsImage/PureJsImage-corpus/blob/da4461f4a10bce903222f2a9435087981f2c4406/docs/measurement-checks.md) explains the pin, browser downloads, bounded sync and transition after merge. The weekly and manual triggers have not run on GitHub.
+
+**Q4, browser compatibility.** On `e5c46ee5`, WebKit failed in [the alpha and astronomy tools](https://github.com/PureJsImage/PureJsImage/actions/runs/50526003352/job/155901767740) and [the scientific explorer](https://github.com/PureJsImage/PureJsImage/actions/runs/50526003352/job/155901767700). Lazy imports could evaluate the worker entry twice. The entry now owns one listener and loads the session in a separate module. The browser example test reads the decoded image before checking its exact size and opacity.
+
+Reproduced the failures on a wide PNG, a FITS export and three scientific reader cases. The three reader cases changed from three failures to three passes. The revised seven cases in `browser-tests/{alpha-debugger,astronomy,docs-examples,ome-zarr,scientific,scientific-velox}.pw.ts` passed in all three engines (21 checks). The existing zoom and pan test also passed twice in WebKit. `npm run typecheck`, `npm run browser:check` and 64 project and CI contract tests passed. The ordinary browser bundle stayed at 4,510,062 bytes.
