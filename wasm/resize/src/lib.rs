@@ -154,6 +154,9 @@ fn prepare_filter(
         (0, 0, 0)
     };
     FILTER.with_borrow_mut(|f| {
+        // Release the previous geometry before allocating its replacement.
+        // Otherwise both rings can occupy linear memory during reconfiguration.
+        *f = Filter::default();
         *f = Filter {
             channels,
             filtered,
@@ -886,6 +889,8 @@ pub extern "C" fn box_prepare(width: u32, channels: u32, factor: u32) -> u32 {
         return 0;
     }
     BOX.with_borrow_mut(|b| {
+        // Free the old sums before allocating the next pair.
+        *b = BoxFilter::default();
         *b = BoxFilter {
             channels: channels as usize,
             factor: factor as usize,

@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.27.0",
-    "unpackedPackageBytes": 14702705,
+    "unpackedPackageBytes": 14704298,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -4746,19 +4746,19 @@
       "sourceEntry": "src/accelerator-entries/webp-codec-simd.wasm"
     },
     {
-      "brotliBytes": 13149,
-      "gzipBytes": 15651,
+      "brotliBytes": 13170,
+      "gzipBytes": 15675,
       "id": "resize",
       "name": "Resize WASM",
-      "rawBytes": 42848,
+      "rawBytes": 43261,
       "sourceEntry": "src/accelerator-entries/resize.wasm"
     },
     {
-      "brotliBytes": 16498,
-      "gzipBytes": 19353,
+      "brotliBytes": 16499,
+      "gzipBytes": 19445,
       "id": "resize-simd",
       "name": "Resize SIMD WASM",
-      "rawBytes": 49932,
+      "rawBytes": 50325,
       "sourceEntry": "src/accelerator-entries/resize-simd.wasm"
     },
     {

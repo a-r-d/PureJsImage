@@ -6,12 +6,29 @@ The [engineering record](verified-scientific-measurements.md) covers the earlier
 The published 0.27.0 documentation remains separate. These examples use the development build.
 Checks apply only to the profiles and inputs named here.
 
+## Tested revisions
+
+The [corpus workflow](https://github.com/PureJsImage/PureJsImage-corpus/blob/7ea9e2192e3abe04a925463e7f342b97faf27585/.github/workflows/measurements.yml) at `7ea9e21` checks [library `578ded9b`](https://github.com/PureJsImage/PureJsImage/commit/578ded9b97688d1414ea386591c2cef07e2b0fde). This is an unreleased branch preview.
+
+| Local check | Result |
+| --- | --- |
+| `npm run check:full` and `npm run typecheck:lanes` | 7,814 fast and 229 slow tests passed. Three opt-in tests were off. Both benchmark lanes passed. |
+| `npm run test:measurement-site` | 72 passed. Python independently matched the Raman samples, values and masks and all 36 Leica samples from each engine. |
+| Packed browser imports | 33 package and measurement checks passed. A separate Vite app resolved 468 package modules without the CLI, Node built-ins or Node shims. The browser TypeScript check passed with no Node types. |
+| WebKit compatibility | 395 and 394 passed across two shards. Six tests were skipped. All seven focused cases also passed in Chrome, Firefox and WebKit. |
+| [Installed command](measurement-cli.md) | The same tarball passed the offline guide on Node 22.21.1, 24.22.1 and 26.15.0. [Earlier artifacts](../tests/fixtures/measurement-v1/README.md) passed all 15 applicable checks using an isolated 0.28.0 verifier. |
+| [Corpus runbook](https://github.com/PureJsImage/PureJsImage-corpus/blob/7ea9e2192e3abe04a925463e7f342b97faf27585/docs/measurement-checks.md) | 95 TypeScript, 49 Python and three companion tests passed. Both implementations passed 8/8 offline cases and 29/29 full cases with cached inputs. |
+
+[Measured costs](measurement-costs.md#reproduce-the-range-measurements), [54 fresh trials](measurement-agent-trials.md) and the [earlier results](#evidence) include the limits and unsuccessful attempts.
+
+[Corpus CI](https://github.com/PureJsImage/PureJsImage-corpus/actions/runs/50529320770) passed, including the existing 0.17 comparison. The [hosted companion job](https://github.com/PureJsImage/PureJsImage-corpus/actions/runs/50529320798/job/155911993718) reported the same compiled tree as the local run, both 8/8 comparisons, all 72 site tests and independent checks of exports from all three engines. It skipped the full sync step by design. The weekly and manual triggers have not run.
+
 ## Review and site structure
 
 - [x] **R1** Confirm the open branches, heads, worktrees, reviews and checks before editing. Repeat before pushing in Q3.
 - [x] **R2** Reconcile both repository rules, [architecture](architecture/application-platform.md), [job](measurement-jobs.md) and [stack](ome-zarr-stack.md) guides, [identity](contracts/reproducibility.md), [project](contracts/analysis-project-v1.md) and corpus oracle contracts.
 - [x] **R3** Preserve earlier records and maintain this checklist and its supporting evidence.
-- [ ] **R4** Separate the CodeQL analysis job from its result. Address both file checks, compare the baseline configuration and verify the new result.
+- [x] **R4** Separate the CodeQL analysis job from its result. Address both file checks, compare the baseline configuration and verify the new result.
 - [x] **R5** Review scoped changes and compare portable imports and sizes with the reviewed head. Keep ordinary paths and runtime dependencies unchanged.
 - [x] **W1** Build the baseline site and inspect existing tools, navigation, search, mobile layouts and examples.
 - [x] **W2** Link the new workflows from the homepage, related formats, guides, API and READMEs. Reach a demo within two clicks.
@@ -184,3 +201,24 @@ Reproduced the failures on a wide PNG, a FITS export and three scientific reader
 **R4 and Q4, measurement messages.** On `e5c46ee5` the [analysis job](https://github.com/PureJsImage/PureJsImage/actions/runs/50526003352/job/155901767514) completed. The separate [result](https://github.com/PureJsImage/PureJsImage/runs/155903913891) reported nine annotations and the standalone baseline on main. The two original file annotations were gone. Each measurement worker now checks its private channel, accepts explicit commands and validates each payload before using the session. Example links come from the instrument list. Local files clear the download URL. Two XML tests now change every newline and preserve length.
 
 `npm test -- tests/measurement-worker-commands.test.ts tests/dedicated-worker-message.test.ts tests/measurement-costs.test.ts tests/measurement-ndvi.test.ts tests/measurement-site-samples.test.ts` passed 23 tests. `npm run docs:build` produced 228 pages. With the corpus and export directory configured, `npm run test:measurement-site` passed 72 checks. The independent Python readers checked all 28 Raman values and their masks at zero tolerance and reopened all six chunks and 36 samples of each Leica export from Chrome, Firefox and WebKit.
+
+**R4.** On `578ded9b`, GitHub marked all 11 earlier threads resolved. The [CodeQL analysis job](https://github.com/PureJsImage/PureJsImage/actions/runs/50528967253/job/155911081135) passed. The [separate result](https://github.com/PureJsImage/PureJsImage/runs/155913597020) was neutral with zero annotations. GitHub could not compare the standalone `.github/workflows/codeql.yml:analyze` configuration still present on `main`. The branch sends the weekly job through the same caller as pull requests. This has not run on `main`. No findings were dismissed and no protection settings were changed.
+
+**Q4, optional resize.** On `578ded9b`, [WebKit shard 1](https://github.com/PureJsImage/PureJsImage/actions/runs/50528967253/job/155911081151) timed out twice in the optional resize test. The other jobs passed. We reproduced two stalls in eight local runs and in a separate Vite app with a packed install. Reusing one workspace per stage avoids creating a new WASM memory every time the target size changes. Each live operation owns its storage. Rust frees the previous buffers before reconfiguration. The two idle heaps together can retain at most 4 MiB per accelerator. This limit excludes active jobs and browser overhead. The JavaScript path and the CLI do not load this accelerator.
+
+`npm run wasm:build:resize` and `cargo fmt --manifest-path wasm/resize/Cargo.toml --check` passed. `npm test -- tests/wasm-resize.test.ts tests/resize.test.ts tests/resize-alpha-output.test.ts tests/wasm-jpeg.test.ts tests/wasm-png.test.ts` passed 218 tests. `npm run browser:test -- browser-tests/compatibility.pw.ts -g 'runs scalar and SIMD resize' --project=webkit --workers=4 --repeat-each=40` passed all 40 runs of the expanded 60-comparison test with the same timeout. All 72 selected JPEG, PNG, SIMD and WASM tests passed across three browsers. In the separate WebKit app, all 9,600 thumbnail pairs and 2,400 pairs that alternated small and wide outputs matched byte for byte. The widest target was 4,096 pixels.
+
+`npm run corpus:imazen` matched the baselines for 254 JPEG and 176 PNG files. `npm run corpus:imazen:wasm` checked both scalar and SIMD paths for those files and 225 WebP files. Each variant matched 439 images and 216 structured errors without failures. These check the codecs. The browser test above checks the resizer.
+
+Five paired Node 26.15.0 runs compared packed installs with `578ded9b`. In each process we ran one warmup batch and five timed batches on generated RGBA pixels. These are medians of the five process medians, including output hashing. The small batch repeated widths 1, 3 and 11 sixty times. The larger batch used widths 320, 800 and 1,200 once each.
+
+| Input and batch size | Variant | Time before / after | Peak process RSS before / after |
+| --- | --- | ---: | ---: |
+| 4 × 3, 180 outputs | Scalar | 27.06 / 10.71 ms | 97.95 / 89.96 MiB |
+| 4 × 3, 180 outputs | SIMD | 26.56 / 10.54 ms | 99.24 / 90.03 MiB |
+| 1,600 × 1,200, three outputs | Scalar | 115.97 / 114.49 ms | 168.30 / 150.19 MiB |
+| 1,600 × 1,200, three outputs | SIMD | 102.34 / 100.27 ms | 168.99 / 144.59 MiB |
+
+All output hashes matched. The larger batch still copied 30,547,200 bytes of rows and 257,512 bytes of coefficients across the WASM boundary. Its largest linear memory stayed at 512 KiB. Median cold read, compile and instantiation time for the module was 0.74 / 0.65 ms for scalar and 0.69 / 0.70 ms for SIMD. The tarball grew by 358 bytes compressed and 1,593 bytes unpacked. Only explicit resize imports can fetch the changed WASM files. The measurement build ID and default browser bytes stayed the same.
+
+**Q1 and Q4, after the resize change.** `npm run check:full` passed 7,820 fast and 229 slow tests, with three opt-in tests skipped. It checked 116 documentation examples and the package with 1,839 files. Both lanes passed `npm run typecheck:lanes`. Both WebKit shards passed `npm run browser:test` with 395 and 394 passes and six skips in all. The packed browser and measurement selection passed 33 tests. All 72 built-site tests passed again. Python matched all 28 values and masks, 16 source samples and six Leica chunks with 36 samples from each browser. The installed guide passed on Node 22.21.1, 24.22.1 and 26.15.0. Against `578ded9b`, only the two resize modules and their shared JavaScript adapter changed in `dist`.

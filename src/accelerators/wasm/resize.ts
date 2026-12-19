@@ -8,6 +8,17 @@ export interface WasmResizeAcceleratorOptions {
 type Variant = 'scalar' | 'simd'
 type ModuleLoader = (variant: Variant) => Promise<WebAssembly.Module>
 
+type Stage = 'box' | 'filter'
+
+// Limit the combined idle memory to the Rust workspace budget for one stage.
+const idleBudget = 4 * 1024 * 1024
+
+interface Workspace {
+  readonly key: string
+  readonly instance: WebAssembly.Instance
+  readonly bytes: number
+}
+
 const numeric = (exports: WebAssembly.Exports, name: string) => {
   const call = exports[name]
   if (typeof call !== 'function') throw new Error(`Missing resize WASM export ${name}`)
@@ -208,11 +219,13 @@ export const createWasmResizeAcceleratorWithLoader = (
   const preferred = options.variant ?? 'auto'
   const compile = async (variant: Variant) => ({ module: await load(variant), variant })
   let compiled: ReturnType<typeof compile> | undefined
-  let idle: { key: string; instance: WebAssembly.Instance } | undefined
-  const acquire = async (key: string) => {
-    const reusable = idle?.key === key ? idle.instance : undefined
-    idle = undefined
-    let instance = reusable
+  const idle: Record<Stage, Workspace | undefined> = { box: undefined, filter: undefined }
+  const acquire = async (stage: Stage, key: string) => {
+    const other = stage === 'box' ? 'filter' : 'box'
+    const cached = idle[stage]
+    idle[stage] = undefined
+    const configured = cached?.key === key
+    let instance = cached?.instance
     if (!instance) {
       compiled ??=
         preferred === 'auto' ? compile('simd').catch(() => compile('scalar')) : compile(preferred)
@@ -228,12 +241,19 @@ export const createWasmResizeAcceleratorWithLoader = (
     let released = false
     return {
       instance,
-      configured: reusable !== undefined,
+      configured,
       release() {
         if (released) return
         released = true
-        // Keep only one idle workspace. Different geometries start with fresh bounded memory.
-        idle = { key, instance: owned }
+        const memory = owned.exports.memory
+        if (!(memory instanceof WebAssembly.Memory)) return
+        // The box and filter can be live together. Reusing each stage across
+        // sizes avoids repeated WASM memory allocations that stall WebKit.
+        // Linear memory cannot shrink, so count the whole heap, including slack.
+        const bytes = memory.buffer.byteLength
+        if (bytes > idleBudget) return
+        if (bytes + (idle[other]?.bytes ?? 0) > idleBudget) idle[other] = undefined
+        idle[stage] = { key, instance: owned, bytes }
       },
     }
   }
@@ -252,7 +272,7 @@ export const createWasmResizeAcceleratorWithLoader = (
       )
         return undefined
       try {
-        const lease = await acquire(`box:${width}:${format}:${factor}`)
+        const lease = await acquire('box', `${width}:${format}:${factor}`)
         const { exports } = lease.instance
         const channels = format === 'rgb8' ? 3 : 4
         if (
@@ -317,7 +337,7 @@ export const createWasmResizeAcceleratorWithLoader = (
           split?.columns,
           capacity,
         ].join(':')
-        const lease = await acquire(key)
+        const lease = await acquire('filter', key)
         const session = createFilter(lease.instance, request, lease.configured, pairWeights, split)
         return session && { ...session, release: lease.release }
       } catch {

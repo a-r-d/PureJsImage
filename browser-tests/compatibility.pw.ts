@@ -229,7 +229,7 @@ test('runs scalar and SIMD resize WASM at TypeScript parity in a real browser', 
   await harness(page)
   const result = await page.evaluate(() => window.pureJsImageBrowserTests.wasmResize())
   expect(result.outputBytes).toBeGreaterThan(100)
-  expect(result.detail).toContain('matched TypeScript in 36 resizes')
+  expect(result.detail).toContain('matched TypeScript in 60 resizes')
 })
 test('selects SIMD and preserves scalar WebP decode and encode fallback in a real browser', async ({
   page,

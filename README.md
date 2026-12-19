@@ -1893,7 +1893,7 @@ Generated for purejsimage 0.27.0. Use these imports to select an entry point; th
 | Core + scientific platform | `purejsimage/scientific` | 265.4 KiB | 87.0 KiB | 74.0 KiB |
 | Scientific readers: all | `purejsimage/scientific/readers/all` | 1864.5 KiB | 588.4 KiB | 463.4 KiB |
 
-The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1032.5 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
+The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1033.3 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
 
 [Complete size and footprint tables →](https://purejsimage.com/performance/#package-footprint) · [Machine-readable package metrics](benchmark/generated/package-metrics.json)
 <!-- package-metrics:bundle:end -->
