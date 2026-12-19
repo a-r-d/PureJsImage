@@ -2,13 +2,23 @@ import { invalidInput, limitExceeded, truncatedInput, unsupportedOperation } fro
 import type { ImageLimitOptions, ImageLimits } from '../../limits.ts'
 import { resolveLimits, validateImageDimensions } from '../../limits.ts'
 import { type RasterBlock, type RasterSampleType, rasterSampleBytes } from '../../raster.ts'
-import { createImageSource, type ImageInput, type ImageSource, readExactly } from '../../source.ts'
+import {
+  BufferedSource,
+  createImageSource,
+  type ImageInput,
+  type ImageSource,
+  isSessionManagedSource,
+  localPageBytes,
+  localPageReads,
+  readExactly,
+  stableSourceBuffers,
+} from '../../source.ts'
 import type {
   MultidimensionalRasterDataset,
   RasterChannelInfo,
   RasterPlaneRequest,
 } from '../legacy-dataset.ts'
-import { interleavedSpectra } from '../spectra-source.ts'
+import { type SpectralReadAhead, spectralStorage } from '../spectra-source.ts'
 import { openPagedGzip } from './paged-gzip.ts'
 
 export type EnviInterleave = 'bsq' | 'bil' | 'bip'
@@ -500,21 +510,38 @@ class EnviRasterDataset implements EnviDataset {
     this.headerOffset = header.headerOffset
     this.fileType = header.fileType
     this.metadata = header.metadata
-    if (header.interleave === 'bip') {
+    const order = header.interleave
+    if (
+      order === 'bip' ||
+      (header.bands > 1 && (header.metadata['file compression'] ?? '0') === '0')
+    ) {
       const size = rasterSampleBytes(this.sampleType)
-      interleavedSpectra.set(this, {
+      const local =
+        'read' in input &&
+        stableSourceBuffers in input &&
+        input[stableSourceBuffers] === true &&
+        isSessionManagedSource(input)
+      const address =
+        order === 'bip'
+          ? (x: number, y: number, k: number) => (y * header.samples + x) * header.bands + k
+          : order === 'bil'
+            ? (x: number, y: number, k: number) => (y * header.bands + k) * header.samples + x
+            : (x: number, y: number, k: number) => (k * header.lines + y) * header.samples + x
+      spectralStorage.set(this, {
         axisId: 'channel',
         ...('read' in input ? { resource: input } : {}),
-        fastAxis: 'x',
+        ...(order === 'bip'
+          ? { fastAxis: 'x' as const }
+          : { order, width: header.samples, height: header.lines }),
         bands: header.bands,
         littleEndian: header.byteOrder === 0,
         maxDecodedBytes: limits.maxDecodedBytes,
-        read: (x, y, k, bytes, signal) =>
-          this.#read(
-            this.headerOffset + ((y * this.sizeX + x) * this.sizeC + k) * size,
-            bytes,
-            signal,
-          ),
+        read: (x, y, k, bytes, signal, nearby) => {
+          // Buffer the validated source once per tile. The next tile has to
+          // reopen and check the file even when it requests the same bytes.
+          if (local && nearby) nearby.source ??= new BufferedSource(this.#data, localPageBytes)
+          return this.#read(header.headerOffset + address(x, y, k) * size, bytes, signal, nearby)
+        },
       })
     }
     if (header.classes !== undefined) this.classes = header.classes
@@ -552,9 +579,11 @@ class EnviRasterDataset implements EnviDataset {
     offset: number,
     length: number,
     signal: AbortSignal | undefined,
+    nearby?: SpectralReadAhead,
   ): Promise<Uint8Array> {
     this.#sourceBytesRead += length
-    return readExactly(this.#data, offset, length, {
+    return readExactly(nearby?.source ?? this.#data, offset, length, {
+      ...(nearby && !nearby.source ? { [localPageReads]: true } : {}),
       ...(signal === undefined ? {} : { signal }),
     })
   }

@@ -289,6 +289,8 @@ do
 done
 ```
 
+These are the initial M2 measurements. See [the file review](#contiguous-envi-bands)
+for the later reduction in calls on BIL and BSQ.
 Node 26.15.0 on Linux x64, memory source, one process per layout, one
 warmup pair then nine measured pairs in alternating order. Times are median
 milliseconds. Calls and MiB are logical requests after open. On every
@@ -1533,6 +1535,55 @@ for an in-memory view. On a warm file the median fell from about 83
 to 52 µs. The eight dense WDF comparisons retained the byte counts
 above and exact output. The scientific entry grew by 272 minified
 bytes from `74540dea`. No ceiling changed.
+
+### Contiguous ENVI bands
+
+The initial memory benchmark hid a file regression. On `3c3ffa20` a
+72 × 60 BSQ crop across 64 bands could open the same file 3,840 times.
+Without an outer session, the caller paid for an open and close per row.
+The two spectral APIs now use [one source session](../src/scientific/spectrum-runs.ts)
+per native output tile, including on WDF. They release it before yielding.
+An existing caller session can keep the handle alive.
+
+BIL stores bands together within a line. Join consecutive selected bands
+when a full line fits. BSQ stores lines together within a band. Join rows
+within one plane and join adjacent bands only if the complete planes fit.
+Keep uncompressed spans at or below the read limit, at most 1 MiB. A
+partial line still requests exactly the selected samples. A single BSQ
+band never requests another plane.
+
+On dense partial lines, a local reader may buffer four 16 KiB pages
+during one tile. These source pages are separate from measurement
+buffers. Allow them only with multiple bands, a read limit of at least
+16 KiB and rows at most 4 KiB apart. Even with page rounding the range
+must fit in four times the selected bytes. A new tile starts fresh so a
+same-size replacement cannot reuse the previous file. The
+[file tests](../tests/envi.test.ts) also check a smaller limit, a point,
+cancellation, invalid samples, odd offsets and gaps. The
+[browser test](../browser-tests/scientific-spectral-windows.pw.ts) checks
+the same band groups on Blobs in all three engines.
+
+The [Headwall acquisition](#envi-acquisitions) has a single BIL line.
+The file benchmark uses the original header locally and counts the binary
+data separately. It pins both inputs and checks all 1,600 column sums
+against Rasterio and NumPy. After syncing the collection, run
+
+```sh
+input=../PureJsImage-corpus/.cache/materialized/scientific/envi/headwall-dark/darkReference
+for query in headwall headwall-all
+do
+  node benchmark/scientific/run-wdf-io.ts "$query" "$input" 7 both 1024
+done
+```
+
+The full sum went from 978 logical reads to three at the same 3,129,600
+bytes. Warm median computation including planning fell from 67.90 to
+14.27 ms on file and 63.12 to 27.20 ms over loopback. The latter still
+transferred the whole file in 12 ranges. See the
+[paired results](../benchmark/optimization-log.md#contiguous-envi-bands)
+for timings, memory, local page costs, crossovers and WDF controls.
+The core plus scientific entry now measures 271,411 minified bytes
+against 300,000. No ceiling changed.
 
 ## Additional checks
 

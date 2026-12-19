@@ -18,7 +18,7 @@ import type {
   ScientificResource,
 } from '../reader.ts'
 import { createScientificDatasetIdentity, identifyScientificDataset } from '../reader.ts'
-import { inheritInterleavedSpectra, packedSpectra } from '../spectra-source.ts'
+import { inheritSpectralStorage, packedSpectra } from '../spectra-source.ts'
 
 /** Catalog selection and subsequent probes must interpret the same name and MIME hints. */
 export const scientificResourceHints = (
@@ -71,7 +71,7 @@ export const descriptorWithFormatMetadata = (
           },
         }),
   })
-  inheritInterleavedSpectra(dataset, wrapped)
+  inheritSpectralStorage(dataset, wrapped)
   const packed = packedSpectra.get(dataset)
   if (packed) packedSpectra.set(wrapped, packed)
   return wrapped

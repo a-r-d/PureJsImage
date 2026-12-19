@@ -14,14 +14,18 @@ import {
   nativeView,
 } from './numeric-tile.ts'
 import { type ScalarNoData, scalarNoData, usableScalar } from './scalar-no-data.ts'
-import { accumulateScalarStrip, readScalarStrips } from './scalar-strips.ts'
+import { accumulateScalarStrip, readScalarStrips, type ScalarStrip } from './scalar-strips.ts'
 import { packedSpectra, spectralChunkGrids } from './spectra-source.ts'
 import { resolveSpectralWindows, type SpectralWindowRequest } from './spectral-window-plan.ts'
 import {
+  planSpectralPlanes,
   type planSpectrumRuns,
+  readSpectralPlanes,
   readSpectrumRuns,
   selectSpectrumRuns,
+  spectralTileRows,
   spectrumInterval,
+  withSpectralSession,
 } from './spectrum-runs.ts'
 
 type Samples = Exclude<NumericArray, BigInt64Array | BigUint64Array>
@@ -149,7 +153,17 @@ function storage(dataset: ScientificDataset, resolved: Resolved) {
     readLimit,
   )
   const packed = native ? undefined : packedInterval(dataset, resolved, readLimit, remaining)
-  const group = native || packed ? undefined : planeGroup(dataset, resolved)
+  // Integrals follow calibrated coordinate order, which can differ from storage order.
+  const stage = retainSamples || intervals || (!native && !packed && integral)
+  const sampleBytes = stage ? size * selectedIndices.length : 0
+  const bytesPerPixel = 9 * outputs.length + sampleBytes
+  const planes =
+    native || packed
+      ? undefined
+      : planSpectralPlanes(dataset, spectralAxis, selection, selectedIndices, readLimit)
+  const planar = planes && bytesPerPixel + 2 * planes.maximum <= remaining ? planes : undefined
+  const direct = native || packed || planar
+  const group = direct ? undefined : planeGroup(dataset, resolved)
   const access = packed
     ? 'packed-spectra'
     : intervals
@@ -159,11 +173,6 @@ function storage(dataset: ScientificDataset, resolved: Resolved) {
         : group
           ? 'chunk-aligned-planes'
           : 'selected-planes'
-  // Dense runs operate directly on source samples. Scalar sums can accumulate a
-  // whole plane at a time. Integrals need calibrated order, which can be reversed.
-  const stage = retainSamples || intervals || (!native && !packed && integral)
-  const sampleBytes = stage ? size * selectedIndices.length : 0
-  const bytesPerPixel = 9 * outputs.length + sampleBytes
   const maxSpan =
     runs && !intervals
       ? ((Math.min(fastLength, runs.batch) - 1) * runs.layout.bands + runs.span) * size
@@ -172,27 +181,27 @@ function storage(dataset: ScientificDataset, resolved: Resolved) {
   // briefly hold a converted plane and both sides of a growing TileBand.
   // All packed records share one count buffer, including disjoint windows.
   if (packed) kernelBytes += packed.span * size
-  const fixedBytes = kernelBytes + (native ? 2 * maxSpan : 0)
-  const perPoint = bytesPerPixel + (native || packed ? 0 : 4 * size)
+  const fixedBytes = kernelBytes + 2 * (native ? maxSpan : (planar?.maximum ?? 0))
+  const perPoint = bytesPerPixel + (direct ? 0 : 4 * size)
   const capacity = Math.min(
     1_048_576,
     Math.floor((limits.maxWorkingBytes - fixedBytes) / perPoint),
-    native || packed ? 1_048_576 : Math.floor(readLimit / size),
+    direct ? 1_048_576 : Math.floor(readLimit / size),
   )
   if (capacity < 1)
     throw limitExceeded('Spectral maxWorkingBytes cannot fit a pixel and its products')
   const tileWidth = Math.min(selection.width, capacity, group?.width ?? selection.width)
   const tileHeight = Math.min(
-    64,
+    spectralTileRows,
     selection.height,
     Math.floor(capacity / tileWidth),
-    group?.height ?? 64,
+    group?.height ?? spectralTileRows,
   )
   const maximumReadBytes = packed
     ? packed.span * size
     : native
       ? maxSpan
-      : size * tileWidth * tileHeight
+      : (planar?.maximum ?? size * tileWidth * tileHeight)
   const missing = scalarNoData(dataset.descriptor, selection.resolutionLevel)
   const plan: SpectralWindowPlan = Object.freeze({
     ...resolved,
@@ -210,6 +219,7 @@ function storage(dataset: ScientificDataset, resolved: Resolved) {
     plan,
     native,
     runs,
+    planar,
     packed,
     missing,
     kernelBytes,
@@ -384,13 +394,13 @@ async function readIntervals(
 async function readPlanes(
   dataset: ScientificDataset,
   region: NormalizedScientificPlaneReadRequest,
-  plan: SpectralWindowPlan,
+  storagePlan: ReturnType<typeof storage>,
   kernels: readonly Kernel[],
-  missing: ScalarNoData,
   data: Float64Array,
   samples?: Samples,
   evidence?: EvidenceContext,
 ) {
+  const { plan, planar, missing } = storagePlan
   const { selectedIndices, spectralAxis } = plan
   const { width, height, signal } = region
   const pixels = width * height
@@ -401,31 +411,37 @@ async function readPlanes(
       start += pixels
     }
   }
-  for (let i = 0; i < selectedIndices.length; i++) {
+  function accept(tile: ScalarStrip, i: number) {
     throwIfAborted(signal)
-    const request = normalizeScientificPlaneReadRequest(dataset.descriptor, {
-      ...region,
-      fixedIndices: [...region.fixedIndices, { axisId: spectralAxis, index: selectedIndices[i] }],
-    })
-    for await (const tile of readScalarStrips(dataset, request, evidence)) {
-      throwIfAborted(signal)
-      const start = (tile.y - region.y) * width
-      if (samples) {
-        let target = start * selectedIndices.length + i
-        for (let row = 0; row < tile.height; row++) {
-          let src = row * tile.rowStrideElements
-          for (let x = 0; x < width; x++, target += selectedIndices.length)
-            samples[target] = tile.data[src++] ?? Number.NaN
-        }
-      } else {
-        let dst = start
-        for (const kernel of kernels) {
-          if (positionOf(kernel.offsets, i) >= 0) {
-            accumulateScalarStrip(tile, missing, data, dst)
-          }
-          dst += pixels
-        }
+    const start = (tile.y - region.y) * width
+    if (samples) {
+      let target = start * selectedIndices.length + i
+      for (let row = 0; row < tile.height; row++) {
+        let src = row * tile.rowStrideElements
+        for (let x = 0; x < width; x++, target += selectedIndices.length)
+          samples[target] = tile.data[src++] ?? Number.NaN
       }
+    } else {
+      let dst = start
+      for (const kernel of kernels) {
+        if (positionOf(kernel.offsets, i) >= 0) {
+          accumulateScalarStrip(tile, missing, data, dst)
+        }
+        dst += pixels
+      }
+    }
+  }
+  if (planar) {
+    for await (const tile of readSpectralPlanes(planar, region, selectedIndices, evidence))
+      accept(tile, tile.position)
+  } else {
+    for (let i = 0; i < selectedIndices.length; i++) {
+      throwIfAborted(signal)
+      const request = normalizeScientificPlaneReadRequest(dataset.descriptor, {
+        ...region,
+        fixedIndices: [...region.fixedIndices, { axisId: spectralAxis, index: selectedIndices[i] }],
+      })
+      for await (const tile of readScalarStrips(dataset, request, evidence)) accept(tile, i)
     }
   }
   if (!samples) {
@@ -496,7 +512,7 @@ async function measure(
     return
   }
   if (native && samples) await readIntervals(native, plan, region, samples, evidence)
-  else await readPlanes(dataset, region, plan, raw, missing, data, samples, evidence)
+  else await readPlanes(dataset, region, storagePlan, raw, data, samples, evidence)
   if (samples)
     reduceRun(raw, missing, data, pixels, samples, pixels, selectedIndices.length, 0, 0, 1)
 }
@@ -508,7 +524,7 @@ export function prepareSpectralWindows(
 ): PreparedSpectralWindows {
   const s = storage(dataset, resolveSpectralWindows(dataset.descriptor, request))
   const { plan } = s
-  const source = s.native || s.packed ? dataset : bindNumericPlaneReader(dataset)
+  const source = s.native || s.packed || s.planar ? dataset : bindNumericPlaneReader(dataset)
   const { selection: region, outputs, tileWidth, tileHeight } = plan
   let active = false
   let held = false
@@ -559,7 +575,9 @@ export function prepareSpectralWindows(
               if (samples instanceof BigUint64Array || samples instanceof BigInt64Array)
                 throw invalidInput('Expected real spectral samples')
               const block = { ...region, x, y, width, height, ...(signal ? { signal } : {}) }
-              await measure(source, block, s, raw, data, bins, samples, evidence)
+              await withSpectralSession(s.native ?? s.planar, () =>
+                measure(source, block, s, raw, data, bins, samples, evidence),
+              )
               throwIfAborted(signal)
               finish(plan, data, valid, pixels)
               held = true

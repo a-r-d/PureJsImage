@@ -312,22 +312,27 @@ test('measures native WDF and ENVI spectra with bounded reads from browser Blobs
           },
         }
       }
-      const header = new Blob([
-        'ENVI\nsamples = 4\nlines = 3\nbands = 8\nheader offset = 3\nfile type = ENVI Standard\ndata type = 4\ninterleave = bip\nbyte order = 1\nwavelength = {500,501,502,503,504,505,506,507}\nwavelength units = nm\n',
-      ])
-      const values = new Uint8Array(3 + 4 * 3 * 8 * 4)
-      const view = new DataView(values.buffer)
-      for (let y = 0; y < 3; y++)
-        for (let x = 0; x < 4; x++)
-          for (let k = 0; k < 8; k++)
-            view.setFloat32(3 + 4 * ((y * 4 + x) * 8 + k), x + 256 * y + k)
-      const data = source(new Blob([values]))
-      const docs = [
-        await registry.open({
-          primary: { id: 'wdf', source: source(new Blob([new Uint8Array(map)])) },
-          readerId: 'purejsimage/wdf',
-        }),
-        await registry.open({
+      function cube(order: 'bip' | 'bil' | 'bsq') {
+        const header = new Blob([
+          'ENVI\nsamples = 4\nlines = 3\nbands = 8\nheader offset = 3\nfile type = ENVI Standard\ndata type = 4\ninterleave = ' +
+            order +
+            '\nbyte order = 1\nwavelength = {500,501,502,503,504,505,506,507}\nwavelength units = nm\n',
+        ])
+        const values = new Uint8Array(3 + 4 * 3 * 8 * 4)
+        const view = new DataView(values.buffer)
+        for (let y = 0; y < 3; y++)
+          for (let x = 0; x < 4; x++)
+            for (let k = 0; k < 8; k++) {
+              const index =
+                order === 'bip'
+                  ? (y * 4 + x) * 8 + k
+                  : order === 'bil'
+                    ? (y * 8 + k) * 4 + x
+                    : (k * 3 + y) * 4 + x
+              view.setFloat32(3 + 4 * index, x + 256 * y + k)
+            }
+        const data = source(new Blob([values]))
+        return registry.open({
           primary: { id: 'header', name: 'map.hdr', source: source(header) },
           readerId: 'purejsimage/envi',
           companions: {
@@ -335,7 +340,16 @@ test('measures native WDF and ENVI spectra with bounded reads from browser Blobs
               return { id: 'data', source: data }
             },
           },
+        })
+      }
+      const docs = [
+        await registry.open({
+          primary: { id: 'wdf', source: source(new Blob([new Uint8Array(map)])) },
+          readerId: 'purejsimage/wdf',
         }),
+        await cube('bip'),
+        await cube('bil'),
+        await cube('bsq'),
       ]
       const selection = {
         displayAxes: ['x', 'y'],
@@ -407,7 +421,31 @@ test('measures native WDF and ENVI spectra with bounded reads from browser Blobs
               block.release?.()
             }
           }
-          results.push({ diagnostic, planCalls, requests, measured, sums, single: lengths.slice() })
+          const singleReads = lengths.slice()
+          lengths.length = 0
+          if (i >= 2) {
+            const full = prepareSpectralWindows(dataset, {
+              ...request,
+              selection: { displayAxes: ['x', 'y'], fixedIndices: [] },
+            })
+            for await (const tile of full.read()) {
+              try {
+                if (tile.data[0] !== 3 || tile.data[11] !== 1033)
+                  throw Error('Incorrect full plane')
+              } finally {
+                tile.release()
+              }
+            }
+          }
+          results.push({
+            diagnostic,
+            planCalls,
+            requests,
+            measured,
+            sums,
+            single: singleReads,
+            joined: lengths.slice(),
+          })
           if (i === 0) {
             const original = {
               descriptor: dataset.descriptor,
@@ -479,6 +517,7 @@ test('measures native WDF and ENVI spectra with bounded reads from browser Blobs
       planCalls: 0,
       requests: [52, 52, 52],
       single: [40, 40, 40],
+      joined: [],
       sums,
       measured,
     },
@@ -487,8 +526,21 @@ test('measures native WDF and ENVI spectra with bounded reads from browser Blobs
       planCalls: 0,
       requests: [84, 84],
       single: [72, 72],
+      joined: [],
       sums,
       measured,
     },
+    ...[
+      [32, 32, 32, 32, 32, 32],
+      [96, 96],
+    ].map((joined) => ({
+      diagnostic: 'Axis channel uses nm. Specify windows in that unit.',
+      planCalls: 0,
+      requests: Array<number>(8).fill(12),
+      single: Array<number>(4).fill(12),
+      joined,
+      sums,
+      measured,
+    })),
   ])
 })

@@ -2662,3 +2662,9 @@ independent of this work. New APIs are provisional.
       now read just the chosen intervals at a point. A two-channel
       window on a permuted axis went from 262,144 to 8 bytes. The
       eight dense WDF checks retained their original results (QA.03).
+      [Contiguous ENVI bands](../verified-scientific-measurements.md#contiguous-envi-bands)
+      share a bounded read. All 1,600 Headwall column sums agreed
+      with NumPy. The full line took three reads instead of 978.
+      Native readers release their file session before returning a
+      tile. File replacement, cancellation and byte limits have
+      focused coverage (QA.03).

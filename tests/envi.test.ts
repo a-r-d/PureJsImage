@@ -1,8 +1,10 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
+import { createEvidenceSession } from '../src/evidence.ts'
+import { FileSource } from '../src/node-source.ts'
 import { type RasterSampleType, rasterSampleBytes } from '../src/raster.ts'
 import { renderEnviClassification } from '../src/scientific/classification.ts'
 import { toScientificDataset } from '../src/scientific/dataset-adapters.ts'
@@ -18,7 +20,13 @@ import { encodeGsf, gsfReader } from '../src/scientific/readers/gsf.ts'
 import { readRasterSample } from '../src/scientific/samples.ts'
 import { reduceSpectralRange } from '../src/scientific/spectral.ts'
 import { prepareSpectralWindows } from '../src/scientific/spectral-windows.ts'
-import { BlobSource, type ImageSource, MemorySource } from '../src/source.ts'
+import {
+  BlobSource,
+  type ImageSource,
+  MemorySource,
+  sourceSessionEnd,
+  sourceSessionStart,
+} from '../src/source.ts'
 
 interface EnviFixtureOptions {
   readonly samples: number
@@ -318,8 +326,8 @@ describe('ENVI Standard scientific rasters', () => {
             }
           }
           expect(reads).toEqual(
-            [16, 16, 16, 16, 4].map((rows, i) => ({
-              offset: 3 + 4 * (8 * 68 + i * 16) * 7,
+            [64, 4].map((rows, i) => ({
+              offset: 3 + 4 * (8 * 68 + i * 64) * 7,
               length: 28 * rows,
             })),
           )
@@ -327,6 +335,225 @@ describe('ENVI Standard scientific rasters', () => {
       },
     )
   }
+
+  for (const interleave of ['bil', 'bsq'] as const) {
+    it.each([0, 1] as const)(
+      `joins only adjacent ${interleave} bands in both reducers at byte order %i`,
+      async (byteOrder) => {
+        const { header, data } = fixture({
+          samples: 4,
+          lines: 3,
+          bands: 6,
+          interleave,
+          byteOrder,
+          dataType: 12,
+          headerOffset: 3,
+          extraHeader:
+            'wavelength = {700, 401, 402, 702, 403, 404}\nwavelength units = nm\ndata ignore value = 423',
+        })
+        const original = data.slice()
+        const reads: number[][] = []
+        const map = await openScientificEnvi(header, {
+          size: data.length,
+          async read(offset, length) {
+            reads.push([offset, length])
+            return data.subarray(offset, offset + length)
+          },
+        })
+        const range = { spectralAxis: 'channel', from: 401, to: 404, reduction: 'sum' } as const
+        const selection = { displayAxes: ['x', 'y'], fixedIndices: [] } as const
+        const expected =
+          interleave === 'bil'
+            ? [8, 32, 56, 80, 104, 128].map((start) => [start + 3, 16])
+            : [
+                [27, 48],
+                [99, 48],
+              ]
+        const sums = Array.from({ length: 12 }, (_, p) =>
+          p === 11 ? NaN : 1200 + 4 * (10 * Math.floor(p / 4) + (p % 4)),
+        )
+        reads.length = 0
+        const result = reduceSpectralRange(map, range)
+        const actual: number[] = []
+        for await (const block of result.readPlane(selection)) {
+          try {
+            const view = new DataView(block.data.buffer, block.data.byteOffset)
+            for (let y = 0; y < block.height; y++)
+              for (let x = 0; x < block.width; x++)
+                actual.push(view.getFloat64(y * block.stride + x * 8))
+          } finally {
+            block.release?.()
+          }
+        }
+        expect(actual).toEqual(sums)
+        expect(reads).toEqual(expected)
+        reads.length = 0
+        const maximum = interleave === 'bil' ? 16 : 48
+        const query = prepareSpectralWindows(map, {
+          spectralAxis: range.spectralAxis,
+          unit: 'nm',
+          selection,
+          retainSamples: true,
+          windows: [
+            { name: 'total', from: 401, to: 404, reduction: 'sum' },
+            { name: 'area', from: 401, to: 404, reduction: 'integral' },
+          ],
+          limits: { maxReadBytes: maximum + 1, maxWorkingBytes: 512 },
+        })
+        expect(query.plan.maximumReadBytes).toBe(maximum)
+        expect(query.plan.maximumWorkingBytes).toBeLessThanOrEqual(512)
+        for await (const tile of query.read()) {
+          try {
+            expect(Array.from(tile.data)).toEqual([...sums, ...sums.map((value) => 0.75 * value)])
+            expect(tile.valid[11]).toBe(0)
+            expect(tile.valid[23]).toBe(0)
+            expect(Array.from(tile.samples?.slice(-4) ?? [])).toEqual([123, 223, 423, 523])
+          } finally {
+            tile.release()
+          }
+        }
+        expect(reads).toEqual(expected)
+        expect(data).toEqual(original)
+      },
+    )
+  }
+
+  it('releases aligned band data on abort and retries under a capped row budget', async () => {
+    const { header, data } = fixture({
+      samples: 4,
+      lines: 2,
+      bands: 4,
+      dataType: 4,
+      interleave: 'bil',
+      byteOrder: 1,
+      headerOffset: 1,
+      extraHeader: 'wavelength = {404,403,402,401}\nwavelength units = nm',
+    })
+    let calls = 0
+    const controller = new AbortController()
+    let active = 0
+    let starts = 0
+    const binary = {
+      [sourceSessionStart]() {
+        starts++
+        active++
+      },
+      async [sourceSessionEnd]() {
+        active--
+      },
+      size: data.length,
+      async read(offset: number, length: number) {
+        expect(active).toBe(1)
+        expect(length).toBe(32)
+        if (++calls === 2) controller.abort()
+        return data.subarray(offset, offset + length)
+      },
+    }
+    const map = toScientificDataset(await openEnvi({ header, maxDecodedBytes: 32, data: binary }))
+    const prepared = prepareSpectralWindows(map, {
+      spectralAxis: 'channel',
+      unit: 'nm',
+      selection: { displayAxes: ['x', 'y'], fixedIndices: [] },
+      windows: [{ name: 'mean', from: 401, to: 404, reduction: 'mean' }],
+    })
+    const evidence = createEvidenceSession({ mode: 'trace' })
+    await expect(
+      prepared.read({ evidence: evidence.context, signal: controller.signal }).next(),
+    ).rejects.toMatchObject({ name: 'AbortError' })
+    expect(calls).toBe(2)
+    expect(active).toBe(0)
+    for await (const tile of prepared.read({ evidence: evidence.context })) {
+      try {
+        expect(active).toBe(0)
+        expect(Array.from(tile.data)).toEqual([150, 151, 152, 153, 160, 161, 162, 163])
+      } finally {
+        tile.release()
+      }
+    }
+    expect(calls).toBe(6)
+    const sum = reduceSpectralRange(map, {
+      spectralAxis: 'channel',
+      from: 401,
+      to: 404,
+      reduction: 'sum',
+    })
+    for await (const block of sum.readPlane({ displayAxes: ['x', 'y'], fixedIndices: [] })) {
+      try {
+        expect(active).toBe(0)
+      } finally {
+        block.release?.()
+      }
+    }
+    expect(calls).toBe(10)
+    expect(starts).toBe(3)
+    expect(evidence.finalize().managedMemory).toMatchObject({
+      stillLiveLeases: 0,
+      currentLiveBytes: 0,
+      categories: { 'scientific-spectrum-alignment': { currentBytes: 0, peakBytes: 32 } },
+    })
+  })
+
+  it.each(['bil', 'bsq'] as const)(
+    'reuses nearby file pages on a dense %s crop and stays selective on narrow reads',
+    async (interleave) => {
+      const lines = interleave === 'bil' ? 1 : 64
+      const bands = interleave === 'bil' ? 64 : 2
+      const { header, data } = fixture({
+        samples: 128,
+        lines,
+        bands,
+        dataType: 4,
+        interleave,
+        byteOrder: 0,
+        extraHeader: `wavelength = {${Array.from({ length: bands }, (_, i) => 400 + i).join(',')}}\nwavelength units = nm`,
+      })
+      const directory = await mkdtemp(join(tmpdir(), 'pji-envi-'))
+      try {
+        const file = join(directory, 'image')
+        await writeFile(file, data)
+        const source = await FileSource.open(file)
+        const dataset = toScientificDataset(await openEnvi({ header, data: source }))
+        const reads: number[] = []
+        const read = source.read.bind(source)
+        source.read = (offset, length, options) => {
+          reads.push(length)
+          return read(offset, length, options)
+        }
+        async function query(width: number, height: number, maxReadBytes: number) {
+          reads.length = 0
+          const measurement = prepareSpectralWindows(dataset, {
+            spectralAxis: 'channel',
+            unit: 'nm',
+            selection: { displayAxes: ['x', 'y'], fixedIndices: [], x: 128 - width, width, height },
+            windows: [{ name: 'mean', from: 400, to: 463, reduction: 'mean' }],
+            limits: { maxReadBytes },
+          })
+          let pixels = 0
+          for await (const tile of measurement.read()) {
+            try {
+              expect(tile.data[0]).toBe(tile.x + 10 * tile.y + 50 * (bands - 1))
+              pixels += tile.width * tile.height
+            } finally {
+              tile.release()
+            }
+          }
+          expect(pixels).toBe(width * height)
+          return [...reads]
+        }
+        const pages = Array<number>(data.byteLength / 16384).fill(16384)
+        expect(await query(96, lines, 16384)).toEqual(pages)
+        expect(await query(96, lines, 16384)).toEqual(pages)
+        expect(await query(96, lines, 512)).toEqual(Array<number>(lines * bands).fill(384))
+        expect(await query(1, 1, 16384)).toEqual(Array<number>(bands).fill(4))
+        const replacement = join(directory, 'replacement')
+        await writeFile(replacement, data)
+        await rename(replacement, file)
+        await expect(query(96, lines, 16384)).rejects.toThrow(/file changed/)
+      } finally {
+        await rm(directory, { recursive: true, force: true })
+      }
+    },
+  )
 
   it.each(['', 'wavelength = {420, 421}'])(
     'leaves raw samples usable without a calibrated wavelength unit (%s)',

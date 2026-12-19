@@ -3,27 +3,44 @@ import type { ImageSource } from '../source.ts'
 import type { NormalizedScientificDatasetDescriptor, ScientificDataset } from './dataset.ts'
 import type { MultidimensionalRasterDataset } from './legacy-dataset.ts'
 
+/** Reader-owned buffering expires with one spatial tile. */
+export interface SpectralReadAhead {
+  source?: ImageSource
+}
+
 /**
- * Internal capability for validated XY maps of contiguous scalar spectra.
- * A run starts at channel k, varying channel first, then the native fast axis.
+ * Byte spans in validated XY maps. The reader chooses their physical offset.
+ * Spectra vary channel first. Band lines and band planes vary X first.
  * The returned span belongs to the source until the next read.
  */
-export interface InterleavedSpectra {
+export interface SpectralBytes {
   readonly axisId: string
-  readonly fastAxis: 'x' | 'y'
   readonly bands: number
   readonly littleEndian: boolean
   readonly maxDecodedBytes?: number
   /** May be a binary companion, distinct from the document's primary header. */
   readonly resource?: ImageSource
   readonly evidence?: EvidenceContext
-  read(x: number, y: number, k: number, bytes: number, signal?: AbortSignal): Promise<Uint8Array>
+  read(
+    x: number,
+    y: number,
+    k: number,
+    bytes: number,
+    signal?: AbortSignal,
+    nearby?: SpectralReadAhead,
+  ): Promise<Uint8Array>
 }
+
+type SpectralStorage = SpectralBytes &
+  (
+    | { readonly fastAxis: 'x' | 'y' }
+    | { readonly order: 'bil' | 'bsq'; readonly width: number; readonly height: number }
+  )
 
 // A descriptor alone cannot authorize a storage read. Only forward across
 // adapters that keep the native XY index space and sample values unchanged.
 type Dataset = ScientificDataset | MultidimensionalRasterDataset
-export const interleavedSpectra = new WeakMap<Dataset, InterleavedSpectra>()
+export const spectralStorage = new WeakMap<Dataset, SpectralStorage>()
 
 // One indexed event record covers all channels at an XY position. The
 // caller owns the contiguous count buffer and reuses it across pixels.
@@ -40,7 +57,7 @@ export const spectralChunkGrids = new WeakMap<
   { readonly lengths: ReadonlyMap<string, number>; readonly capacity: number }
 >()
 
-export function inheritInterleavedSpectra(source: Dataset, target: ScientificDataset): void {
-  const layout = interleavedSpectra.get(source)
-  if (layout) interleavedSpectra.set(target, layout)
+export function inheritSpectralStorage(source: Dataset, target: ScientificDataset): void {
+  const layout = spectralStorage.get(source)
+  if (layout) spectralStorage.set(target, layout)
 }

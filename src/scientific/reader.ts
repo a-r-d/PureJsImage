@@ -25,7 +25,7 @@ import type {
   ScientificSeriesReadRequest,
 } from './dataset.ts'
 import { normalizeScientificMetadataObject } from './dataset.ts'
-import { interleavedSpectra, packedSpectra } from './spectra-source.ts'
+import { packedSpectra, spectralStorage } from './spectra-source.ts'
 
 /** One named input resource used by a scientific reader. */
 export interface ScientificResource {
@@ -738,18 +738,18 @@ const evidenceDataset = (
           },
         }),
   }
-  const layout = interleavedSpectra.get(dataset)
+  const layout = spectralStorage.get(dataset)
   if (layout) {
     const runs = scope.child('scientific-spectra')
     let block = 0
-    interleavedSpectra.set(wrapped, {
+    spectralStorage.set(wrapped, {
       ...layout,
       evidence: runs,
-      async read(x, y, k, bytes, signal) {
+      async read(x, y, k, bytes, signal, nearby) {
         const operationId = 'scientific-spectrum-run'
         runs.operation({ operationId, phase: 'start' })
         try {
-          const input = await layout.read(x, y, k, bytes, signal)
+          const input = await layout.read(x, y, k, bytes, signal, nearby)
           throwIfAborted(signal)
           const inputIds = layout.resource?.[drainSourceEvidenceDependencies]?.() ?? []
           runs.dependency({

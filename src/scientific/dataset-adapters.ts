@@ -23,7 +23,7 @@ import type {
   RasterChannelInfo,
   RasterPlaneRequest,
 } from './legacy-dataset.ts'
-import { inheritInterleavedSpectra } from './spectra-source.ts'
+import { inheritSpectralStorage } from './spectra-source.ts'
 
 const xAxisId = 'x'
 const yAxisId = 'y'
@@ -359,7 +359,7 @@ class FixedAxisScientificDataset implements ScientificDataset {
       },
     })
     if (model.samplesPerPixel === 1 && model.logicalChannels === source.sizeC)
-      inheritInterleavedSpectra(source, this)
+      inheritSpectralStorage(source, this)
   }
 
   async *readPlane(request: Readonly<ScientificPlaneReadRequest>): AsyncIterable<RasterBlock> {

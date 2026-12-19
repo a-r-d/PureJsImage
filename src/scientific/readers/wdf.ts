@@ -13,7 +13,7 @@ import {
   type ScientificSeriesReadRequest,
 } from '../dataset.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
-import { interleavedSpectra } from '../spectra-source.ts'
+import { spectralStorage } from '../spectra-source.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
 import { checkExtent, microscopyLimits, uint64, viewOf } from './microscopy-shared.ts'
 import { singleDatasetDocument } from './shared.ts'
@@ -387,7 +387,7 @@ const mapDataset = (
       yield { start, length, format, data }
     },
   })
-  interleavedSpectra.set(dataset, {
+  spectralStorage.set(dataset, {
     axisId: 'shift',
     resource: source,
     fastAxis: yFast ? 'y' : 'x',
