@@ -306,7 +306,7 @@ generated controls and refusals separately. Follow the companion repository's
   Generate an odd-sized multichannel stack with distinct channels, nonzero
   origin and anisotropic spacing. Check samples, axis order, transforms and
   native edge chunks independently.
-- [ ] **C.10** Inspect [wood Raman data](https://zenodo.org/records/20675391)
+- [x] **C.10** Inspect [wood Raman data](https://zenodo.org/records/20675391)
   and other pinned instrument sources for small complete acquisitions.
   Check sizes, data, rights and privacy before admission. Keep uncertain assets external.
 - [ ] **C.11** Record revisions, measured hashes and sizes, attribution, rights,
@@ -324,6 +324,34 @@ The 623 numerical cases covered 168 families with 874 regions, 52 series,
 99 packages in the Python 3.12.13 oracle environment matched the pins.
 The base offline run passed 700 cases. Only `geo/gsc/gsc-fakegsc-gsc`
 was unsupported. There were no failures, crashes, timeouts or missing inputs.
+
+### New instrument acquisitions
+
+Companion revision `1f7c13ca3998b9cb2f3e3c6818b507ea735c1364` adds
+three external acquisitions. See `docs/ORACLES.md` and
+`oracles/instrument_maps.py` in that checkout.
+The original wood map, an UltraX detector map and a SuperX aggregate add
+five exact regions, including three series and two reductions. The six
+UltraX event histograms agree with their own stored spectra at every bin.
+The SuperX file has no exact detector binding. Its 4,096 raw counts remain
+available. RosettaSciIO asset rights are unconfirmed. The wood record
+uses CC BY 4.0. All files stay external. The corpus now has 704 cases,
+626 numerical cases, 879 regions and unchanged family and vendored totals.
+
+In the corpus, use the pinned Python environment from `oracles/environment.txt`.
+Sync checks the size and hash of each downloaded record and extracted member.
+Commit `1eded5d` adds exact ZIP record requests with no full response fallback.
+Commit `746d80d` prevents a saved control build from inheriting a surrounding
+checkout's Git revision. Its executed build digest matched the original
+baseline. All four initial collection cases passed against the base and
+`c5b3134b`. The four independent replays, 11 Python tests and 77 corpus
+tests passed. C.02 and C.03 are in progress.
+
+```sh
+npm run corpus -- sync --collection verified-measurements
+.cache/oracles/bin/python -B oracles/regions.py --collection verified-measurements
+npm run report:purejsimage -- --library ../PureJsImage --offline --collection verified-measurements --output .cache/measurements/report
+```
 
 ## QA. Integration and review
 

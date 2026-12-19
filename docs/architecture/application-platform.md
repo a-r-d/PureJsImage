@@ -2533,4 +2533,6 @@ independent of this work. New APIs are provisional.
 - [ ] C. Check the companion corpus, new measurements, rights and coverage deltas.
       [Base inventory](../verified-scientific-measurements.md#baseline-evidence)
       verified 989 distinct input blobs and 700 passes in 701 cases (C.01).
+      [Three instrument acquisitions](../verified-scientific-measurements.md#new-instrument-acquisitions)
+      add five exact checks with zero added vendored bytes (C.10).
 - [ ] QA. Verify the packed package, browsers, benchmarks and offline comparisons.
