@@ -2616,3 +2616,8 @@ independent of this work. New APIs are provisional.
       matched all 756 executions on three real maps. The packed path
       decodes each selected pixel once. Sparse channels can use the
       earlier plane path. All four saved plane jobs replayed exactly (EX.06).
+      [Storage and bundle review](../verified-scientific-measurements.md#storage-and-bundle-review)
+      reconciled CLI reads with a file trace, checked an uncalibrated
+      refusal and covered caller buffer reuse and incomplete original
+      replay. All 18 browser runs matched every file. QA.03 remains open
+      for the rest of the cumulative review.

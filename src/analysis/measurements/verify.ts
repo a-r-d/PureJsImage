@@ -62,7 +62,11 @@ function compare(
   for (let i = 0; i < saved.values.length; i++) {
     const validity = saved.mask[i]
     const differentMask = validity !== recomputed.mask[i]
-    if (!differentMask && (!validity || saved.values[i] === recomputed.values[i])) continue
+    if (
+      !differentMask &&
+      (validity ? saved.values[i] === recomputed.values[i] : Number.isNaN(recomputed.values[i]))
+    )
+      continue
     output = {
       ...position(i % pixels),
       product: definition.selection.outputs[Math.floor(i / pixels)]?.name ?? null,
@@ -118,10 +122,11 @@ export async function verifyMeasurement(
   files: MeasurementFiles,
   options: MeasurementVerificationOptions,
 ): Promise<MeasurementVerification> {
-  const { mode } = options
+  const request = { ...options }
+  const { mode } = request
   if (mode !== 'integrity' && mode !== 'original' && mode !== 'subset')
     throw invalidInput('Unknown measurement verification mode')
-  return verifyOpenedMeasurement(await openMeasurementBundle(files, options), options)
+  return verifyOpenedMeasurement(await openMeasurementBundle(files, request), request)
 }
 
 /** The CLI checks integrity before opening the original or trusting its saved budgets. */
@@ -147,6 +152,15 @@ export async function verifyOpenedMeasurement(
       expectedIdentity: identity,
     })
     requireEqual(result.project, project, 'Replayed project differs from the recorded invocation')
+    requireEqual(result.job, job, 'Replayed job differs from the recorded choices')
+    if (
+      result.values.constructor !== arrays.values.constructor ||
+      !(result.mask instanceof Uint8Array) ||
+      result.samples?.constructor !== arrays.samples?.constructor ||
+      Boolean(result.classes) !== Boolean(arrays.classes) ||
+      (result.classes && !(result.classes instanceof Uint8Array))
+    )
+      throw invalidInput('Replayed arrays differ from the recorded types or subset')
     computed = result
   }
   throwIfAborted(signal)

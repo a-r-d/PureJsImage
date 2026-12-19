@@ -103,6 +103,44 @@ describe('measurement artifact verification', () => {
       })
       const result = await source.run(job, { embedSubset: true })
       const { files } = await createMeasurementBundle(result)
+      // A session adapter may return the right values but omit or convert a native plane.
+      const { samples, classes, ...outputs } = result
+      if (!samples || !classes) throw new Error('Expected a screened sample grid')
+      for (const response of [
+        outputs,
+        { ...outputs, samples },
+        { ...outputs, samples: Float32Array.from(samples), classes },
+        { ...result, values: Float64Array.from(result.values) },
+        { ...result, job: { ...job, warnings: ['Rebound to a different plan'] } },
+      ]) {
+        await expect(
+          verifyMeasurement(files, {
+            mode: 'original',
+            source: {
+              ...source,
+              async run() {
+                return response
+              },
+            },
+          }),
+        ).rejects.toThrow(/replayed/iu)
+      }
+      const values = result.values.slice()
+      values[0] = 0
+      await expect(
+        verifyMeasurement(files, {
+          mode: 'original',
+          source: {
+            ...source,
+            async run() {
+              return { ...result, values }
+            },
+          },
+        }),
+      ).resolves.toMatchObject({
+        verified: false,
+        firstDifference: { field: 'value', x: 63, y: 63, saved: 'NaN', recomputed: 0 },
+      })
       const missing = new Map(files)
       missing.delete('classes.npy')
       await expect(verifyMeasurement(missing, { mode: 'subset' })).rejects.toThrow()
@@ -237,7 +275,10 @@ describe('measurement artifact verification', () => {
         embeddedSamplesMatched: null,
       },
     })
-    await expect(verifyMeasurement(files, { mode: 'subset' })).rejects.toThrow('No numeric subset')
+    const options: { mode: 'subset' | 'integrity' } = { mode: 'subset' }
+    const verification = verifyMeasurement(files, options)
+    options.mode = 'integrity'
+    await expect(verification).rejects.toThrow('No numeric subset')
     const source = await openMeasurement({
       kind: 'wdf',
       source: new MemorySource(await readFile(path)),
@@ -279,6 +320,47 @@ describe('measurement artifact verification', () => {
     await expect(
       verifyMeasurement(files, { mode: 'subset', signal: AbortSignal.abort() }),
     ).rejects.toMatchObject({ name: 'AbortError' })
+  })
+
+  it('uses one snapshot even if the caller immediately reuses its result buffers', async () => {
+    const result = await measure()
+    const expected = await createMeasurementBundle(result)
+    const pending = createMeasurementBundle(result)
+    result.values.fill(0)
+    result.mask.fill(0)
+    result.samples?.fill(0)
+    const { files } = await pending
+    await expect(verifyMeasurement(files, { mode: 'subset' })).resolves.toMatchObject({
+      verified: true,
+    })
+    expect(files).toEqual(expected.files)
+  })
+
+  it('honors cancellation while encoding the captured preview', async () => {
+    const result = await measure()
+    const controller = new AbortController()
+    const reason = new Error('Stop saving this selection')
+    const pending = createMeasurementBundle(result, { signal: controller.signal })
+    controller.abort(reason)
+    await expect(pending).rejects.toBe(reason)
+    await expect(createMeasurementBundle(result)).resolves.toHaveProperty('files')
+  })
+
+  it('keeps the original job and receipt when the caller edits its copy during encoding', async () => {
+    const result = await measure()
+    const roi = { ...result.job.request.roi }
+    const job = { ...result.job, request: { ...result.job.request, roi } }
+    const execution = { ...result.observed.execution }
+    const pending = createMeasurementBundle({
+      ...result,
+      job,
+      observed: { ...result.observed, execution },
+    })
+    roi.x++
+    execution.bytes++
+    const bundle = await pending
+    expect(bundle.summary.roi).toEqual(result.job.request.roi)
+    expect(bundle.files).toEqual((await createMeasurementBundle(result)).files)
   })
 
   it('reports the first numeric and validity difference in original coordinates', async () => {

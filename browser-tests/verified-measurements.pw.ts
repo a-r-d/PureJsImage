@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { promisify } from 'node:util'
@@ -88,6 +88,9 @@ for (const item of cases) {
           'samples.npy',
           ...(kind === 'sentinel2' ? ['classes.npy'] : []),
           'preview.bmp',
+          'summary.json',
+          'measurement.json',
+          'complete.json',
         ].map((name) => {
           const bytes = result.files.get(name)
           if (!bytes) throw new Error('Incomplete measurement')

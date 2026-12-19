@@ -1228,6 +1228,46 @@ done
 npm run report:purejsimage -- --library ../PureJsImage --offline --jobs 2 --output "$dest/full"
 ```
 
+### Storage and bundle review
+
+On the [StreamLine job](#wdf-execution), a Linux file trace matched the
+application counters. Inspection and planning each read 37,788 bytes in
+28 requests. Execution and original verification each made 67 reads for
+7,463,050 bytes. Each included two metadata passes and two complete
+3,689,873-byte identity passes. The numeric operation made three 2,576-byte
+reads at offsets 1,173,268, 1,250,492 and 1,327,716. The writer synced
+and read back all seven payloads before creating `complete.json`.
+Neither subset nor integrity verification opened the input. The
+independent Python check matched 114 samples, 42 values and their masks.
+
+To repeat the trace, prefix the [CLI commands](measurement-jobs.md) with
+`strace -f -qq -s 0 -y -e trace=openat,pread64,read,write,fsync,close -o TRACE`.
+Use a different private trace for each command. Filter reads by input
+file descriptor and include resumed calls. The same check on the BCF
+control with no energy calibration refused keV planning after six reads
+for 3,380 bytes. It left stdout empty and produced no output directory.
+Channel indices still returned 3, 6, 60 and 70,000 counts at (2, 1).
+
+The [bundle tests](../tests/measurement-bundle.test.ts) cover immediate
+reuse of the caller's buffers, edits to the job during encoding, cancellation
+and a replay adapter that omits a required plane. The writer captures
+the preview in its own BMP body before yielding. Original verification
+checks the replayed plan, native types, sample and class planes, and the
+NaN convention for masked output. The [browser tests](../browser-tests/verified-measurements.pw.ts)
+compare every file including the manifest and receipt. All 18 runs
+matched the CLI on fixtures and real inputs in three engines.
+
+For the preview check against `72d3c1e4`, seven fresh Node processes per
+version and shape encoded a float64 plane with every seventeenth pixel
+invalid. A second pass ran after collection. All 112 previews matched
+byte for byte, including padding. With a 512 × 512 plane the cold median
+went from 7.64 to 6.48 ms and peak RSS from 88.38 to 88.18 MiB. A
+1 × 262,144 plane went from 63.77 to 34.05 ms. The 262,144 × 1 case
+saved 768 KiB of array storage but its second call rose from 6.79 to
+12.48 ms. Five processes per version and shape then measured seven
+calls each after 12 warmups. All 280 outputs matched. The wide median
+was 6.50 and 6.47 ms. These timings cover only the BMP step.
+
 ## Additional checks
 
 Keep the same original baselines and record new evidence separately.

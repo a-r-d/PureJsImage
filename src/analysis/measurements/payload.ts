@@ -217,8 +217,8 @@ export function summarizeMeasurement(
   return {
     schemaVersion: 1,
     operation,
-    roi,
-    hashes,
+    roi: { ...roi },
+    hashes: { ...hashes },
     products,
     preview: { product: last.name, scale: 'linear', invalidColor: 'magenta' },
     embeddedSampleBytes,
@@ -240,13 +240,27 @@ export async function measurementPreview(
   const factor = Number.isFinite(max - min) ? 1 : 0.5
   const low = min * factor
   const span = max * factor - low
-  const row = new Uint8Array(3 * width)
-  // Preallocate the encoder's top-down, padded 24-bit BMP to avoid retaining
-  // an object and a copied byte array per row of a narrow, tall map.
-  const output = new Uint8Array(54 + ((3 * width + 3) & ~3) * height)
+  // Capture all pixels before the first await. Reuse the top-down BMP body
+  // as RGB input. The encoder consumes a row before the sink replaces it.
+  const stride = (3 * width + 3) & ~3
+  const output = new Uint8Array(54 + stride * height)
+  const rgb = output.subarray(54)
+  let src = values.length - width * height
+  for (let y = 0; y < height; y++) {
+    throwIfAborted(options.signal)
+    const end = y * stride + width * 3
+    for (let i = y * stride; i < end; i += 3, src++) {
+      const level =
+        span === 0 ? 128 : Math.round((((values[src] ?? 0) * factor - low) / span) * 255)
+      rgb[i] = rgb[i + 2] = mask[src] ? level : 255
+      rgb[i + 1] = mask[src] ? level : 0
+    }
+  }
+
   let offset = 0
   const sink: ImageSink = {
     async write(bytes) {
+      throwIfAborted(options.signal)
       if (bytes.length > output.length - offset)
         throw invalidInput('Preview exceeds its planned size')
       output.set(bytes, offset)
@@ -260,25 +274,7 @@ export async function measurementPreview(
     },
   }
   const encoder = await createBmpEncoder(sink, { width, height, pixelFormat: 'rgb8', options: {} })
-  let src = values.length - width * height
-  for (let y = 0; y < height; y++) {
-    throwIfAborted(options.signal)
-    for (let x = 0; x < row.length; x += 3, src++) {
-      const level =
-        span === 0 ? 128 : Math.round((((values[src] ?? 0) * factor - low) / span) * 255)
-      row[x] = row[x + 2] = mask[src] ? level : 255
-      row[x + 1] = mask[src] ? level : 0
-    }
-    await encoder.write({
-      x: 0,
-      y,
-      width,
-      height: 1,
-      stride: row.length,
-      format: 'rgb8',
-      data: row,
-    })
-  }
+  await encoder.write({ x: 0, y: 0, width, height, stride, format: 'rgb8', data: rgb })
   await encoder.finish()
   await sink.close()
   throwIfAborted(options.signal)

@@ -122,13 +122,16 @@ export async function createMeasurementBundle(
   if (samples) files.set('samples.npy', encodeArray(samples, sampleShape(job)))
   if (result.classes) files.set('classes.npy', encodeArray(result.classes, classShape(job)))
   files.set('summary.json', jsonFile(summary))
+  // The caller may reuse or edit the result as soon as encoding yields.
+  const snapshot: unknown = JSON.parse(measurementJson({ job, observed }))
+  const receipt = recordValue(snapshot, 'Measurement receipt')
   files.set('preview.bmp', await measurementPreview(result, summary, options))
   const manifest = jsonFile({
     schemaVersion: 1,
     profile,
     implementation: measurementImplementation,
-    job,
-    observed,
+    job: receipt.job,
+    observed: receipt.observed,
     files: await fileIndex(files, options),
   })
   files.set('measurement.json', manifest)
