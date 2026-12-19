@@ -2612,3 +2612,6 @@ independent of this work. New APIs are provisional.
       include two required refusals. The independent scorer rejected
       six damaged answers and accepted six corrected answers. Only
       scripted practice trials ran (EX.05).
+      [Bruker controls](../verified-scientific-measurements.md#packed-spectra-on-bruker-maps)
+      match 42 generic executions on three real maps. The packed path
+      comparison remains open (EX.06).

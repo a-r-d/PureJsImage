@@ -1496,3 +1496,37 @@ damaged answers and accepted all six retries. First-attempt accuracy
 stayed at 0/6. A mixed trial scored 2/3 with one unassisted success.
 The stack with an empty field report failed. These are harness checks.
 No fresh-agent accuracy or token usage was measured.
+
+### Packed spectra on Bruker maps
+
+Use the [three complete acquisitions](#bruker-count-comparisons).
+The [benchmark](../benchmark/scientific/run-bcf-windows.ts) accepts
+only the pinned files. To regenerate expected digests, run
+`.cache/oracles/bin/python -B oracles/bcf_measurements.py` in corpus
+`9003598` or later. The reference uses RosettaSciIO 0.16.0 and NumPy
+2.5.5. It checks source bytes, row occupancy, the stored spectrum and
+the map separately. No extra downloads are needed after collection sync.
+
+```sh
+maps=../PureJsImage-corpus/.cache/materialized/scientific/bcf
+for input in "$maps"/bruker-{16x16-*,30x30-*,bcf-v2-50x50px-bcf}/*.bcf
+do
+  for scenario in single pair distant point crop map embed
+  do
+    for method in generic reader
+    do
+      node --expose-gc benchmark/scientific/run-bcf-windows.ts "$input" "$method" "$scenario"
+    done
+  done
+done
+```
+
+The commands above use Bash or Zsh. The first three tasks select
+channel 100, sum 100 and 101, or return 100 and 2,047 separately.
+The others compute the four calibrated windows, two corrections and
+ratio at the last pixel, on the 3 × 2 rectangle and on the full map.
+`embed` also retains the original uint32 samples for all 82 selected
+channels. The full maps have 2, 0 and 96 invalid ratios respectively.
+The initial generic pass matched the independent products, validity
+and requested native samples in all 42 first and repeat executions.
+See the [cost measurements](../benchmark/optimization-log.md#packed-bruker-spectra).

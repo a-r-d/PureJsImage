@@ -19675,3 +19675,32 @@ converged within the variation across trials. At 16 MiB the median
 fused query sequence on StreamLine took 25.4 ms longer despite
 fewer logical reads. These are simulated response delays. Actual
 network performance depends on latency and bandwidth.
+
+## Packed Bruker spectra
+
+**BCF-001, December 19, 2026.** Base `aeb8a574`, Node 26.15.0 on Linux
+x64, Intel Core i7-10700. The scientific scaling profile has no packed
+EDS workload. Use these [paired window commands](../docs/verified-scientific-measurements.md#packed-spectra-on-bruker-maps)
+and [the measurement session](scientific/run-measurement-session.ts)
+for the numeric kernel and full job respectively. File caches may
+already be warm. Source identity verification before timing reads the
+whole small fixture once. Time a fresh document open, prepare a plan
+once, then run it twice. Force collection until ArrayBuffer usage
+stabilizes before each measurement. Include the seven collected
+products and masks in execution. Check results and retained samples
+outside the timer. Peak RSS includes process startup and prior checks.
+
+Each initial row below is one process for the full-map ratio.
+The generic implementation unpacks each selected position once per
+selected channel. It makes zero further file reads after open.
+A separate Node CPU profile of both 50 × 50 executions recorded
+1,264 of 2,612 samples in one `unpack` frame alone, including startup
+and open in the denominator. Test one decode per pixel. Keep the
+one-channel case selective and keep the packed member out of the
+session after planning.
+
+| Map | Open calls | Requested bytes | Open ms | First / repeat ms | Pixels/s | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 16 × 16 | 22 | 68,721 | 10.03 | 16.44 / 9.98 | 15,573 / 25,654 | 92.57 / 95.06 |
+| 30 × 30 | 223 | 888,161 | 51.69 | 112.29 / 109.89 | 8,015 / 8,190 | 101.02 / 103.59 |
+| 50 × 50 | 31 | 1,725,153 | 73.08 | 180.01 / 166.47 | 13,888 / 15,017 | 110.94 / 111.36 |
