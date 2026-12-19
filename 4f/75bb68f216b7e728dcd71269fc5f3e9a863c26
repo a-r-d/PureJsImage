@@ -1,0 +1,26 @@
+scripts/check-packed-browser.ts
+  s_54f3aec499a630::t_f673fdd4d5d39d 44-47
+  s_54f3aec499a630::t_6bf3b8e411d50b 51-53,57-59,65-66
+  s_54f3aec499a630::t_4d8018e1b977fd 18-21,24,35-43,48-50,54-56,60-64
+docs/scientific-measurement-site.md
+  s_54f3aec499a630::t_84ed760ffbed80 225-226
+scripts/check-package-types.ts
+  s_54f3aec499a630::t_c9a96ebac591ea 1304
+  s_54f3aec499a630::t_6bf3b8e411d50b 10-14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4f75bb68f216b7e728dcd71269fc5f3e9a863c26",
+  "prompts": {},
+  "sessions": {
+    "s_54f3aec499a630": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28cf2-b981-7850-ad6b-45e7a404712c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
