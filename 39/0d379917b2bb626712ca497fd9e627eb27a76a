@@ -1,0 +1,28 @@
+docs/ome-zarr-stack.md
+  s_54f3aec499a630::t_10c766c7d35a6d 21,64-67
+scripts/check-package-types.ts
+  s_54f3aec499a630::t_d8771946624697 1271-1279,1368-1373,1386-1394
+  s_54f3aec499a630::t_093c199b825b02 505,1284,1366-1367,1374-1385,1395-1399
+examples/verified-measurements/export-stack.ts
+  s_54f3aec499a630::t_093c199b825b02 44-60
+docs/verified-scientific-measurements.md
+  s_54f3aec499a630::t_10c766c7d35a6d 794-798
+docs/architecture/application-platform.md
+  s_54f3aec499a630::t_10c766c7d35a6d 2568-2569
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "390d379917b2bb626712ca497fd9e627eb27a76a",
+  "prompts": {},
+  "sessions": {
+    "s_54f3aec499a630": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28cf2-b981-7850-ad6b-45e7a404712c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
