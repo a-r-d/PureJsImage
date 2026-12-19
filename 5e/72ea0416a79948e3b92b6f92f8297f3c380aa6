@@ -1,0 +1,28 @@
+tests/fixtures/measurement-v1/.gitattributes
+  s_54f3aec499a630::t_47aab873ea2970 1
+docs/scientific-measurement-site.md
+  s_54f3aec499a630::t_f968f8677a5675 49-50,82-83
+biome.json
+  s_54f3aec499a630::t_940b0a321c965f 23
+tests/fixtures/measurement-v1/README.md
+  s_54f3aec499a630::t_47aab873ea2970 1-45
+tests/measurement-golden.test.ts
+  s_54f3aec499a630::t_8cdf04704d3647 4,56-63,65
+  s_54f3aec499a630::t_47aab873ea2970 1-3,5-55,64,66-71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5e72ea0416a79948e3b92b6f92f8297f3c380aa6",
+  "prompts": {},
+  "sessions": {
+    "s_54f3aec499a630": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28cf2-b981-7850-ad6b-45e7a404712c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
