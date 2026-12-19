@@ -161,3 +161,14 @@ reports source tile reads, written chunks including repairs, reused
 chunks and final object bytes. These are logical counts. Reader range
 requests, cache misses, filesystem allocation and process RSS are
 separate measurements.
+
+## Choosing a tile size
+
+On the 512-pixel-wide Project007 Leica stack, a 512 × 512 tile let the
+reader combine rows. Conversion took 385 ms, compared with 3308 ms at
+the 256 × 256 default. The wider tiles also increased traffic for small
+crops. With a held session, virtual access was faster through 100 query
+sets including the cost of conversion. Opening the source again on
+each set made a saved stack faster by 100 sets. See the
+[measured workloads](../benchmark/optimization-log.md#ome-zarr-access-and-conversion)
+before choosing a tile size for another layout.

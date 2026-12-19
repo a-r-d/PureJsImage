@@ -701,7 +701,7 @@ and the calibrated reference data from C.09.
 - [x] **M6.04** Bind resume state to strong source identity, plan, schema and
   writer semantics. Verify completed chunks, repair incomplete ones, refuse
   stale state and expose completion only after successful verification.
-- [ ] **M6.05** Reopen with Zarr Python and PureJsImage. Check corners,
+- [x] **M6.05** Reopen with Zarr Python and PureJsImage. Check corners,
   interior, seams, final planes, channel identity, calibration and native values.
   Validate the pinned NGFF metadata separately from array values. Compare
   virtual and persisted access for 1, 10 and 100 identical query sets including
@@ -822,8 +822,29 @@ The [shared length mapping](../src/scientific/ngff-units.ts) now accepts
 the NGFF spellings that both stores emit, as well as their existing
 abbreviations. The [virtual test](../tests/scientific-virtual-ome-zarr.test.ts)
 reads back a Nikon stack, projects it again and checks the same calibrated
-metadata and bytes. The new comparison stays open until the repeated
-access benchmarks are recorded.
+metadata and bytes.
+
+### Virtual and persisted access
+
+On Project007 a set reads six identical 32 × 32 crops from both
+representations. Here are the median cold times in milliseconds from
+three trials. Each cell gives virtual access first, then persisted
+access including one conversion. Close a held group after the last set
+or reopen all documents for every set.
+
+| Tile edge | Session | 1 set | 10 sets | 100 sets |
+| ---: | --- | ---: | ---: | ---: |
+| 256 | held | 192.21 / 3325.78 | 200.23 / 3343.86 | 263.24 / 3482.50 |
+| 256 | reopen | 187.99 / 3324.87 | 1617.95 / 3361.30 | 14999.81 / 3637.84 |
+| 512 | held | 48.90 / 400.76 | 56.60 / 416.27 | 115.34 / 533.15 |
+| 512 | reopen | 48.87 / 402.33 | 280.80 / 437.12 | 2223.01 / 675.14 |
+
+The 512-pixel tile spans the source width. This cut conversion from
+3308.06 to 385.09 ms with 7,364,608 allocated bytes in either case.
+Both small stacks were faster to use virtually through 100 sets.
+The companion checks in `47b0ec7` establish the expected digests
+independently. All 57,600 crops and all 24 exported groups matched.
+See the [benchmark commands, warm passes, bytes and peak RSS](../benchmark/optimization-log.md#ome-zarr-access-and-conversion).
 
 ## C. Independent corpus checks
 

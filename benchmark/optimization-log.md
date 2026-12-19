@@ -19420,3 +19420,169 @@ For Delmic, grouping cuts 22 inflations to two even at 8,192 bytes.
 The first HTTP measurement still needs three requests and 12,288 bytes.
 A repeat at 16,384 decoded bytes avoids all three. The page cache alone
 holds only two 4 KiB pages. Loopback latency is specific to this test.
+
+## OME-Zarr access and conversion
+
+December 19, 2026.
+
+**CZYX-001** compares held and reopened groups at the default 256-pixel
+XY edge on Project007. **CZYX-002** changes both paths to 512, the source
+width, with identical queries. Keep 512 as an explicit choice for this
+layout. A full row lets the contiguous reader combine rows. The larger
+tile also increases bytes requested by crops. Keep the existing default.
+
+Run from a built library checkout with the companion corpus collection
+materialized and a new output directory per test. The harness leaves
+private converted data in those directories for inspection.
+
+```sh
+run=benchmark/scientific/run-ome-zarr-stack.ts
+samples=../PureJsImage-corpus/.cache/materialized/scientific
+leica="$samples/lif/project007-lif/Project007.lif"
+control="$samples/ome-zarr/calibrated-czyx/.zgroup"
+scan=tests/fixtures/scientific-containers/channels.lif
+out=$(mktemp -d)
+node "$run" project "$leica" "$out/default" 3 100 > "$out/default.jsonl"
+node "$run" project-wide "$leica" "$out/wide" 3 100 > "$out/wide.jsonl"
+node "$run" control "$control" "$out/control" 3 100 > "$out/control.jsonl"
+node "$run" small "$scan" "$out/scan" 3 100 > "$out/scan.jsonl"
+```
+
+### Protocol and correctness
+
+- Linux x64, Node 26.15.0, Intel Core i7-10700, local files. Three
+  sequential trials per case. Access order reverses on alternating trials.
+  Each engine and reopening policy runs in its own child process. Conversion
+  runs in a separate child. Both access passes use the trial's cold
+  output. The parent verifies the pinned input outside
+  timing. For a directory the pin covers sorted relative names, lengths
+  and SHA-256 digests separated by newlines.
+- Cold starts with unopened documents in a fresh process. Warm repeats
+  after closing all documents and three garbage collections with event-loop
+  turns. ArrayBuffer memory before timing was at most 146,455 bytes. Code
+  loading, process startup, digest assertions on queries, disk accounting
+  and independent verification are outside the timers. The OS page cache
+  was not cleared.
+- Timed conversion includes opening the source, hashing the selected stack,
+  writing, syncing and rereading the objects and publishing the group.
+  The logical input reads include metadata. They exclude destination
+  readback. Disk bytes sum file lengths or, separately, allocated 512-byte
+  blocks including directories. Both exclude the original input.
+- Each set reads six squares using the same NGFF reader and native
+  crop copier on both paths. Use 32 × 32 for Project007 and 2 × 2 for
+  the two smaller inputs. The [harness](scientific/run-ome-zarr-stack.ts)
+  pins the six channel, depth, left and top tuples and expected digests.
+  On Project007 the regions cover the first corner, an interior, both
+  256-pixel seams individually and together, and the opposite corner
+  of the final channel and plane. Keep coordinates fixed for the wider tile.
+- A virtual group selects one channel. Split the same 16 MiB object
+  cache and 4,096 open-source limits across these groups. A persisted
+  group exposes all channels together. With a held group, reuse its
+  source objects for 100 sets. With reopening, close and reopen all
+  documents within the same process for each set. Each row is cumulative
+  through the named set number. A held group closes after the last set.
+  Timed access includes opens, queries, copying and closes as they occur.
+- The reference calculation in corpus `47b0ec7` derives six-square digests
+  from Leica XML and NumPy or the generated formula. Every set passed,
+  covering 57,600 rectangle reads. The independent native and physical
+  chunk checks, Zarr Python and pinned image schema passed for all 24
+  converted groups. The same Leica queries have SHA-256
+  `a5f28872a3c979365e890af3feb04af198989831243b94e1f94717772c0f4456`
+  with both tile sizes. The source hash is
+  `a4bc49b2fb9f1adf3a66872d01e1450db1d898fc7f4d2386aefa28836c2ec419`.
+
+### Conversion and storage
+
+Numbers separated by a slash are cold and warm. Time is the median
+unless a range is given. RSS is the largest absolute process high-water
+mark across trials. Warm RSS includes the earlier cold observation.
+The file calls and returned bytes were identical for both states.
+The number after the source name is the XY tile edge.
+
+| Source | Total ms | Cold range ms | Input calls | Input bytes | Objects | File bytes | Allocated bytes | Peak MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Leica 256 | 3308.06 / 3327.84 | 3253.31–3369.13 | 57,360 | 15,400,269 | 117 | 7,345,442 | 7,364,608 | 112.7 / 117.1 |
+| Leica 512 | 385.09 / 384.35 | 378.48–405.02 | 912 | 15,400,269 | 33 | 7,345,441 | 7,364,608 | 105.7 / 118.5 |
+| Control 4 | 240.95 / 213.97 | 232.60–241.99 | 149 | 7,825 | 59 | 7,084 | 245,760 | 97.9 / 101.3 |
+| Scan 2 | 83.10 / 62.54 | 78.69–85.31 | 52 | 2,783 | 17 | 5,050 | 69,632 | 97.0 / 97.1 |
+
+The next table separates opening and writing. The throughput includes
+both. ArrayBuffer and external memory are maximum end-of-conversion
+snapshots across trials. External includes ArrayBuffer memory.
+
+| Source | Open ms | Convert ms | Samples/s | ArrayBuffer bytes | External bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Leica 256 | 26.65 / 19.77 | 3281.41 / 3308.07 | 2,218,833 / 2,205,645 | 3,388,666 / 3,443,530 | 9,053,901 / 9,108,765 |
+| Leica 512 | 27.23 / 22.05 | 357.86 / 361.86 | 19,060,562 / 19,097,260 | 1,207,017 / 1,159,753 | 8,454,428 / 6,824,988 |
+| Control 4 | 10.01 / 1.96 | 230.94 / 211.79 | 2,876 / 3,239 | 159,830 / 237,398 | 5,825,065 / 5,902,633 |
+| Scan 2 | 5.65 / 1.49 | 76.72 / 61.05 | 433 / 576 | 174,229 / 172,755 | 5,839,464 / 5,837,990 |
+
+### Repeated sets
+
+Times in milliseconds. The last column includes the one-time cost
+of conversion. Pair conversion and access within each trial before
+taking the median. Columns therefore need not add exactly.
+
+| Source | Session | Sets | Virtual | Persisted access | Persisted including conversion |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Leica 256 | held | 1 | 192.21 / 182.59 | 17.07 / 4.87 | 3325.78 / 3333.00 |
+| Leica 256 | held | 10 | 200.23 / 191.12 | 34.76 / 21.41 | 3343.86 / 3349.44 |
+| Leica 256 | held | 100 | 263.24 / 259.34 | 173.40 / 168.37 | 3482.50 / 3499.61 |
+| Leica 256 | reopen | 1 | 187.99 / 157.76 | 16.80 / 3.88 | 3324.87 / 3331.74 |
+| Leica 256 | reopen | 10 | 1617.95 / 1492.79 | 54.32 / 33.17 | 3361.30 / 3362.20 |
+| Leica 256 | reopen | 100 | 14999.81 / 14753.81 | 328.93 / 336.02 | 3637.84 / 3669.76 |
+| Leica 512 | held | 1 | 48.90 / 34.21 | 15.67 / 4.40 | 400.76 / 389.16 |
+| Leica 512 | held | 10 | 56.60 / 41.60 | 31.39 / 18.04 | 416.27 / 403.70 |
+| Leica 512 | held | 100 | 115.34 / 105.27 | 151.67 / 137.02 | 533.15 / 525.50 |
+| Leica 512 | reopen | 1 | 48.87 / 23.90 | 16.41 / 3.45 | 402.33 / 388.01 |
+| Leica 512 | reopen | 10 | 280.80 / 222.40 | 47.50 / 28.16 | 437.12 / 413.03 |
+| Leica 512 | reopen | 100 | 2223.01 / 2017.54 | 286.74 / 268.54 | 675.14 / 657.01 |
+| Control 4 | held | 1 | 19.69 / 6.52 | 15.82 / 4.12 | 256.36 / 218.20 |
+| Control 4 | held | 10 | 22.46 / 8.69 | 26.51 / 13.52 | 267.31 / 228.33 |
+| Control 4 | held | 100 | 37.51 / 31.57 | 109.96 / 111.30 | 347.30 / 321.53 |
+| Control 4 | reopen | 1 | 19.32 / 4.84 | 16.50 / 3.34 | 257.45 / 217.28 |
+| Control 4 | reopen | 10 | 64.37 / 41.86 | 46.36 / 27.41 | 287.30 / 242.12 |
+| Control 4 | reopen | 100 | 370.29 / 405.68 | 268.69 / 261.70 | 510.68 / 479.95 |
+| Scan 2 | held | 1 | 17.95 / 5.19 | 15.02 / 3.65 | 98.77 / 66.26 |
+| Scan 2 | held | 10 | 20.60 / 7.18 | 24.20 / 11.49 | 107.74 / 74.18 |
+| Scan 2 | held | 100 | 36.23 / 26.17 | 92.63 / 89.03 | 175.90 / 151.57 |
+| Scan 2 | reopen | 1 | 17.87 / 3.28 | 14.93 / 3.19 | 98.03 / 65.73 |
+| Scan 2 | reopen | 10 | 48.02 / 27.24 | 43.03 / 23.80 | 125.86 / 86.67 |
+| Scan 2 | reopen | 100 | 258.39 / 262.21 | 240.72 / 235.36 | 320.25 / 301.01 |
+
+### Work at 100 sets
+
+File calls are logical reads of file sources, including metadata. Virtual
+tiles returned as memory sources can be retained by the reader. Cached
+file sources in a persisted group still need file reads. These counts
+do not measure physical disk transfers. Throughput includes opening
+and closing groups, excluding conversion.
+
+| Source | Session | Engine | Calls | Bytes | Open ms | Query ms | Sets/s | Peak MiB |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Leica 256 | held | Virtual | 2,832 | 1,441,101 | 34.94 / 23.46 | 227.59 / 235.86 | 379.88 / 385.59 | 106.2 / 116.9 |
+| Leica 256 | held | Persisted | 1,105 | 72,090,657 | 10.08 / 2.07 | 163.30 / 166.31 | 576.70 / 593.93 | 101.1 / 101.3 |
+| Leica 256 | reopen | Virtual | 283,200 | 144,110,100 | 1502.78 / 1437.97 | 13499.32 / 13298.95 | 6.67 / 6.78 | 173.9 / 175.8 |
+| Leica 256 | reopen | Persisted | 1,600 | 72,195,300 | 100.94 / 91.45 | 227.65 / 244.38 | 304.01 / 297.60 | 101.0 / 101.1 |
+| Leica 512 | held | Virtual | 96 | 2,030,925 | 34.81 / 23.38 | 80.46 / 81.88 | 867.00 / 949.95 | 105.9 / 117.1 |
+| Leica 512 | held | Persisted | 605 | 157,287,457 | 9.85 / 2.17 | 142.06 / 134.84 | 659.33 / 729.83 | 105.9 / 106.0 |
+| Leica 512 | reopen | Virtual | 9,600 | 203,092,500 | 1566.68 / 1419.66 | 648.60 / 603.07 | 44.98 / 49.57 | 193.9 / 194.7 |
+| Leica 512 | reopen | Persisted | 1,100 | 157,392,100 | 107.66 / 92.33 | 179.17 / 176.02 | 348.74 / 372.39 | 104.4 / 104.5 |
+| Control 4 | held | Virtual | 19 | 1,585 | 12.56 / 3.44 | 24.90 / 28.13 | 2665.83 / 3167.21 | 97.1 / 101.0 |
+| Control 4 | held | Persisted | 1,105 | 36,109 | 10.02 / 2.12 | 99.21 / 109.16 | 909.41 / 898.45 | 97.6 / 100.2 |
+| Control 4 | reopen | Virtual | 1,900 | 158,500 | 158.21 / 152.27 | 214.21 / 253.18 | 270.06 / 246.50 | 102.4 / 108.6 |
+| Control 4 | reopen | Persisted | 1,600 | 126,100 | 99.44 / 87.61 | 169.01 / 173.90 | 372.17 / 382.12 | 100.5 / 100.8 |
+| Scan 2 | held | Virtual | 20 | 2,431 | 12.55 / 3.08 | 23.52 / 23.08 | 2760.24 / 3820.51 | 98.0 / 100.1 |
+| Scan 2 | held | Persisted | 905 | 15,224 | 9.86 / 2.00 | 82.44 / 87.00 | 1079.52 / 1123.27 | 96.9 / 99.6 |
+| Scan 2 | reopen | Virtual | 2,000 | 243,100 | 123.69 / 110.71 | 134.40 / 151.27 | 387.02 / 381.38 | 103.0 / 108.9 |
+| Scan 2 | reopen | Persisted | 1,400 | 96,800 | 100.19 / 89.86 | 139.57 / 145.31 | 415.43 / 424.88 | 100.0 / 100.2 |
+
+With a held group the virtual path wins on total time at all measured
+counts. At 100 reopens on Project007 it costs less to convert once.
+The 512-pixel variant cuts cold conversion time by 8.59× on this source.
+It reads the same logical input bytes during conversion, with 912 calls
+instead of 57,360. At 100 reopens virtual file traffic rises from
+144,110,100 to 203,092,500 bytes. Peak RSS also increases, particularly
+across repeated opens. This is a measured time and memory tradeoff on one
+source layout. The smaller stacks did not amortize conversion within
+100 sets. No precise crossover is inferred between the measured counts.
