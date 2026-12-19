@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { recordValue } from '../src/scientific/dataset.ts'
+import { sparseBcf, uncalibratedBcf } from './helpers/bcf.ts'
 
 const input = ['--reader', 'wdf', '--input', 'tests/fixtures/scientific-containers/raman.wdf']
 const request = ['--request', 'examples/verified-measurements/raman.json']
@@ -33,6 +34,41 @@ function failure(...args: string[]) {
 }
 
 describe('measurement command line', () => {
+  it('explains sparse maps and missing calibration without rejecting the BCF document', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'measurement-cli-'))
+    try {
+      const data = await readFile('tests/fixtures/scientific-containers/bcf-map.bcf')
+      const path = join(directory, 'local.bcf')
+      const args = ['--reader', 'bcf', '--input', path]
+      const recipe = ['--request', 'examples/verified-measurements/eds.json']
+      await writeFile(path, sparseBcf(data))
+      const reason = 'BCF maps require complete rows'
+      expect(success('inspect', ...args)).toMatchObject({
+        datasets: [
+          { id: 'image/0', rawReads: ['plane'] },
+          { id: 'SpectrumData0', rawReads: ['series'] },
+        ],
+        skipped: [{ datasetId: 'map/0', reason }],
+        operations: [{ operation: 'peak-ratio', available: false, reason }],
+      })
+      expect(failure('plan', ...args, ...recipe)).toEqual({
+        code: 'UNSUPPORTED_OPERATION',
+        message: reason,
+      })
+      await writeFile(path, uncalibratedBcf(data))
+      expect(success('inspect', ...args)).toMatchObject({
+        skipped: [],
+        operations: [{ available: false, reason: expect.stringMatching(/no keV calibration/) }],
+      })
+      expect(failure('plan', ...args, ...recipe)).toEqual({
+        code: 'UNSUPPORTED_OPERATION',
+        message: expect.stringMatching(/raw channel indices/),
+      })
+    } finally {
+      await rm(directory, { recursive: true, force: true })
+    }
+  }, 30000)
+
   it('limits metadata and sends deterministic machine-readable diagnostics to stderr', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'measurement-cli-'))
     try {

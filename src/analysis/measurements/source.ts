@@ -91,6 +91,7 @@ export class ReadMeter {
   #reads = 0
   #bytes = 0
   #largest = 0
+  #failure: { readonly error: unknown } | undefined
   #phase: 'metadata' | 'execution' = 'metadata'
   readonly #limits: Required<MeasurementLimits>
 
@@ -99,6 +100,9 @@ export class ReadMeter {
   }
 
   snapshot(): MeasurementReads {
+    // Some readers preserve independent datasets on unsupported or oversized
+    // members. A failure at our source boundary must still fail the job.
+    if (this.#failure) throw this.#failure.error
     return Object.freeze({ reads: this.#reads, bytes: this.#bytes, largestRead: this.#largest })
   }
 
@@ -121,14 +125,20 @@ export class ReadMeter {
       const metadata = this.#phase === 'metadata'
       const maxReads = metadata ? this.#limits.maxMetadataReads : this.#limits.maxExecutionReads
       const maxBytes = metadata ? this.#limits.maxMetadataBytes : this.#limits.maxExecutionBytes
-      if (this.#reads >= maxReads)
-        throw limitExceeded(`Measurement ${this.#phase} read count exceeds ${maxReads}`)
-      if (bytes > maxBytes - this.#bytes)
-        throw limitExceeded(`Measurement ${this.#phase} reads exceed ${maxBytes} bytes`)
-      this.#reads++
-      this.#bytes += bytes
-      this.#largest = Math.max(this.#largest, bytes)
-      const data = await source.read(offset, length, options)
+      let data: Uint8Array
+      try {
+        if (this.#reads >= maxReads)
+          throw limitExceeded(`Measurement ${this.#phase} read count exceeds ${maxReads}`)
+        if (bytes > maxBytes - this.#bytes)
+          throw limitExceeded(`Measurement ${this.#phase} reads exceed ${maxBytes} bytes`)
+        this.#reads++
+        this.#bytes += bytes
+        this.#largest = Math.max(this.#largest, bytes)
+        data = await source.read(offset, length, options)
+      } catch (error) {
+        this.#failure = { error }
+        throw error
+      }
       throwIfAborted(options?.signal)
       this.#evidence?.logicalRead({
         offset,

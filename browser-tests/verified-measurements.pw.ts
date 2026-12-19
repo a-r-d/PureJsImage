@@ -7,9 +7,14 @@ import { expect, test } from '@playwright/test'
 import { build } from 'esbuild'
 
 const run = promisify(execFile)
-const cases = [{ name: 'raman', path: 'tests/fixtures/scientific-containers/raman.wdf' }]
+const cases: { name: string; kind: 'wdf' | 'bcf'; path: string }[] = [
+  { name: 'raman', kind: 'wdf', path: 'tests/fixtures/scientific-containers/raman.wdf' },
+  { name: 'eds', kind: 'bcf', path: 'tests/fixtures/scientific-containers/bcf-map.bcf' },
+]
 const streamline = process.env.PUREJSIMAGE_STREAMLINE_WDF
-if (streamline) cases.push({ name: 'streamline', path: streamline })
+if (streamline) cases.push({ name: 'streamline', kind: 'wdf', path: streamline })
+const bruker = process.env.PUREJSIMAGE_BRUKER_BCF
+if (bruker) cases.push({ name: 'bruker', kind: 'bcf', path: bruker })
 
 for (const item of cases) {
   test(`browser ${item.name} selection replays byte-for-byte in the Node CLI`, async ({ page }) => {
@@ -28,7 +33,7 @@ for (const item of cases) {
     await page.route('/measurement.js', (route) =>
       route.fulfill({ contentType: 'text/javascript', body }),
     )
-    await page.route('/input.wdf', (route) =>
+    await page.route('/input', (route) =>
       route.fulfill({ contentType: 'application/octet-stream', body: input }),
     )
     await page.route('/measurement.html', (route) =>
@@ -36,13 +41,13 @@ for (const item of cases) {
     )
     await page.goto('/measurement.html')
     const browser = await page.evaluate(
-      async ({ modulePath, request }) => {
-        const { measureRamanFile }: typeof import('../examples/verified-measurements/index.ts') =
+      async ({ modulePath, kind, request }) => {
+        const { measureSpectralFile }: typeof import('../examples/verified-measurements/index.ts') =
           await import(modulePath)
-        const response = await fetch('/input.wdf')
-        const file = new File([await response.blob()], 'private-acquisition.wdf')
+        const response = await fetch('/input')
+        const file = new File([await response.blob()], `private-acquisition.${kind}`)
         const parsed: unknown = JSON.parse(request)
-        const result = await measureRamanFile(file, parsed)
+        const result = await measureSpectralFile(kind, file, parsed)
         const outputs = [
           'project.json',
           'values.npy',
@@ -56,7 +61,7 @@ for (const item of cases) {
         })
         return { job: result.jobJson, outputs, summary: result.summary, observed: result.observed }
       },
-      { modulePath: '/measurement.js', request },
+      { modulePath: '/measurement.js', kind: item.kind, request },
     )
     expect(browser.job).not.toContain('private-acquisition')
     expect(browser.observed.kernel.liveLeases).toBe(0)
@@ -69,7 +74,7 @@ for (const item of cases) {
     const env = { ...process.env, FORCE_COLOR: undefined }
     try {
       await writeFile(job, browser.job)
-      const args = ['--reader', 'wdf', '--input', item.path]
+      const args = ['--reader', item.kind, '--input', item.path]
       const { stdout, stderr } = await run(
         process.execPath,
         [cli, 'run', ...args, '--plan', job, '--output', output, '--embed-subset'],

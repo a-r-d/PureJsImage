@@ -1,6 +1,7 @@
 import { invalidInput } from '../../errors.ts'
 import { arrayValue, onlyKeys, positiveInteger, recordValue } from '../../scientific/dataset.ts'
 import type { ScientificDatasetIdentity } from '../../scientific/reader.ts'
+import { bcfReaderDescriptor } from '../../scientific/readers/bcf.ts'
 import type { MeasurementDefinition } from './model.ts'
 import { maxChannels, maxPixels, maxSubsetBytes } from './request.ts'
 import { savedLimits } from './source.ts'
@@ -17,7 +18,8 @@ function checkReads(value: unknown, maxReads: number, maxBytes: number) {
   const reads = count(input.reads, maxReads)
   const bytes = count(input.bytes, maxBytes)
   const largest = count(input.largestRead, bytes)
-  if (largest * reads < bytes) throw invalidInput('Inconsistent measurement read totals')
+  if (largest * reads < bytes || (reads === 0) !== (bytes === 0))
+    throw invalidInput('Inconsistent measurement read totals')
   return bytes
 }
 
@@ -76,9 +78,14 @@ export function checkRecordedCost(
     throw invalidInput('Recorded costs differ from measurement dimensions')
   if (embedded && (job.withSubset === null || selected > maxSubsetBytes))
     throw invalidInput('Embedded samples exceed the recorded limits')
+  const bcf = definition.reader.id === bcfReaderDescriptor.id
   function prediction(estimate: Record<string, unknown>) {
-    if (estimate.estimatedExecutionBytes !== null) count(estimate.estimatedExecutionBytes)
-    if (estimate.estimatedExecutionReads !== null) count(estimate.estimatedExecutionReads)
+    if (bcf && (estimate.estimatedExecutionReads !== 0 || estimate.estimatedExecutionBytes !== 0))
+      throw invalidInput('BCF measurement reads are part of the member scan')
+    if (estimate.estimatedExecutionBytes !== null)
+      count(estimate.estimatedExecutionBytes, limits.maxExecutionBytes)
+    if (estimate.estimatedExecutionReads !== null)
+      count(estimate.estimatedExecutionReads, limits.maxExecutionReads)
   }
   prediction(costs)
   for (const key of ['access', 'withSubset']) {
@@ -127,7 +134,12 @@ export function checkRecordedCost(
   )
   for (const step of [phases.metadata, phases.revalidation])
     checkReads(step, limits.maxMetadataReads, limits.maxMetadataBytes)
-  checkReads(phases.execution, limits.maxExecutionReads, limits.maxExecutionBytes)
+  const executionBytes = checkReads(
+    phases.execution,
+    limits.maxExecutionReads,
+    limits.maxExecutionBytes,
+  )
+  if (bcf && executionBytes !== 0) throw invalidInput('Unexpected BCF reads after the member scan')
   for (const step of [phases.identityBefore, phases.identityAfter]) {
     if (checkReads(step, Number.MAX_SAFE_INTEGER, limits.maxIdentityBytes) !== source)
       throw invalidInput('Recorded identity pass differs from source size')

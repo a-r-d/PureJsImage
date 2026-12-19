@@ -90,6 +90,52 @@ function repack(
 }
 
 describe('measurement artifact verification', () => {
+  it('recomputes BCF memberships from the full linear axis and preserves uint32 counts', async () => {
+    const bytes = await readFile('tests/fixtures/scientific-containers/bcf-map.bcf')
+    const source = await openMeasurement({ kind: 'bcf', source: new MemorySource(bytes) })
+    try {
+      const raw: unknown = JSON.parse(
+        await readFile('examples/verified-measurements/eds.json', 'utf8'),
+      )
+      const plan = await source.plan(parseMeasurementRequest(raw))
+      const result = await source.run(plan, { embedSubset: true })
+      const { files } = await createMeasurementBundle(result)
+      const samples = file(files, 'samples.npy')
+      expect(new TextDecoder().decode(samples.subarray(10, 128))).toContain("'>u4'")
+      expect(new DataView(samples.buffer, samples.byteOffset).getUint32(samples.length - 4)).toBe(
+        70000,
+      )
+      await expect(verifyMeasurement(files, { mode: 'subset' })).resolves.toMatchObject({
+        verified: true,
+      })
+      await expect(verifyMeasurement(files, { mode: 'original', source })).resolves.toMatchObject({
+        verified: true,
+      })
+      const altered = repack(files, (m) => {
+        const job = recordValue(m.job, 'job')
+        const selected = recordValue(job.selection, 'selection')
+        m.job = {
+          ...job,
+          selection: { ...selected, selectedIndices: [0, 2, 3], centers: [0.25, 0.5, 0.625] },
+        }
+      })
+      await expect(verifyMeasurement(altered, { mode: 'subset' })).rejects.toThrow(
+        /differs from energy windows/,
+      )
+      const reads = repack(files, (m) => {
+        m.observed = {
+          ...recordValue(m.observed, 'observed'),
+          execution: { bytes: 512, reads: 1, largestRead: 512 },
+        }
+      })
+      await expect(verifyMeasurement(reads, { mode: 'integrity' })).rejects.toThrow(
+        /after the member scan/,
+      )
+    } finally {
+      await source.close()
+    }
+  })
+
   it('keeps a reference by default and never claims integrity establishes arithmetic', async () => {
     const result = await measure(false)
     const { files, summary } = await createMeasurementBundle(result)

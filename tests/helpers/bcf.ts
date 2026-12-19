@@ -14,3 +14,24 @@ export function uncalibratedBcf(
   }
   return data
 }
+
+/** Trim the last 41-byte spectrum from the 3 × 2 single-chunk fixture.
+ * Preserve the separately recorded image, spectrum and calibration. */
+export function sparseBcf(original: Uint8Array) {
+  const data = new Uint8Array(original)
+  const view = new DataView(data.buffer)
+  const size = 312 + 4 * 4096 + 2 * 512 + 4
+  const map = 312 + 8 * 4096
+  const lastRow = map + 542
+  const lastPixel = map + 614
+  if (
+    view.getBigUint64(size, true) !== 655n ||
+    view.getUint32(lastRow, true) !== 3 ||
+    view.getUint32(lastPixel, true) !== 2
+  )
+    throw new Error('BCF test fixture changed')
+  view.setUint32(lastRow, 2, true)
+  view.setBigUint64(size, BigInt(lastPixel - map), true)
+  data.fill(0, lastPixel, map + 655)
+  return data
+}

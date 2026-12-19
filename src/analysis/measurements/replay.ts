@@ -8,6 +8,7 @@ import {
   positiveInteger,
   recordValue,
 } from '../../scientific/dataset.ts'
+import { bcfReaderDescriptor } from '../../scientific/readers/bcf.ts'
 import { wdfReaderDescriptor } from '../../scientific/readers/wdf.ts'
 import { resolveSpectralWindows } from '../../scientific/spectral-window-plan.ts'
 import { reduceSelectedSpectra } from '../../scientific/spectral-windows.ts'
@@ -42,62 +43,15 @@ function selectedChannels(selected: unknown, length: number) {
   })
 }
 
-/** Check all saved memberships against the selected centers. The subset
- * cannot establish the calibration or presence of omitted source channels. */
-function restoreSpectral(job: Record<string, unknown>, request: PeakRatioRequest) {
-  const source = recordValue(job.selection, 'Measurement selection')
-  const axis = recordValue(source.axis, 'Spectral axis')
-  const length = positiveInteger(axis.length, 'Axis length')
-  const reader = { id: wdfReaderDescriptor.id, version: wdfReaderDescriptor.version }
-  requireEqual(job.reader, reader, 'Unknown measurement reader version')
-  if (
-    request.datasetId !== 'image' ||
-    request.spectralAxis !== 'shift' ||
-    request.unit !== 'cm⁻¹' ||
-    length > 65536
-  )
-    throw invalidInput('Incompatible WDF measurement definition')
-  const selectedIndices = selectedChannels(source.selectedIndices, length)
-  const spatial = arrayValue(job.spatialAxes, 'Spatial axes')
-  if (spatial.length !== 2) throw invalidInput('Expected two spatial axes')
-  const descriptor = normalizeScientificDatasetDescriptor({
-    schemaVersion: 1,
-    sampleType: 'float32',
-    components: [{ id: 'intensity', kind: 'intensity', unit: 'counts' }],
-    axes: [
-      ...spatial,
-      {
-        id: request.spectralAxis,
-        kind: 'spectral',
-        unit: request.unit,
-        length: selectedIndices.length,
-        coordinates: { type: 'lookup', values: source.centers },
-        calibration: axis.calibration,
-      },
-    ],
-    capabilities: {
-      regionReads: true,
-      resolutionLevels: false,
-      planeReads: { kind: 'ordered-axis-pairs', pairs: [['x', 'y']] },
-    },
-  })
-  const [x, y, compact] = descriptor.axes
-  if (
-    !x ||
-    !y ||
-    !compact ||
-    x.id !== 'x' ||
-    y.id !== 'y' ||
-    x.kind !== 'space' ||
-    y.kind !== 'space' ||
-    x.coordinates.type !== 'linear' ||
-    y.coordinates.type !== 'linear'
-  )
-    throw invalidInput('Invalid measurement spatial grid')
-  const plan = resolveSpectralWindows(descriptor, spectralRequest(request, 16 * 1024 * 1024))
-  if (plan.selectedIndices.length !== selectedIndices.length)
-    throw invalidInput('Subset contains unrequested samples')
-  const c = recordValue(axis.coordinates, 'Lookup coordinates')
+// A WDF subset cannot establish the presence or calibration of omitted
+// channels. Check its compact lookup against the recorded axis extent.
+function lookupExtent(
+  raw: unknown,
+  length: number,
+  selectedIndices: readonly number[],
+  centers: readonly number[],
+) {
+  const c = recordValue(raw, 'Lookup coordinates')
   const coordinates = {
     type: 'lookup' as const,
     first: finiteNumber(c.first, 'first'),
@@ -109,32 +63,118 @@ function restoreSpectral(job: Record<string, unknown>, request: PeakRatioRequest
   if (
     !inRange(coordinates.first) ||
     !inRange(coordinates.last) ||
-    !plan.centers.every(inRange) ||
-    (selectedIndices[0] === 0 && coordinates.first !== plan.centers[0]) ||
-    (selectedIndices.at(-1) === length - 1 && coordinates.last !== plan.centers.at(-1))
+    !centers.every(inRange) ||
+    (selectedIndices[0] === 0 && coordinates.first !== centers[0]) ||
+    (selectedIndices.at(-1) === length - 1 && coordinates.last !== centers.at(-1))
   )
     throw invalidInput('Subset center outside axis extent')
-  const outputs = plan.outputs.map((output) => {
-    if (output.kind !== 'window') return output
-    return {
-      ...output,
-      indices: output.indices.map((index) => {
-        const original = selectedIndices[index]
-        if (original === undefined) throw invalidInput('Unknown subset index')
-        return original
-      }),
-    }
+  return coordinates
+}
+
+function restoreSpectral(job: Record<string, unknown>, request: PeakRatioRequest) {
+  const source = recordValue(job.selection, 'Measurement selection')
+  const axis = recordValue(source.axis, 'Spectral axis')
+  const length = positiveInteger(axis.length, 'Axis length')
+  const bcf = recordValue(job.reader, 'Measurement reader').id === bcfReaderDescriptor.id
+  const { id, version } = bcf ? bcfReaderDescriptor : wdfReaderDescriptor
+  const reader = { id, version }
+  requireEqual(job.reader, reader, 'Unknown measurement reader version')
+  if (bcf) {
+    if (
+      request.datasetId !== 'map/0' ||
+      request.spectralAxis !== 'energy' ||
+      request.unit !== 'keV' ||
+      length > 4096
+    )
+      throw invalidInput('Incompatible BCF measurement definition')
+    requireEqual(
+      axis.calibration,
+      {
+        kind: 'embedded',
+        resourceId: 'primary',
+        locator: 'SpectrumData0/TRTSpectrumHeader/CalibAbs,CalibLin',
+      },
+      'Missing BCF calibration evidence',
+    )
+  } else if (
+    request.datasetId !== 'image' ||
+    request.spectralAxis !== 'shift' ||
+    request.unit !== 'cm⁻¹' ||
+    length > 65536
+  )
+    throw invalidInput('Incompatible WDF measurement definition')
+  const selectedIndices = selectedChannels(source.selectedIndices, length)
+  const sampleType = bcf ? 'uint32' : 'float32'
+  const spatial = arrayValue(job.spatialAxes, 'Spatial axes')
+  if (spatial.length !== 2) throw invalidInput('Expected two spatial axes')
+  const descriptor = normalizeScientificDatasetDescriptor({
+    schemaVersion: 1,
+    sampleType,
+    components: [{ id: 'intensity', kind: 'intensity', unit: 'counts' }],
+    axes: [
+      ...spatial,
+      {
+        id: request.spectralAxis,
+        kind: 'spectral',
+        unit: request.unit,
+        length: bcf ? length : selectedIndices.length,
+        coordinates: bcf ? axis.coordinates : { type: 'lookup', values: source.centers },
+        calibration: axis.calibration,
+      },
+    ],
+    capabilities: {
+      regionReads: true,
+      resolutionLevels: false,
+      planeReads: { kind: 'ordered-axis-pairs', pairs: [['x', 'y']] },
+    },
   })
+  const [x, y, spectral] = descriptor.axes
+  if (
+    !x ||
+    !y ||
+    !spectral ||
+    x.id !== 'x' ||
+    y.id !== 'y' ||
+    x.kind !== 'space' ||
+    y.kind !== 'space' ||
+    (x.coordinates.type !== 'linear' && !(bcf && x.coordinates.type === 'index')) ||
+    (y.coordinates.type !== 'linear' && !(bcf && y.coordinates.type === 'index'))
+  )
+    throw invalidInput('Invalid measurement spatial grid')
+  if (bcf && (spectral.coordinates.type !== 'linear' || spectral.coordinates.step <= 0))
+    throw invalidInput('Invalid BCF energy calibration')
+  const plan = resolveSpectralWindows(descriptor, spectralRequest(request, 16 * 1024 * 1024))
+  // Linear calibration is sufficient to rederive the entire membership.
+  if (bcf)
+    requireEqual(selectedIndices, plan.selectedIndices, 'BCF subset differs from energy windows')
+  else if (plan.selectedIndices.length !== selectedIndices.length)
+    throw invalidInput('Subset contains unrequested samples')
+  const coordinates = bcf
+    ? describeAxis(spectral).coordinates
+    : lookupExtent(axis.coordinates, length, selectedIndices, plan.centers)
+  const outputs = bcf
+    ? plan.outputs
+    : plan.outputs.map((output) => {
+        if (output.kind !== 'window') return output
+        return {
+          ...output,
+          indices: output.indices.map((index) => {
+            const original = selectedIndices[index]
+            if (original === undefined) throw invalidInput('Unknown subset index')
+            return original
+          }),
+        }
+      })
   const definition: MeasurementDefinition = {
     reader,
     request,
     spatialAxes: [x, y],
     selection: {
       kind: 'spectral',
-      axis: { ...describeAxis(compact), length, coordinates },
+      axis: { ...describeAxis(spectral), length, coordinates },
       selectedIndices,
       centers: plan.centers,
-      sampleType: 'float32',
+      sampleType,
       sampleUnit: plan.sampleUnit,
       missingSamples: [],
       inclusion: plan.inclusion,

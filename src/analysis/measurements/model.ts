@@ -45,6 +45,12 @@ export interface MeasurementInspection {
   }[]
   readonly missingCompanions: readonly string[]
   readonly skipped: readonly { readonly datasetId: string; readonly reason: string }[]
+  /** Independently tallied map events and stored channel counts for a complete BCF grid. */
+  readonly bcfCounts?: {
+    readonly spectrum: 'SpectrumData0'
+    readonly spatialCounts: number
+    readonly summedCounts: number
+  }
   readonly observedMetadata: MeasurementReads
   readonly limits: Required<MeasurementLimits>
   readonly sourceBytes: number

@@ -42,10 +42,80 @@ difference returns a JSON comparison with `verified: false` and exit code 1.
 The first difference includes the product or channel, source pixel and both
 values or mask entries.
 
+## Measure a Bruker BCF map
+
+The [small EDS request](../examples/verified-measurements/eds.json) uses
+four channels of the included 3 × 2 fixture. The input stores events,
+count runs and a count of 70,000. The result keeps unsigned 32-bit samples
+and computes in float64.
+
+```sh
+demo=$(mktemp -d)
+cli=dist/analysis/measurements/cli.js
+input=tests/fixtures/scientific-containers/bcf-map.bcf
+node "$cli" inspect --reader bcf --input "$input"
+node "$cli" plan --reader bcf --input "$input" \
+  --request examples/verified-measurements/eds.json > "$demo/job.json"
+node "$cli" run --reader bcf --input "$input" --plan "$demo/job.json" \
+  --output "$demo/result" --embed-subset
+node "$cli" verify --bundle "$demo/result" --mode subset
+node "$cli" verify --bundle "$demo/result" --mode original --reader bcf --input "$input"
+```
+
+At (0, 0) the corrected counts are 7 − 1 and 10 − 0. Their ratio is 0.6.
+At (2, 1) they are 3 − 6 and 60 − 70,000. Negative differences remain
+valid. These windows demonstrate arithmetic without identifying elements.
+
+The reader loads complete SFS members and indexes the packed records during
+opening. It checks the map dimensions and event counts before accepting a
+spatial operation. The per-member limit is 16 MiB both before and after
+decompression. The source budget applies to the bytes requested from the
+file. During planning the session retains the descriptor and drops its
+reference to the packed map. The run scans the member again and decodes
+the events for each selected channel from memory. This accounts for the
+zero additional source reads during calculation.
+
+Use the sibling corpus to repeat the [independent comparison](verified-scientific-measurements.md#bruker-count-comparisons).
+Follow its setup and licensing instructions before fetching any external
+input. The example assumes the sibling is called `PureJsImage-corpus`.
+
+```sh
+corpus=../PureJsImage-corpus
+(cd "$corpus" && npm run corpus -- sync --collection verified-measurements)
+bcf="$corpus/.cache/materialized/scientific/bcf"
+input="$bcf/bruker-30x30-instructively-packed-16bit-compressed-bcf/30x30_instructively_packed_16bit_compressed.bcf"
+cli=dist/analysis/measurements/cli.js
+demo=$(mktemp -d)
+node "$cli" inspect --reader bcf --input "$input"
+node "$cli" plan --reader bcf --input "$input" \
+  --request examples/verified-measurements/bruker.json > "$demo/job.json"
+node "$cli" run --reader bcf --input "$input" --plan "$demo/job.json" \
+  --output "$demo/result" --embed-subset
+"$corpus/.cache/oracles/bin/python" -B "$corpus/oracles/verify_measurement.py" \
+  "$demo/result" --source "$input"
+node "$cli" inspect --reader bcf --input "$bcf/bruker-test-tem-bcf/test_TEM.bcf"
+```
+
+The compressed input has 18,621,362 events across its pixels. Its stored
+spectrum has 18,621,587 counts. Inspect `bcfCounts` and `warnings` before
+using the numbers. Spatial jobs use `map/0` and never replace its counts
+with the stored total. The last command inspects a different acquisition.
+It lists `image/3` and `SpectrumData0` and reports why `map/0` was skipped.
+Running the spatial plan command on this file returns
+`UNSUPPORTED_OPERATION`. Some map rows omit pixels.
+
+If both energy coefficients are absent, the spectral axis has index
+coordinates and no unit. Use the scientific reader's `readPlane` or
+`readSeries` with zero-based channel indices. A keV interval is unavailable.
+To reproduce that case offline, run
+`npm test -- tests/scientific-bcf-map.test.ts tests/measurement-cli.test.ts`.
+The tests remove both coefficients in memory without changing the fixture.
+
 ## Select in a browser and replay in Node
 
-The [portable example](../examples/verified-measurements/index.ts) takes a
-local File, an untrusted JSON selection and an optional AbortSignal. It
+The [portable example](../examples/verified-measurements/index.ts) takes the
+reader name (`wdf` or `bcf`), a local File, an untrusted JSON selection and
+an optional AbortSignal. It
 validates the request, opens an explicit reader, plans the job and runs it.
 It returns the JSON job and a map of files suitable for saving. The example
 opts into embedding to demonstrate subset verification. To share only the
@@ -101,6 +171,24 @@ OS caches, reader allocations and total process memory can differ. Result
 arrays, serialized files, readback and verification copies are additional
 to the kernel budget. Keep the source stable. Temporary changes reversed
 between hash passes can escape detection.
+
+To measure a session, use one Node process per sample. Substitute the
+compressed file above and `bruker.json` for a real scan.
+
+```sh
+node --expose-gc benchmark/scientific/run-measurement-session.ts bcf \
+  tests/fixtures/scientific-containers/bcf-map.bcf examples/verified-measurements/eds.json cold
+node --expose-gc benchmark/scientific/run-measurement-session.ts wdf \
+  tests/fixtures/scientific-containers/raman.wdf examples/verified-measurements/raman.json warm
+```
+
+The script measures opening, planning and a run with the subset enabled.
+It waits for stable ArrayBuffer bytes after collection. The warm mode
+executes once before measuring and checks that the second invocation
+and numeric digest match. Peak RSS includes startup and warmup. Bundle
+creation and subset verification follow the timed run. Compare
+`numericSha256` with the SHA-256 of `values.npy` followed by `mask.npy`
+from the independently verified result.
 
 ## Understand a result directory
 

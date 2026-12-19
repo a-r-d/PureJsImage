@@ -488,6 +488,29 @@ the numeric reads and the spectral kernel. Retaining samples can change the
 tile size, so the plan also reports a second estimate for that option.
 An unavailable subset does not prevent a reference-only run.
 
+### BCF acquisition and refusals
+
+The [BCF example](measurement-jobs.md#measure-a-bruker-bcf-map) and
+[measurement tests](../tests/measurement-session.test.ts) cover the BCF
+part of M4.02 and M4.04. Inspecting `test_TEM.bcf` took 61 logical reads
+and 229,171 bytes. It listed `image/3` and `SpectrumData0`. Both the
+skipped map entry and the operation report identify incomplete rows.
+The [CLI regressions](../tests/measurement-cli.test.ts) trim the last
+pixel from a copy of the local fixture and check that diagnostic. They
+also check an uncalibrated but spatially complete detector. An explicit
+read budget exhaustion during acquisition fails the command even when
+the reader can skip an unsupported map.
+
+| File | Reads per open | Requested bytes per open | Bytes per identity pass |
+| --- | ---: | ---: | ---: |
+| Local 3 × 2 | 6 | 3,380 | 37,144 |
+| 16 × 16 packed | 22 | 68,721 | 135,448 |
+| 30 × 30 compressed | 223 | 888,161 | 954,648 |
+
+The dry run issues zero reads. Execution includes a second open and
+two content hashes. The packed events are already in memory when the
+numeric step starts. Its zero source reads exclude both opens and hashes.
+
 ## M5. Execute and verify
 
 Use the M4 plan directly. Follow [Analysis Project v1](contracts/analysis-project-v1.md)
@@ -531,16 +554,53 @@ cover a changed source, shifted ROI, invalid version, missing mask, payload
 damage, edited recipe, interrupted writes, foreign files and first-difference
 coordinates. The [browser handoff](../browser-tests/verified-measurements.pw.ts)
 matched the project, values, mask, samples and preview byte for byte on
-the small fixture and StreamLine in Chromium, Firefox and WebKit. To repeat
-all six checks, set `PUREJSIMAGE_STREAMLINE_WDF` to the materialized WDF and
+the small fixture and StreamLine in Chromium, Firefox and WebKit. To include
+StreamLine, set `PUREJSIMAGE_STREAMLINE_WDF` to the materialized WDF and
 run `npx playwright test browser-tests/verified-measurements.pw.ts` after building.
 
 Corpus revision `6a53e7e` adds `oracles/verify_measurement.py`. NumPy 2.5.5
 matched all 42 values and masks using only the saved subset, then verified
 the complete selection and all 114 samples against the source. A second
 3 × 2 control with a NaN and a zero denominator gave four valid ratios
-and two invalid ones in both programs. The BCF and Sentinel-2 jobs remain
-open under M5.01.
+and two invalid ones in both programs.
+
+### BCF execution and memory
+
+The [real-file request](../examples/verified-measurements/bruker.json)
+selects 82 channels. The 492 uint32 samples occupy 1,968 bytes before
+the NPY header. The three complete [Bruker maps](#bruker-count-comparisons)
+passed all three verification modes. In a separate process corpus
+`5001be0` verified the full linear axis against the original file and
+checked all 492 samples, 42 output values and 42 mask entries on each
+map exactly. The browser checks include the local EDS file. Set
+`PUREJSIMAGE_BRUKER_BCF` to the 30 × 30 file to add compressed input.
+Together with both WDF cases, 12 checks passed across three engines.
+The packed consumer ran both local examples. Sentinel-2 remains open
+under M4.02, M4.04 and M5.01.
+
+During development the first BCF open kept its packed map through the
+second open. Retaining just the descriptor reduced measured live
+ArrayBuffer growth after planning from 1,214,499 to 2,528 bytes on the
+30 × 30 map and from 1,236,605 to 2,528 bytes on the 50 × 50 map. The
+comparison used five new processes per variant and stable post-collection
+measurements. All numeric digests matched. Wall times varied.
+
+The [session benchmark](../benchmark/scientific/run-measurement-session.ts)
+uses the [commands and definitions](measurement-jobs.md#inspect-the-cost-before-running)
+with the real requests. Medians below use five processes per row on
+Node 26.15.0. Each request returned six pixels. Run time includes identity
+checks and revalidation. RSS is the process peak through the end of the
+timed run, including warmup where applicable. Bundle creation and independent
+checks follow the timed run.
+
+| File | State | Open ms | Plan ms | Run ms | Pixels/s in run | Peak MiB |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 30 × 30 compressed | cold | 50.70 | 20.42 | 64.25 | 93.38 | 113.02 |
+| 30 × 30 compressed | warm | 22.56 | 3.77 | 63.35 | 94.70 | 122.47 |
+| 50 × 50 v2 | cold | 72.73 | 20.93 | 112.79 | 53.20 | 133.71 |
+| 50 × 50 v2 | warm | 55.83 | 3.14 | 107.77 | 55.67 | 138.86 |
+| StreamLine | cold | 5.86 | 19.75 | 71.91 | 83.43 | 106.09 |
+| StreamLine | warm | 2.21 | 2.22 | 79.48 | 75.49 | 108.84 |
 
 ## M6. Write calibrated OME-Zarr
 

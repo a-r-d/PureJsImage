@@ -1263,12 +1263,13 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
 
   const demo = join(repositoryRoot, 'examples/verified-measurements')
   await mkdir(join(consumerDirectory, 'measurement'))
-  for (const file of ['index.ts', 'check.ts', 'raman.json'])
+  for (const file of ['index.ts', 'check.ts', 'raman.json', 'eds.json'])
     await copyFile(join(demo, file), join(consumerDirectory, 'measurement', file))
-  await copyFile(
-    join(repositoryRoot, 'tests/fixtures/scientific-containers/raman.wdf'),
-    join(consumerDirectory, 'raman.wdf'),
-  )
+  for (const file of ['raman.wdf', 'bcf-map.bcf'])
+    await copyFile(
+      join(repositoryRoot, 'tests/fixtures/scientific-containers', file),
+      join(consumerDirectory, file),
+    )
   run(
     'npm',
     ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--no-package-lock', tarball],
@@ -1346,7 +1347,12 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
   await expectBuildFailure('browser-node-import.ts', consumerDirectory, /node:|built into node/iu)
 
   await assertPortableBundle('measurement/index.ts', consumerDirectory)
-  run(process.execPath, ['measurement/check.ts', 'raman.wdf'], consumerDirectory, environment)
+  run(
+    process.execPath,
+    ['measurement/check.ts', 'raman.wdf', 'bcf-map.bcf'],
+    consumerDirectory,
+    environment,
+  )
 
   const runtimeBundle = join(consumerDirectory, 'runtime.mjs')
   await build({

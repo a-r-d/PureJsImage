@@ -1,9 +1,10 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { createEvidenceSession, type EvidenceContext } from '../../evidence.ts'
-import { recordValue } from '../../scientific/dataset.ts'
+import { recordValue, type ScientificDataset } from '../../scientific/dataset.ts'
 import { createScientificLibrary } from '../../scientific/library.ts'
-import type { ScientificDatasetIdentity } from '../../scientific/reader.ts'
+import type { ScientificDatasetIdentity, ScientificDocument } from '../../scientific/reader.ts'
+import { bcfReader } from '../../scientific/readers/bcf.ts'
 import { wdfReader } from '../../scientific/readers/wdf.ts'
 import { type ImageSource, withSourceSession } from '../../source.ts'
 import { AnalysisNodeExecutionError } from '../executor.ts'
@@ -28,7 +29,7 @@ import {
 import { prepareSpectralMeasurement } from './spectral.ts'
 
 export interface MeasurementInput {
-  readonly kind: 'wdf'
+  readonly kind: 'wdf' | 'bcf'
   readonly source: ImageSource
 }
 
@@ -74,43 +75,69 @@ function signalOnly({ signal }: AbortOptions): AbortOptions {
   return signal === undefined ? {} : { signal }
 }
 
-const library = createScientificLibrary({ readers: [wdfReader] })
+const library = createScientificLibrary({ readers: [wdfReader, bcfReader] })
+
+function spectralBinding(
+  meter: ReadMeter,
+  inspection: MeasurementInspection,
+  identity: ScientificDatasetIdentity | undefined,
+  dataset: ScientificDataset | undefined,
+  document?: ScientificDocument,
+) {
+  function prepare(request: MeasurementRequest, evidence?: EvidenceContext) {
+    const operation = inspection.operations.find((o) => o.operation === request.operation)
+    if (!operation?.available)
+      throw unsupportedOperation(operation?.reason ?? 'Operation is unavailable')
+    if (!identity || !dataset || request.datasetId !== identity.datasetId)
+      throw invalidInput('Requested measurement dataset is unavailable')
+    return {
+      prepared: prepareSpectralMeasurement(request, dataset, inspection, evidence),
+      identity,
+    }
+  }
+  return {
+    meter,
+    inspection,
+    prepare,
+    close: async () => {
+      await document?.close?.()
+    },
+  }
+}
 
 async function acquire(
+  kind: MeasurementInput['kind'],
   source: ImageSource,
   limits: Required<MeasurementLimits>,
-  verbose: boolean,
+  phase: 'planning' | 'execution',
   options: AbortOptions,
+  verbose = false,
 ) {
   const meter = new ReadMeter(limits)
   const document = await library.open({
     primary: { id: 'primary', source: meter.measure(source) },
-    readerId: wdfReader.descriptor.id,
+    readerId: (kind === 'wdf' ? wdfReader : bcfReader).descriptor.id,
     ...options,
   })
   try {
-    const summary = document.datasets.find((d) => d.id === 'image')
-    const dataset = summary ? await document.openDataset(summary.id, options) : undefined
     const inspection = inspectDocument(document, source.size, limits, meter.snapshot(), verbose)
-    function prepare(request: MeasurementRequest, evidence?: EvidenceContext) {
-      const operation = inspection.operations.find((o) => o.operation === request.operation)
-      if (!operation?.available)
-        throw unsupportedOperation(operation?.reason ?? 'Operation is unavailable')
-      if (!summary || !dataset || request.datasetId !== summary.id)
-        throw invalidInput('Requested measurement dataset is unavailable')
-      return {
-        prepared: prepareSpectralMeasurement(request, dataset, inspection, evidence),
-        identity: summary.identity,
+    const target = inspection.operations.find((o) => o.operation === 'peak-ratio')
+    const summary = document.datasets.find((d) => d.id === target?.datasetId)
+    // BCF keeps the entire packed member, images and pixel offsets. Planning
+    // its planes needs only the descriptor. Do not retain that first copy
+    // while loading the freshly validated one for execution.
+    if (kind === 'bcf' && phase === 'planning') {
+      await document.close?.()
+      const metadata = summary && {
+        descriptor: summary.descriptor,
+        readPlane(): never {
+          throw invalidInput('Cannot read pixels from BCF planning metadata')
+        },
       }
+      return spectralBinding(meter, inspection, summary?.identity, metadata)
     }
-    return {
-      meter,
-      inspection,
-      prepare,
-      close: async () => {
-        await document.close?.()
-      },
-    }
+    const dataset = summary ? await document.openDataset(summary.id, options) : undefined
+    return spectralBinding(meter, inspection, summary?.identity, dataset, document)
   } catch (error) {
     await document.close?.()
     throw error
@@ -122,13 +149,13 @@ export async function openMeasurement(
   input: MeasurementInput,
   options: OpenMeasurementOptions = {},
 ): Promise<MeasurementSession> {
-  const { source } = input
-  if (input.kind !== 'wdf') throw unsupportedOperation('Unsupported measurement input')
+  const { kind, source } = input
+  if (kind !== 'wdf' && kind !== 'bcf') throw unsupportedOperation('Unsupported measurement input')
   const resources = [{ id: 'primary', source }]
   resourceBytes(resources)
   const limits = resolveMeasurementLimits(options.limits)
   const initial = await withSourceSession(source, () =>
-    acquire(source, limits, options.verbose === true, signalOnly(options)),
+    acquire(kind, source, limits, 'planning', signalOnly(options), options.verbose === true),
   )
   let closed = false
   let busy = false
@@ -178,7 +205,7 @@ export async function openMeasurement(
             throw invalidInput('Original source identity mismatch')
           // The caller may have changed the source since inspection. Do not run
           // from cached reader state outside the two content checks.
-          const live = await acquire(source, limits, false, abort)
+          const live = await acquire(kind, source, limits, 'execution', abort)
           try {
             const evidence = createEvidenceSession({ mode: 'summary' })
             const { prepared } = live.prepare(request, evidence.context)

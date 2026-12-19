@@ -2544,11 +2544,15 @@ independent of this work. New APIs are provisional.
       issue zero reads after bounded acquisition (M4.03).
       The [portable example and local CLI](../measurement-jobs.md) passed
       browser and packed consumer checks (M4.01, M4.05).
+      [BCF acquisition](../verified-scientific-measurements.md#bcf-acquisition-and-refusals)
+      reports a sparse map, a missing calibration and full member scans.
 - [ ] M5. Execute the plan, save a project and independently verify results and masks.
       [WDF graph execution](../verified-scientific-measurements.md#wdf-execution)
       matched the StreamLine reference. Original, subset and integrity
       checks passed, including independent NumPy replay and a browser job
-      rerun in Node (M5.02–05). BCF and Sentinel-2 remain open.
+      rerun in Node (M5.02–05).
+      [BCF replay](../verified-scientific-measurements.md#bcf-execution-and-memory)
+      matched three original maps. Sentinel-2 remains open under M5.01.
 - [ ] M6. Write, resume and independently reopen a calibrated multichannel OME-Zarr stack.
 - [ ] C. Check the companion corpus, new measurements, rights and coverage deltas.
       [Base inventory](../verified-scientific-measurements.md#baseline-evidence)

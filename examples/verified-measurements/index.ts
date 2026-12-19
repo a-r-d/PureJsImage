@@ -7,14 +7,19 @@ import {
 import { BlobSource } from 'purejsimage/browser'
 
 /**
- * Supply a local WDF File and the parsed JSON from raman.json or streamline.json.
+ * Pair a WDF or BCF File with a parsed request for that acquisition.
  * Save only jobJson to share a selection. The recipient binds their own source.
  * This example deliberately retains the selected samples for offline verification.
  */
-export async function measureRamanFile(file: File, selection: unknown, signal?: AbortSignal) {
+export async function measureSpectralFile(
+  kind: 'wdf' | 'bcf',
+  file: File,
+  selection: unknown,
+  signal?: AbortSignal,
+) {
   const request = parseMeasurementRequest(selection)
   const options = signal ? { signal } : {}
-  const session = await openMeasurement({ kind: 'wdf', source: new BlobSource(file) }, options)
+  const session = await openMeasurement({ kind, source: new BlobSource(file) }, options)
   try {
     const job = await session.plan(request, options)
     const result = await session.run(job, { ...options, embedSubset: true })

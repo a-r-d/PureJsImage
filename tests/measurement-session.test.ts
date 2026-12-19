@@ -41,6 +41,79 @@ function map(fast: 'x' | 'y' = 'x') {
   return { source, calls, set, bytes, dataOffset }
 }
 
+describe('measured BCF jobs', () => {
+  const path = 'tests/fixtures/scientific-containers/bcf-map.bcf'
+  it('counts the initial member scan and plans from metadata only', async () => {
+    const data = await readFile(path)
+    const at = data.indexOf('30,21,210,70000')
+    expect(at).toBeGreaterThan(0)
+    data[at + 1] = 49
+    const reader = new MemorySource(data)
+    const reads = vi.spyOn(reader, 'read')
+    const session = await openMeasurement({ kind: 'bcf', source: reader })
+    try {
+      const { inspection } = session
+      expect(inspection.bcfCounts).toEqual({
+        spatialCounts: 70261,
+        summedCounts: 70262,
+        spectrum: 'SpectrumData0',
+      })
+      expect(inspection.observedMetadata).toEqual({ reads: 6, bytes: 3380, largestRead: 1536 })
+      expect(inspection.warnings.join(' ')).toMatch(/scans.*spatial counts differ/)
+      reads.mockClear()
+      const raw: unknown = JSON.parse(
+        await readFile('examples/verified-measurements/eds.json', 'utf8'),
+      )
+      const recipe = parseMeasurementRequest(raw)
+      const plan = await session.plan(recipe)
+      expect(plan.access.strategy).toBe('selected-planes')
+      expect(plan.selection).toMatchObject({
+        sampleType: 'uint32',
+        sampleUnit: 'counts',
+        centers: [0.25, 0.375, 0.5, 0.625],
+        axis: { unit: 'keV', calibration: { kind: 'embedded' } },
+      })
+      expect(plan.costs).toMatchObject({
+        estimatedExecutionBytes: 0,
+        estimatedExecutionReads: 0,
+        selectedSampleBytes: 96,
+      })
+      await expect(session.plan({ ...recipe, unit: 'eV' })).rejects.toThrow(/uses keV/)
+      await expect(session.plan({ ...recipe, datasetId: 'SpectrumData0' })).rejects.toThrow(
+        /dataset is unavailable/,
+      )
+      expect(reads).not.toHaveBeenCalled()
+      const result = await session.run(plan, { embedSubset: true })
+      expect(result.samples).toBeInstanceOf(Uint32Array)
+      expect(result.samples?.at(-1)).toBe(70000)
+      expect(result.observed.revalidation).toEqual(inspection.observedMetadata)
+      expect(result.observed.execution).toEqual({ bytes: 0, reads: 0, largestRead: 0 })
+      expect(result.observed.kernel.liveLeases).toBe(0)
+      expect(reads).toHaveBeenCalledTimes(8)
+      expect(result.mask).toEqual(new Uint8Array(42).fill(1))
+      expect(Array.from(result.values.slice(36))).toEqual([
+        6 / 10,
+        6 / 20,
+        6 / 30,
+        -3 / 40,
+        -3 / 50,
+        -3 / (60 - 70000),
+      ])
+    } finally {
+      await session.close()
+    }
+  })
+
+  it('propagates source budgets even when the BCF reader could skip the spatial member', async () => {
+    const input = { kind: 'bcf' as const, source: new MemorySource(await readFile(path)) }
+    for (const limits of [{ maxMetadataReads: 5 }, { maxMetadataBytes: 3379 }]) {
+      await expect(openMeasurement(input, { limits })).rejects.toMatchObject({
+        code: 'LIMIT_EXCEEDED',
+      })
+    }
+  })
+})
+
 describe('measured WDF jobs', () => {
   it('records the package version in the project', async () => {
     const pkg: unknown = JSON.parse(

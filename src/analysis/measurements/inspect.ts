@@ -1,6 +1,7 @@
 import { invalidInput } from '../../errors.ts'
-import type { ScientificAxisDescriptor } from '../../scientific/dataset.ts'
+import { recordValue, type ScientificAxisDescriptor } from '../../scientific/dataset.ts'
 import type { ScientificDatasetSummary, ScientificDocument } from '../../scientific/reader.ts'
+import { bcfReaderDescriptor } from '../../scientific/readers/bcf.ts'
 import type { MeasurementAxis, MeasurementDataset, MeasurementInspection } from './model.ts'
 import { measurementJson } from './request.ts'
 import type { MeasurementLimits, MeasurementReads } from './source.ts'
@@ -58,6 +59,48 @@ function describeDataset(
   })
 }
 
+function inspectBcf(document: ScientificDocument) {
+  const map = document.datasets.find((d) => d.id === 'map/0')
+  const warnings = [
+    'Opening BCF loads whole members and scans the packed map to index its pixels. Running reopens it.',
+  ]
+  if (!map) {
+    const info = document.metadata.bcf
+    const skipped = info === undefined ? undefined : recordValue(info, 'BCF metadata').skippedMap
+    const reason = typeof skipped === 'string' ? skipped : 'This BCF has no spatial EDS map.'
+    return {
+      warnings,
+      reason,
+      skipped: typeof skipped === 'string' ? [Object.freeze({ datasetId: 'map/0', reason })] : [],
+    }
+  }
+  const { spatialCounts, summedCounts, spectrum } = recordValue(
+    map.descriptor.metadata?.bcf,
+    'BCF map counts',
+  )
+  if (
+    typeof spatialCounts !== 'number' ||
+    typeof summedCounts !== 'number' ||
+    spectrum !== 'SpectrumData0'
+  )
+    throw invalidInput('Missing BCF count evidence')
+  if (spatialCounts !== summedCounts)
+    warnings.push(
+      'The stored spectrum and spatial counts differ. Spatial measurements use only map events.',
+    )
+  const energy = map.descriptor.axes.find((a) => a.id === 'energy')
+  const reason =
+    energy?.coordinates.type === 'linear' && energy.unit === 'keV'
+      ? null
+      : 'Axis energy has no keV calibration. Read raw channel indices with readPlane() or readSeries().'
+  return {
+    bcfCounts: Object.freeze({ spectrum: 'SpectrumData0' as const, spatialCounts, summedCounts }),
+    warnings,
+    reason,
+    skipped: [],
+  }
+}
+
 export function inspectDocument(
   document: ScientificDocument,
   sourceBytes: number,
@@ -66,13 +109,13 @@ export function inspectDocument(
   verbose: boolean,
 ): MeasurementInspection {
   const datasets = document.datasets.map((d) => describeDataset(d, verbose))
-  const map = datasets.find(
-    (d) =>
-      d.id === 'image' &&
-      d.rawReads.includes('plane') &&
-      d.axes.some((a) => a.id === 'shift' && a.unit),
-  )
-  const available = Boolean(map)
+  const bcf = document.reader.id === bcfReaderDescriptor.id ? inspectBcf(document) : undefined
+  const map = datasets.find((d) => d.id === 'image')
+  const reason = bcf
+    ? bcf.reason
+    : map?.rawReads.includes('plane') && map.axes.some((a) => a.id === 'shift' && a.unit)
+      ? null
+      : 'A spatial ratio requires a calibrated Raman map. A trace only supports series reads.'
   const inspection: MeasurementInspection = Object.freeze({
     schemaVersion: 1,
     reader: document.reader,
@@ -80,19 +123,20 @@ export function inspectDocument(
     operations: Object.freeze([
       Object.freeze({
         operation: 'peak-ratio' as const,
-        datasetId: 'image',
-        available,
-        reason: available
-          ? null
-          : 'A spatial ratio requires a calibrated Raman map. A trace only supports series reads.',
+        datasetId: bcf ? 'map/0' : 'image',
+        available: reason === null,
+        reason,
       }),
     ]),
     missingCompanions: Object.freeze([]),
-    skipped: Object.freeze([]),
+    skipped: Object.freeze(bcf?.skipped ?? []),
+    ...(bcf?.bcfCounts ? { bcfCounts: bcf.bcfCounts } : {}),
     observedMetadata,
     sourceBytes,
     limits,
-    warnings: Object.freeze(['Opening a WDF map checks stage coordinates across the acquisition.']),
+    warnings: Object.freeze(
+      bcf?.warnings ?? ['Opening a WDF map checks stage coordinates across the acquisition.'],
+    ),
   })
   measurementJson(inspection)
   return inspection

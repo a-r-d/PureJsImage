@@ -45,6 +45,10 @@ export function spectralRequest(
 }
 
 function estimate(dataset: ScientificDataset, plan: SpectralWindowPlan) {
+  // The native BCF reader already holds the packed map in memory. Decoding
+  // its events takes CPU time but requires no additional ImageSource reads.
+  if (dataset.descriptor.metadata?.bcf)
+    return { estimatedExecutionBytes: 0, estimatedExecutionReads: 0 }
   const { spectralAxis, selectedIndices: indices, selection, tileWidth, tileHeight } = plan
   const { width, height } = selection
   const runs = planSpectrumRuns(dataset, spectralAxis, selection, indices, plan.maximumReadBytes)
@@ -175,6 +179,10 @@ export function prepareSpectralMeasurement(
     ...inspection.warnings,
     'Strong identity requires two complete source passes. Reader memory and wall time are unknown.',
   ]
+  if (inspection.bcfCounts)
+    warnings.push(
+      `BCF decodes the packed events at each selected pixel for each of ${selectedIndices.length} channels.`,
+    )
   if (sourceBytes > limits.maxIdentityBytes)
     throw limitExceeded('Measurement exceeds maxIdentityBytes')
   if (
