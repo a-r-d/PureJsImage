@@ -93,6 +93,10 @@ const roiFromDrag = (
 export const startFourDStemExplorer = (): void => {
   const navigation = requiredElement('stem-navigation', HTMLCanvasElement)
   const diffraction = requiredElement('stem-diffraction', HTMLCanvasElement)
+  const parallaxForm = requiredElement('stem-parallax-form', HTMLFormElement)
+  const parallaxCanvas = requiredElement('stem-parallax-canvas', HTMLCanvasElement)
+  const parallaxStatus = requiredElement('stem-parallax-status', HTMLElement)
+  const parallaxRun = requiredElement('stem-parallax-run', HTMLButtonElement)
   const loadFixture = requiredElement('stem-load-fixture', HTMLButtonElement)
   const mibInput = requiredElement('stem-mib-file', HTMLInputElement)
   const hdrInput = requiredElement('stem-hdr-file', HTMLInputElement)
@@ -133,6 +137,7 @@ export const startFourDStemExplorer = (): void => {
     type: 'module',
   })
   let sequence = 0
+  let parallaxSequence: number | undefined
   let scanSize: readonly [number, number] = Object.freeze([1, 1])
   let cursor: readonly [number, number] = Object.freeze([0, 0])
   let latestEvidence: FourDStemEvidenceSnapshot | undefined
@@ -153,6 +158,19 @@ export const startFourDStemExplorer = (): void => {
 
   const send = (request: FourDStemRequestPayload): void => {
     const message = { version: 1 as const, sequence: nextSequence(), ...request }
+    if (parallaxSequence !== undefined && request.type !== 'parallax') {
+      parallaxStatus.textContent = 'The preview was superseded. Run it again when ready.'
+    }
+    parallaxSequence = request.type === 'parallax' ? message.sequence : undefined
+    if (
+      request.type === 'open-fixture' ||
+      request.type === 'open-mib' ||
+      request.type === 'close'
+    ) {
+      parallaxRun.disabled = true
+      parallaxCanvas.hidden = true
+      parallaxStatus.textContent = 'Enter the scan calibration to preview.'
+    }
     status.textContent = 'Working locally in the dedicated worker…'
     worker.postMessage(message)
   }
@@ -196,6 +214,10 @@ export const startFourDStemExplorer = (): void => {
     const response = event.data
     if (!isCurrentFourDStemWorkerResponseSequence(response.sequence, sequence)) return
     if (response.type === 'error') {
+      if (response.sequence === parallaxSequence) {
+        parallaxStatus.textContent = response.message
+        parallaxSequence = undefined
+      }
       status.textContent = response.message
       return
     }
@@ -208,6 +230,7 @@ export const startFourDStemExplorer = (): void => {
       return
     }
     if (response.type === 'opened') {
+      parallaxRun.disabled = false
       scanSize = response.scanShape
       cursor = response.cursor
       draw(navigation, response.navigation)
@@ -219,6 +242,16 @@ export const startFourDStemExplorer = (): void => {
       evidence(response.evidence)
       status.textContent =
         'Ready. Drag on either view or click the navigation map to move the scan cursor.'
+      return
+    }
+    if (response.type === 'parallax') {
+      parallaxSequence = undefined
+      draw(parallaxCanvas, response.view)
+      parallaxCanvas.hidden = false
+      const { x, y, width, height } = response.region
+      parallaxStatus.textContent = `Scan region (${x + 1}, ${y + 1}), ${width} × ${height} positions · ${response.elapsedMs.toFixed(1)} ms in the worker.`
+      status.textContent = 'Ready. The parallax preview used bounded detector reads.'
+      evidence(response.evidence)
       return
     }
     if (response.type === 'rendered') {
@@ -239,6 +272,28 @@ export const startFourDStemExplorer = (): void => {
 
   worker.addEventListener('error', () => {
     status.textContent = 'The worker stopped. Reload the page to restart it safely.'
+  })
+
+  parallaxForm.addEventListener('submit', (event) => {
+    event.preventDefault()
+    parallaxCanvas.hidden = true
+    parallaxStatus.textContent = 'Reading the scan region…'
+    const read = (field: string): number =>
+      requiredElement(`stem-parallax-${field}`, HTMLInputElement).valueAsNumber
+    const upsample = requiredElement('stem-parallax-upsample', HTMLSelectElement).value
+    send({
+      type: 'parallax',
+      geometry: {
+        scanStepNm: read('step'),
+        detectorStepPerNm: read('detector-step'),
+        wavelengthNm: read('wavelength'),
+        defocusNm: read('defocus'),
+        centerX: read('x'),
+        centerY: read('y'),
+        radiusPixels: read('radius'),
+        upsample: upsample === '4' ? 4 : upsample === '2' ? 2 : 1,
+      },
+    })
   })
 
   loadFixture.addEventListener('click', () => send({ type: 'open-fixture' }))

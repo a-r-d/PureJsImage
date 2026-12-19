@@ -9,6 +9,7 @@ import {
   type FourDStemAxisRoles,
   type NavigationRoi,
 } from '../../../src/analysis/four-d-stem.ts'
+import { previewFourDStemParallax } from './four-d-stem-parallax.ts'
 import {
   createAnalysisController,
   scientificDatasetCharacteristics,
@@ -151,16 +152,26 @@ const resetEvidence = (): void => {
 
 const addLogicalRange = (start: number, end: number): void => {
   if (end <= start) return
-  const ranges = [...evidenceState.logicalRanges, { start, end }].sort(
-    (left, right) => left.start - right.start,
-  )
-  const merged: { start: number; end: number }[] = []
-  for (const range of ranges) {
-    const previous = merged.at(-1)
-    if (previous === undefined || range.start > previous.end) merged.push({ ...range })
-    else previous.end = Math.max(previous.end, range.end)
+  const ranges = evidenceState.logicalRanges
+  let low = 0
+  let high = ranges.length
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2)
+    if ((ranges[middle]?.end ?? 0) < start) low = middle + 1
+    else high = middle
   }
-  evidenceState.logicalRanges = merged
+  const first = ranges[low]
+  if (first !== undefined && first.start <= start && first.end >= end) return
+  const left = Math.min(start, first !== undefined && first.start <= end ? first.start : start)
+  let right = end
+  let merged = 0
+  for (let i = low; i < ranges.length; i += 1) {
+    const range = ranges[i]
+    if (range === undefined || range.start > right) break
+    right = Math.max(right, range.end)
+    merged += 1
+  }
+  ranges.splice(low, merged, { start: left, end: right })
 }
 
 const timeline = (event: EvidenceEvent, label: string): void => {
@@ -609,6 +620,59 @@ scope.addEventListener('message', (event: MessageEvent<unknown>) => {
             evidence: snapshot(),
           },
           [view.pixels.buffer],
+        )
+        return
+      }
+      if (request.type === 'parallax') {
+        const scanWidth =
+          active.dataset.descriptor.axes.find((axis) => axis.id === active.roles.navigationX)
+            ?.length ?? 0
+        const scanHeight =
+          active.dataset.descriptor.axes.find((axis) => axis.id === active.roles.navigationY)
+            ?.length ?? 0
+        const width = Math.min(32, scanWidth)
+        const height = Math.min(32, scanHeight)
+        const region = {
+          x: Math.min(Math.max(0, cursor[0] - Math.floor(width / 2)), scanWidth - width),
+          y: Math.min(Math.max(0, cursor[1] - Math.floor(height / 2)), scanHeight - height),
+          width,
+          height,
+        }
+        const start = performance.now()
+        const preview = await previewFourDStemParallax(
+          active.dataset,
+          active.roles,
+          region,
+          request.geometry,
+          abort.signal,
+        )
+        let magnitude = 0
+        for (const value of preview.pixels) magnitude = Math.max(magnitude, Math.abs(value))
+        const pixels = new Uint8ClampedArray(preview.pixels.length * 4)
+        for (let i = 0; i < preview.pixels.length; i += 1) {
+          const value =
+            magnitude === 0 ? 127 : 127.5 + 127.5 * ((preview.pixels[i] ?? 0) / magnitude)
+          pixels[i * 4] = value
+          pixels[i * 4 + 1] = value
+          pixels[i * 4 + 2] = value
+          pixels[i * 4 + 3] = 255
+        }
+        post(
+          {
+            version: 1,
+            type: 'parallax',
+            sequence: request.sequence,
+            region,
+            view: {
+              width: preview.width,
+              height: preview.height,
+              pixels,
+              range: [-magnitude, magnitude],
+            },
+            elapsedMs: performance.now() - start,
+            evidence: snapshot(),
+          },
+          [pixels.buffer],
         )
         return
       }

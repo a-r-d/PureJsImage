@@ -1,3 +1,5 @@
+import type { ParallaxGeometry } from './four-d-stem-parallax.ts'
+
 export const fourDStemWorkerProtocolVersion = 1
 
 export type FourDStemWorkerRoi =
@@ -52,6 +54,12 @@ export type FourDStemWorkerRequest =
       readonly sequence: number
       readonly roi: Exclude<FourDStemWorkerRoi, { readonly kind: 'annulus' }>
       readonly reduction: 'sum' | 'mean'
+    }
+  | {
+      readonly version: 1
+      readonly type: 'parallax'
+      readonly sequence: number
+      readonly geometry: ParallaxGeometry
     }
   | { readonly version: 1; readonly type: 'cancel'; readonly sequence: number }
   | { readonly version: 1; readonly type: 'close'; readonly sequence: number }
@@ -126,6 +134,20 @@ export type FourDStemWorkerResponse =
     }
   | {
       readonly version: 1
+      readonly type: 'parallax'
+      readonly sequence: number
+      readonly view: FourDStemRenderedView
+      readonly region: {
+        readonly x: number
+        readonly y: number
+        readonly width: number
+        readonly height: number
+      }
+      readonly elapsedMs: number
+      readonly evidence: FourDStemEvidenceSnapshot
+    }
+  | {
+      readonly version: 1
       readonly type: 'evidence'
       readonly sequence: number
       readonly evidence: FourDStemEvidenceSnapshot
@@ -194,6 +216,20 @@ export const isFourDStemWorkerRequest = (value: unknown): value is FourDStemWork
   }
   if (value.type === 'cursor') {
     return nonNegativeInteger(value.scanX) && nonNegativeInteger(value.scanY)
+  }
+  if (value.type === 'parallax') {
+    const geometry = value.geometry
+    return (
+      record(geometry) &&
+      finite(geometry.scanStepNm) &&
+      finite(geometry.detectorStepPerNm) &&
+      finite(geometry.wavelengthNm) &&
+      finite(geometry.defocusNm) &&
+      finite(geometry.centerX) &&
+      finite(geometry.centerY) &&
+      finite(geometry.radiusPixels) &&
+      (geometry.upsample === 1 || geometry.upsample === 2 || geometry.upsample === 4)
+    )
   }
   if (value.type !== 'detector-roi' && value.type !== 'scan-roi') return false
   return (
@@ -281,6 +317,21 @@ export const isFourDStemWorkerResponse = (value: unknown): value is FourDStemWor
     return nonEmptyString(value.message) && typeof value.recoverable === 'boolean'
   }
   if (value.type === 'evidence') return evidenceSnapshot(value.evidence)
+  if (value.type === 'parallax') {
+    return (
+      renderedView(value.view) &&
+      evidenceSnapshot(value.evidence) &&
+      finite(value.elapsedMs) &&
+      value.elapsedMs >= 0 &&
+      record(value.region) &&
+      nonNegativeInteger(value.region.x) &&
+      nonNegativeInteger(value.region.y) &&
+      nonNegativeInteger(value.region.width) &&
+      value.region.width > 0 &&
+      nonNegativeInteger(value.region.height) &&
+      value.region.height > 0
+    )
+  }
   if (value.type === 'rendered') {
     return (
       (value.target === 'navigation' || value.target === 'diffraction') &&

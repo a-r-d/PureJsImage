@@ -69,6 +69,8 @@
     "docs-astro/src/scripts/wsi-worker.ts",
     "docs-astro/src/scripts/scientific-explorer.ts",
     "docs-astro/src/scripts/scientific-worker.ts",
+    "docs-astro/src/scripts/four-d-stem-explorer.ts",
+    "docs-astro/src/scripts/four-d-stem-worker.ts",
     "docs-astro/src/scripts/geo-showcase.ts",
     "docs-astro/src/scripts/geo-showcase-worker.ts",
     "docs-astro/src/scripts/geo-showcase-types.ts"

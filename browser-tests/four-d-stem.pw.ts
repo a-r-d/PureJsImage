@@ -117,3 +117,50 @@ test('applies an explicit annulus, exports results, and releases worker state', 
   await expect(page.locator('#stem-status')).toContainText('Closed')
   await expect(page.locator('#stem-source-summary')).toContainText('resources and retained tiles')
 })
+
+test('runs the opt-in parallax phase preview without replacing the virtual detector map', async ({
+  page,
+}) => {
+  await page.goto('/4d-stem/')
+  await expect(page.locator('#stem-status')).toContainText('Ready')
+  await page.getByText('Experimental parallax phase preview', { exact: true }).click()
+  for (const [field, value] of Object.entries({
+    step: '1',
+    'detector-step': '10',
+    wavelength: '0.002',
+    defocus: '0',
+    x: '8',
+    y: '7',
+    radius: '1',
+  })) {
+    await page.locator(`#stem-parallax-${field}`).fill(value)
+  }
+  const run = page.getByRole('button', { name: 'Run phase preview' })
+  await run.click()
+  await expect(page.locator('#stem-parallax-status')).toContainText('nonzero defocus')
+  await expect(page.locator('#stem-parallax-canvas')).toBeHidden()
+  await page.locator('#stem-parallax-defocus').fill('-25')
+  const start = Date.now()
+  await run.click()
+  await expect(page.locator('#stem-parallax-status')).toContainText('7 × 5 positions')
+  const wallMs = Date.now() - start
+  await test.info().attach('synthetic-preview-timing', {
+    body: JSON.stringify({
+      wallMs,
+      status: await page.locator('#stem-parallax-status').textContent(),
+    }),
+    contentType: 'application/json',
+  })
+  const canvas = page.locator('#stem-parallax-canvas')
+  await expect(canvas).toBeVisible()
+  await expect(canvas).toHaveJSProperty('width', 14)
+  await expect(canvas).toHaveJSProperty('height', 10)
+  const levels = await canvas.evaluate((element) => {
+    if (!(element instanceof HTMLCanvasElement)) return 0
+    const pixels = element.getContext('2d')?.getImageData(0, 0, element.width, element.height).data
+    return new Set(pixels?.filter((_, index) => index % 4 === 0)).size
+  })
+  expect(levels).toBeGreaterThan(5)
+  await expect(page.locator('#stem-navigation')).toHaveJSProperty('width', 7)
+  await expect(page.locator('#stem-diffraction')).toHaveJSProperty('width', 17)
+})
