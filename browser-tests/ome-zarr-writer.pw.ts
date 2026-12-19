@@ -17,6 +17,7 @@ test('a resumed portable CZYX export reopens and matches a fresh Node directory 
       contents: `
         export * from './examples/verified-measurements/memory-zarr.ts'
         export { createVirtualOmeZarrStore } from 'purejsimage/scientific'
+        export { preflightOmeZarrStack } from 'purejsimage/scientific/writers/ome-zarr'
       `,
       loader: 'ts',
       resolveDir: process.cwd(),
@@ -39,7 +40,9 @@ test('a resumed portable CZYX export reopens and matches a fresh Node directory 
       openMemoryStack,
       memoryZarrSink,
       createVirtualOmeZarrStore,
-    }: typeof import('../examples/verified-measurements/memory-zarr.ts') &
+      preflightOmeZarrStack,
+    }: Pick<typeof import('purejsimage/scientific/writers/ome-zarr'), 'preflightOmeZarrStack'> &
+      typeof import('../examples/verified-measurements/memory-zarr.ts') &
       Pick<typeof import('purejsimage/scientific'), 'createVirtualOmeZarrStore'> = await import(
       modulePath
     )
@@ -91,6 +94,34 @@ test('a resumed portable CZYX export reopens and matches a fresh Node directory 
     const doc = await openMemoryStack(objects)
     try {
       const dataset = await doc.openDataset('image')
+      const { axes, sampleType, components, capabilities } = dataset.descriptor
+      const preflight = preflightOmeZarrStack(
+        {
+          schemaVersion: 1,
+          axes: axes.map((axis) =>
+            axis.id === 'x'
+              ? {
+                  ...axis,
+                  coordinates: { type: 'linear', origin: 2 ** 53 + 2, step: 1.5 },
+                }
+              : axis,
+          ),
+          sampleType,
+          components,
+          capabilities: { ...capabilities, resolutionLevels: false },
+        },
+        conversion,
+      )
+      if (
+        preflight.status !== 'refused' ||
+        !preflight.fields.some(
+          (field) =>
+            field.field === 'x' &&
+            field.disposition === 'unsupported' &&
+            field.reason.includes('collapse'),
+        )
+      )
+        throw new Error('Expected a refusal for repeated X positions')
       const volume = createVirtualOmeZarrStore(dataset, {
         fixedIndices: [{ axisId: 'c', index: 0 }],
         includeZ: true,

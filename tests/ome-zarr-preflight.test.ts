@@ -139,6 +139,54 @@ describe('calibrated CZYX conversion preflight', () => {
       })
     }
   })
+  it('requires distinct positions inside the grid even when both endpoint checks pass', () => {
+    // At this origin binary64 has a spacing of 2. Positions 2 and 3 round
+    // to the same number when the requested spacing is 1.5.
+    const near = (step: number): ScientificAxisDescriptor => ({
+      ...x,
+      coordinates: { type: 'linear', origin: 2 ** 53, step },
+    })
+    expect(unsupported({ axes: [near(1.5), y, z, channel] })).toContain('x')
+    expect(preflightOmeZarrStack({ ...input, axes: [near(2), y, z, channel] }).status).toBe('ready')
+    const descending: ScientificAxisDescriptor = {
+      ...z,
+      length: 7,
+      coordinates: { type: 'linear', origin: 2 ** 53 + 8, step: -1.5 },
+    }
+    expect(unsupported({ axes: [x, y, descending, channel] })).toContain('z')
+  })
+  it('reports inexact reversed positions and preserves the original Z calibration in the receipt', () => {
+    const coordinates = { type: 'linear', origin: 0.125, step: -(2 ** 54) } as const
+    const original = { ...input, axes: [x, y, { ...z, coordinates }, channel] }
+    expect(preflightOmeZarrStack(original).status).toBe('refused')
+    const report = preflightOmeZarrStack(original, { fidelity: 'report' })
+    if (report.status !== 'ready') throw Error('Expected an explicit conversion with a sidecar')
+    expect(report.fields).toContainEqual({
+      field: 'z.precision',
+      disposition: 'sidecar-only',
+      reason: expect.stringContaining('0.125 micrometer'),
+    })
+    expect(report.plan.source.axes[2]?.coordinates).toEqual(coordinates)
+    expect(report.plan.translation[1] + report.plan.scale[1] * 2).toBe(0)
+  })
+  it('refuses non-RGB channel colors in strict mode and never serializes invalid display colors', () => {
+    const entries = [{ color: -1 }, { color: 0x800000ff }]
+    const original = { ...input, axes: [x, y, z, { ...channel, entries }] }
+    expect(preflightOmeZarrStack(original).status).toBe('refused')
+    const result = preflightOmeZarrStack(original, { fidelity: 'report' })
+    if (result.status !== 'ready') throw Error('Expected explicit RGB fallback')
+    expect(result.fields).toContainEqual(
+      expect.objectContaining({
+        field: 'channel colors',
+        disposition: 'sidecar-only',
+      }),
+    )
+    expect(result.plan.source.axes[3]?.entries).toEqual(entries)
+    expect(result.plan.channels).toEqual([
+      { label: 'Nuclei', color: 'FFFFFF' },
+      { label: 'Actin', color: 'FFFFFF' },
+    ])
+  })
   it('declines missing calibration, unrecognized length units, irregular grids and unsafe extents', () => {
     expect(
       unsupported({

@@ -62,14 +62,41 @@ export type OmeZarrStackPreflight =
     }
   | { readonly status: 'refused'; readonly fields: readonly OmeZarrField[] }
 
+const maxChunkCount = 65_536
+const maxTileEdge = 1024
+
 const tileEdge = (value: number | undefined, length: number): number => {
   if (value === undefined) return Math.min(256, length)
-  if (!Number.isSafeInteger(value) || value < 1 || value > 1024)
+  if (!Number.isSafeInteger(value) || value < 1 || value > maxTileEdge)
     throw invalidInput('OME-Zarr tile dimensions must be integers between 1 and 1024')
   return value
 }
 
 type ReportField = (field: string, disposition: OmeZarrField['disposition'], reason: string) => void
+
+// Each position takes a multiply and an addition. Far above their rounding
+// errors, positive spacing preserves order. Near the precision limit the
+// endpoints alone cannot rule out a repeated coordinate in the interior.
+function coordinateError(origin: number, step: number, length: number, last: number) {
+  if (!Number.isFinite(last)) return
+  if (step > 4 * Number.EPSILON * Math.max(Math.abs(origin), Math.abs(last))) return 0
+  let previous = origin
+  let reversed = last
+  let error = 0
+  for (let i = 1; i < length; i++) {
+    const position = origin + i * step
+    if (position === previous) return
+    previous = position
+    if (step < 0) {
+      const output = last - i * step
+      if (output === reversed || !Number.isFinite(output)) return
+      reversed = output
+      const original = origin + (length - 1 - i) * step
+      error = Math.max(error, Math.abs(output - original))
+    }
+  }
+  return error
+}
 
 const spatialAxis = (
   axis: ScientificAxisDescriptor | undefined,
@@ -98,11 +125,15 @@ const spatialAxis = (
     )
     return
   }
+  // Bound the precision check before walking any coordinates. The profile
+  // requires at least two channels and one chunk per channel and Z plane.
+  if (axis.length > (maxChunkCount / 2) * (id === 'z' ? 1 : maxTileEdge)) {
+    report('chunk count', 'unsupported', `Axis ${id} alone exceeds the chunk budget.`)
+    return
+  }
   const last = origin + (axis.length - 1) * step
-  if (
-    !Number.isFinite(last) ||
-    (axis.length > 1 && (origin + step === origin || last - step === last))
-  ) {
+  const error = coordinateError(origin, step, axis.length, last)
+  if (error === undefined) {
     report(
       id,
       'unsupported',
@@ -110,6 +141,12 @@ const spatialAxis = (
     )
     return
   }
+  if (error > 0)
+    report(
+      'z.precision',
+      'sidecar-only',
+      `Reversing Z changes positions by up to ${error} ${unit}. The sidecar keeps the original calibration.`,
+    )
   const start = step < 0 ? last : origin
   report(
     id,
@@ -145,6 +182,7 @@ const channelList = (axis: ScientificAxisDescriptor | undefined, report: ReportF
   }
   let extra = axis.unit !== undefined
   let defaults = false
+  const nonRgb: number[] = []
   const channels: { label: string; color: string }[] = []
   for (let i = 0; i < axis.length; i++) {
     const entry = entries?.[i]
@@ -160,14 +198,24 @@ const channelList = (axis: ScientificAxisDescriptor | undefined, report: ReportF
       entry?.unit !== undefined ||
       entry?.spectral !== undefined
     defaults ||= entry?.color === undefined || !(entry?.name ?? name ?? entry?.id)
-    const color = (entry?.color ?? 0xffffff).toString(16).padStart(6, '0').toUpperCase()
-    channels.push({ label, color })
+    let rgb = entry?.color ?? 0xffffff
+    if (rgb < 0 || rgb > 0xffffff) {
+      nonRgb.push(i)
+      rgb = 0xffffff
+    }
+    channels.push({ label, color: rgb.toString(16).padStart(6, '0').toUpperCase() })
   }
   report(
     'channels',
-    defaults ? 'transformed' : 'retained',
+    defaults || nonRgb.length ? 'transformed' : 'retained',
     'Keep channel order, labels and RGB colors. Unspecified labels use their index and unspecified colors use white.',
   )
+  if (nonRgb.length)
+    report(
+      'channel colors',
+      'sidecar-only',
+      `Use white for channel indices ${nonRgb.join(', ')}. The sidecar keeps the original values outside 24-bit RGB.`,
+    )
   if (extra)
     report(
       'channel annotations',
@@ -414,7 +462,7 @@ export function prepareStack(
   const chunkCount =
     channels.length * z.length * Math.ceil(y.length / height) * Math.ceil(x.length / width)
   const chunkBytes = width * height * rasterSampleBytes(sampleType)
-  if (!Number.isSafeInteger(chunkCount) || chunkCount > 65_536)
+  if (!Number.isSafeInteger(chunkCount) || chunkCount > maxChunkCount)
     report(
       'chunk count',
       'unsupported',

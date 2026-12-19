@@ -26,6 +26,7 @@ import {
 } from '../src/scientific/ome-zarr/index.ts'
 import { createOmeZarrDirectorySink } from '../src/scientific/ome-zarr/node.ts'
 import { omeZarrReader } from '../src/scientific/readers/ome-zarr.ts'
+import { nativeStack } from './helpers/ome-zarr-native.ts'
 
 let root: string
 let target: string
@@ -239,6 +240,67 @@ describe('calibrated stack writer', () => {
       await doc.close?.()
     }
   })
+  it.each(['uint16', 'float32'] as const)(
+    'reopens native %s words, colors and markers after reversing Z',
+    async (type) => {
+      const { dataset, planes } = nativeStack(type)
+      await write(dataset, { conversion: { tileWidth: 3, tileHeight: 2, fidelity: 'report' } })
+      const doc = await omeZarrReader.open(
+        await createScientificPathContext(pathOf('.zgroup'), { id: 'primary' }),
+      )
+      try {
+        const reopened = await doc.openDataset('image')
+        expect(reopened.descriptor.noDataValue).toBeUndefined()
+        expect(reopened.descriptor.axes[0]?.entries).toMatchObject([
+          { name: 'A', color: 0xffffff },
+          { name: 'B', color: 255 },
+          { name: 'C', color: 0xffffff },
+        ])
+        for (let c = 0; c < 3; c++)
+          for (let z = 0; z < 2; z++) {
+            const words: number[] = []
+            for await (const block of reopened.readPlane({
+              displayAxes: ['x', 'y'],
+              fixedIndices: [
+                { axisId: 'c', index: c },
+                { axisId: 'z', index: z },
+              ],
+            })) {
+              try {
+                const data = new DataView(
+                  block.data.buffer,
+                  block.data.byteOffset,
+                  block.data.byteLength,
+                )
+                expect(block.format.sampleType).toBe(type)
+                for (let row = 0; row < block.height; row++)
+                  for (let col = 0; col < block.width; col++) {
+                    const start = row * block.stride
+                    words[(block.y + row) * 4 + block.x + col] =
+                      type === 'float32'
+                        ? data.getUint32(start + col * 4)
+                        : data.getUint16(start + col * 2)
+                  }
+              } finally {
+                block.release?.()
+              }
+            }
+            expect(words).toEqual(planes[2 * c + 1 - z])
+          }
+      } finally {
+        await doc.close?.()
+      }
+      const receipt: unknown = JSON.parse(await readFile(pathOf('purejsimage.json'), 'utf8'))
+      expect(receipt).toMatchObject({
+        plan: {
+          source: {
+            noDataValue: type === 'float32' ? '-0' : 65535,
+            axes: dataset.descriptor.axes,
+          },
+        },
+      })
+    },
+  )
   it('cleans a cancelled fresh attempt but leaves a foreign file and a replaced chunk intact', async () => {
     const { dataset } = source()
     const control = new AbortController()

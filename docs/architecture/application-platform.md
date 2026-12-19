@@ -2643,3 +2643,8 @@ independent of this work. New APIs are provisional.
       pin the reader during preflight and detect a sink that changes
       metadata. Late browser cleanup preserves newer output. Paired
       Leica conversions produced identical bytes (QA.03).
+      [Native sample checks](../verified-scientific-measurements.md#native-words-and-calibrated-positions)
+      cover all four output types with Python. Preflight now checks
+      positions inside the grid, reversal rounding and the 24-bit RGB
+      range. The two generated controls match all 144 sample words,
+      including signed zero and NaN payloads (QA.03, corpus `7716d17`).

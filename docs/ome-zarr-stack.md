@@ -48,12 +48,22 @@ source available for native reads.
 | uint8, uint16, int16, float32 | `\|u1`, `>u2`, `>i2`, `>f4` respectively, preserving the dataset's native bits |
 | Linear spatial axes | Positive scale followed by translation. X and Y must increase. Z can descend |
 | Spatial length units | Nanometres, micrometres, millimetres, centimetres, metres or angstroms, using NGFF names |
-| 2 to 1,024 indexed or labeled channels | Same order, labels and RGB colors. Missing labels use the index and missing colors use white |
+| 2 to 1,024 indexed or labeled channels | Same order, labels and 24-bit RGB colors. Missing labels use the index and missing colors use white |
 | Display windows | Full integer range or 0 to 1 for float32. Display hints never clip stored values |
 | Original axis and component annotations | Recorded in `purejsimage.json`, including calibration evidence when supplied |
 | Scientific missing-value marker | Recorded in the sidecar. Standard readers see the original samples without a mask |
 | Storage fill | Use zero for padding and write every chunk. Fill alone says nothing about missing measurements |
 | Other reader metadata | Omitted. Retain the original data for details such as acquisition settings |
+
+An OMERO display color has six hexadecimal digits. A number outside
+0 through 16,777,215 has no unambiguous mapping in this profile.
+Strict mode refuses it. Report mode lists the affected channel indices,
+keeps each original number in the sidecar and uses white for display.
+
+Both modes refuse nonfinite or repeated spatial positions. If converting
+a descending Z axis to positive spacing changes a coordinate through
+rounding, strict mode refuses it. Report mode gives the largest absolute
+difference in the axis unit. The sidecar retains the original coordinates.
 
 The profile uses [NGFF 0.4](https://ngff.openmicroscopy.org/0.4/) and
 [Zarr v2](https://zarr-specs.readthedocs.io/en/latest/v2/v2.0.html).

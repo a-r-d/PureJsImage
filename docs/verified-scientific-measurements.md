@@ -1412,6 +1412,51 @@ in one new tree. The writer still requested 15,400,269 source bytes in
 after the change). Highest RSS went from 110.12 / 120.83 to
 107.26 / 121.32 MiB. The extra metadata copy is for correctness.
 
+### Native words and calibrated positions
+
+The [preflight tests](../tests/ome-zarr-preflight.test.ts) reproduce
+three errors on `57a5b59a`. A signed color produced an invalid
+[NGFF 0.4](https://ngff.openmicroscopy.org/0.4/) display string.
+At an origin of 2⁵³, a step of 1.5 repeated an interior position even
+though both endpoint checks passed. Reversing a descending Z axis
+with a step of −2⁵⁴ could lose an origin of 0.125. Strict preflight now
+refuses all three. Report mode still refuses repeated positions.
+For the other two, it explains the change and keeps the original fields
+in the sidecar. A step of 2 at the same large origin stays usable.
+
+A local seed of 71,998,113 covered 16,384 linear grids of 2 to 65
+samples across binary64 exponents. NumPy and the writer agreed on
+10,246 exact grids, 1,805 inexact reversals and 4,333 refusals.
+Ordinary positive grids use a constant-time spacing check. Near the
+precision limit, a 33,554,432-position X axis took 35.4 ms in one
+preflight. Wider axes failed the chunk limit before that traversal.
+
+To check every bit without downloading an instrument file, use
+[the generator](../scripts/generate-ome-zarr-native.ts) and corpus
+`7716d17` with the pinned Python environment. The generator requires
+a new directory.
+
+```sh
+out=$(mktemp -d)
+node scripts/generate-ome-zarr-native.ts "$out/native"
+corpus=../PureJsImage-corpus
+for kind in uint16 float32
+do
+  "$corpus/.cache/oracles/bin/python" -B "$corpus/oracles/verify_ome_export.py" "$out/native/$kind" --native "$kind"
+done
+```
+
+The [two inputs](../tests/helpers/ome-zarr-native.ts) rotate 12 words
+across six little-endian planes. Both the library and Zarr Python
+recovered all 144 samples in big-endian order after Z reversal. This
+includes infinities, subnormals, different NaN payloads and both zero
+signs. The independent check covered 48 padded chunks, 12 rectangle
+reads, the original markers (65,535 and negative zero), original
+colors, white display fallbacks and the two physical transforms.
+Both attribute documents passed the pinned schema separately. The
+writer entry measured 48,405 minified bytes within its 52,000-byte
+ceiling at this step.
+
 ## Additional checks
 
 Keep the same original baselines and record new evidence separately.
