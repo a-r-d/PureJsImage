@@ -13,7 +13,7 @@ Checks apply only to the profiles and inputs named here.
 - [x] **R3** Preserve earlier records and maintain this checklist and its supporting evidence.
 - [ ] **R4** Separate the CodeQL analysis job from its result. Address both file checks, compare the baseline configuration and verify the new result.
 - [ ] **R5** Review scoped changes and compare portable imports and sizes with the reviewed head. Keep ordinary paths and runtime dependencies unchanged.
-- [ ] **W1** Build the baseline site and inspect existing tools, navigation, search, mobile layouts and examples.
+- [x] **W1** Build the baseline site and inspect existing tools, navigation, search, mobile layouts and examples.
 - [ ] **W2** Link the new workflows from the homepage, related formats, guides, API and READMEs. Reach a demo within two clicks.
 - [ ] **W3** Publish distinct guides for measurements, windows, Raman, EDS, HDF5, stack conversion, verification, CLI, benchmarks and corpus. Test examples and expected values.
 - [ ] **W4** Reconcile the read-only OME-Zarr viewer with the narrower writer. Regenerate capability surfaces and date historical corpus results.
@@ -81,3 +81,5 @@ reported two file access findings and one unmatched configuration. Both
 [corpus jobs](https://github.com/PureJsImage/PureJsImage-corpus/actions/runs/50513432163) passed.
 
 **P1–P2.** [Six immutable fixtures](../tests/fixtures/measurement-v1/README.md) preserve 46 files (55,485 bytes) from the reviewed build. Changing only the verifier version to 0.28.0 in an isolated build caused integrity to fail with `Unsupported measurement implementation`. The original package passed `npm test -- tests/measurement-golden.test.ts` on all six.
+
+**W1 and R4.** `npm run docs:build` produced 219 pages on the reviewed head. None of ten inspected entry pages linked to a lab at 390 or 1440 pixels. Reading job files now checks the open handle. The BCF runner validates and measures the same source. `npm test -- tests/measurement-directory.test.ts tests/measurement-golden.test.ts tests/measurement-bundle.test.ts tests/ci-scope.test.ts` passed 43 tests. The 16 × 16 BCF reader benchmark matched both reference digests. Weekly CodeQL keeps its schedule and uses the CI caller so its analysis key matches the PR. The previous main configuration may still appear until the scheduled run is replaced.

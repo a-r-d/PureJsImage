@@ -2,7 +2,6 @@
 // Use a separate process per strategy and scenario. Keep one open document for a repeat.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { readFile, stat } from 'node:fs/promises'
 import { cpus } from 'node:os'
 import { setImmediate } from 'node:timers/promises'
 import { collectSpectral } from '../../src/analysis/measurements/spectral.ts'
@@ -171,16 +170,18 @@ async function main() {
   const gc = globalThis.gc
   if (!gc || !path || (strategy !== 'generic' && strategy !== 'reader') || !scenario)
     throw new Error(`Use node --expose-gc with FILE generic|reader ${scenarios.join('|')}`)
-  assert((await stat(path)).size <= 3 * 1024 * 1024, 'Unexpected BCF size')
+  const startSource = performance.now()
+  const file = await FileSource.open(path)
+  const sourceMs = performance.now() - startSource
+  assert(file.size <= 3 * 1024 * 1024, 'Unexpected BCF size')
   const input = createHash('sha256')
-    .update(await readFile(path))
+    .update(await file.read(0, file.size))
     .digest('hex')
   const fixture = Object.values(fixtures).find((f) => f.input === input)
   assert(fixture, 'Unknown BCF fixture')
   const registry = new ScientificReaderRegistry([bcfReader])
   const initial = await reclaim(gc)
   const start = performance.now()
-  const file = await FileSource.open(path)
   await withSourceSession(file, async () => {
     const source = new CountingImageSource(file)
     const doc = await registry.open({
@@ -189,7 +190,7 @@ async function main() {
     })
     try {
       const map = await doc.openDataset('map/0')
-      const openMs = performance.now() - start
+      const openMs = sourceMs + (performance.now() - start)
       const { readCalls, requestedBytes, uniqueSourceBytesTouched } = source.snapshot
       const dataset =
         strategy === 'generic'

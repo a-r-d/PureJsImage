@@ -13,6 +13,8 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '33 6 * * *'
+    # Use the same calling workflow for the weekly and PR CodeQL baselines.
+    - cron: '17 10 * * 1'
 
 permissions:
   contents: read
@@ -30,6 +32,7 @@ concurrency:
 
 jobs:
   changes:
+    if: github.event.schedule != '17 10 * * 1'
     name: Select checks and verify documentation
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -156,9 +159,11 @@ jobs:
   codeql:
     needs: changes
     if: >-
-      !cancelled() && needs.changes.outputs.docsOnly != 'true' &&
-      ((github.event_name == 'pull_request' && github.base_ref == 'main') ||
-       (github.event_name == 'push' && github.ref == 'refs/heads/main'))
+      !cancelled() &&
+      (github.event.schedule == '17 10 * * 1' ||
+       (needs.changes.outputs.docsOnly != 'true' &&
+        ((github.event_name == 'pull_request' && github.base_ref == 'main') ||
+         (github.event_name == 'push' && github.ref == 'refs/heads/main'))))
     permissions:
       contents: read
       security-events: write

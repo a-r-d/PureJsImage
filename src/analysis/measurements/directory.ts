@@ -20,14 +20,19 @@ function sameFile(left: BigIntStats, right: BigIntStats) {
 
 async function readBounded(path: string, limit: number, options: AbortOptions) {
   throwIfAborted(options.signal)
-  const before = await lstat(path, { bigint: true })
-  if (!before.isFile()) throw invalidInput('Expected a regular file without symbolic links')
-  if (before.size > BigInt(limit)) throw limitExceeded('Measurement file exceeds its byte budget')
-  const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
+  const flags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
+  const handle = await open(path, flags).catch((error: unknown) => {
+    if (hasCode(error, 'ELOOP'))
+      throw invalidInput('Expected a regular file without symbolic links')
+    throw error
+  })
   try {
     const opened = await handle.stat({ bigint: true })
-    if (!sameFile(before, opened) || opened.size !== before.size || !opened.isFile())
+    // Check the handle we will read. Also reject links on systems without O_NOFOLLOW.
+    const entry = await lstat(path, { bigint: true })
+    if (!opened.isFile() || !entry.isFile() || !sameFile(entry, opened))
       throw invalidInput('Measurement file changed while opening')
+    if (opened.size > BigInt(limit)) throw limitExceeded('Measurement file exceeds its byte budget')
     const data = new Uint8Array(Number(opened.size))
     for (let p = 0; p < data.length; ) {
       throwIfAborted(options.signal)
@@ -36,7 +41,11 @@ async function readBounded(path: string, limit: number, options: AbortOptions) {
       p += bytesRead
     }
     const after = await handle.stat({ bigint: true })
-    if (after.size !== opened.size || after.mtimeNs !== opened.mtimeNs)
+    if (
+      after.size !== opened.size ||
+      after.mtimeNs !== opened.mtimeNs ||
+      !sameFile(after, await lstat(path, { bigint: true }))
+    )
       throw invalidInput('Measurement file changed while reading')
     throwIfAborted(options.signal)
     return data
