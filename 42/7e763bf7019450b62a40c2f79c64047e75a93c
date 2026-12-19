@@ -1,0 +1,90 @@
+tsconfig.browser.json
+  s_54f3aec499a630::t_91c8b8f2826d71 43
+src/scientific/ome-zarr/node.ts
+  s_54f3aec499a630::t_c31419eb07da8d 218-221
+  s_54f3aec499a630::t_91c8b8f2826d71 15-26,28-30,33-39,41-43,45-48,54-59,61,63-69,71-80,82-83,86,88-89,99-101,103-105,107-110,113,122,124-127,129-137,139,141,143-151,153-159,161-162,165-168,170-179,182,184-191,194,198,201,207-208,214,226-227,229,234,237-238,240,242-251,253-255,261-264,266,268-269,271-278,280
+  s_54f3aec499a630::t_40fa0d88d54f03 91-98,115-120,202-206,209-213,215-217,222-225,233
+  s_54f3aec499a630::t_1523fc6a5a1bad 1-14,27,31-32,40,44,49-53,60,62,70,81,84-85,87,90,102,106,111-112,114,121,123,128,138,140,142,152,160,163-164,169,180-181,183,192-193,195-197,199-200,228,230-232,235-236,239,241,252,256-260,265,267,270,279,281-285
+scripts/check-browser-build.ts
+  s_54f3aec499a630::t_91c8b8f2826d71 134
+scripts/bundle-size-budgets.ts
+  s_54f3aec499a630::t_a94d7b1ee25602 108
+docs/measurement-jobs.md
+  s_54f3aec499a630::t_43bff1c495835d 8-10
+src/scientific/ome-zarr/verify.ts
+  s_54f3aec499a630::t_6e3326be8566ee 1-8,10-11,14-16,22,29-34,39,45,59-60,62-64,69,71,79-81,89,91-94,103,112,114
+  s_54f3aec499a630::t_8ecace5fbedff6 9,12-13,17-21,23-28,35-38,40-44,46-58,61,65-68,70,82-88,90,95-102,104-111,113
+  s_54f3aec499a630::t_40fa0d88d54f03 72-78
+README.md
+  s_54f3aec499a630::t_74684e91811fd1 1872
+examples/verified-measurements/memory-zarr.ts
+  s_54f3aec499a630::t_60292eb37f710f 45-46,49-51,53,55-62,64-65,67-68,71-72,77,79-80,82,84,86,88-89,91-97,99,101
+  s_54f3aec499a630::t_ab5ee4760b1613 1,43-44,47-48,52,54,63,66,69-70,73-76,78,81,83,85,87,90,98,100,102
+  s_54f3aec499a630::t_dc1b377ed0030e 2-42
+docs-astro/src/data/package-metrics.json
+  s_54f3aec499a630::t_74684e91811fd1 1605-1606
+  s_54f3aec499a630::t_a6da798c7cf278 179,1601-1604,1607-1615
+src/scientific/ome-zarr/layout.ts
+  s_54f3aec499a630::t_0296ea9c2a2a67 1-70
+  s_54f3aec499a630::t_fa4042dbaaa545 71-102
+tsconfig.json
+  s_54f3aec499a630::t_91c8b8f2826d71 229-230
+docs-astro/src/data/documentation-data.json
+  s_54f3aec499a630::t_74684e91811fd1 245
+docs/architecture/application-platform.md
+  s_54f3aec499a630::t_43bff1c495835d 2566-2568
+scripts/bundle-size-config.ts
+  s_54f3aec499a630::t_06a8a7d2ce4939 321-326
+  s_54f3aec499a630::t_00e1963e23bf1b 320
+browser-tests/ome-zarr-writer.pw.ts
+  s_54f3aec499a630::t_91b4131b8b24a5 1-60
+  s_54f3aec499a630::t_9d17e8d9388a36 61-107
+benchmark/generated/package-metrics.json
+  s_54f3aec499a630::t_74684e91811fd1 1605-1606
+  s_54f3aec499a630::t_387f785a1553db 179,1601-1604,1607-1615
+src/scientific/ome-zarr/sink.ts
+  s_54f3aec499a630::t_d43ce0701ee274 1-26,28-51
+  s_54f3aec499a630::t_6cf5e543a7a547 27
+  s_54f3aec499a630::t_d71d1eb6019161 52-56
+src/scientific/ome-zarr/write.ts
+  s_54f3aec499a630::t_8ecace5fbedff6 4,8-22,25-29,32-35,37,39,43-46,48,50-53,64-74,76-81,83-91,94-99,101-106,109-116,118-125,127-128,130-134,137,139-142,145-148,150-161,164-165
+  s_54f3aec499a630::t_ac49cbbfb935d6 1-3,5-7,23-24,30-31,36,38,40-42,47,49,54-63,75,82,92-93,100,107-108,117,126,129,135-136,138,143-144,149,162-163,166-169
+scripts/check-package-types.ts
+  s_54f3aec499a630::t_91c8b8f2826d71 259-260,734-735
+tests/ome-zarr-write.test.ts
+  s_54f3aec499a630::t_210e3da55f5d02 1,13,29,35,44,81,104,128,131,145,152,155-156,444
+  s_54f3aec499a630::t_60292eb37f710f 2-5,7-12,14-28,30-34,36-43,45-80,82-103,105-127,129-130,132-144,146-151,153-154,157-319,384-443
+  s_54f3aec499a630::t_cb9f62174251be 6
+  s_54f3aec499a630::t_b8d66e34cc9e14 320,335,339,352,354-355,361,371,375-376,383
+  s_54f3aec499a630::t_c31419eb07da8d 321-334,336-338,340-351,353,356-360,362-370,372-374,377-382
+docs/ome-zarr-stack.md
+  s_54f3aec499a630::t_2a389efdbda5cc 1-160
+package.json
+  s_54f3aec499a630::t_91c8b8f2826d71 267-276
+examples/verified-measurements/export-stack.ts
+  s_54f3aec499a630::t_cb9f62174251be 8
+  s_54f3aec499a630::t_f8a9aeb1041750 1-5,11-12,20-21,32,37,49,60-62,66-67
+  s_54f3aec499a630::t_cf0d1847bcb963 6-7,9-10,13-19,22-31,33-36,38-48,50-59,63-65
+docs/verified-scientific-measurements.md
+  s_54f3aec499a630::t_43bff1c495835d 688-690,731,765-793
+  s_54f3aec499a630::t_3e06e238a391ef 698,701
+  s_54f3aec499a630::t_2c33cbb3f9d92d 794
+src/scientific/ome-zarr/index.ts
+  s_54f3aec499a630::t_6676295bd0bf53 1-15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "427e763bf7019450b62a40c2f79c64047e75a93c",
+  "prompts": {},
+  "sessions": {
+    "s_54f3aec499a630": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28cf2-b981-7850-ad6b-45e7a404712c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
