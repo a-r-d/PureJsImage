@@ -1204,18 +1204,42 @@ is the original EIGER reference. New EIGER comparisons use h5py.
 
 ## QA. Integration and review
 
-- [ ] **QA.01** Run focused tests, `npm run build`, `npm run check`, browser
+- [x] **QA.01** Run focused tests, `npm run build`, `npm run check`, browser
   checks in Chromium, Firefox and WebKit, [lane typechecks and scientific
   benchmarks](../benchmark/README.md#scientific-reader-source-and-memory-harness).
   Check manifests, package metrics, generated docs and a clean packed consumer.
 - [x] **QA.02** In the corpus validate, build the index and run `npm run check`.
   Replay independent oracles. Compare numeric-smoke, the focused collection
   and all available inputs offline against the built library. Report deltas.
-- [ ] **QA.03** Review both cumulative diffs, trace a success and a refusal
+- [x] **QA.03** Review both cumulative diffs, trace a success and a refusal
   to storage, recheck resource lifetimes, identity, precision, orientation,
   masks, amplification, cold starts and import boundaries. Repeat affected gates.
-- [ ] **QA.04** Provide a reproducible short demo, revision references,
+- [x] **QA.04** Provide a reproducible short demo, revision references,
   results and limitations. Distinguish actual measurements from estimates.
+
+### Final integration checks
+
+Start with the [offline Raman job](measurement-jobs.md#try-the-offline-raman-example)
+and the [small Leica export](ome-zarr-stack.md#try-a-small-leica-file).
+For an acquisition and an independent comparison, follow the
+[StreamLine steps](measurement-jobs.md#repeat-on-streamline-with-an-independent-reader)
+with [corpus `d175ac8`](https://github.com/PureJsImage/PureJsImage-corpus/tree/d175ac8f7e93a76d24ff4476be9a0125b7906672).
+The [storage trace](#storage-and-bundle-review) covers the job and the
+refusal when a Bruker file lacks energy calibration.
+
+The build and both lane typechecks passed. On the code in `3a1f7676`,
+`npm run check:full` passed 7,767 fast tests and 229 slow tests. The
+three tests that need the sibling corpus passed separately with
+`PUREJSIMAGE_EVAL_CORPUS=../PureJsImage-corpus npm test -- tests/measurement-eval.test.ts`.
+All 146 scientific smoke workloads and 116 range workloads passed.
+The range run covered 29 workloads at four delays. Both runs reproduced
+the earlier output hashes.
+
+The focused browser run passed 258 tests across Chromium, Firefox and
+WebKit. After the [saved limit and cancellation fix](#reopening-a-job-with-its-limits),
+the affected WDF test passed again in each engine. In a separate HTTP
+test each browser worker recovered from cancellation, reproduced all nine
+files and detected a changed acquisition through a fresh source.
 
 ### Package boundaries
 
@@ -1348,6 +1372,14 @@ other records matched, excluding time and peak RSS. The same build
 passed 58 of 58 numeric smoke cases, eight of eight measurement smoke
 cases and 29 of 29 focused cases. See the
 [evidence and storage changes](#corpus-after-the-additional-checks).
+
+After the saved job fix, `3a1f7676` reproduced all 701 records on the
+original corpus and all 713 records from `dbdb1724` on the expanded
+corpus, again excluding elapsed time and peak RSS. The focused and both
+smoke collections passed again. A separate T10SEG run exceeded its
+92-second limit during the full library test. It passed in 38.79 seconds
+in isolation and 39.26 seconds in the full offline comparison with the
+same limit.
 
 ### Storage and bundle review
 

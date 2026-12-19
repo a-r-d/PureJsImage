@@ -2615,7 +2615,10 @@ independent of this work. New APIs are provisional.
       matched all 756 executions on three real maps. The packed path
       decodes each selected pixel once. Sparse channels can use the
       earlier plane path. All four saved plane jobs replayed exactly (EX.06).
-- [ ] QA. Verify the packed package, browsers, benchmarks and offline comparisons.
+- [x] QA. Verify the packed package, browsers, benchmarks and offline comparisons.
+      The [final checks and examples](../verified-scientific-measurements.md#final-integration-checks)
+      cover a saved Raman job, an independent comparison and a Leica
+      export. All 146 smoke and 116 range workloads passed (QA.01, QA.04).
       The [package checks](../verified-scientific-measurements.md#package-boundaries)
       cover the explicit imports and both dedicated budgets.
       The [first full comparison](../verified-scientific-measurements.md#first-full-comparison)
@@ -2623,8 +2626,7 @@ independent of this work. New APIs are provisional.
       [Storage and bundle review](../verified-scientific-measurements.md#storage-and-bundle-review)
       reconciled CLI reads with a file trace, checked an uncalibrated
       refusal and covered caller buffer reuse and incomplete original
-      replay. All 18 browser runs matched every file. QA.03 remains open
-      for the rest of the cumulative review.
+      replay. All 18 browser runs matched every file (QA.03).
       [Job budget review](../verified-scientific-measurements.md#job-budgets-and-receipts)
       corrected fractional-sample estimates and alignment accounting.
       All 1,892 executions matched the estimated WDF reads. The verifier
