@@ -196,6 +196,26 @@ describe('measurement command line', () => {
         message: 'Measurement destination already exists',
       })
       expect(await readFile(receipt)).toEqual(before)
+      const incomplete = { ...plan, limits: { maxWorkingBytes: 8192, maxExecutionReads: 2 } }
+      await writeFile(job, JSON.stringify(incomplete))
+      for (const override of [[], ['--limits', budget]]) {
+        const invalid = failure(
+          'run',
+          '--reader',
+          'wdf',
+          '--input',
+          'absent',
+          '--plan',
+          job,
+          '--output',
+          destination,
+          ...override,
+        )
+        expect(invalid).toEqual({
+          code: 'INVALID_INPUT',
+          message: 'Measurement limits differ from the profile',
+        })
+      }
       await writeFile(receipt, '{}')
       const failed = failure('verify', ...args, 'original', '--reader', 'wdf', '--input', 'absent')
       expect(failed.message).toMatch(/manifest digest/)

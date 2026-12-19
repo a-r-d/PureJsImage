@@ -44,7 +44,8 @@ export interface MeasurementInput {
 }
 
 export interface OpenMeasurementOptions extends AbortOptions {
-  readonly limits?: MeasurementLimits
+  /** Individual budgets or the complete limits from a saved job. */
+  readonly limits?: MeasurementLimits | MeasurementPlan['limits']
   readonly verbose?: boolean
 }
 

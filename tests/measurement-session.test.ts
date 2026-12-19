@@ -10,6 +10,7 @@ import {
 } from '../src/analysis/measurements/request.ts'
 import { openMeasurement } from '../src/analysis/measurements/session.ts'
 import { type ImageSource, MemorySource } from '../src/source.ts'
+import { HttpRangeSource } from '../src/sources/http-range.ts'
 
 const request: PeakRatioRequest = {
   schemaVersion: 1,
@@ -459,6 +460,28 @@ describe('measured WDF jobs', () => {
     }
   })
 
+  it('preserves cancellation while planning or revalidating a job before any read', async () => {
+    const { source, calls } = map()
+    const session = await openMeasurement({ kind: 'wdf', source })
+    try {
+      const job = await session.plan(request)
+      calls.length = 0
+      for (const phase of ['plan', 'run']) {
+        const controller = new AbortController()
+        const options = { signal: controller.signal }
+        const pending =
+          phase === 'plan' ? session.plan(request, options) : session.run(job, options)
+        const reason = new Error('Stop while planning')
+        controller.abort(reason)
+        await expect(pending).rejects.toBe(reason)
+      }
+      expect(calls).toEqual([])
+      expect((await session.run(job)).observed.kernel.liveLeases).toBe(0)
+    } finally {
+      await session.close()
+    }
+  })
+
   it('cancels mid-range and permits another execution after cleanup', async () => {
     const { source, dataOffset } = map()
     const cancellation = new AbortController()
@@ -524,6 +547,60 @@ describe('measured WDF jobs', () => {
     }
   })
 
+  it('rechecks a fresh range source even when the selected samples are unchanged', async () => {
+    const { bytes, set } = map()
+    const connect = () =>
+      HttpRangeSource.open('https://example.test/private.wdf?signature=local-only', {
+        async fetch(_url, init) {
+          const range = new Headers(init?.headers).get('range') ?? ''
+          const match = /^bytes=(\d+)-(\d+)$/u.exec(range)
+          if (!match) throw new Error('Expected a byte range')
+          const start = Number(match[1])
+          const end = Number(match[2])
+          return new Response(bytes.slice(start, end + 1), {
+            status: 206,
+            headers: { 'content-range': `bytes ${start}-${end}/${bytes.length}` },
+          })
+        },
+      })
+    const source = await connect()
+    const session = await openMeasurement(
+      { kind: 'wdf', source },
+      { limits: { maxExecutionBytes: 120, maxExecutionReads: 18 } },
+    )
+    try {
+      const job = await session.plan(request)
+      const before = source.stats
+      const first = await session.run(job, { embedSubset: true })
+      expect(first.observed.identityAfter.bytes).toBe(bytes.length)
+      expect(source.stats.transferBytes).toBe(before.transferBytes)
+      const { files } = await createMeasurementBundle(first)
+      for (const data of files.values())
+        expect(new TextDecoder().decode(data)).not.toMatch(/private\.wdf|local-only/u)
+
+      set(0, 0, 0, 123)
+      const fresh = await openMeasurement(
+        { kind: 'wdf', source: await connect() },
+        { limits: job.limits },
+      )
+      try {
+        await expect(verifyMeasurement(files, { mode: 'original', source: fresh })).rejects.toThrow(
+          'Original source identity mismatch',
+        )
+        const rebound = await fresh.run(job, { embedSubset: true })
+        expect(rebound.observed.execution).toMatchObject({ bytes: 120, reads: 18 })
+        expect(rebound.samples).toEqual(first.samples)
+        expect(rebound.values).toEqual(first.values)
+        expect(rebound.mask).toEqual(first.mask)
+        expect(rebound.project.hashes.invocation).not.toBe(first.project.hashes.invocation)
+      } finally {
+        await fresh.close()
+      }
+    } finally {
+      await session.close()
+    }
+  })
+
   it('refuses a changing source between identity passes', async () => {
     const { source, set, dataOffset } = map()
     const wrapped: ImageSource = {
@@ -566,6 +643,36 @@ describe('measured WDF jobs', () => {
         name: 'AbortError',
       })
       expect(calls.length).toBe(0)
+    } finally {
+      await session.close()
+    }
+  })
+
+  it('rejects incomplete or changed profile limits before reading the new source', async () => {
+    const { source, calls } = map()
+    const input = { kind: 'wdf' as const, source }
+    const session = await openMeasurement(input)
+    try {
+      const job = await session.plan(request)
+      const { maxMetadataReads: _reads, ...missing } = job.limits
+      calls.length = 0
+      for (const limits of [
+        missing,
+        { ...job.limits, maxPixels: 1 },
+        { ...job.limits, maxSubsetBytes: 2 ** 27 },
+        { ...job.limits, maxSelectedChannels: 4097 },
+        { ...job.limits, extra: 1 },
+        { ...job.limits, maxExecutionBytes: 0 },
+      ]) {
+        await expect(openMeasurement(input, { limits })).rejects.toMatchObject({
+          code: 'INVALID_INPUT',
+        })
+      }
+      const limits = { ...job.limits, maxWorkingBytes: 2 ** 28 }
+      await expect(openMeasurement(input, { limits })).rejects.toMatchObject({
+        code: 'LIMIT_EXCEEDED',
+      })
+      expect(calls).toEqual([])
     } finally {
       await session.close()
     }

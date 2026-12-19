@@ -223,6 +223,14 @@ Use `createMeasurementBundle(result)` and save its files with
 `verifyMeasurement` with an explicit mode. Close the session in a finally
 block. The caller owns the source.
 
+To reopen a planned job in TypeScript, pass `{ limits: job.limits }` to
+`openMeasurement` or `openMeasurementFile`. This preserves the original
+budgets, including a tighter byte or read limit. The complete record
+must contain the three fixed limits for pixels, selected channels and
+embedded samples. You cannot change them. Check a received job against
+your own budgets before opening its source. If you need different limits,
+plan the request again.
+
 Rebinding rechecks the input grid, calibration, resolved windows, shape and
 access plan. If they change, inspect the new input and plan the request
 again. A matching plan can run on different sample values. Their content
@@ -329,6 +337,13 @@ establish whether channels were omitted from the acquisition. Use the
 original or an external trusted record to check that. A changed SCL code
 can give the same exclusion decision. Original verification compares those
 cells too and reports the first difference in 20 m coordinates.
+
+Original verification checks the bytes supplied by the bound
+`ImageSource`. A range client can satisfy both passes from cached pages
+without contacting the server. To check a URL again, open a fresh
+`HttpRangeSource` from `purejsimage/sources/http-range` and bind a new
+measurement session. Reopen the companion sources too. Keep the remote
+objects stable throughout the run.
 
 ## Repeat on StreamLine with an independent reader
 

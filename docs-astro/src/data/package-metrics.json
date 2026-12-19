@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.27.0",
-    "unpackedPackageBytes": 14664998,
+    "unpackedPackageBytes": 14665475,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1680,13 +1680,13 @@
         "packageExports": ["purejsimage/analysis/measurements"],
         "sourceEntries": ["./src/analysis/measurements/index.ts"]
       },
-      "gzipBytes": 130479,
+      "gzipBytes": 130523,
       "id": "analysis-measurements",
       "implementation": "package-core",
-      "minifiedJsBytes": 440317,
+      "minifiedJsBytes": 440358,
       "name": "Verified scientific measurements",
       "recordedBaselineMinifiedBytes": 433580,
-      "brotliBytes": 109089
+      "brotliBytes": 109170
     },
     {
       "category": "purejsimage-entry",

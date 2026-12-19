@@ -1,4 +1,4 @@
-import type { AbortOptions } from '../../abort.ts'
+import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput } from '../../errors.ts'
 import { normalizeOperationJsonObject } from '../../operations/descriptor.ts'
 import { createOperationProvider } from '../../operations/provider.ts'
@@ -32,7 +32,7 @@ import type {
   MeasurementPlan,
   PreparedMeasurement,
 } from './model.ts'
-import { measurementJson, type MeasurementRequest } from './request.ts'
+import { type MeasurementRequest, measurementJson } from './request.ts'
 
 export const measurementBuild = Object.freeze({
   packageVersion: '0.27.0',
@@ -315,11 +315,14 @@ export async function dryRunMeasurement(
   options: AbortOptions,
 ): Promise<MeasurementPlan> {
   const recipe = await measurementGraph(prepared.specification)
+  throwIfAborted(options.signal)
   const controller = controllerFor(prepared, recipe, false)
   const result = await controller.dryRun(
     recipe.graph,
     graphOptions(prepared, recipe, identity, options),
   )
+  // A dry run can report cancellation as a validation issue.
+  throwIfAborted(options.signal)
   if (!result.valid || !result.plan)
     throw invalidInput(result.issues[0]?.message ?? 'Measurement graph validation failed')
   const job: MeasurementPlan = {

@@ -2712,3 +2712,8 @@ independent of this work. New APIs are provisional.
       RSS. On corpus `d175ac8`, 15 named-window cases moved from
       unsupported to passing. The pre-existing GSC case remains
       unsupported (QA.02, QA.03).
+- [x] [Reopen jobs with their recorded limits](../verified-scientific-measurements.md#reopening-a-job-with-its-limits).
+      Both TypeScript openers and the CLI check the complete saved
+      profile. Planning and replay preserve cancellation. All 350 files
+      from held and reopened sessions matched after six cancellations
+      (M4.05, M5.01, M5.04, QA.03).

@@ -408,7 +408,7 @@ test('buffers neighboring rows of a single-band ENVI Blob', async ({ page }) => 
   expect(result).toEqual({ reads: [12], pixels: [5, 6, 9, 10] })
 })
 
-test('reads only selected WDF intervals when the browser job has no spare bytes', async ({
+test('reopens a WDF job with its recorded limits and reads only selected intervals', async ({
   page,
 }) => {
   const { bytes } = wdfMap(6, 5, 12, 'y')
@@ -437,19 +437,33 @@ test('reads only selected WDF intervals when the browser job has no spare bytes'
         peakB: { from: 504, to: 504 },
         backgroundB: { from: 507, to: 507 },
       })
-      const { observed, values, mask } = await session.run(job, { embedSubset: true })
-      return {
-        costs: job.withSubset,
-        execution: observed.execution,
-        live: observed.kernel.liveLeases,
-        ratios: Array.from(values.slice(-6)),
-        valid: Array.from(mask.slice(-6)),
+      const replay = await openMeasurement({ kind: 'wdf', source }, { limits: job.limits })
+      try {
+        const controller = new AbortController()
+        const pending = replay.run(job, { signal: controller.signal })
+        controller.abort()
+        const cancelled = await pending.then(
+          () => false,
+          (error: unknown) => error === controller.signal.reason,
+        )
+        const { observed, values, mask } = await replay.run(job, { embedSubset: true })
+        return {
+          cancelled,
+          costs: job.withSubset,
+          execution: observed.execution,
+          live: observed.kernel.liveLeases,
+          ratios: Array.from(values.slice(-6)),
+          valid: Array.from(mask.slice(-6)),
+        }
+      } finally {
+        await replay.close()
       }
     } finally {
       await session.close()
     }
   }, '/windows.js')
   expect(result).toMatchObject({
+    cancelled: true,
     costs: { estimatedExecutionBytes: 120, estimatedExecutionReads: 18 },
     execution: { bytes: 120, reads: 18, largestRead: 12 },
     live: 0,

@@ -4,13 +4,7 @@ import type { ScientificDatasetIdentity } from '../../scientific/reader.ts'
 import { bcfReaderDescriptor } from '../../scientific/readers/bcf.ts'
 import type { MeasurementDefinition } from './model.ts'
 import { ndviSpecification } from './ndvi.ts'
-import {
-  maxChannels,
-  maxPixels,
-  maxSubsetBytes,
-  measurementJson,
-  measurementKeys,
-} from './request.ts'
+import { maxSubsetBytes, measurementJson, measurementKeys } from './request.ts'
 import { identityChunkBytes, savedLimits } from './source.ts'
 
 function count(n: unknown, max = Number.MAX_SAFE_INTEGER) {
@@ -41,19 +35,6 @@ export function checkRecordedCost(
 ) {
   const job = recordValue(raw, 'Measurement job')
   const limits = savedLimits(job)
-  const bounds = recordValue(job.limits, 'Measurement limits')
-  measurementKeys(
-    bounds,
-    [...Object.keys(limits), 'maxPixels', 'maxSelectedChannels', 'maxSubsetBytes'],
-    'measurement limits',
-  )
-  if (
-    bounds.maxPixels !== maxPixels ||
-    bounds.maxSelectedChannels !== maxChannels ||
-    bounds.maxSubsetBytes !== maxSubsetBytes ||
-    Object.keys(bounds).length !== Object.keys(limits).length + 3
-  )
-    throw invalidInput('Measurement limits differ from the profile')
   const { width, height } = definition.request.roi
   const { selection, request } = definition
   let source = 0

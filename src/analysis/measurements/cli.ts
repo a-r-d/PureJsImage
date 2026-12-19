@@ -89,12 +89,11 @@ async function command(args: string[], signal: AbortSignal) {
   const plan =
     action === 'run' ? await readJobJson(required(values.plan, 'plan'), { signal }) : undefined
   const saved = files ? await openMeasurementBundle(files, { signal }) : undefined
-  let limits = resolveMeasurementLimits(undefined)
-  if (values.limits !== undefined) {
-    limits = resolveMeasurementLimits(await readJobJson(values.limits, { signal }))
-  } else if (action === 'run' || saved) {
-    limits = savedLimits(saved?.job ?? plan)
-  }
+  const recorded = action === 'run' || saved ? savedLimits(saved?.job ?? plan) : undefined
+  const limits =
+    values.limits === undefined
+      ? (recorded ?? resolveMeasurementLimits(undefined))
+      : resolveMeasurementLimits(await readJobJson(values.limits, { signal }))
   const request =
     action === 'plan'
       ? parseMeasurementRequest(await readJobJson(required(values.request, 'request'), { signal }))

@@ -1466,6 +1466,44 @@ crossing tile boundaries. All 1,736 runs matched the expected largest
 read, total bytes, calls and ratios. The planner does not search arbitrary
 mixtures of group sizes.
 
+### Reopening a job with its limits
+
+Passing `job.limits` to either TypeScript opener used to fail even
+though the CLI could restore the same job. Both openers and the CLI
+now validate all six budgets and three fixed limits on a saved job.
+The [session tests](../tests/measurement-session.test.ts) check changed
+ceilings, missing fields, unknown options and a fresh range source.
+The [CLI test](../tests/measurement-cli.test.ts) rejects an incomplete
+record before opening a file, including when given a separate limits file.
+See [how to rebind a job](measurement-jobs.md#select-in-a-browser-and-replay-in-node).
+
+The StreamLine example uses 456 bytes in 24 numeric reads. With 256 KiB
+HTTP pages and a 1 MiB cache, a cold client needed a one-byte probe and
+544,145 response bytes for metadata. Execution transferred 7,904,034
+more bytes in 32 requests. The two identity passes accounted for
+3,427,729 and 3,689,873 bytes, the second metadata pass for 262,144
+and the numeric reads for 524,288. These are loopback response bodies.
+The eight output files matched the local CLI.
+
+In another run a 4 MiB cache held the whole acquisition. Rechecking the
+same source made no requests. Changing a byte outside the crop affected
+neither the selected samples nor the outputs. A fresh source still
+rejected the original identity, with and without an ETag. Running the
+job against the changed input produced a different invocation hash.
+
+Cancellation during graph planning used to report invalid input. The
+[browser test](../browser-tests/scientific-spectral-windows.pw.ts)
+now cancels a replay and retries with the saved limits. The Node tests
+also check that planning preserves the original reason. In six fresh
+processes, held and reopened sessions on StreamLine, Bruker and T10SEG
+completed 42 runs and recovered from six cancellations. All 350 saved
+files matched. After collection, ArrayBuffer bytes returned to the warm
+baseline in each process and no acquisition handle remained open.
+
+The final packed install reproduced all 89 files on each of the three
+Node versions and all 53 files in each browser worker. The measurement
+entry measured 440,358 minified bytes. No ceiling changed.
+
 ### Reusing input objects
 
 The [file binding regression](../tests/measurement-bundle.test.ts)

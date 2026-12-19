@@ -420,7 +420,7 @@ describe('measurement artifact verification', () => {
       const result = await selected.run(await selected.plan(request), { embedSubset: true })
       expect(result.values[0]).toBe(34)
       const { files } = await createMeasurementBundle(result)
-      const original = await openMeasurementFile('wdf', path)
+      const original = await openMeasurementFile('wdf', path, { limits: result.job.limits })
       try {
         await expect(
           verifyMeasurement(files, { mode: 'original', source: original }),
@@ -530,6 +530,10 @@ describe('measurement artifact verification', () => {
     })
     await expect(verifyMeasurement(incompatible, { mode: 'integrity' })).rejects.toThrow('version')
     const edits = [
+      (job: Record<string, unknown>) => ({
+        ...job,
+        limits: { ...recordValue(job.limits, 'limits'), maxSubsetBytes: 123 },
+      }),
       (job: Record<string, unknown>) => ({
         ...job,
         access: { ...recordValue(job.access, 'access'), strategy: 'packed-spectra' },
