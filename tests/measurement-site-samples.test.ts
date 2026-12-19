@@ -32,6 +32,15 @@ describe('published workbench samples', () => {
     expect(manifest).toContain('CC BY 4.0')
     expect(manifest).toContain('628392690ca65d9dbad30c4afe9c49e361f1ab92c6fed57c6e7d49ad76a02ffd')
     expect(readZip(file('sentinel.zip')).has('MTD_MSIL2A.xml')).toBe(true)
+    const envi = readZip(file('envi.zip'))
+    expect([...envi.keys()].sort()).toEqual(['signal.bin', 'signal.hdr'])
+    expect(manifest).toContain('CC0 1.0')
+    expect(digest(envi.get('signal.hdr') ?? new Uint8Array())).toBe(
+      'd87eef3808f4131905f67157989c9660ada3c3a33f53d333af75bc67de017bd1',
+    )
+    expect(digest(envi.get('signal.bin') ?? new Uint8Array())).toBe(
+      'c6d9a7a339fdc0aa45a6bf213527fbfea5d5dd0cb21fe511ba90694f8c1487e7',
+    )
   })
   it('keeps file integrity distinct from reproducible measurements', async () => {
     const saved = readZip(file('raman-embedded.zip'))

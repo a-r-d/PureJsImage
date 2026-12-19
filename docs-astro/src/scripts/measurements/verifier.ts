@@ -43,6 +43,7 @@ export function startVerifier() {
   const directory = input('directory')
   const picker = input('input')
   const original = input('original-input')
+  const enviDirectory = input('envi-directory')
   const sourceButton = button('original-sample')
   const publicSources = [
     { digest: sourceButton.dataset.raman, label: 'Use example WDF', file: 'raman.wdf' },
@@ -67,6 +68,11 @@ export function startVerifier() {
     button('replay').disabled = working || replay?.subset !== 'available'
     button('original-open').disabled =
       working || replay?.original !== 'requires-source' || (folder && !folderSupport)
+    button('envi-folder').hidden =
+      !folderSupport ||
+      view?.reader.id !== 'purejsimage/envi' ||
+      replay?.original !== 'requires-source'
+    button('envi-folder').disabled = working
     sourceButton.disabled = working || replay?.original !== 'requires-source'
     button('cancel').hidden = !working
     button('retry').hidden = working || Boolean(view) || !choice
@@ -114,6 +120,7 @@ export function startVerifier() {
     element('subset-hint').textContent =
       'Recalculate every value and mask from the embedded subset.'
     element('original-hint').textContent = 'Match the acquisition bytes and repeat the measurement.'
+    button('original-open').textContent = 'Choose original'
     sourceButton.hidden = true
     sourceName = undefined
     for (const mode of ['integrity', 'subset', 'original'] as const) status(mode, 'Unchecked')
@@ -268,10 +275,15 @@ export function startVerifier() {
       originals: files.map((file) => ({ name: file.webkitRelativePath || file.name, file })),
     })
   }
-  button('original-open').onclick = () => original.click()
-  original.onchange = () => {
-    if (original.files) checkOriginal(Array.from(original.files))
-    original.value = ''
+  for (const [field, id] of [
+    [original, 'original-open'],
+    [enviDirectory, 'envi-folder'],
+  ] as const) {
+    button(id).onclick = () => field.click()
+    field.onchange = () => {
+      if (field.files) checkOriginal(Array.from(field.files))
+      field.value = ''
+    }
   }
   sourceButton.onclick = async () => {
     if (!sourceName) return

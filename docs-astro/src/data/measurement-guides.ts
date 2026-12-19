@@ -4,7 +4,7 @@ const guides = [
     href: '/scientific/measurements/',
     title: 'Scientific measurements and Sentinel-2 NDVI',
     description:
-      'Inspect WDF, Bruker BCF and Sentinel-2 data. Plan a measurement, check its read budget, save the result and repeat it in another process.',
+      'Inspect WDF, Bruker BCF, ENVI and Sentinel-2 data. Plan a measurement, check its read budget, save the result and repeat it in another process.',
     keywords: 'openMeasurement measurement jobs SAFE masks bands red NIR acquisition source',
   },
   {

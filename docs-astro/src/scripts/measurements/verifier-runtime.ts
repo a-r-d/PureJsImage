@@ -13,6 +13,7 @@ import { savedLimits } from '../../../../src/analysis/measurements/source.ts'
 import { verifyOpenedMeasurement } from '../../../../src/analysis/measurements/verify.ts'
 import { ImageError, invalidInput } from '../../../../src/errors.ts'
 import { finiteNumber, recordValue, requiredString } from '../../../../src/scientific/dataset.ts'
+import { normalizeScientificRelativeName } from '../../../../src/scientific/reader.ts'
 import { BlobSource } from '../../../../src/source.ts'
 import { maxZipBytes, readZip } from './archive.ts'
 import type {
@@ -152,24 +153,35 @@ function sourceInput(reader: string, originals: readonly SourceFile[]): Measurem
       source: new BlobSource(first.file),
     }
   }
-  if (reader !== 'purejsimage/geo/sentinel2')
+  const envi = reader === 'purejsimage/envi'
+  if (!envi && reader !== 'purejsimage/geo/sentinel2')
     throw invalidInput('Unknown measurement reader version')
-  const primaries = originals.filter((input) => input.file.name === 'MTD_MSIL2A.xml')
+  const primaries = originals.filter(({ file }) =>
+    envi ? file.name.toLowerCase().endsWith('.hdr') : file.name === 'MTD_MSIL2A.xml',
+  )
   const primary = primaries[0]
   if (!primary || primaries.length !== 1)
-    throw invalidInput('Choose one SAFE directory with MTD_MSIL2A.xml and the matching companions.')
+    throw invalidInput(
+      envi
+        ? 'Choose exactly one ENVI .hdr file together with its binary companion.'
+        : 'Choose one SAFE directory with MTD_MSIL2A.xml and the matching companions.',
+    )
   // Preserve relative paths across browsers that omit webkitRelativePath when cloning File objects.
-  const files = new Map(originals.map(({ name, file }) => [name, file]))
-  if (files.size !== originals.length) throw invalidInput('Duplicate SAFE companion.')
+  const files = new Map(
+    originals.map(({ name, file }) => [normalizeScientificRelativeName(name), file]),
+  )
+  if (files.size !== originals.length)
+    throw invalidInput('Duplicate companion. Select files from one acquisition.')
   return {
-    kind: 'sentinel2',
-    primaryName: primary.name,
+    kind: envi ? 'envi' : 'sentinel2',
+    primaryName: normalizeScientificRelativeName(primary.name),
     source: new BlobSource(primary.file),
     companions: {
       async resolve(request) {
-        if (request.kind !== 'relative-name') return
-        const file = files.get(request.name)
-        if (file) return { id: request.name, name: request.name, source: new BlobSource(file) }
+        const name = request.kind === 'relative-name' ? request.name : request.relativeName
+        if (!name) return
+        const file = files.get(name)
+        if (file && file !== primary.file) return { id: name, name, source: new BlobSource(file) }
       },
     },
   }
@@ -201,6 +213,19 @@ function failure(mode: VerificationMode, error: unknown): VerifierReply {
   if (error instanceof ImageError && !/[/:\\\p{Cc}]/u.test(error.message)) message = error.message
   if (message.startsWith('Original source identity mismatch'))
     message += '. The acquisition bytes differ from the saved SHA-256.'
+  if (mode === 'original' && current?.definition.reader.id === 'purejsimage/envi') {
+    if (message.includes('binary companion is missing'))
+      message =
+        'Incomplete ENVI pair. Missing binary companion. Choose the .hdr and its matching binary in the same folder.'
+    if (
+      /unique ENVI|ENVI binary companion is ambiguous|ENVI requires one distinct binary companion/u.test(
+        message,
+      )
+    )
+      message = 'Multiple ENVI companions match. Choose the .hdr and just one binary together.'
+    if (message.startsWith('Original source identity mismatch'))
+      message += ' Restore the original ENVI header and binary.'
+  }
   if (message.startsWith('Measurement job differs'))
     message += ' Check the calibration and source selection.'
   const state = /unsupported.*version|unknown.*version/i.test(message)

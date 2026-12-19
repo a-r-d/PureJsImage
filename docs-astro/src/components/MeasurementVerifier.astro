@@ -61,6 +61,8 @@ const samples = [
         <div class="mv-buttons">
           <button type="button" id="mv-original-open" disabled>Choose original</button>
           <input type="file" id="mv-original-input" aria-label="Original acquisition" hidden />
+          <button type="button" id="mv-envi-folder" hidden>Choose ENVI folder</button>
+          <input type="file" id="mv-envi-directory" aria-label="Original ENVI folder" multiple webkitdirectory hidden />
           <button type="button" id="mv-original-sample" hidden
             data-raman={digest('tests/fixtures/scientific-containers/raman.wdf')}
             data-wood={digest('docs-astro/public/measurements/v1/wood.wdf')}
@@ -248,6 +250,7 @@ const samples = [
   #mv-math { font-variant-numeric: tabular-nums; color: var(--text); }
   .mv details { border: 0; border-radius: 0; border-top: 1px solid var(--line); margin: 0; padding: 0; background: none; }
   .mv summary { cursor: pointer; padding: 12px 0; color: var(--text); font-weight: 650; }
+  .mv details[open] > summary { margin-bottom: 8px; }
   .mv details p, .mv details .mv-downloads, .mv details table { margin-bottom: 12px; }
   .mv #mv-navigation { padding-bottom: 12px; }
   .mv dl { display: grid; grid-template-columns: minmax(100px, .35fr) minmax(0, 1fr); gap: 8px 16px; margin-bottom: 14px; }

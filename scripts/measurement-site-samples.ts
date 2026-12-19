@@ -67,7 +67,11 @@ export function measurementSiteSamples() {
       sha256: sha256(data),
       source,
       license:
-        name === 'wood.wdf' ? 'CC BY 4.0 https://creativecommons.org/licenses/by/4.0/' : 'MIT',
+        name === 'wood.wdf'
+          ? 'CC BY 4.0 https://creativecommons.org/licenses/by/4.0/'
+          : name === 'envi.zip'
+            ? 'CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/'
+            : 'MIT',
     })
   }
 
@@ -79,6 +83,18 @@ export function measurementSiteSamples() {
   if (!bcf) throw new Error('Missing BCF sample')
   add('partial.bcf', sparseBcf(bcf), 'bcf-map.bcf with the final pixel spectrum removed')
   add('raw.bcf', uncalibratedBcf(bcf), 'bcf-map.bcf without energy calibration')
+  add(
+    'envi.zip',
+    storeZip(
+      new Map(
+        ['signal.hdr', 'signal.bin'].map((name) => [
+          name,
+          readFileSync(`${base}/measurement-envi/${name}`),
+        ]),
+      ),
+    ),
+    'Synthetic ENVI pair, revision 1. https://github.com/PureJsImage/PureJsImage-corpus/blob/d175ac8f7e93a76d24ff4476be9a0125b7906672/catalog/cases/scientific/scientific-envi-signal-bip.json',
+  )
   const safe = readDirectory(`${base}/optical/GRANULE`, 'GRANULE/')
   safe.set('MTD_MSIL2A.xml', readFileSync(`${base}/optical/MTD_MSIL2A.xml`))
   add(
@@ -106,6 +122,8 @@ export function measurementSiteSamples() {
     'raman.json',
     'wood.json',
     'eds.json',
+    'envi.json',
+    'headwall.json',
     'ndvi.json',
     'index.ts',
     'check.ts',

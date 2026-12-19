@@ -11,6 +11,7 @@ Open the [Raman map](/scientific/raman/) and choose **Four-channel control**. Yo
 | [Map a Raman spectrum](/scientific/raman/) | Two corrected peaks at (1, 0) in the control give 30 / 10 = 3. |
 | [Measure EDS counts](/scientific/eds/) | The complete BCF gives 0.6 at (0, 0). The partial file has no spatial measurement. |
 | [Mask an NDVI region](#ndvi) | Four of 15 pixels survive the quality and data masks. |
+| [Measure ENVI wavelengths](#envi) | A header and a binary file give 33 valid ratios from 35 pixels. |
 | [Convert Leica LIF to OME-Zarr](/scientific/ome-zarr-writing/) | Reopen six chunks and check all 36 samples. Conversion has a separate writer and receipt. |
 | [Verify a saved measurement](/scientific/reproducibility/) | Detect a changed native sample even when the file hashes agree. |
 
@@ -50,6 +51,26 @@ Expect four valid values between 0.134892 and 0.136194, eleven masked pixels and
 
 B04 supplies red and B08 supplies near-infrared. The reader applies each band's recorded offset and scale once. NDVI is (near-infrared − red) / (near-infrared + red). A zero digital number marks missing data. Denominators within four float64 epsilons of zero are invalid. With `maskClouds: true`, reject SCL classes 0, 1, 3, 8, 9 and 10. Keep the 20 m SCL image and tile XML in their original relative locations. A missing SCL allows only an explicitly unscreened request. Missing red or near-infrared data prevents both.
 
+## ENVI
+
+Download the [ENVI pair](/measurements/v1/envi.zip) and [request](/measurements/v1/envi.json) beside your local installation. Open the header. The command reads the matching binary in the same directory.
+
+```sh
+unzip envi.zip -d cube
+npm exec --offline --yes=false -- purejsimage inspect --reader envi --input cube/signal.hdr
+npm exec --offline --yes=false -- purejsimage plan --reader envi --input cube/signal.hdr --request envi.json > envi-plan.json
+npm exec --offline --yes=false -- purejsimage run --reader envi --input cube/signal.hdr --plan envi-plan.json --output envi-result --embed-subset
+npm exec --offline --yes=false -- purejsimage verify --bundle envi-result --mode original --reader envi --input cube/signal.hdr
+```
+
+Expect 33 valid ratios from −58 to 13.2 and two invalid pixels. The 410 to 419 nm peak includes 410.25, 414 and 419 nm. Subtract the value at 400 nm three times. Divide by the sum at 488, 490.25 and 505 nm after subtracting the 470 nm value three times. A missing sample invalidates each product that uses it. A zero denominator invalidates the ratio. These are stored sensor values. The job applies no radiometric correction.
+
+The BIP sample reads 750 bytes in five numerical reads. Each identity pass reads all 1,017 bytes across the two files. Keep exactly one sibling with the same stem and no extension, or with `.bin`, `.raw`, `.img` or `.dat`. A different binary fails original verification even if the header matches.
+
+Use uncompressed ENVI Standard with 2 to 1,000 bands, signed or unsigned 16-bit samples and a wavelength for each band in `nm`. The header limit is 4 MiB. Without units, read raw bands by index. The [spectral windows guide](/scientific/spectral-windows/) covers additional sample types and lower-level operations.
+
+For a real sensor example, follow the acquisition notes for the [PlantCV Headwall dark reference](https://github.com/PureJsImage/PureJsImage-corpus/blob/d175ac8f7e93a76d24ff4476be9a0125b7906672/catalog/cases/scientific/scientific-envi-headwall-dark.json). Use its `darkReference.hdr` and [headwall.json](/measurements/v1/headwall.json) in a fresh directory. The request selects seven pixels in one row and 46 of 978 bands. Expect seven valid ratios and 644 numerical bytes. A dark reference records the sensor background. Its ratios do not measure a specimen.
+
 ## Reader and operation support
 
 | Input | Supported operation |
@@ -57,7 +78,9 @@ B04 supplies red and B08 supplies near-infrared. The reader applies each band's 
 | Renishaw WDF | A calibrated XY map uses `peak-ratio` on `image`. A trace or unitless grid supports raw reads only. |
 | Bruker BCF | A complete spatial EDS map with keV calibration uses `peak-ratio` on `map/0`. Aggregate spectra alone cannot supply pixel values. |
 | Sentinel-2 SAFE | A supported Level-2A product uses `ndvi` on the 10 m B04 grid with B08 and optional screening. |
-| Calibrated ENVI | Use the lower-level [spectral windows](/scientific/spectral-windows/) on a compatible cube. Keep the header and samples together. |
+| ENVI Standard | [Calibrated BIP, BIL and BSQ pairs](#envi) use `peak-ratio` on `raster`, axis `channel`, unit `nm`. |
+| HDF5 and NeXus | Read [regions and cached chunks](/scientific/hdf5/). There is no high-level measurement job for these files. |
+| Leica LIF | Export compatible calibrated stacks with the [OME-Zarr writer](/scientific/ome-zarr-writing/). This has a separate receipt and verification step. |
 | Other scientific readers | Inspect each [reader profile](/scientific-formats/) before requesting planes, series or regions. A reader alone does not define a saved job. |
 
 ## Budgets and privacy

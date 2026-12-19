@@ -111,6 +111,8 @@ For [ENVI](/scientific/envi/), supply the header and matching data file.
 Use `spectralAxis: 'channel'` and the wavelength unit from its descriptor.
 Gzip input requires bounded decompression before selection. A smaller
 rectangle may reduce the work after decompression.
+To save and replay a ratio on an uncompressed 16-bit Standard cube
+with wavelengths in nm, [try the paired example](/scientific/measurements/#envi).
 
 ## Read and memory limits
 

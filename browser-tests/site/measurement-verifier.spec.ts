@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { readdir, readFile, writeFile } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
-import { expect, type Page, test } from '@playwright/test'
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { basename, join, resolve } from 'node:path'
+import { expect, type Page, type TestInfo, test } from '@playwright/test'
 import { readZip, storeZip } from '../../docs-astro/src/scripts/measurements/archive.ts'
 
 const route = '/scientific/reproducibility/'
@@ -17,6 +17,33 @@ async function upload(page: Page, folder: string, except?: string) {
 
 async function verified(page: Page, mode: 'integrity' | 'subset' | 'original') {
   await expect(page.locator(`#mv-${mode}`)).toHaveText('Verified')
+}
+
+async function openCliResult(
+  page: Page,
+  info: TestInfo,
+  reader: 'wdf' | 'envi',
+  input: string,
+  recipe: string,
+) {
+  const name = basename(recipe, '.json')
+  const plan = info.outputPath(`${name}-plan.json`)
+  const result = info.outputPath(`${name} result`)
+  const cli = resolve('dist/analysis/measurements/cli.js')
+  const source = ['--reader', reader, '--input', input]
+  await writeFile(
+    plan,
+    execFileSync(process.execPath, [cli, 'plan', ...source, '--request', recipe], {
+      stdio: 'pipe',
+    }),
+  )
+  execFileSync(
+    process.execPath,
+    [cli, 'run', ...source, '--plan', plan, '--output', result, '--embed-subset'],
+    { stdio: 'pipe' },
+  )
+  await upload(page, result)
+  await verified(page, 'integrity')
 }
 
 async function choose(page: Page, name: string) {
@@ -278,26 +305,7 @@ test('inspect all wood channels and offer an example original only for matching 
   // Use a fresh CLI directory each time. A name alone never identifies an original.
   async function openWdf(input: string, example: 'wood' | 'raman') {
     const recipe = resolve('examples/verified-measurements', `${example}.json`)
-    const plan = info.outputPath(`${example}-plan.json`)
-    const result = info.outputPath(`${example} result`)
-    const cli = resolve('src/analysis/measurements/cli.ts')
-    const source = ['--reader', 'wdf', '--input', input]
-    await writeFile(
-      plan,
-      execFileSync(process.execPath, [cli, 'plan', ...source, '--request', recipe]),
-    )
-    execFileSync(process.execPath, [
-      cli,
-      'run',
-      ...source,
-      '--plan',
-      plan,
-      '--output',
-      result,
-      '--embed-subset',
-    ])
-    await upload(page, result)
-    await verified(page, 'integrity')
+    await openCliResult(page, info, 'wdf', input, recipe)
   }
   await page.setViewportSize({ width: 390, height: 844 })
   await openWdf(resolve('docs-astro/public/measurements/v1/wood.wdf'), 'wood')
@@ -323,5 +331,89 @@ test('inspect all wood channels and offer an example original only for matching 
   await openWdf(local, 'raman')
   await expect(page.locator('#mv-original-sample')).toBeHidden()
   await page.locator('#mv-original-input').setInputFiles(local)
+  await verified(page, 'original')
+})
+
+test('replay a calibrated ENVI CLI result from its original pair or nested folder', async ({
+  page,
+  context,
+}, info) => {
+  const source = info.outputPath('private source')
+  const pair = join(source, 'nested scan')
+  const header = join(pair, 'signal.hdr')
+  const binary = join(pair, 'signal.bin')
+  const recipe = info.outputPath('envi.json')
+  const archive = await page.request.get('/measurements/v1/envi.zip')
+  const request = await page.request.get('/measurements/v1/envi.json')
+  expect(archive.ok() && request.ok()).toBe(true)
+  const files = readZip(await archive.body())
+  expect([...files.keys()].sort()).toEqual(['signal.bin', 'signal.hdr'])
+  await mkdir(pair, { recursive: true })
+  for (const [name, bytes] of files) await writeFile(join(pair, name), bytes)
+  await writeFile(recipe, await request.body())
+  await openCliResult(page, info, 'envi', header, recipe)
+  await expect(page.locator('#mv-result-name')).toHaveText('Ratio · 33 valid · 2 invalid')
+  await expect(page.locator('#mv-mask-note')).toContainText('-32768')
+  await expect(page.locator('#mv-math')).toContainText('-858 − 3 × (-300) = 42')
+  await expect(page.locator('#mv-math')).toContainText('42 ÷ 9')
+  await expect(page.locator('#mv-original-sample')).toBeHidden()
+  for (const bytes of files.values())
+    await expect(page.locator('#mv-provenance')).toContainText(
+      createHash('sha256').update(bytes).digest('hex'),
+    )
+  await page.locator('#mv-replay').click()
+  await verified(page, 'subset')
+  await page.locator('#mv-evidence summary').filter({ hasText: 'Recipe' }).click()
+  await expect(page.locator('#mv-centers')).toContainText('centers in nm')
+  await expect(page.locator('#mv-native tr')).toHaveCount(8)
+  await page.locator('#mv-x').fill('5')
+  await page.locator('#mv-x').press('Tab')
+  await expect(page.locator('#mv-point-label')).toContainText('(5, 0)')
+  await page.locator('#mv-y').fill('2')
+  await page.locator('#mv-y').press('Tab')
+  await expect(page.locator('#mv-native')).toContainText('-32768 (missing)')
+  await expect(page.locator('#mv-products tr:last-child td')).toHaveText(['Ratio', 'Invalid', '0'])
+
+  const picker = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Choose ENVI pair' }).click()
+  await (await picker).setFiles([binary, header])
+  await verified(page, 'original')
+  // The reader is loaded. All remaining checks must be local to this tab.
+  await context.setOffline(true)
+  const original = page.locator('#mv-original-input')
+  await original.setInputFiles(header)
+  await expect(page.locator('#mv-original')).toHaveText('Incomplete')
+  await expect(page.locator('#mv-message')).toContainText('Missing binary companion')
+  await original.setInputFiles(binary)
+  await expect(page.locator('#mv-message')).toContainText('exactly one ENVI .hdr')
+  const second = join(source, 'signal.raw')
+  await writeFile(second, await readFile(binary))
+  await original.setInputFiles([header, binary, second])
+  await expect(page.locator('#mv-message')).toContainText('Multiple ENVI companions')
+  const changed = await readFile(binary)
+  changed.writeInt16LE(15, 3)
+  const other = join(source, 'signal.bin')
+  await writeFile(other, changed)
+  await original.setInputFiles([header, other])
+  await expect(page.locator('#mv-original')).toHaveText('Failed')
+  await expect(page.locator('#mv-message')).toContainText('identity mismatch')
+  const calibration = await readFile(header, 'utf8')
+  const otherHeader = info.outputPath('signal.hdr')
+  await writeFile(otherHeader, calibration.replace('410.25', '410.50'))
+  await original.setInputFiles([otherHeader, binary])
+  await expect(page.locator('#mv-message')).toContainText('Check the calibration')
+  await writeFile(otherHeader, calibration.replace('wavelength units = nm', ''))
+  await original.setInputFiles([otherHeader, binary])
+  await expect(page.locator('#mv-original')).toHaveText('Unavailable')
+  await expect(page.locator('#mv-message')).toContainText('explicit nm units')
+  await expect(page.locator('#measurement-verifier')).not.toContainText('private source')
+  await verified(page, 'integrity')
+  await verified(page, 'subset')
+  // Only the matching sibling in the nested directory is the original.
+  if (await page.locator('#mv-envi-folder').isVisible()) {
+    const folder = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: 'Choose ENVI folder' }).click()
+    await (await folder).setFiles(source)
+  } else await original.setInputFiles([header, binary])
   await verified(page, 'original')
 })

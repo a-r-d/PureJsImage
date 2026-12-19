@@ -34,6 +34,11 @@ two planes each. The source starts at 2 µm and steps down by 4 µm.
 The output starts at −2 µm and steps up to 2 µm. It reads the source
 planes in reverse order to keep samples at their measured coordinates.
 
+Keep the complete `scan.zarr` directory. Its `purejsimage.json` already
+contains the field report and completion receipt. You can use the
+command's stdout to inspect the run. A second copy of that output beside
+the directory is optional.
+
 ## Decide what to keep
 
 [Preflight](../src/scientific/ome-zarr/plan.ts) reads only the descriptor.

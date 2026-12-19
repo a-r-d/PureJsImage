@@ -106,6 +106,39 @@ has a default 512 MiB limit and a 4 GiB maximum. Metadata, revalidation and
 calculation add more reads. The recorded counts describe logical reads.
 They cannot tell you network traffic or process memory.
 
+## Verify an ENVI header and binary
+
+Download the [ENVI source pair](/measurements/v1/envi.zip) and
+[window request](/measurements/v1/envi.json). In the directory with
+your [locally installed CLI](/cli/), create a result with the selected
+native samples.
+
+```sh
+unzip envi.zip -d signal
+npm exec --offline --yes=false -- purejsimage plan --reader envi \
+  --input signal/signal.hdr --request envi.json > envi-job.json
+npm exec --offline --yes=false -- purejsimage run --reader envi \
+  --input signal/signal.hdr --plan envi-job.json --output envi-result --embed-subset
+```
+
+1. Use **Open ZIP or files** to select all the files in `envi-result`.
+   The map has 33 valid ratios and two invalid pixels. At (0, 0), the
+   corrected peaks are 42 and 9. Their ratio is about 4.67.
+2. Choose **Replay subset**. Open **Recipe and selected channels** to see
+   the eight contributing wavelengths in nm. At (5, 2) a selected sample
+   is −32768, the header's missing value. The ratio mask is 0.
+3. Use **Choose ENVI pair** and select `signal.hdr` and `signal.bin`
+   together. Where available, **Choose ENVI folder** opens the extracted
+   `signal` directory. Original replay checks both source digests.
+
+Keep the header and binary in the same directory. A header named
+`signal.hdr` can match `signal`, `signal.raw`, `signal.img`, `signal.dat`
+or `signal.bin`. If several match, select just the original pair. If the
+calibration or data changed, recover both originals or plan a new run.
+The measurement requires an uncompressed ENVI Standard cube, signed or
+unsigned 16-bit samples and wavelengths explicitly given in nm. See the
+[ENVI reader](/scientific/envi/) for access to raw channels when units are missing.
+
 ## If a check stops
 
 | Status | What to do |

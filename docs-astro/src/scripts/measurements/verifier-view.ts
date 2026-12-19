@@ -157,7 +157,7 @@ export function showChannels(view: BundleView, start: number) {
   const end = Math.min(start + channelPageSize, selection.centers.length)
   const units = selection.axis.unit ?? 'uncalibrated'
   const at = pixel.samples.length
-    ? `${selection.sampleUnit ?? 'samples'} at (${pixel.x}, ${pixel.y})`
+    ? `${selection.sampleUnit ?? `${selection.sampleType} samples`} at (${pixel.x}, ${pixel.y})`
     : 'samples omitted'
   element('centers').textContent =
     `Channels ${start + 1} to ${end} of ${selection.centers.length} · centers in ${units} · ${at}. Overlapping windows share samples.`
@@ -171,7 +171,12 @@ export function showChannels(view: BundleView, start: number) {
     const row = document.createElement('tr')
     row.insertCell().textContent = String(selection.selectedIndices[i])
     row.insertCell().textContent = String(selection.centers[i])
-    row.insertCell().textContent = String(pixel.samples[i] ?? 'Omitted')
+    const raw = pixel.samples[i]
+    const sample = row.insertCell()
+    const missing =
+      raw !== undefined && (!Number.isFinite(raw) || selection.missingSamples.includes(raw))
+    sample.textContent = missing ? `${raw} (missing)` : String(raw ?? 'Omitted')
+    sample.toggleAttribute('data-invalid', missing)
     table.append(row)
   }
 }
@@ -216,8 +221,12 @@ export function showPixel(view: BundleView, start = 0) {
     const steps = []
     for (const out of selection.outputs) {
       if (out.kind === 'correction') {
+        const mean = value(out.background)
+        const background = typeof mean === 'number' && mean < 0 ? `(${mean})` : mean
         steps.push(
-          `${names.get(out.name)} = ${value(out.peak)} − ${out.peakChannels} × ${value(out.background)} = ${value(out.name)}`,
+          value(out.name) === 'invalid'
+            ? `${names.get(out.name)} is invalid because a window contains a missing or nonfinite sample.`
+            : `${names.get(out.name)} = ${value(out.peak)} − ${out.peakChannels} × ${background} = ${value(out.name)}`,
         )
       }
       if (out.kind === 'ratio') {
@@ -225,7 +234,9 @@ export function showPixel(view: BundleView, start = 0) {
         steps.push(
           d === 0
             ? 'The ratio is invalid because corrected B is zero.'
-            : `Ratio = ${value(out.numerator)} ÷ ${d} = ${value(out.name)}`,
+            : value(out.name) === 'invalid'
+              ? 'The ratio requires two valid corrected peaks.'
+              : `Ratio = ${value(out.numerator)} ÷ ${d} = ${value(out.name)}`,
         )
       }
     }
@@ -281,7 +292,11 @@ export function showResult(view: BundleView, url: string) {
     selection.kind === 'spectral'
       ? `Peak values in ${selection.sampleUnit ?? 'native units'}. The ratio is unitless.`
       : 'NDVI is unitless.'
-  element('mask-note').textContent = `${units} Mask 1 means valid. Mask 0 means invalid.`
+  const missing =
+    selection.kind === 'spectral' && selection.missingSamples.length
+      ? ` Missing sample value · ${selection.missingSamples.join(', ')}.`
+      : ''
+  element('mask-note').textContent = `${units}${missing} Mask 1 means valid. Mask 0 means invalid.`
   input('x').min = String(roi.x)
   input('x').max = String(roi.x + roi.width - 1)
   input('y').min = String(roi.y)
@@ -293,18 +308,26 @@ export function showResult(view: BundleView, url: string) {
     element('subset-hint').textContent =
       replay.subset === 'missing-samples' ? 'No samples saved. Use the original source.' : disabled
   }
+  const envi = view.reader.id === 'purejsimage/envi'
   if (replay.original === 'incompatible') {
     status('original', 'Unavailable')
     element('original-hint').textContent = disabled
   } else {
     const bytes = view.resources.reduce((n, file) => n + file.size, 0)
+    const prompt = envi
+      ? 'Select the .hdr and its matching binary together.'
+      : 'Match the source and repeat the measurement.'
     element('original-hint').textContent =
-      `Match the source and repeat the measurement. The identity checks before and after the calculation read ${number(2 * bytes)} logical bytes in total.`
+      `${prompt} The identity checks before and after the calculation read ${number(2 * bytes)} logical bytes in total.`
   }
   const folder = selection.kind === 'ndvi'
   input('original-input').toggleAttribute('webkitdirectory', folder)
-  input('original-input').multiple = folder
-  button('original-open').textContent = folder ? 'Choose original SAFE folder' : 'Choose original'
+  input('original-input').multiple = folder || envi
+  button('original-open').textContent = folder
+    ? 'Choose original SAFE folder'
+    : envi
+      ? 'Choose ENVI pair'
+      : 'Choose original'
   provenance(view)
   showPixel(view)
 }

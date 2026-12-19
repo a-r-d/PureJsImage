@@ -87,7 +87,7 @@ for an independent calculation.
 ## Commands and flags
 
 Use `purejsimage COMMAND --help` for examples. A source requires
-`--reader wdf`, `--reader bcf` or `--reader sentinel2` and
+`--reader wdf`, `--reader bcf`, `--reader envi` or `--reader sentinel2` and
 `--input FILE`. The command never guesses the reader from an extension.
 Quote paths with spaces. Relative paths start in the current directory.
 
@@ -104,13 +104,16 @@ Use UTF-8 JSON with `schemaVersion` set to 1. The `roi` object contains
 zero-based pixel indices `x`, `y` and positive integer `width`, `height`.
 Choose the dataset, axis and unit reported by `inspect`.
 
-- [Raman request](/measurements/v1/raman.json) and
-  [EDS request](/measurements/v1/eds.json) use `operation` set to
+- [Raman](/measurements/v1/raman.json), [EDS](/measurements/v1/eds.json) and
+  [ENVI](/measurements/v1/envi.json) requests use `operation` set to
   `peak-ratio`, a `datasetId`, `spectralAxis` and `unit`. Each of
   `peakA`, `backgroundA`, `peakB` and `backgroundB` has inclusive
   `from` and `to` channel centers. If calibration is missing, use raw
   channel indices through the scientific reader. A stored
   [BCF spectrum](/scientific/eds/) cannot replace a missing spatial map.
+  For [ENVI](/scientific/measurements/#envi), pass the `.hdr` beside one
+  matching binary. Use `raster`, `channel` and `nm` for a calibrated
+  uncompressed 16-bit Standard cube.
 - [NDVI request](/measurements/v1/ndvi.json) uses `operation` set to
   `ndvi`, `datasetId` set to `B04` and a boolean `maskClouds`. Open
   `MTD_MSIL2A.xml` in a Sentinel-2 Level-2A SAFE product. Keep tile
@@ -128,8 +131,13 @@ Raman request with `LIMIT_EXCEEDED` and exit status 1.
 ```sh
 printf '%s\n' '{"maxExecutionBytes":1}' > tiny.json
 npm exec --offline --yes=false -- purejsimage plan --reader wdf --input raman.wdf \
-  --request raman.json --limits tiny.json
+  --request raman.json --limits tiny.json 2> diagnostic.json
+cat diagnostic.json
 ```
+
+Use `2>` for the diagnostic. Redirecting stdout with `>` would leave an
+empty file when planning fails. When scripting, check the command's exit
+status before reading the plan.
 
 | Limit | Default | Maximum |
 | --- | ---: | ---: |
