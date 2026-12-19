@@ -1,0 +1,46 @@
+scripts/generate-ome-zarr-native.ts
+  s_54f3aec499a630::t_49431858276128 1-18
+tests/ome-zarr-preflight.test.ts
+  s_54f3aec499a630::t_2e832b91e62173 142-186
+  s_54f3aec499a630::t_a3efafb8e8bcc4 187-189
+docs/verified-scientific-measurements.md
+  s_54f3aec499a630::t_2eb980c3176412 1415-1459
+browser-tests/ome-zarr-writer.pw.ts
+  s_54f3aec499a630::t_2406867b70854e 20,43,97
+  s_54f3aec499a630::t_8c86c248e092ce 44-45,98-124
+docs/architecture/application-platform.md
+  s_54f3aec499a630::t_2eb980c3176412 2646-2650
+docs/ome-zarr-stack.md
+  s_54f3aec499a630::t_2eb980c3176412 51,58-66
+  s_54f3aec499a630::t_10bbc2ad323b2d 67
+tests/helpers/ome-zarr-native.ts
+  s_54f3aec499a630::t_8f8b29c147e940 1-45
+  s_54f3aec499a630::t_2e520c3362c29c 46-72
+src/scientific/ome-zarr/plan.ts
+  s_54f3aec499a630::t_f06cdc43407971 65-67,70,77-100,128-133,135-136,144-149,201-202,204-206,214-216,218,465
+  s_54f3aec499a630::t_3fa15ad6df832c 185,203,210,213,217
+benchmark/generated/package-metrics.json
+  s_54f3aec499a630::t_5ac9d79e1208e7 179,1608,1611,1614
+docs-astro/src/data/documentation-data.json
+  s_54f3aec499a630::t_863a559d9dbf94 245
+docs-astro/src/data/package-metrics.json
+  s_54f3aec499a630::t_0db5c4d937119b 179,1608,1611,1614
+tests/ome-zarr-write.test.ts
+  s_54f3aec499a630::t_e833fce38d7b41 29,243-303
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ac1a68e81745ce0c8ec535c8786bcb68de1694b7",
+  "prompts": {},
+  "sessions": {
+    "s_54f3aec499a630": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28cf2-b981-7850-ad6b-45e7a404712c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
