@@ -2591,3 +2591,8 @@ independent of this work. New APIs are provisional.
 - [ ] QA. Verify the packed package, browsers, benchmarks and offline comparisons.
       The [package checks](../verified-scientific-measurements.md#package-boundaries)
       cover the explicit imports and both dedicated budgets.
+      The [first full comparison](../verified-scientific-measurements.md#first-full-comparison)
+      preserved all earlier verdicts and added ten passes (QA.02).
+- [ ] [Additional checks](../verified-scientific-measurements.md#additional-checks)
+      cover real acquisitions, another HDF5 layout, differential tests,
+      remote access, independent scoring and a second signal domain.

@@ -1163,7 +1163,7 @@ comparison logs and private instrument metadata out of Git.
   checks in Chromium, Firefox and WebKit, [lane typechecks and scientific
   benchmarks](../benchmark/README.md#scientific-reader-source-and-memory-harness).
   Check manifests, package metrics, generated docs and a clean packed consumer.
-- [ ] **QA.02** In the corpus validate, build the index and run `npm run check`.
+- [x] **QA.02** In the corpus validate, build the index and run `npm run check`.
   Replay independent oracles. Compare numeric-smoke, the focused collection
   and all available inputs offline against the built library. Report deltas.
 - [ ] **QA.03** Review both cumulative diffs, trace a success and a refusal
@@ -1180,3 +1180,65 @@ stack writer functions out of the root, scientific and analysis exports.
 The first full run after the ENVI fix exposed two missing expectations
 for these additions. The 47 package contract tests now pass, including
 the 465,000 and 52,000 byte ceilings on the separate browser entries.
+
+### First full comparison
+
+With library `766d72f2` and corpus `9281db2`, the 701 earlier verdicts
+stayed the same. The ten new cases passed. The single unsupported case
+remains `geo/gsc/gsc-fakegsc-gsc`. Both reports had zero failures,
+unavailable inputs, crashes and timeouts. Compare by case ID and verdict.
+Run times include separate child processes and do not measure reader speed.
+
+| Measure | Initial corpus | First full comparison |
+| --- | ---: | ---: |
+| Cases / passes | 701 / 700 | 711 / 710 |
+| Families / numerical families | 187 / 168 | 187 / 168 |
+| Numerical cases / regions | 623 / 874 | 633 / 926 |
+| Series / linear calibrations | 52 / 113 | 62 / 148 |
+| Transforms / masks | 285 / 243 | 288 / 259 |
+| Reductions / ratios / refusals | 5 / 0 / 0 | 14 / 13 / 1 |
+| Objects in Git / bytes | 93 / 2,919,668 | 145 / 2,948,503 |
+| External objects / bytes | 896 / 12,504,115,907 | 899 / 12,606,260,583 |
+
+The full reports took 181.72 and 179.85 seconds with two workers.
+The branch passed all 58 numeric smoke cases, eight measurement smoke
+cases and 26 focused cases. Validation, index regeneration, all 86
+TypeScript and 21 Python tests and the [independent replay](#source-and-evidence-audit)
+passed. These results precede the additional checks below.
+
+Build the library with `npm run build`. From the sibling corpus
+checkout, follow its `docs/ORACLES.md` for the local Python environment
+and sync instructions. The full offline run needs all inputs cached.
+Use a private directory for the detailed reports.
+
+```sh
+npm run corpus -- validate
+npm run corpus -- build-index
+npm run check
+.cache/oracles/bin/python -B oracles/test_regions.py
+.cache/oracles/bin/python -B oracles/regions.py
+dest=$(mktemp -d)
+for group in numeric-smoke verified-measurements-smoke verified-measurements
+do
+  npm run report:purejsimage -- --library ../PureJsImage --collection "$group" \
+    --offline --jobs 2 --output "$dest/$group"
+done
+npm run report:purejsimage -- --library ../PureJsImage --offline --jobs 2 --output "$dest/full"
+```
+
+## Additional checks
+
+Keep the same original baselines and record new evidence separately.
+
+- [ ] **EX.01** Check real spectral data with and without units. Isolate
+  disagreements before adding comparisons to the corpus.
+- [ ] **EX.02** Measure a second chunked HDF5 dialect with a contrasting
+  layout and an independent numerical reference.
+- [ ] **EX.03** Use seeded randomized differential tests across layouts.
+- [ ] **EX.04** Repeat range requests with realistic cache pressure.
+  Report calls, transfer, cache behavior and correctness separately.
+- [ ] **EX.05** Prepare six independently scored tasks for a fresh agent.
+  Include two refusals, first attempts, time, bytes, human interventions
+  and token counts when available.
+- [ ] **EX.06** Try the fused path on a second real signal domain.
+  Compare correctness and cost against the generic traversal.
