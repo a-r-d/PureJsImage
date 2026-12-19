@@ -2731,4 +2731,7 @@ use the same public scientific APIs as the local examples.
 - [x] A, B, D and V. Verify the three tools in Chromium, Firefox and WebKit.
 - [x] P and T. Read earlier results and run the installed CLI independently.
 - [x] C, L and E. Check companion data, resource costs and fresh evaluations.
-- [ ] R4, R5 and Q. Verify the cumulative changes and both review branches.
+- [x] R4, R5 and Q. Verify the cumulative changes and both review branches.
+  The [tested revisions](../scientific-measurement-site.md#tested-revisions) passed
+  both repository workflows. GitHub could not compare the older CodeQL configuration
+  on main. The analysis job passed and the separate result had zero annotations.

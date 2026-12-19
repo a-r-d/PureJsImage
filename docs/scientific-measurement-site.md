@@ -8,20 +8,20 @@ Checks apply only to the profiles and inputs named here.
 
 ## Tested revisions
 
-The [corpus workflow](https://github.com/PureJsImage/PureJsImage-corpus/blob/7ea9e2192e3abe04a925463e7f342b97faf27585/.github/workflows/measurements.yml) at `7ea9e21` checks [library `578ded9b`](https://github.com/PureJsImage/PureJsImage/commit/578ded9b97688d1414ea386591c2cef07e2b0fde). This is an unreleased branch preview.
+The [corpus workflow](https://github.com/PureJsImage/PureJsImage-corpus/blob/94ec36a2838821f6ad795ef6e1c7b572990fca45/.github/workflows/measurements.yml) at `94ec36a` checks [library `4f75bb68`](https://github.com/PureJsImage/PureJsImage/commit/4f75bb68f216b7e728dcd71269fc5f3e9a863c26). This is an unreleased branch preview.
 
 | Local check | Result |
 | --- | --- |
-| `npm run check:full` and `npm run typecheck:lanes` | 7,814 fast and 229 slow tests passed. Three opt-in tests were off. Both benchmark lanes passed. |
+| `npm run check:full` and `npm run typecheck:lanes` | 7,820 fast and 229 slow tests passed. Three opt-in tests were off. Both benchmark lanes passed. |
 | `npm run test:measurement-site` | 72 passed. Python independently matched the Raman samples, values and masks and all 36 Leica samples from each engine. |
-| Packed browser imports | 33 package and measurement checks passed. A separate Vite app resolved 468 package modules without the CLI, Node built-ins or Node shims. The browser TypeScript check passed with no Node types. |
-| WebKit compatibility | 395 and 394 passed across two shards. Six tests were skipped. All seven focused cases also passed in Chrome, Firefox and WebKit. |
+| Packed browser imports | 33 package and measurement checks passed. All 243 browser exports resolved to 870 modules with no CLI or Node imports. A separate Vite app loaded 468 modules without Node shims. The browser TypeScript check passed with no Node types. |
+| WebKit compatibility | 395 and 394 passed across two shards. Six tests were skipped. The resize test passed 40 consecutive runs with 60 comparisons each. |
 | [Installed command](measurement-cli.md) | The same tarball passed the offline guide on Node 22.21.1, 24.22.1 and 26.15.0. [Earlier artifacts](../tests/fixtures/measurement-v1/README.md) passed all 15 applicable checks using an isolated 0.28.0 verifier. |
-| [Corpus runbook](https://github.com/PureJsImage/PureJsImage-corpus/blob/7ea9e2192e3abe04a925463e7f342b97faf27585/docs/measurement-checks.md) | 95 TypeScript, 49 Python and three companion tests passed. Both implementations passed 8/8 offline cases and 29/29 full cases with cached inputs. |
+| [Corpus runbook](https://github.com/PureJsImage/PureJsImage-corpus/blob/94ec36a2838821f6ad795ef6e1c7b572990fca45/docs/measurement-checks.md) | 95 TypeScript, 49 Python and three companion tests passed. Both implementations passed 8/8 offline cases and 29/29 full cases with cached inputs. |
 
 [Measured costs](measurement-costs.md#reproduce-the-range-measurements), [54 fresh trials](measurement-agent-trials.md) and the [earlier results](#evidence) include the limits and unsuccessful attempts.
 
-[Corpus CI](https://github.com/PureJsImage/PureJsImage-corpus/actions/runs/50529320770) passed, including the existing 0.17 comparison. The [hosted companion job](https://github.com/PureJsImage/PureJsImage-corpus/actions/runs/50529320798/job/155911993718) reported the same compiled tree as the local run, both 8/8 comparisons, all 72 site tests and independent checks of exports from all three engines. It skipped the full sync step by design. The weekly and manual triggers have not run.
+[Corpus CI](https://github.com/PureJsImage/PureJsImage-corpus/actions/runs/50534240933) passed, including the existing 0.17 comparison. The [hosted companion job](https://github.com/PureJsImage/PureJsImage-corpus/actions/runs/50534240922/job/155927385500) reported the same compiled tree as the local run, both 8/8 comparisons, all 72 site tests and independent checks of exports from all three engines. It skipped the full sync step by design. The weekly and manual triggers have not run on this branch.
 
 ## Review and site structure
 
@@ -86,8 +86,8 @@ The examples use W1 and W6. Saved results also depend on P1–P4. Cross-runtime 
 - [x] **Q1** Run both repository gates, scientific benchmarks, packed checks, development examples and the three browser engines.
 - [x] **Q2** Review both diffs and walk through the public site, local inputs, refusals, recovery, terminal replay and independent stack reopening.
 - [x] **Q3** Recheck remote heads, update only the existing branches and preserve both PR descriptions and review context.
-- [ ] **Q4** Inspect the actual new checks, resolve actionable failures and distinguish scheduled from executed work.
-- [ ] **Q5** Supply revisions, previews, screenshots, runnable instructions, measured results and limits.
+- [x] **Q4** Inspect the actual new checks, resolve actionable failures and distinguish scheduled from executed work.
+- [x] **Q5** Supply revisions, previews, screenshots, runnable instructions, measured results and limits.
 
 ## Screenshots from the local build
 
@@ -224,3 +224,9 @@ All output hashes matched. The larger batch still copied 30,547,200 bytes of row
 **Q1 and Q4, after the resize change.** `npm run check:full` passed 7,820 fast and 229 slow tests, with three opt-in tests skipped. It checked 116 documentation examples and the package with 1,839 files. Both lanes passed `npm run typecheck:lanes`. Both WebKit shards passed `npm run browser:test` with 395 and 394 passes and six skips in all. The packed browser and measurement selection passed 33 tests. All 72 built-site tests passed again. Python matched all 28 values and masks, 16 source samples and six Leica chunks with 36 samples from each browser. The installed guide passed on Node 22.21.1, 24.22.1 and 26.15.0. Against `578ded9b`, only the two resize modules and their shared JavaScript adapter changed in `dist`.
 
 **T1, R5 and Q4, browser imports.** `npm run package:types` now bundles every installed export except the six explicit `/node` paths. With tree shaking disabled it checked 243 browser paths across 870 modules. A separate install failed as expected when an optional entry imported `fs`, `node:fs/promises`, the CLI or its directory helper, even without using the import. The clean install passed again. The 33 package and measurement browser tests passed on Chromium, Firefox and WebKit. The smaller Vite example still uses only the core, browser, PNG, scientific and measurement paths.
+
+**C1–C4 and Q3, latest tested pair.** After pushing library `4f75bb68` we ran the offline and cached full commands in the [runbook](https://github.com/PureJsImage/PureJsImage-corpus/blob/94ec36a2838821f6ad795ef6e1c7b572990fca45/docs/measurement-checks.md). Local and hosted checks reported compiled tree `50be133655836c4421e8d92894fea1f2bad88f87ce41e78ff24b75fc333e1a2f`. On corpus `94ec36a`, `npm run report:purejsimage -- --library ../PureJsImage --offline --jobs 2 --output .cache/reports/measurements-4f75bb68` matched all 713 earlier records, including 362 output hashes and 64 canonical records. We excluded elapsed time and peak RSS. There were 712 passes. Only `geo/gsc/gsc-fakegsc-gsc` was unsupported.
+
+**Q4.** The [library workflow](https://github.com/PureJsImage/PureJsImage/actions/runs/50533998198) passed on `4f75bb68`. The [first WebKit shard](https://github.com/PureJsImage/PureJsImage/actions/runs/50533998198/job/155926826491) passed the expanded resize test. Clean checkouts on Node 22, 24 and 26 all verified the installed CLI and 243 browser exports. The [CodeQL analysis](https://github.com/PureJsImage/PureJsImage/actions/runs/50533998198/job/155926826577) passed. The [separate comparison](https://github.com/PureJsImage/PureJsImage/runs/155928708773) was neutral with zero annotations because the older standalone configuration remains on `main`. All three checks on corpus `94ec36a` passed.
+
+**Q5.** Both drafts now include preview instructions and local results. See the [screenshots](#screenshots-from-the-local-build) and [Raman commands](measurement-cli.md#run-the-raman-example). All four ratios were 3. Integrity, subset replay and original verification passed. The corpus pins the tested implementation above so this checklist update does not require another pin. No release, deployment or publication was made.
