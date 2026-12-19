@@ -1,0 +1,27 @@
+docs/architecture/application-platform.md
+  s_54f3aec499a630::t_47b0dbb560eee6 2615-2617
+benchmark/scientific/run-bcf-windows.ts
+  s_54f3aec499a630::t_0f64567bff8db7 22-33,35-46,48-60,62,66-81,83-85,87-98,100-107,109-111,113,117-119,122-124,129-155,157-166,168-172,174-223,225-248,250-274,276
+  s_54f3aec499a630::t_02a969d7959898 173,224
+  s_54f3aec499a630::t_f06b2ac089d737 1-21,34,47,61,63-65,82,86,99,108,112,114-116,120-121,125-128,156,167,249,275,277-278
+docs/verified-scientific-measurements.md
+  s_54f3aec499a630::t_47b0dbb560eee6 1499-1532
+benchmark/optimization-log.md
+  s_54f3aec499a630::t_4b140b0e4101bc 19678-19706
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "957130354bf56bc10d1afc6235710d80f97897f7",
+  "prompts": {},
+  "sessions": {
+    "s_54f3aec499a630": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28cf2-b981-7850-ad6b-45e7a404712c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
