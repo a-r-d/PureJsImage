@@ -572,11 +572,17 @@ class EnviRasterDataset implements EnviDataset {
       throw limitExceeded('ENVI selected raster row exceeds maxDecodedBytes')
     }
     const littleEndian = this.byteOrder === 0
+    // Consecutive full BSQ rows are contiguous within the selected band.
+    const rowsPerRead =
+      this.interleave === 'bsq' && region.width === this.sizeX
+        ? Math.max(1, Math.floor(1_048_576 / rowBytes))
+        : 1
     for (let localY = 0; localY < region.height; localY += rowsPerBlock) {
       const blockHeight = Math.min(rowsPerBlock, region.height - localY)
       const planeStride = rowBytes * blockHeight
       const output = new Uint8Array(planeStride * region.channels.length)
-      for (let row = 0; row < blockHeight; row += 1) {
+      for (let row = 0; row < blockHeight; row += rowsPerRead) {
+        const rows = Math.min(rowsPerRead, blockHeight - row)
         const sourceY = region.y + localY + row
         if (this.interleave === 'bip') {
           const inputOffset =
@@ -611,14 +617,14 @@ class EnviRasterDataset implements EnviDataset {
               : (sourceY * this.sizeC + channel) * this.sizeX + region.x
           const input = await this.#read(
             this.headerOffset + sampleIndex * bytesPerSample,
-            rowBytes,
+            rowBytes * rows,
             request.signal,
           )
           const outputRow = selected * planeStride + row * rowBytes
           if (!littleEndian || bytesPerSample === 1) {
             output.set(input, outputRow)
           } else {
-            for (let column = 0; column < region.width; column += 1) {
+            for (let column = 0; column < region.width * rows; column += 1) {
               copyCanonicalSample(
                 input,
                 column * bytesPerSample,
@@ -681,12 +687,16 @@ export const openEnvi = async (options: Readonly<EnviOpenOptions>): Promise<Envi
   if (header.bands > limits.maxFrames) {
     throw limitExceeded(`ENVI band count ${header.bands} exceeds maxFrames ${limits.maxFrames}`)
   }
-  const source = await createImageSource(options.data, limits)
+  // The native row and spectrum requests already account for the storage order.
+  // Read-ahead here can fetch other BSQ bands even for a single selected plane.
+  const compression = header.metadata['file compression'] ?? '0'
+  const source = await createImageSource(options.data, limits, {
+    buffering: compression === '0' ? 'none' : 'automatic',
+  })
   const bytesPerSample = BigInt(rasterSampleBytes(sampleType(header.dataType)))
   const payloadBytes =
     BigInt(header.samples) * BigInt(header.lines) * BigInt(header.bands) * bytesPerSample
   const expectedBytes = BigInt(header.headerOffset) + payloadBytes
-  const compression = header.metadata['file compression'] ?? '0'
   if (compression !== '0' && compression !== '1')
     throw unsupportedOperation('Unsupported ENVI file compression')
   if (compression === '1' && expectedBytes > BigInt(limits.maxDecodedBytes))

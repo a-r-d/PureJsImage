@@ -761,7 +761,11 @@
       "resourceModel": "companion-pair",
       "datasetKinds": ["image", "volume", "spectrum-image"],
       "directRangeReads": true,
-      "evidence": ["tests/envi.test.ts", "tests/scientific-interchange-formats.test.ts"],
+      "evidence": [
+        "tests/envi.test.ts",
+        "tests/scientific-interchange-formats.test.ts",
+        "browser-tests/scientific-spectral-windows.pw.ts"
+      ],
       "fixtures": ["tests/envi.test.ts"]
     },
     {
@@ -2336,7 +2340,13 @@
       "resourceModel": "single",
       "datasetKinds": ["spectrum-image", "spectrum"],
       "directRangeReads": true,
-      "evidence": ["tests/scientific-wdf.test.ts", "browser-tests/scientific.pw.ts"],
+      "evidence": [
+        "tests/scientific-wdf.test.ts",
+        "tests/scientific-wdf-reduction.test.ts",
+        "tests/scientific-spectral-windows.test.ts",
+        "browser-tests/scientific.pw.ts",
+        "browser-tests/scientific-spectral-windows.pw.ts"
+      ],
       "fixtures": ["tests/fixtures/scientific-containers/raman.wdf"]
     },
     {

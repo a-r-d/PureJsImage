@@ -1,0 +1,166 @@
+import { expect, test } from '@playwright/test'
+import { build } from 'esbuild'
+import { wdfMap } from '../benchmark/scientific/wdf-map.ts'
+
+type Consumer = Pick<
+  typeof import('purejsimage/scientific'),
+  'ScientificReaderRegistry' | 'prepareSpectralWindows' | 'reduceSpectralRange'
+> &
+  Pick<typeof import('purejsimage/scientific/readers/wdf'), 'wdfReader'> &
+  Pick<typeof import('purejsimage/scientific/readers/envi'), 'enviReader'>
+
+test('measures native WDF and ENVI spectra with bounded reads from browser Blobs', async ({
+  page,
+}) => {
+  const bundle = await build({
+    stdin: {
+      resolveDir: process.cwd(),
+      contents: `
+      export { ScientificReaderRegistry, prepareSpectralWindows, reduceSpectralRange } from 'purejsimage/scientific'
+      export { wdfReader } from 'purejsimage/scientific/readers/wdf'
+      export { enviReader } from 'purejsimage/scientific/readers/envi'
+    `,
+    },
+    tsconfigRaw: {},
+    platform: 'browser',
+    format: 'esm',
+    bundle: true,
+    write: false,
+  })
+  const body = bundle.outputFiles[0]?.text
+  if (!body) throw new Error('Missing spectral consumer')
+  await page.route('/windows.js', (route) =>
+    route.fulfill({ contentType: 'text/javascript', body }),
+  )
+  await page.route('/windows.html', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '' }),
+  )
+  await page.goto('/windows.html')
+  const { bytes } = wdfMap(4, 3, 8, 'y')
+  const result = await page.evaluate(
+    async ({ url, map }) => {
+      const {
+        ScientificReaderRegistry,
+        prepareSpectralWindows,
+        reduceSpectralRange,
+        enviReader,
+        wdfReader,
+      }: Consumer = await import(url)
+      const registry = new ScientificReaderRegistry([wdfReader, enviReader])
+      const lengths: number[] = []
+      function source(blob: Blob) {
+        return {
+          size: blob.size,
+          async read(offset: number, length: number) {
+            lengths.push(length)
+            return new Uint8Array(await blob.slice(offset, offset + length).arrayBuffer())
+          },
+        }
+      }
+      const header = new Blob([
+        'ENVI\nsamples = 4\nlines = 3\nbands = 8\nheader offset = 3\nfile type = ENVI Standard\ndata type = 4\ninterleave = bip\nbyte order = 1\nwavelength = {500,501,502,503,504,505,506,507}\nwavelength units = nm\n',
+      ])
+      const values = new Uint8Array(3 + 4 * 3 * 8 * 4)
+      const view = new DataView(values.buffer)
+      for (let y = 0; y < 3; y++)
+        for (let x = 0; x < 4; x++)
+          for (let k = 0; k < 8; k++)
+            view.setFloat32(3 + 4 * ((y * 4 + x) * 8 + k), x + 256 * y + k)
+      const data = source(new Blob([values]))
+      const docs = [
+        await registry.open({
+          primary: { id: 'wdf', source: source(new Blob([new Uint8Array(map)])) },
+          readerId: 'purejsimage/wdf',
+        }),
+        await registry.open({
+          primary: { id: 'header', name: 'map.hdr', source: source(header) },
+          readerId: 'purejsimage/envi',
+          companions: {
+            async resolve() {
+              return { id: 'data', source: data }
+            },
+          },
+        }),
+      ]
+      const selection = {
+        displayAxes: ['x', 'y'],
+        fixedIndices: [],
+        x: 1,
+        y: 1,
+        width: 3,
+        height: 2,
+      } as const
+      const results = []
+      for (const [i, doc] of docs.entries()) {
+        try {
+          const dataset = await doc.openDataset(i === 0 ? 'image' : 'raster')
+          const spectralAxis = i === 0 ? 'shift' : 'channel'
+          lengths.length = 0
+          const measurement = prepareSpectralWindows(dataset, {
+            selection,
+            spectralAxis,
+            unit: i === 0 ? 'cm⁻¹' : 'nm',
+            windows: [
+              { name: 'peak', from: 501, to: 502, reduction: 'sum' },
+              { name: 'mean', from: 504, to: 505, reduction: 'mean' },
+            ],
+            corrections: [{ name: 'net', peak: 'peak', background: 'mean' }],
+            ratios: [{ name: 'ratio', numerator: 'net', denominator: 'mean' }],
+            retainSamples: true,
+          })
+          const planCalls = lengths.length
+          const measured: number[] = []
+          for await (const tile of measurement.read()) {
+            try {
+              if (!tile.valid.every((v) => v === 1) || tile.samples?.length !== 24)
+                throw new Error('Unexpected samples')
+              measured.push(...tile.data)
+            } finally {
+              tile.release()
+            }
+          }
+          const requests = lengths.slice()
+          lengths.length = 0
+          const single = reduceSpectralRange(dataset, {
+            spectralAxis,
+            from: 501,
+            to: 502,
+            reduction: 'sum',
+          })
+          const sums: number[] = []
+          for await (const block of single.readPlane(selection)) {
+            try {
+              const dv = new DataView(
+                block.data.buffer,
+                block.data.byteOffset,
+                block.data.byteLength,
+              )
+              for (let y = 0; y < block.height; y++)
+                for (let x = 0; x < block.width; x++)
+                  sums.push(dv.getFloat64(y * block.stride + x * 8))
+            } finally {
+              block.release?.()
+            }
+          }
+          results.push({ planCalls, requests, measured, sums, single: lengths.slice() })
+        } finally {
+          await doc.close?.()
+        }
+      }
+      return results
+    },
+    { url: '/windows.js', map: [...bytes] },
+  )
+  const v = [257, 258, 259, 513, 514, 515]
+  const sums = v.map((p) => 2 * p + 3)
+  const measured = [
+    ...sums,
+    ...v.map((p) => p + 4.5),
+    ...v.map(() => -6),
+    ...v.map((p) => -6 / (p + 4.5)),
+  ]
+  expect(result).toEqual([
+    { planCalls: 0, requests: [52, 52, 52], single: [40, 40, 40], sums, measured },
+    { planCalls: 0, requests: [84, 84], single: [72, 72], sums, measured },
+  ])
+})

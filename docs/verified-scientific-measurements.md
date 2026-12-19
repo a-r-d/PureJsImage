@@ -173,22 +173,149 @@ this client, cache and server. See [paired variability](../benchmark/optimizatio
 
 Use M1 for contiguous spectra and C.04–05 for independent reference values.
 
-- [ ] **M2.01** Expose a typed opt-in measurement of two peak sums, two
+- [x] **M2.01** Expose a typed opt-in measurement of two peak sums, two
   backgrounds, corrected values and a ratio in one bounded traversal. Keep
   raw products. Document weights, formulas, units and a worked example.
-- [ ] **M2.02** Resolve inclusive physical bounds once. Record indices, units,
+- [x] **M2.02** Resolve inclusive physical bounds once. Record indices, units,
   calibration evidence and invalid-sample rules. Check sums, means and
   trapezoids on actual coordinates, reversals, overlaps, duplicate names,
   empty windows, zero denominators and missing calibration.
-- [ ] **M2.03** Check one logical cube as ENVI BIP, BSQ and BIL. Reuse
+- [x] **M2.03** Check one logical cube as ENVI BIP, BSQ and BIL. Reuse
   contiguous spectra, read a single BSQ band selectively and test both byte
   orders, offsets, nonzero origins and partial final blocks.
-- [ ] **M2.04** Share only the optional reader capability needed by these
+- [x] **M2.04** Share only the optional reader capability needed by these
   layouts. Test wrappers, a declining reader and the generic fallback.
   Enforce limits on outputs, selected channels, scratch and concurrent work.
-- [ ] **M2.05** Compare fused and separate reads on identical inputs in each
+- [x] **M2.05** Compare fused and separate reads on identical inputs in each
   layout. Count calls and bytes, check the dense WDF job stays near one scan
   and measure single-window behavior and crossover cases.
+
+### Named window calculation
+
+Call `prepareSpectralWindows(dataset, request)` from `purejsimage/scientific`.
+Planning reads the normalized descriptor only. The frozen, JSON-safe `plan`
+records the rectangle, fixed indices, level, axis, calibration evidence
+(or `null`), exact coordinate unit and contributing centers. The union is
+in increasing source index order. Each named output lists its calculation
+order or names its operands. The following example uses the
+[descending WDF fixture](../tests/scientific-spectral-windows.test.ts).
+
+```ts
+const measurement = prepareSpectralWindows(dataset, {
+  spectralAxis: 'shift',
+  unit: 'cm⁻¹',
+  selection: { displayAxes: ['x', 'y'], fixedIndices: [] },
+  windows: [
+    { name: 'peakA', from: 27, to: 30, reduction: 'sum' },
+    { name: 'baseA', from: 21, to: 26.5, reduction: 'mean' },
+    { name: 'peakB', from: 9, to: 20, reduction: 'sum' },
+    { name: 'baseB', from: 1, to: 8, reduction: 'mean' },
+  ],
+  corrections: [
+    { name: 'netA', peak: 'peakA', background: 'baseA' },
+    { name: 'netB', peak: 'peakB', background: 'baseB' },
+  ],
+  ratios: [{ name: 'ratio', numerator: 'netA', denominator: 'netB' }],
+})
+for await (const tile of measurement.read()) {
+  try {
+    const p = 6 * tile.planeStrideElements
+    if (tile.valid[p]) console.log(tile.x, tile.y, tile.data[p])
+  } finally {
+    tile.release()
+  }
+}
+```
+
+For each window include every center in the closed interval `[from, to]`.
+Do not interpolate endpoints. Sums and arithmetic means give every selected
+channel equal weight, in source index order. The correction subtracts the
+background mean once per peak channel. At the first pixel the four groups
+of counts are `[12, 18]`, `[4, 6]`, `[3, 9, 6]` and `[5, 3]`. This gives
+raw results 30, 5, 18 and 4 counts. The two corrected sums are
+`30 − 2 × 5 = 20` and `18 − 3 × 4 = 6` counts. Their ratio is `20 / 6`
+with unit `1`. Negative corrected counts are allowed.
+
+An `integral` sorts by increasing physical coordinate. Add
+`(v[i−1] + v[i]) × 0.5 × (c[i] − c[i−1])` for each adjacent pair.
+The points `(26.5, 4), (27, 18), (30, 12), (31.5, 16)` give
+`5.5 + 45 + 21 = 71.5` counts·cm⁻¹. A single center returns its sample and
+original unit, as in `integrateSpectralRange`. Unknown sample units remain
+`null`. Ratios require compatible units. The caller must supply the exact
+axis unit. A missing calibration or unit leaves raw `readPlane` available.
+
+Each tile contains planar float64 results and a parallel byte mask in output
+order. One nonfinite sample, a missing marker at stored precision, overflow
+or a zero denominator gives NaN and mask 0 in that output and its dependents.
+Other products keep their own masks. Each valid value has mask 1. Use
+`retainSamples: true` for the contributing samples in pixel order, then
+union index order. Half floats expand to float32 and 64-bit integers must
+convert exactly to float64. The tile owns its arrays until release. The
+prepared measurement refuses concurrent reads and a new tile while one is held.
+
+| Limit | Default | Maximum |
+| --- | ---: | ---: |
+| Outputs, including intermediate products | 16 | 32 |
+| Distinct selected channels | 4,096 | 65,536 |
+| Execution buffers | 16 MiB | 128 MiB |
+| Native request or decoded plane request | 1 MiB | 1 MiB |
+
+The execution limit covers numeric offsets, interval widths, output, masks,
+optional samples, native span and alignment space or scalar strip assembly.
+It excludes plan metadata (at most 131,072 window contributions on an axis
+of up to one million channels), existing source storage, reader internals and
+consumer copies. External buffering, compressed block reads and RSS can
+exceed the request size. A scalar reader can touch more source bytes than
+its decoded plane. The implementation splits both spatial dimensions and
+can split a spectrum into disjoint intervals. A plan must fit one pixel.
+
+### Layout comparison
+
+[The benchmark](../benchmark/scientific/run-spectral-windows.ts) uses the
+M1 cube in both WDF orders and three ENVI orders. For ENVI it sets
+`maxFrames: 1024` explicitly and uses wavelength values in nm. WDF uses
+Raman shifts in cm⁻¹. Numeric centers and sample values match. Each call
+plans the job, reads the data and returns all products and masks. The
+separate control uses `reduceSpectralRange` for each raw product. Both paths
+copy to the same output layout and check every value, validity byte and hash.
+The four overlapping windows cover indices 100–131, 124–139, 132–163 and
+140–153. That is 94 contributions and 64 distinct channels.
+
+```sh
+for layout in x y bip bsq bil
+do
+  node --expose-gc benchmark/scientific/run-spectral-windows.ts "$layout" 10
+done
+```
+
+Node 26.15.0 on Linux x64, memory source, one process per layout, one
+warmup pair then nine measured pairs in alternating order. Times are median
+milliseconds. Calls and MiB are logical requests after open. On every
+fused run requested bytes equaled unique bytes for one query.
+
+| Layout | Calls, separate → fused | MiB, separate → fused | Four windows ms | One 64-channel sum ms | One band ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| WDF X-fast | 256 → 64 | 127.02 → 31.77 | 24.41 → 11.26 | 11.76 → 7.61 | 4.17 → 3.24 |
+| WDF Y-fast | 512 → 128 | 126.05 → 31.53 | 24.44 → 11.56 | 11.08 → 7.16 | 3.76 → 2.98 |
+| ENVI BIP | 256 → 64 | 127.02 → 31.77 | 42.39 → 12.89 | 15.89 → 8.51 | 8.82 → 4.06 |
+| ENVI BSQ | 376 → 256 | 2.94 → 2.00 | 50.33 → 21.67 | 25.86 → 23.61 | 6.93 → 2.47 |
+| ENVI BIL | 6,016 → 4,096 | 2.94 → 2.00 | 54.05 → 25.28 | 24.72 → 20.72 | 6.45 → 2.47 |
+
+Single windows requested the same bytes in both paths. Disjoint windows
+saved no bytes on BSQ or BIL. They still shared planning and reduced
+end-to-end time. At one WDF point four disjoint ranges took four calls
+and 256 bytes either way. Replanning and collecting that small result cost
+0.286 vs 0.187 ms X-fast and 0.266 vs 0.187 ms Y-fast (50 queries per trial).
+Choose by workload. The [experiment log](../benchmark/optimization-log.md#named-spectral-windows-december-19-2026)
+has variability, throughput and process memory. The
+[ENVI checks](../tests/envi.test.ts) cover both byte orders, odd offsets
+and partial blocks. The [browser test](../browser-tests/scientific-spectral-windows.pw.ts)
+passed in Chromium, Firefox and WebKit.
+
+After M1 and M2 the generated size report measures 266,597 minified bytes
+for core plus the scientific entry, up 12,834 bytes from the base. The
+ceiling is 300,000. Core alone remains 28,668 bytes. All scientific readers
+together grew by 2,734 bytes. No size ceiling or runtime dependency changed.
 
 ## M3. Reuse compressed HDF5 chunks
 

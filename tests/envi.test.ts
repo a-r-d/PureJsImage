@@ -17,7 +17,8 @@ import { enviReader } from '../src/scientific/readers/envi.ts'
 import { encodeGsf, gsfReader } from '../src/scientific/readers/gsf.ts'
 import { readRasterSample } from '../src/scientific/samples.ts'
 import { reduceSpectralRange } from '../src/scientific/spectral.ts'
-import { BlobSource, MemorySource } from '../src/source.ts'
+import { prepareSpectralWindows } from '../src/scientific/spectral-windows.ts'
+import { BlobSource, type ImageSource, MemorySource } from '../src/source.ts'
 
 interface EnviFixtureOptions {
   readonly samples: number
@@ -32,7 +33,7 @@ interface EnviFixtureOptions {
   readonly value?: (x: number, y: number, band: number) => number
 }
 
-const openScientificEnvi = async (header: Uint8Array, data: Uint8Array | Blob) => {
+const openScientificEnvi = async (header: Uint8Array, data: Uint8Array | Blob | ImageSource) => {
   const document = await new ScientificReaderRegistry([enviReader]).open({
     primary: { id: 'header', name: 'scene.hdr', source: new MemorySource(header) },
     companions: {
@@ -41,7 +42,12 @@ const openScientificEnvi = async (header: Uint8Array, data: Uint8Array | Blob) =
           ? {
               id: 'data',
               name: 'scene',
-              source: data instanceof Blob ? new BlobSource(data) : new MemorySource(data),
+              source:
+                data instanceof Blob
+                  ? new BlobSource(data)
+                  : data instanceof Uint8Array
+                    ? new MemorySource(data)
+                    : data,
             }
           : undefined
       },
@@ -157,6 +163,180 @@ const readValues = async (
 }
 
 describe('ENVI Standard scientific rasters', () => {
+  for (const interleave of ['bip', 'bil', 'bsq'] as const) {
+    it.each([0, 1] as const)(
+      `measures a calibrated ${interleave} crop at byte order %i without extra planes`,
+      async (byteOrder) => {
+        const { header, data } = fixture({
+          samples: 7,
+          lines: 68,
+          bands: 9,
+          dataType: 4,
+          interleave,
+          byteOrder,
+          headerOffset: 3,
+          extraHeader:
+            'wavelength = {400, 401.75, 409, 420, 421.5, 450, 451, 452, 495}\nwavelength units = nm\ndata ignore value = -0.1',
+          value: (x, y, k) =>
+            x === 6 && y === 67 && k === 3
+              ? -0.1
+              : 10 * y + x + ([0, 12, 18, 4, 6, 3, 9, 6, 4][k] ?? 0),
+        })
+        const reads: { offset: number; length: number }[] = []
+        const map = await openScientificEnvi(header, {
+          size: data.length,
+          async read(offset, length) {
+            reads.push({ offset, length })
+            return data.subarray(offset, offset + length)
+          },
+        })
+        reads.length = 0
+        const request = {
+          spectralAxis: 'channel',
+          unit: 'nm',
+          selection: {
+            displayAxes: ['x', 'y'],
+            fixedIndices: [],
+            x: 2,
+            y: 2,
+            width: 5,
+            height: 66,
+          },
+          windows: [
+            { name: 'peakA', from: 401.75, to: 409, reduction: 'sum' },
+            { name: 'backgroundA', from: 420, to: 421.5, reduction: 'mean' },
+            { name: 'peakB', from: 450, to: 452, reduction: 'sum' },
+            { name: 'backgroundB', from: 495, to: 495, reduction: 'mean' },
+          ],
+          corrections: [
+            { name: 'netA', peak: 'peakA', background: 'backgroundA' },
+            { name: 'netB', peak: 'peakB', background: 'backgroundB' },
+          ],
+          ratios: [{ name: 'ratio', numerator: 'netA', denominator: 'netB' }],
+        } as const
+        const measurement = prepareSpectralWindows(map, request)
+        expect(measurement.plan).toMatchObject({
+          access: interleave === 'bip' ? 'interleaved-spectra' : 'selected-planes',
+          calibration: {
+            kind: 'sidecar',
+            resourceId: 'header',
+            locator: 'wavelength, wavelength units',
+          },
+          missingSamples: [Math.fround(-0.1)],
+        })
+        expect(reads).toHaveLength(0)
+        const heights: number[] = []
+        for await (const tile of measurement.read()) {
+          try {
+            heights.push(tile.height)
+            expect(tile.x).toBe(2)
+            expect(tile.samples).toBeUndefined()
+            for (let p = 0; p < tile.planeStrideElements; p++) {
+              const x = 2 + (p % 5)
+              const y = tile.y + Math.floor(p / 5)
+              const v = 10 * y + x
+              const missing = x === 6 && y === 67
+              const actual = measurement.plan.outputs.map(
+                (_, i) => tile.data[p + i * tile.planeStrideElements],
+              )
+              expect(actual).toEqual([
+                30 + 2 * v,
+                missing ? NaN : 5 + v,
+                18 + 3 * v,
+                4 + v,
+                missing ? NaN : 20,
+                6,
+                missing ? NaN : 10 / 3,
+              ])
+              expect(tile.valid[p + tile.planeStrideElements * 6]).toBe(missing ? 0 : 1)
+            }
+          } finally {
+            tile.release()
+          }
+        }
+        expect(heights).toEqual([64, 2])
+        expect(reads).toHaveLength(interleave === 'bip' ? 66 : 66 * 8)
+        expect(reads.reduce((sum, item) => sum + item.length, 0)).toBe(
+          66 * (interleave === 'bip' ? 44 : 40) * 4,
+        )
+        if (interleave === 'bsq') {
+          reads.length = 0
+          const one = prepareSpectralWindows(map, {
+            ...request,
+            windows: [request.windows[3]],
+            corrections: [],
+            ratios: [],
+          })
+          for await (const tile of one.read()) tile.release()
+          expect(reads).toEqual(
+            Array.from({ length: 66 }, (_, row) => ({
+              offset: 3 + 4 * ((8 * 68 + row + 2) * 7 + 2),
+              length: 20,
+            })),
+          )
+          reads.length = 0
+          const full = prepareSpectralWindows(map, {
+            spectralAxis: 'channel',
+            unit: 'nm',
+            selection: { displayAxes: ['x', 'y'], fixedIndices: [] },
+            windows: [request.windows[3]],
+          })
+          for await (const tile of full.read()) {
+            try {
+              for (let p = 0; p < tile.data.length; p++) {
+                expect(tile.data[p]).toBe(10 * (tile.y + Math.floor(p / 7)) + (p % 7) + 4)
+              }
+            } finally {
+              tile.release()
+            }
+          }
+          expect(reads).toEqual(
+            [16, 16, 16, 16, 4].map((rows, i) => ({
+              offset: 3 + 4 * (8 * 68 + i * 16) * 7,
+              length: 28 * rows,
+            })),
+          )
+        }
+      },
+    )
+  }
+
+  it.each(['', 'wavelength = {420, 421}'])(
+    'leaves raw samples usable without a calibrated wavelength unit (%s)',
+    async (extraHeader) => {
+      const { header, data } = fixture({
+        samples: 3,
+        lines: 2,
+        bands: 2,
+        dataType: 2,
+        interleave: 'bsq',
+        byteOrder: 1,
+        extraHeader,
+      })
+      const dataset = await openScientificEnvi(header, data)
+      const selection = { displayAxes: ['x', 'y'], fixedIndices: [] } as const
+      expect(() =>
+        prepareSpectralWindows(dataset, {
+          spectralAxis: 'channel',
+          unit: 'nm',
+          selection,
+          windows: [{ name: 'peak', reduction: 'sum', from: 420, to: 421 }],
+        }),
+      ).toThrow(extraHeader.length ? /no calibrated unit/ : /lacks numeric spectral calibration/)
+      const values: number[] = []
+      for await (const block of dataset.readPlane({
+        ...selection,
+        fixedIndices: [{ axisId: 'channel', index: 1 }],
+      })) {
+        try {
+          values.push(new DataView(block.data.buffer, block.data.byteOffset).getInt16(0))
+        } finally {
+          block.release?.()
+        }
+      }
+      expect(values).toEqual([100])
+    },
+  )
   it.each([0, 1] as const)(
     'reduces BIP spectra in one bounded row read with byte order %i',
     async (byteOrder) => {

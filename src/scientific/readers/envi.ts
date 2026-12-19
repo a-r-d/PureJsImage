@@ -182,7 +182,18 @@ export const enviReader: ScientificReader = Object.freeze({
       fields: legacy.metadata,
     })
     const dataset = descriptorWithFormatMetadata(
-      toScientificDataset(legacy, { semanticSingletonAxes: ['channel'] }),
+      toScientificDataset(legacy, {
+        semanticSingletonAxes: ['channel'],
+        calibrationEvidence: {
+          channel: {
+            kind: 'sidecar',
+            resourceId: pair.header.id,
+            locator: legacy.channels[0]?.spectral?.unit
+              ? 'wavelength, wavelength units'
+              : 'wavelength',
+          },
+        },
+      }),
       'purejsimage:envi',
       formatMetadata,
     )

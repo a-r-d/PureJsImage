@@ -39,9 +39,9 @@ export interface MultidimensionalRasterAdapterOptions {
   readonly regionReads?: boolean
   /** Singleton legacy dimensions that still carry format-level meaning. */
   readonly semanticSingletonAxes?: readonly ('z' | 'channel' | 'time')[]
-  /** Format-specific provenance for calibrated spatial and time axes. */
+  /** Format-specific provenance for calibrated axes. */
   readonly calibrationEvidence?: Readonly<
-    Partial<Record<'x' | 'y' | 'z' | 'time', ScientificCalibrationEvidence>>
+    Partial<Record<'x' | 'y' | 'z' | 'time' | 'channel', ScientificCalibrationEvidence>>
   >
 }
 
@@ -139,6 +139,7 @@ const calibratedAxis = (
 const channelAxis = (
   dataset: MultidimensionalRasterDataset,
   logicalChannels: number,
+  calibration?: ScientificCalibrationEvidence,
 ): ScientificAxisDescriptor => {
   const entries = Object.freeze(dataset.channels.map(channelEntry))
   const spectral = entries.every((entry) => entry.spectral !== undefined)
@@ -164,6 +165,7 @@ const channelAxis = (
     kind: spectral ? 'spectral' : 'channel',
     length: logicalChannels,
     coordinates,
+    ...(comparableSpectralCoordinates && calibration ? { calibration } : {}),
     entries,
     ...(unit === undefined ? {} : { unit }),
   })
@@ -309,7 +311,7 @@ class FixedAxisScientificDataset implements ScientificDataset {
       )
     }
     if (model.logicalChannels > 1 || semanticSingletonAxes.has(channelAxisId)) {
-      axes.push(channelAxis(source, model.logicalChannels))
+      axes.push(channelAxis(source, model.logicalChannels, options.calibrationEvidence?.channel))
     }
     if (sizeT > 1 || semanticSingletonAxes.has(timeAxisId) || source.timeAxis !== undefined) {
       const calibration = options.calibrationEvidence?.time ?? source.timeAxis?.calibration

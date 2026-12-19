@@ -212,14 +212,14 @@
   },
   "sizes": {
     "allGeoReaders": {
-      "brotliBytes": 245483,
-      "gzipBytes": 303910,
-      "minifiedBytes": 981889
+      "brotliBytes": 245555,
+      "gzipBytes": 304185,
+      "minifiedBytes": 982683
     },
     "allReaders": {
-      "brotliBytes": 471523,
-      "gzipBytes": 598937,
-      "minifiedBytes": 1900093
+      "brotliBytes": 472693,
+      "gzipBytes": 600058,
+      "minifiedBytes": 1902827
     },
     "allStableCodecs": {
       "brotliBytes": 522893,
@@ -242,14 +242,14 @@
       "minifiedBytes": 155206
     },
     "installedPackage": {
-      "bytes": 14369317,
+      "bytes": 14413005,
       "productionPackageCount": 1
     },
     "packageVersion": "0.27.0",
     "scientificPlatform": {
-      "brotliBytes": 70254,
-      "gzipBytes": 82565,
-      "minifiedBytes": 253763
+      "brotliBytes": 74022,
+      "gzipBytes": 87081,
+      "minifiedBytes": 266597
     }
   },
   "ordinary": {
@@ -710,7 +710,7 @@
       "oracle": "Header and binary resolve as one dataset with a readable band plane.",
       "packageExport": "purejsimage/scientific/readers/envi",
       "resourceModel": "companion-pair",
-      "supportBoundary": "ENVI headers also resolve an unambiguous .raw, .img, .dat or .bin sibling. Read BSQ, BIL or BIP scalar cubes by range. Gzip input expands into bounded memory before selection."
+      "supportBoundary": "ENVI headers also resolve an unambiguous .raw, .img, .dat or .bin sibling. Read BSQ, BIL or BIP scalar cubes by range. Named windows require wavelengths and units. They share BIP spectra or read selected BSQ and BIL planes. Gzip input expands into bounded memory before selection."
     },
     {
       "benchmarkCoverage": {
@@ -2488,7 +2488,7 @@
       "oracle": "",
       "packageExport": "purejsimage/scientific/readers/wdf",
       "resourceModel": "single",
-      "supportBoundary": "Read Raman maps with X-fast or Y-fast scans, point spectra, time and Z series, FocusTrack and straight line scans. Preserve counts and pair each value with its shift or wavelength. No interrupted scans, irregular maps or white-light registration."
+      "supportBoundary": "Read Raman maps with X-fast or Y-fast scans, point spectra, time and Z series, FocusTrack and straight line scans. Preserve counts and pair each value with its shift or wavelength. Calibrated XY map windows share bounded runs of spectra. No interrupted scans, irregular maps or white-light registration."
     },
     {
       "benchmarkCoverage": {

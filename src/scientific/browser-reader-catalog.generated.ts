@@ -202,7 +202,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "spectrum-image"
     ],
     "directRangeReads": true,
-    "boundary": "ENVI headers also resolve an unambiguous .raw, .img, .dat or .bin sibling. Read BSQ, BIL or BIP scalar cubes by range. Gzip input expands into bounded memory before selection."
+    "boundary": "ENVI headers also resolve an unambiguous .raw, .img, .dat or .bin sibling. Read BSQ, BIL or BIP scalar cubes by range. Named windows require wavelengths and units. They share BIP spectra or read selected BSQ and BIL planes. Gzip input expands into bounded memory before selection."
   },
   {
     "id": "purejsimage/fits",
@@ -2042,7 +2042,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "spectrum"
     ],
     "directRangeReads": true,
-    "boundary": "Read Raman maps with X-fast or Y-fast scans, point spectra, time and Z series, FocusTrack and straight line scans. Preserve counts and pair each value with its shift or wavelength. No interrupted scans, irregular maps or white-light registration."
+    "boundary": "Read Raman maps with X-fast or Y-fast scans, point spectra, time and Z series, FocusTrack and straight line scans. Preserve counts and pair each value with its shift or wavelength. Calibrated XY map windows share bounded runs of spectra. No interrupted scans, irregular maps or white-light registration."
   },
   {
     "id": "purejsimage/empad",

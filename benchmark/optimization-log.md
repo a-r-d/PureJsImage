@@ -19324,3 +19324,49 @@ for timing. `bench:hillclimb` accepts only the scaling profile for scientific
 trials. `container-wdf` is a smoke case so the first base trial produced no
 artifact (`hill-wdf.log`). Both builds passed. The rebuilt candidate
 passed `npm run bench:scientific:smoke -- --workload container-wdf`.
+
+## Named spectral windows, December 19, 2026
+
+**WDF-003, 07:04 UTC.** On top of `d6f3f490` (library base `0f238025`),
+the first `scientific/spectral-windows.ts` run matched all 25
+[layout and selection controls](../docs/verified-scientific-measurements.md#layout-comparison).
+Separate and fused checks used one logical cube and identical output values
+and masks. Every dense WDF run stayed below 32 MiB. Disabling read-ahead in
+`scientific/formats/envi.ts` made uncompressed BSQ single-plane requests
+selective but left 4,096 requests for a 64-channel full-width crop. The
+first control is `m2-first.jsonl` under `.tmp/verified-measurements/`.
+
+**WDF-003a, 07:05 UTC.** Retain grouping of contiguous full BSQ rows
+within one selected band and output block, up to 1 MiB per group. A
+partial row still requests only selected columns. The 64-channel query now
+takes 256 requests for the same 2 MiB. Median fused overlap time fell from
+24.35 ± 0.35 to 21.67 ± 0.42 ms. For a single sum the median changed from
+21.88 ± 2.23 to 23.61 ± 0.61 ms. These separate runs have seven and nine
+measured pairs respectively, after one warmup pair. The timing difference
+for a single sum is inconclusive. The reduction in calls is exact.
+The baseline command uses `run-spectral-windows.ts bsq 8`.
+See `m2-bsq-before.jsonl` and `m2-all.jsonl` in the same directory.
+
+**WDF-003b, 07:05 UTC.** Retain fused window execution. The table shows
+the four overlapping windows, two corrections and ratio. Node 26.15.0
+on Linux x64, memory sources, nine measured pairs per layout, medians
+and median absolute deviations. Each process ran both strategies, so
+the RSS column is a shared high-water mark for this workload. It cannot
+attribute a memory difference to one strategy. JS heap, external memory
+and ArrayBuffer counts before and after each trial are in the JSONL.
+
+| Input | Separate ms | Fused ms | Paired time change | Fused megapixels/s | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| WDF X-fast | 24.41 ± 0.31 | 11.26 ± 0.46 | −55.3% | 0.73 | 123.3 |
+| WDF Y-fast | 24.44 ± 0.72 | 11.56 ± 0.56 | −50.4% | 0.71 | 123.9 |
+| ENVI BIP | 42.39 ± 0.48 | 12.89 ± 0.53 | −69.7% | 0.64 | 125.9 |
+| ENVI BSQ | 50.33 ± 3.05 | 21.67 ± 0.42 | −57.3% | 0.38 | 128.7 |
+| ENVI BIL | 54.05 ± 3.05 | 25.28 ± 0.59 | −52.8% | 0.32 | 129.1 |
+
+The one-window API used as the control still works. The new path has
+the same logical reads on each single-window case. A small WDF point
+job pays extra plan and tile overhead, up to 0.10 ms in these trials.
+The new path has a strict limit on active tiles and reports its planned
+execution buffers separately from process RSS. A subsequent conservative
+increase in the reservation for partial scalar tile assembly leaves the
+benchmark tile sizes unchanged.

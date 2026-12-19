@@ -91,8 +91,12 @@
       "resourceModel": "companion-pair",
       "datasetKinds": ["image", "volume", "spectrum-image"],
       "directRangeReads": true,
-      "boundary": "ENVI headers also resolve an unambiguous .raw, .img, .dat or .bin sibling. Read BSQ, BIL or BIP scalar cubes by range. Gzip input expands into bounded memory before selection.",
-      "evidence": ["tests/envi.test.ts", "tests/scientific-interchange-formats.test.ts"],
+      "boundary": "ENVI headers also resolve an unambiguous .raw, .img, .dat or .bin sibling. Read BSQ, BIL or BIP scalar cubes by range. Named windows require wavelengths and units. They share BIP spectra or read selected BSQ and BIL planes. Gzip input expands into bounded memory before selection.",
+      "evidence": [
+        "tests/envi.test.ts",
+        "tests/scientific-interchange-formats.test.ts",
+        "browser-tests/scientific-spectral-windows.pw.ts"
+      ],
       "fixtures": ["tests/envi.test.ts"]
     },
     {
@@ -1759,8 +1763,14 @@
       "resourceModel": "single",
       "datasetKinds": ["spectrum-image", "spectrum"],
       "directRangeReads": true,
-      "boundary": "Read Raman maps with X-fast or Y-fast scans, point spectra, time and Z series, FocusTrack and straight line scans. Preserve counts and pair each value with its shift or wavelength. No interrupted scans, irregular maps or white-light registration.",
-      "evidence": ["tests/scientific-wdf.test.ts", "browser-tests/scientific.pw.ts"],
+      "boundary": "Read Raman maps with X-fast or Y-fast scans, point spectra, time and Z series, FocusTrack and straight line scans. Preserve counts and pair each value with its shift or wavelength. Calibrated XY map windows share bounded runs of spectra. No interrupted scans, irregular maps or white-light registration.",
+      "evidence": [
+        "tests/scientific-wdf.test.ts",
+        "tests/scientific-wdf-reduction.test.ts",
+        "tests/scientific-spectral-windows.test.ts",
+        "browser-tests/scientific.pw.ts",
+        "browser-tests/scientific-spectral-windows.pw.ts"
+      ],
       "fixtures": ["tests/fixtures/scientific-containers/raman.wdf"]
     },
     {
@@ -5782,7 +5792,7 @@
       },
       "boundary": "Paired ENVI Standard header and flat-binary rasters using BSQ, BIL, or BIP and data types 1, 2, 3, 4, 5, 12, or 13; complex and 64-bit integer samples and ENVI writing are explicitly unsupported",
       "description": "Reads paired ENVI headers and binary rasters as native numeric scientific datasets. It preserves spectral wavelengths, units, FWHM, band names, nodata, default bands, sensor metadata, descriptions, and unknown fields while supporting calculated region and band reads.",
-      "memory": "Header parsing and output blocks are bounded. BSQ and BIL spatial/band requests read only calculable row ranges; BIP avoids materializing the cube but necessarily reads interleaved samples spanning all bands for each requested spatial row.",
+      "memory": "Header parsing and output blocks are bounded. Raw BSQ and BIL reads select row ranges within the requested bands. BIP windows share bounded runs of interleaved spectra. A BIP plane read spans all bands for each requested row. Gzip expands into memory under the decoded byte limit.",
       "recommendation": "Hyperspectral and other multiband flat-binary rasters that need native numeric values, wavelength-aware channel selection, and local or range-backed ROI access.",
       "lossyPixelValidation": {
         "status": "not-applicable",
@@ -5791,6 +5801,7 @@
       "evidence": [
         "tests/envi.test.ts",
         "tests/scientific-render.test.ts",
+        "browser-tests/scientific-spectral-windows.pw.ts",
         "browser-tests/scientific.pw.ts"
       ],
       "document": [
@@ -5809,6 +5820,8 @@
         "- [x] Multiline brace arrays and descriptions",
         "- [x] Band names, wavelengths, wavelength units, FWHM, nodata, default bands, sensor type, and unknown metadata",
         "- [x] Spectral metadata on generic raster channels with nearest-wavelength selection",
+        "- [x] Named wavelength windows with explicit units, background corrections and ratios",
+        "- [x] Gzip with file compression 1 and a bounded decoded size",
         "- [x] Multi-band native RasterBlock output",
         "- [x] Calculated spatial and band ROI reads without full-cube materialization",
         "- [x] Browser File, Blob, ArrayBuffer, Uint8Array, and explicit ImageSource compatibility",
@@ -5818,7 +5831,7 @@
         "- [ ] Complex data types 6 and 9",
         "- [ ] Signed and unsigned 64-bit integer data types 14 and 15; the current raster sample model cannot preserve them losslessly",
         "- [ ] ENVI header and binary writing",
-        "- [ ] Compression or nonstandard ENVI container extensions",
+        "- [ ] Other compression or nonstandard ENVI container extensions",
         "",
         "## Safety",
         "",
