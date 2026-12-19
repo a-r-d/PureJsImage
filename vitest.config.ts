@@ -2,7 +2,13 @@ import { configDefaults, defineConfig } from 'vitest/config'
 import { TestSequencer } from './scripts/test-sequencer.ts'
 
 // Keep saved experiment sources and agent worktrees out of repository test discovery.
-const exclude = [...configDefaults.exclude, '.tmp/**', 'benchmark/.tmp/**', '.claude/**']
+const exclude = [
+  ...configDefaults.exclude,
+  '.tmp/**',
+  'benchmark/.tmp/**',
+  '.claude/**',
+  'browser-tests/site/**',
+]
 
 // JPEG XL encoder searches run separately from the fast suite. The same files use
 // full-size stress inputs when PUREJSIMAGE_JPEGXL_EXHAUSTIVE=1.

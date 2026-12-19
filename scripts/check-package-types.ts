@@ -1,12 +1,13 @@
 import { spawnSync } from 'node:child_process'
 import { copyFile, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { builtinModules } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 import packageJson from '../package.json' with { type: 'json' }
 import { checkJpegXlPackageBoundary } from './check-jpegxl-package-boundary.ts'
+import { checkMeasurementCli } from './check-measurement-cli.ts'
+import { assertPortableInputs, buildPackedBrowser } from './check-packed-browser.ts'
 
 const repositoryRoot = dirname(dirname(fileURLToPath(import.meta.url)))
 const fixtureRoot = join(repositoryRoot, 'test-fixtures/packed-package-consumer')
@@ -87,15 +88,8 @@ const assertPortableBundle = async (
     platform: 'browser',
     write: false,
   })
-  const builtins = new Set(builtinModules.flatMap((name) => [name, `node:${name}`]))
+  assertPortableInputs(result.metafile)
   const inputs = Object.keys(result.metafile.inputs)
-  for (const [input, metadata] of Object.entries(result.metafile.inputs)) {
-    for (const imported of metadata.imports) {
-      if (builtins.has(imported.path) || imported.path.startsWith('node:')) {
-        throw new Error(`Packed browser input ${input} contains Node built-in ${imported.path}`)
-      }
-    }
-  }
   const output = result.outputFiles[0]?.text
   if (output === undefined) throw new Error(`Browser bundle ${entryPoint} produced no output`)
   if (/\bnode:[a-z0-9_/-]+/iu.test(output)) {
@@ -136,6 +130,10 @@ const packedFiles = (output: string): readonly string[] => {
     }
     const path: unknown = entry.path
     if (typeof path !== 'string') throw new Error('npm pack file path must be a string')
+    if (path === packageJson.bin.purejsimage && process.platform !== 'win32') {
+      if (!('mode' in entry) || entry.mode !== 0o755)
+        throw new Error('Packed measurement CLI must be executable (0755)')
+    }
     return path
   })
 }
@@ -422,6 +420,8 @@ try {
     throw new Error('Packed package must not include JPEG XL decision replay files')
   }
   for (const entry of [
+    './analysis/measurements',
+    './analysis/measurements/node',
     './hdr',
     './worker',
     './apng',
@@ -478,6 +478,7 @@ try {
   }
 
   const tarball = join(temporaryDirectory, `purejsimage-${packageJson.version}.tgz`)
+  await checkMeasurementCli(tarball)
   const consumerDirectory = join(temporaryDirectory, 'consumer')
   await mkdir(consumerDirectory)
   await writeFile(
@@ -1273,6 +1274,8 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
     'check.ts',
     'memory-zarr.ts',
     'export-stack.ts',
+    'spectral-windows.ts',
+    'hdf5-cache.ts',
     'raman.json',
     'eds.json',
     'ndvi.json',
@@ -1281,7 +1284,7 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
   await cp(join(repositoryRoot, 'tests/fixtures/optical'), join(consumerDirectory, 'optical'), {
     recursive: true,
   })
-  for (const file of ['raman.wdf', 'bcf-map.bcf', 'channels.lif'])
+  for (const file of ['raman.wdf', 'bcf-map.bcf', 'channels.lif', 'signal.nxs'])
     await copyFile(
       join(repositoryRoot, 'tests/fixtures/scientific-containers', file),
       join(consumerDirectory, file),
@@ -1293,6 +1296,7 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
     environment,
   )
   await checkJpegXlPackageBoundary(join(consumerDirectory, 'node_modules/purejsimage/dist/codecs'))
+  await buildPackedBrowser(consumerDirectory)
   // A dedicated worker has OffscreenCanvas but no document or HTML elements.
   await writeFile(
     join(consumerDirectory, 'tsconfig.worker.json'),
@@ -1420,6 +1424,13 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
     consumerDirectory,
     environment,
   )
+  run(
+    process.execPath,
+    ['measurement/spectral-windows.ts', 'raman.wdf'],
+    consumerDirectory,
+    environment,
+  )
+  run(process.execPath, ['measurement/hdf5-cache.ts', 'signal.nxs'], consumerDirectory, environment)
 
   const runtimeBundle = join(consumerDirectory, 'runtime.mjs')
   await build({

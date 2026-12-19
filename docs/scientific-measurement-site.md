@@ -50,14 +50,14 @@ The examples use W1 and W6. Saved results also depend on P1–P4. Cross-runtime 
 - [x] **P2** Reproduce a package-version-only incompatibility in isolation.
 - [x] **P3** Record truthful reproducible producer and verifier builds independently of artifact and operation versions.
 - [x] **P4** Check the compatibility matrix, structure, selection, identity and pinned replay in TypeScript and Python.
-- [ ] **T1** Pack the executable with a shebang and executable permissions. Keep checkout commands working.
-- [ ] **T2** Test help, examples, structured results, diagnostics, budgets, exit codes, cancellation and explicit reader selection.
-- [ ] **T3** Run the guide from a clean install with spaces on Node 22, 24 and 26. Verify all modes and refusals.
+- [x] **T1** Pack the executable with a shebang and executable permissions. Keep checkout commands working.
+- [x] **T2** Test help, examples, structured results, diagnostics, budgets, exit codes, cancellation and explicit reader selection.
+- [x] **T3** Run the guide from a clean install with spaces on Node 22, 24 and 26. Verify all modes and refusals.
 - [ ] **C1** Require the eight offline cases, Python regressions and three sibling-corpus tests. Retain the published 0.17 comparison.
 - [ ] **C2** Pin one tested companion revision after the library push and check actual browser exports with read-only jobs.
 - [ ] **C3** Prepare manual and weekly checks of 29 inputs. Validate locally and separate missing inputs from incorrect results.
 - [ ] **C4** Confirm the dated 701 and 713 comparisons, 57 distinct regions and five optical windows across 21 datasets.
-- [ ] **L1** Separate source reads, identity, execution, memory, output and unknown transport in code and examples.
+- [x] **L1** Separate source reads, identity, execution, memory, output and unknown transport in code and examples.
 - [x] **L2** Retain full verification by default. Label and constrain cheaper, unverified previews with no archival claim.
 - [x] **L3** Compare repeated range selections. Exercise changes, cancellation, companions and cache invalidation.
 - [ ] **E1** Following the three demos and P4, test a calibrated spectral reader with real and unitless controls, CLI and independent replay.
@@ -89,3 +89,5 @@ reported two file access findings and one unmatched configuration. Both
 **L1–L3.** [Read costs and trust limits](measurement-costs.md) describe the full two-pass default and an explicitly unverified, nonsavable preview for stable sources. Five fresh-process pairs via `node benchmark/scientific/run-measurement-costs.ts 5` gave identical products and masks for four requests. Preview medians were 65.93 ms and 119.38 MiB peak RSS, versus 2,949.70 ms and 181.39 MiB for full checks. HTTP response bodies totaled 3,407,873 and 274,765,153 bytes. The focused cost, session, NDVI and bundle suite passed 57 tests. The direct API check passed in all three browsers.
 
 **P3–P4.** The [compatibility matrix](../tests/fixtures/measurement-v1/README.md) separates provenance and replay. `node scripts/measurement-build-id.ts --check` reproduced the source hash. With only the verifier metadata at 0.28.0, the source and dist each passed all 15 applicable checks for the six preserved jobs in Node and Chromium, Firefox and WebKit. All refused subset replay for the three reference-only jobs. The Python replay passed all four compatibility tests. The project version remains 0.27.0.
+
+**T1–T3 and L1.** `npm run build`, `npm run typecheck` and `npm run package:types` passed. Clean consumers with spaces in their paths ran the [CLI](measurement-cli.md) on Node 22, 24 and 26, including all three verification modes, failed limits and a signal during output. The installed program reports phase costs. The browser test imported the packed root, browser, scientific, measurement and PNG entries in Chromium, Firefox and WebKit. It encoded a PNG and measured four ratios of 3 without touching Node globals. All eight isolated Node or CLI import regressions failed the pre-tree-shaking check as intended.

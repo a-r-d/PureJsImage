@@ -1,10 +1,12 @@
+#!/usr/bin/env node
 import { parseArgs } from 'node:util'
-import { ImageError, invalidInput } from '../../errors.ts'
+import { ImageError, invalidInput, unsupportedOperation } from '../../errors.ts'
 import { openMeasurementBundle } from './bundle.ts'
 import { readJobJson } from './directory.ts'
 import {
   createMeasurementBundle,
   type MeasurementSession,
+  measurementCosts,
   parseMeasurementRequest,
   verifyMeasurement,
 } from './index.ts'
@@ -13,20 +15,60 @@ import { measurementJson } from './request.ts'
 import { resolveMeasurementLimits, savedLimits } from './source.ts'
 import { verifyOpenedMeasurement } from './verify.ts'
 
+const sourceFlags = '--reader wdf|bcf|sentinel2 --input FILE [--limits LIMITS.json]'
+const exampleInput = '--reader wdf --input raman.wdf'
 const usage = {
-  schemaVersion: 1,
-  commands: [
-    'inspect --reader wdf|bcf|sentinel2 --input FILE [--verbose]',
-    'plan --reader wdf|bcf|sentinel2 --input FILE --request REQUEST.json',
-    'run --reader wdf|bcf|sentinel2 --input FILE --plan PLAN.json --output NEW_DIRECTORY [--embed-subset]',
-    'verify --bundle DIRECTORY --mode integrity|subset',
-    'verify --bundle DIRECTORY --mode original --reader wdf|bcf|sentinel2 --input FILE',
-  ],
-  limits: 'Add --limits LIMITS.json to set source budgets when opening a reader.',
+  inspect: {
+    commands: [`inspect ${sourceFlags} [--verbose]`],
+    examples: [`purejsimage inspect ${exampleInput} --verbose`],
+    result: 'Check datasets, calibration, raw reads, missing companions and available operations.',
+  },
+  plan: {
+    commands: [`plan ${sourceFlags} --request REQUEST.json`],
+    examples: [`purejsimage plan ${exampleInput} --request raman.json > job.json`],
+    result: 'Review the resolved region, selected channels, read budgets and both identity passes.',
+  },
+  run: {
+    commands: [`run ${sourceFlags} --plan PLAN.json --output NEW_DIRECTORY [--embed-subset]`],
+    examples: [`purejsimage run ${exampleInput} --plan job.json --output result --embed-subset`],
+    result: 'Create a new result directory. Add --embed-subset to include selected native samples.',
+  },
+  verify: {
+    commands: [
+      'verify --bundle DIRECTORY --mode integrity|subset',
+      `verify --bundle DIRECTORY --mode original ${sourceFlags}`,
+    ],
+    examples: [
+      'purejsimage verify --bundle result --mode integrity',
+      'purejsimage verify --bundle result --mode subset',
+      `purejsimage verify --bundle result --mode original ${exampleInput}`,
+    ],
+    result:
+      'Check saved files, recompute embedded samples or compare with the original acquisition.',
+  },
+}
+
+function help(action?: keyof typeof usage) {
+  const entries = action ? [usage[action]] : Object.values(usage)
+  return {
+    schemaVersion: 1,
+    commands: entries.flatMap((entry) => entry.commands),
+    examples: entries.flatMap((entry) => entry.examples),
+    result: action ? usage[action].result : 'Use purejsimage COMMAND --help for details.',
+    readers:
+      'Select the reader explicitly. For Sentinel-2 open MTD_MSIL2A.xml with its SAFE companions.',
+    limits:
+      'Use --limits for a JSON object of positive integers. Run and original replay restore the saved limits. To change them, plan again.',
+    defaults: resolveMeasurementLimits(undefined),
+    output:
+      'Read one JSON result on stdout. Errors use JSON on stderr. A comparison that differs returns verified=false on stdout.',
+    exitCodes: { success: 0, errorOrMismatch: 1, cancelled: 130 },
+  }
 }
 
 const string = { type: 'string' } as const
 const flags = {
+  help: { type: 'boolean', short: 'h' },
   reader: string,
   input: string,
   request: string,
@@ -53,14 +95,18 @@ function required(value: string | undefined, name: string) {
 }
 
 async function command(args: string[], signal: AbortSignal) {
-  if (args.length === 1 && args[0] === '--help') return usage
   const { values, positionals, tokens } = argumentsFor(args)
+  if (values.help && args.length === 1) return help()
   const [action] = positionals
   if (
     positionals.length !== 1 ||
     (action !== 'inspect' && action !== 'plan' && action !== 'run' && action !== 'verify')
   )
     throw invalidInput('Choose inspect, plan, run or verify. Use --help.')
+  if (values.help) {
+    if (args.length !== 2) throw invalidInput('Use COMMAND --help without other flags.')
+    return help(action)
+  }
   const mode = values.mode
   if (action === 'verify' && mode !== 'integrity' && mode !== 'subset' && mode !== 'original')
     throw invalidInput('Choose --mode integrity, subset or original')
@@ -89,11 +135,14 @@ async function command(args: string[], signal: AbortSignal) {
   const plan =
     action === 'run' ? await readJobJson(required(values.plan, 'plan'), { signal }) : undefined
   const saved = files ? await openMeasurementBundle(files, { signal }) : undefined
+  if (saved?.replayIssue) throw unsupportedOperation(saved.replayIssue)
   const recorded = action === 'run' || saved ? savedLimits(saved?.job ?? plan) : undefined
   const limits =
     values.limits === undefined
       ? (recorded ?? resolveMeasurementLimits(undefined))
       : resolveMeasurementLimits(await readJobJson(values.limits, { signal }))
+  if (recorded && measurementJson(limits) !== measurementJson(recorded))
+    throw invalidInput('Limits differ from the saved job. Plan again to change the budgets.')
   const request =
     action === 'plan'
       ? parseMeasurementRequest(await readJobJson(required(values.request, 'request'), { signal }))
@@ -113,7 +162,11 @@ async function command(args: string[], signal: AbortSignal) {
     const result = await session.run(plan, { embedSubset: values['embed-subset'] === true, signal })
     const bundle = await createMeasurementBundle(result, { signal })
     await writeMeasurementDirectory(output, bundle.files, { signal })
-    return { ...bundle.summary, observed: result.observed }
+    return {
+      ...bundle.summary,
+      observed: result.observed,
+      costs: measurementCosts(result, bundle.files),
+    }
   } finally {
     await session.close()
   }
@@ -125,7 +178,8 @@ process.once('SIGINT', stop)
 process.once('SIGTERM', stop)
 try {
   const result = await command(process.argv.slice(2), cancellation.signal)
-  process.stdout.write(`${measurementJson(result)}\n`)
+  const json = 'commands' in result ? JSON.stringify(result, null, 2) : measurementJson(result)
+  process.stdout.write(`${json}\n`)
   if ('verified' in result && !result.verified) process.exitCode = 1
 } catch (error) {
   const aborted = cancellation.signal.aborted

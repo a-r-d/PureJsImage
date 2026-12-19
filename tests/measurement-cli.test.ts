@@ -1,8 +1,10 @@
 import { spawnSync } from 'node:child_process'
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { cp, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { canonicalJson } from '../src/analysis/canonical-json.ts'
 import { recordValue } from '../src/scientific/dataset.ts'
 import { sparseBcf, uncalibratedBcf } from './helpers/bcf.ts'
 
@@ -34,6 +36,28 @@ function failure(...args: string[]) {
 }
 
 describe('measurement command line', () => {
+  it('explains every command without opening a source or silently picking a reader', () => {
+    const usage = success('--help')
+    expect(usage).toMatchObject({
+      schemaVersion: 1,
+      defaults: { maxIdentityBytes: 512 * 1024 * 1024 },
+      exitCodes: { success: 0, errorOrMismatch: 1, cancelled: 130 },
+    })
+    for (const action of ['inspect', 'plan', 'run', 'verify']) {
+      const page = success(action, '--help')
+      expect(page.schemaVersion).toBe(1)
+      expect(page.commands).toContainEqual(expect.stringMatching(`^${action} `))
+      expect(page.examples).toContainEqual(expect.stringMatching(`^purejsimage ${action} `))
+      expect(usage.commands).toContainEqual(expect.stringMatching(`^${action} `))
+    }
+    expect(success('-h')).toEqual(usage)
+    expect(failure('run', '--help', '--embed-subset')).toMatchObject({ code: 'INVALID_INPUT' })
+    expect(failure('inspect', '--input', 'raman.wdf')).toMatchObject({
+      code: 'INVALID_INPUT',
+      message: expect.stringMatching(/--reader/),
+    })
+  }, 30_000)
+
   it('inspects a partial SAFE directory and refuses to plan without a tile grid', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'private-scene-'))
     try {
@@ -155,6 +179,37 @@ describe('measurement command line', () => {
     }
   }, 30000)
 
+  it('reports an unavailable replay before opening the original source', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'measurement replay '))
+    try {
+      await cp('tests/fixtures/measurement-v1/raman-embedded', directory, { recursive: true })
+      const manifest = join(directory, 'measurement.json')
+      const data = recordValue(JSON.parse(await readFile(manifest, 'utf8')), 'manifest')
+      const implementation = recordValue(data.implementation, 'implementation')
+      const edited = canonicalJson({
+        ...data,
+        implementation: { ...implementation, implementationVersion: '2.0.0' },
+      })
+      await writeFile(manifest, edited)
+      const sha256 = createHash('sha256').update(edited).digest('hex')
+      await writeFile(
+        join(directory, 'complete.json'),
+        canonicalJson({ schemaVersion: 1, manifest: { bytes: Buffer.byteLength(edited), sha256 } }),
+      )
+      const args = ['verify', '--bundle', directory, '--mode']
+      expect(success(...args, 'integrity')).toMatchObject({
+        verified: true,
+        replay: { original: 'incompatible', subset: 'incompatible' },
+      })
+      expect(failure(...args, 'original', '--reader', 'wdf', '--input', 'missing.wdf')).toEqual({
+        code: 'UNSUPPORTED_OPERATION',
+        message: 'Unsupported measurement implementation version for replay',
+      })
+    } finally {
+      await rm(directory, { recursive: true, force: true })
+    }
+  })
+
   it('executes the saved plan unchanged in fresh processes with nondefault limits', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'measurement-cli-'))
     try {
@@ -178,6 +233,11 @@ describe('measurement command line', () => {
       expect(result).toMatchObject({
         embeddedSampleBytes: 0,
         observed: { execution: { reads: 2, bytes: 64 } },
+        costs: {
+          logical: { identity: { bytes: 1840 }, total: { reads: 38, bytes: 3592 } },
+          output: { valuesBytes: 224, maskBytes: 28, arrayBytes: 252 },
+          transport: { requests: null, bytes: null },
+        },
       })
       expect(await readdir(destination)).not.toContain('samples.npy')
       const args = ['--bundle', destination, '--mode']
@@ -196,6 +256,18 @@ describe('measurement command line', () => {
         message: 'Measurement destination already exists',
       })
       expect(await readFile(receipt)).toEqual(before)
+      // A saved plan cannot be silently enlarged by passing a fresh limits file.
+      await writeFile(budget, JSON.stringify({ maxWorkingBytes: 16384 }))
+      for (const action of [
+        ['run', '--plan', job, '--output', destination],
+        ['verify', '--mode', 'original', '--bundle', destination],
+      ])
+        expect(
+          failure(...action, '--reader', 'wdf', '--input', 'absent', '--limits', budget),
+        ).toMatchObject({
+          code: 'INVALID_INPUT',
+          message: 'Limits differ from the saved job. Plan again to change the budgets.',
+        })
       const incomplete = { ...plan, limits: { maxWorkingBytes: 8192, maxExecutionReads: 2 } }
       await writeFile(job, JSON.stringify(incomplete))
       for (const override of [[], ['--limits', budget]]) {
@@ -216,7 +288,12 @@ describe('measurement command line', () => {
           message: 'Measurement limits differ from the profile',
         })
       }
-      await writeFile(receipt, '{}')
+      await writeFile(receipt, '{"schemaVersion":2}')
+      expect(failure('verify', ...args, 'integrity')).toEqual({
+        code: 'INVALID_INPUT',
+        message: 'Unsupported measurement receipt version',
+      })
+      await writeFile(receipt, before.toString().replace(/[a-f0-9]{64}/u, '0'.repeat(64)))
       const failed = failure('verify', ...args, 'original', '--reader', 'wdf', '--input', 'absent')
       expect(failed.message).toMatch(/manifest digest/)
     } finally {
