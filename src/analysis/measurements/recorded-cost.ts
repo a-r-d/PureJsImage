@@ -123,12 +123,11 @@ export function checkRecordedCost(
       if (
         access.maxInFlight !== 1 ||
         typeof access.strategy !== 'string' ||
-        ![
-          'interleaved-spectra',
-          'selected-intervals',
-          'selected-planes',
-          'chunk-aligned-planes',
-        ].includes(access.strategy) ||
+        !(
+          bcf
+            ? ['packed-spectra', 'selected-planes']
+            : ['interleaved-spectra', 'selected-intervals']
+        ).includes(access.strategy) ||
         positiveInteger(access.maxTileWidth, 'Tile width') > width ||
         positiveInteger(access.maxTileHeight, 'Tile height') > height ||
         positiveInteger(access.maxKernelBytes, 'Kernel bytes') > limits.maxWorkingBytes ||

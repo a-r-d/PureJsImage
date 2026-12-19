@@ -67,7 +67,9 @@ describe('measured BCF jobs', () => {
       const recipe = parseMeasurementRequest(raw)
       if (recipe.operation !== 'peak-ratio') throw new Error('Expected an EDS ratio request')
       const plan = await session.plan(recipe)
-      expect(plan.access.strategy).toBe('selected-planes')
+      expect(plan.access).toMatchObject({ strategy: 'packed-spectra', maxReadBytes: 16 })
+      expect(plan.withSubset).toMatchObject({ strategy: 'packed-spectra', maxReadBytes: 16 })
+      expect(plan.warnings.join(' ')).toMatch(/once per selected pixel/)
       expect(plan.selection).toMatchObject({
         sampleType: 'uint32',
         sampleUnit: 'counts',
@@ -90,6 +92,7 @@ describe('measured BCF jobs', () => {
       expect(result.observed.revalidation).toEqual(inspection.observedMetadata)
       expect(result.observed.execution).toEqual({ bytes: 0, reads: 0, largestRead: 0 })
       expect(result.observed.kernel.liveLeases).toBe(0)
+      expect(result.observed.kernel.peakManagedBytes).toBe(plan.withSubset?.maxKernelBytes)
       expect(reads).toHaveBeenCalledTimes(8)
       expect(result.mask).toEqual(new Uint8Array(42).fill(1))
       expect(Array.from(result.values.slice(36))).toEqual([
@@ -100,6 +103,41 @@ describe('measured BCF jobs', () => {
         -3 / 50,
         -3 / (60 - 70000),
       ])
+    } finally {
+      await session.close()
+    }
+  })
+
+  it('replays a saved plane job with the recorded working set and rejects a strategy-only edit', async () => {
+    const source = new MemorySource(await readFile(path))
+    const session = await openMeasurement({ kind: 'bcf', source })
+    try {
+      const raw: unknown = JSON.parse(
+        await readFile('examples/verified-measurements/eds.json', 'utf8'),
+      )
+      const plan = await session.plan(parseMeasurementRequest(raw))
+      const selected = { ...plan.access, strategy: 'selected-planes' }
+      await expect(session.run({ ...plan, access: selected })).rejects.toThrow(/Plan it again/)
+      // These are the plane sizes and warning recorded by the first BCF runner.
+      const planes = { ...selected, maxKernelBytes: 490, maxReadBytes: 24 }
+      const recorded = {
+        ...plan,
+        access: planes,
+        withSubset: { ...plan.withSubset, ...planes, maxKernelBytes: 586 },
+        warnings: [
+          ...plan.warnings.slice(0, -1),
+          'BCF decodes the packed events at each selected pixel for each of 4 channels.',
+        ],
+      }
+      const earlier = await session.run(recorded, { embedSubset: true })
+      expect(earlier.job).toEqual(recorded)
+      expect(earlier.observed.kernel.peakManagedBytes).toBeLessThanOrEqual(586)
+      const latest = await session.run(plan, { embedSubset: true })
+      expect(latest.job.access.strategy).toBe('packed-spectra')
+      expect(earlier.project).toEqual(latest.project)
+      expect(earlier.values).toEqual(latest.values)
+      expect(earlier.samples).toEqual(latest.samples)
+      expect(earlier.mask).toEqual(latest.mask)
     } finally {
       await session.close()
     }

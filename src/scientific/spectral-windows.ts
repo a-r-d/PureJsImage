@@ -10,7 +10,7 @@ import {
 import { type NumericArray, type NumericTile, nativeView } from './numeric-tile.ts'
 import { type ScalarNoData, scalarNoData, usableScalar } from './scalar-no-data.ts'
 import { readScalarStrips } from './scalar-strips.ts'
-import { spectralChunkGrids } from './spectra-source.ts'
+import { packedSpectra, spectralChunkGrids } from './spectra-source.ts'
 import { resolveSpectralWindows, type SpectralWindowRequest } from './spectral-window-plan.ts'
 import { planSpectrumRuns, readSpectrumRuns } from './spectrum-runs.ts'
 
@@ -21,6 +21,7 @@ type Runs = NonNullable<ReturnType<typeof planSpectrumRuns>>
 export interface SpectralWindowPlan extends Resolved {
   readonly access:
     | 'interleaved-spectra'
+    | 'packed-spectra'
     | 'selected-intervals'
     | 'selected-planes'
     | 'chunk-aligned-planes'
@@ -85,6 +86,33 @@ function planeGroup(
     : { width: undefined, height: Math.floor(grid.capacity / across) * y }
 }
 
+function packedInterval(
+  dataset: ScientificDataset,
+  { selection, spectralAxis, sampleType, selectedIndices, outputs, retainSamples }: Resolved,
+  readLimit: number,
+  remaining: number,
+) {
+  const source = packedSpectra.get(dataset)
+  if (
+    !source ||
+    source.axisId !== spectralAxis ||
+    sampleType !== 'uint32' ||
+    selection.resolutionLevel !== 0 ||
+    selection.displayAxes[0] !== 'x' ||
+    selection.displayAxes[1] !== 'y' ||
+    selection.fixedIndices.length
+  )
+    return
+  const first = selectedIndices[0] ?? 0
+  const span = (selectedIndices.at(-1) ?? first) - first + 1
+  // Clearing and expanding a wide gap costs more than reading a few
+  // selective planes on compressed count runs. See BCF-002.
+  if (span > 128 * selectedIndices.length || span * 4 > readLimit) return
+  const pixel = outputs.length * 9 + (retainSamples ? selectedIndices.length * 4 : 0)
+  if (span * 4 + pixel > remaining) return
+  return { source, first, span }
+}
+
 function storage(dataset: ScientificDataset, resolved: Resolved) {
   const { selection, spectralAxis, selectedIndices, limits, outputs, retainSamples } = resolved
   const sampleType = sampleTypeOf(resolved.sampleType)
@@ -108,32 +136,37 @@ function storage(dataset: ScientificDataset, resolved: Resolved) {
   const runs =
     native && planSpectrumRuns(dataset, spectralAxis, selection, selectedIndices, readLimit)
   const fastLength = native?.layout.fastAxis === 'y' ? selection.height : selection.width
-  const packed = native && (!runs || (fastLength === 1 && runs.span > selectedIndices.length))
-  const group = native ? undefined : planeGroup(dataset, resolved)
+  const intervals = native && (!runs || (fastLength === 1 && runs.span > selectedIndices.length))
+  const packed = native ? undefined : packedInterval(dataset, resolved, readLimit, remaining)
+  const group = native || packed ? undefined : planeGroup(dataset, resolved)
   const access = packed
-    ? 'selected-intervals'
-    : runs
-      ? 'interleaved-spectra'
-      : group
-        ? 'chunk-aligned-planes'
-        : 'selected-planes'
+    ? 'packed-spectra'
+    : intervals
+      ? 'selected-intervals'
+      : runs
+        ? 'interleaved-spectra'
+        : group
+          ? 'chunk-aligned-planes'
+          : 'selected-planes'
   // Dense runs operate directly on source samples. Scalar sums can accumulate a
   // whole plane at a time. Integrals need calibrated order, which can be reversed.
-  const stage = retainSamples || packed || (!native && integral)
+  const stage = retainSamples || intervals || (!native && !packed && integral)
   const sampleBytes = stage ? size * selectedIndices.length : 0
   const bytesPerPixel = 9 * outputs.length + sampleBytes
   const maxSpan =
-    runs && !packed
+    runs && !intervals
       ? ((Math.min(fastLength, runs.batch) - 1) * runs.layout.bands + runs.span) * size
       : Math.min(readLimit, selectedIndices.length * size)
   // Allow a borrowed native span and an aligned copy. Scalar strips can
   // briefly hold a converted plane and both sides of a growing TileBand.
+  // All packed records share one count buffer, including disjoint windows.
+  if (packed) kernelBytes += packed.span * size
   const fixedBytes = kernelBytes + (native ? 2 * maxSpan : 0)
-  const perPoint = bytesPerPixel + (native ? 0 : 4 * size)
+  const perPoint = bytesPerPixel + (native || packed ? 0 : 4 * size)
   const capacity = Math.min(
     1_048_576,
     Math.floor((limits.maxWorkingBytes - fixedBytes) / perPoint),
-    native ? 1_048_576 : Math.floor(readLimit / size),
+    native || packed ? 1_048_576 : Math.floor(readLimit / size),
   )
   if (capacity < 1)
     throw limitExceeded('Spectral maxWorkingBytes cannot fit a pixel and its products')
@@ -144,7 +177,11 @@ function storage(dataset: ScientificDataset, resolved: Resolved) {
     Math.floor(capacity / tileWidth),
     group?.height ?? 64,
   )
-  const maximumReadBytes = native ? maxSpan : size * tileWidth * tileHeight
+  const maximumReadBytes = packed
+    ? packed.span * size
+    : native
+      ? maxSpan
+      : size * tileWidth * tileHeight
   const missing = scalarNoData(dataset.descriptor, selection.resolutionLevel)
   const plan: SpectralWindowPlan = Object.freeze({
     ...resolved,
@@ -158,7 +195,18 @@ function storage(dataset: ScientificDataset, resolved: Resolved) {
       ...new Set([missing.sample, missing.spatial].filter(Number.isFinite)),
     ]),
   })
-  return { plan, native, runs, missing, kernelBytes, bytesPerPixel, sampleType, sampleBytes, group }
+  return {
+    plan,
+    native,
+    runs,
+    packed,
+    missing,
+    kernelBytes,
+    bytesPerPixel,
+    sampleType,
+    sampleBytes,
+    group,
+  }
 }
 
 interface Kernel {
@@ -195,7 +243,8 @@ function kernels(plan: Resolved & Pick<SpectralWindowPlan, 'access'>) {
     for (let i = 0; i < indices.length; i++) {
       const k = indices[i] ?? 0
       const position = positionOf(plan.selectedIndices, k)
-      offsets[i] = plan.access === 'interleaved-spectra' ? k : position
+      offsets[i] =
+        plan.access === 'interleaved-spectra' || plan.access === 'packed-spectra' ? k : position
       if (deltas) {
         const center = plan.centers[position] ?? 0
         if (i > 0) deltas[i] = center - previous
@@ -385,12 +434,31 @@ async function measure(
   storagePlan: ReturnType<typeof storage>,
   raw: readonly Kernel[],
   data: Float64Array,
+  bins?: Uint32Array,
   samples?: Samples,
   evidence?: EvidenceContext,
 ) {
-  const { plan, runs, native, missing } = storagePlan
+  const { plan, runs, native, packed, missing } = storagePlan
   const pixels = region.width * region.height
   const { selectedIndices } = plan
+  if (packed) {
+    if (!bins) throw invalidInput('Missing packed spectrum buffer')
+    const { first, source } = packed
+    let pixel = 0
+    let dest = 0
+    for (let y = region.y; y < region.y + region.height; y++) {
+      throwIfAborted(region.signal)
+      for (let x = region.x; x < region.x + region.width; x++, pixel++) {
+        source.readCounts(x, y, first, bins)
+        reduceRun(raw, missing, data, pixels, bins, 1, bins.length, first, pixel, 1)
+        if (samples)
+          for (let i = 0; i < selectedIndices.length; i++)
+            samples[dest++] = bins[(selectedIndices[i] ?? 0) - first] ?? 0
+      }
+    }
+    source.recordBlock?.()
+    return
+  }
   if (plan.access === 'interleaved-spectra' && runs) {
     for await (const run of readSpectrumRuns(runs, region)) {
       reduceRun(
@@ -447,6 +515,7 @@ export function prepareSpectralWindows(
       const kernelLease = evidence?.allocate('spectral-window-offsets', s.kernelBytes)
       active = true
       try {
+        const bins = s.packed ? new Uint32Array(s.packed.span) : undefined
         for (let y = region.y; y < region.y + region.height; ) {
           const height = Math.min(
             tileHeight,
@@ -478,7 +547,7 @@ export function prepareSpectralWindows(
               if (samples instanceof BigUint64Array || samples instanceof BigInt64Array)
                 throw invalidInput('Expected real spectral samples')
               const block = { ...region, x, y, width, height, ...(signal ? { signal } : {}) }
-              await measure(dataset, block, s, raw, data, samples, evidence)
+              await measure(dataset, block, s, raw, data, bins, samples, evidence)
               throwIfAborted(signal)
               finish(plan, data, valid, pixels)
               held = true

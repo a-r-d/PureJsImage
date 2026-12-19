@@ -258,10 +258,11 @@ prepared measurement refuses concurrent reads and a new tile while one is held.
 | Outputs, including intermediate products | 16 | 32 |
 | Distinct selected channels | 4,096 | 65,536 |
 | Execution buffers | 16 MiB | 128 MiB |
-| Native request or decoded plane request | 1 MiB | 1 MiB |
+| Native request, unpacked count interval or decoded plane | 1 MiB | 1 MiB |
 
 The execution limit covers numeric offsets, interval widths, output, masks,
-optional samples, native span and alignment space or scalar strip assembly.
+optional samples, the packed count buffer, native span and alignment
+space or scalar strip assembly.
 It excludes plan metadata (at most 131,072 window contributions on an axis
 of up to one million channels), existing source storage, reader internals and
 consumer copies. External buffering, compressed block reads and RSS can
@@ -1241,7 +1242,7 @@ Keep the same original baselines and record new evidence separately.
 - [x] **EX.05** Prepare six independently scored tasks for a fresh agent.
   Include two refusals, first attempts, time, bytes, human interventions
   and token counts when available.
-- [ ] **EX.06** Try the fused path on a second real signal domain.
+- [x] **EX.06** Try the fused path on a second real signal domain.
   Compare correctness and cost against the generic traversal.
 
 ### ENVI acquisitions
@@ -1530,3 +1531,47 @@ channels. The full maps have 2, 0 and 96 invalid ratios respectively.
 The initial generic pass matched the independent products, validity
 and requested native samples in all 42 first and repeat executions.
 See the [cost measurements](../benchmark/optimization-log.md#packed-bruker-spectra).
+
+The [reader](../src/scientific/formats/bcf-map.ts) unpacks one pixel
+at a time for [named windows](../src/scientific/spectral-windows.ts).
+It fills a single uint32 interval from the first selected channel to
+the last and reuses the buffer. Only the selected bins enter the
+arithmetic and optional saved subset. A sum, a mean and an integral
+can share the same record. The [regressions](../tests/scientific-bcf-map.test.ts)
+cover a shifted origin, overlapping windows, trailing events, an
+interval wider than the read limit, a 104-byte working limit and
+cancellation between tiles.
+
+The packed reader declines intervals wider than 128 times the number
+of selected channels. On 192 selection comparisons, two distant bins
+could take longer to unpack together than separately. The reader also
+declines if the interval and one output pixel exceed the available
+budget. The existing XY plane path remains available to wrapped
+datasets without the optional method. The separate single-range APIs
+retain their existing behavior.
+
+In nine paired trials per selection all 756 executions matched
+the independent references. For a full 30 × 30 ratio the first
+calculation fell from 108.10 to 7.86 ms. The six-pixel job still
+requires opening the whole member, revalidation and two identity
+checks. With those checks in the run, the cold 30 × 30 crop went
+from 68.79 to 61.89 ms and the full map from 170.64 to 69.12 ms.
+The complete [timing and memory tables](../benchmark/optimization-log.md#packed-bruker-spectra)
+include the narrow and sparse cases and the added scratch cost on
+a small crop. Peak RSS did not consistently improve.
+
+Three full maps and three crops passed all CLI verification modes.
+Corpus `9003598` also compared 301,268 uint32 samples and 25,718
+values and masks against the originals at zero tolerance. The
+[session checks](../tests/measurement-session.test.ts) reproduce
+earlier plane plans without relaxing the budget check. All four
+previous BCF jobs, including the small local fixture, reproduced
+every saved file byte for byte. A strategy edit alone fails. The
+[browser replay](../browser-tests/verified-measurements.pw.ts)
+passed 18 checks in Chromium, Firefox and WebKit.
+
+The 152 focused tests, both lane typechecks, browser build,
+API checks and packed consumer passed. Core stayed at 28,668
+minified bytes. The standalone BCF reader grew by 102 bytes,
+the scientific platform by 1,180 and the measurement entry by
+1,698. No size ceiling changed.

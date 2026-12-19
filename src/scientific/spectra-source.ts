@@ -25,6 +25,15 @@ export interface InterleavedSpectra {
 type Dataset = ScientificDataset | MultidimensionalRasterDataset
 export const interleavedSpectra = new WeakMap<Dataset, InterleavedSpectra>()
 
+// One indexed event record covers all channels at an XY position. The
+// caller owns the contiguous count buffer and reuses it across pixels.
+export interface PackedSpectra {
+  readonly axisId: string
+  readCounts(x: number, y: number, first: number, bins: Uint32Array): void
+  readonly recordBlock?: () => void
+}
+export const packedSpectra = new WeakMap<ScientificDataset, PackedSpectra>()
+
 // A tiling hint only. Selections still use the public plane reader and its limits.
 export const spectralChunkGrids = new WeakMap<
   NormalizedScientificDatasetDescriptor,

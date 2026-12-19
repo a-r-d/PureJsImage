@@ -10,6 +10,7 @@ import {
   type ScientificPlaneReadRequest,
   type ScientificSeriesReadRequest,
 } from '../dataset.ts'
+import { packedSpectra } from '../spectra-source.ts'
 
 // A pixel can contain a packed event list, runs of counts, or both. During
 // indexing, validate each record once and count photons without expanding the
@@ -197,7 +198,7 @@ export const bcfMapDataset = (
     },
   })
   const format = { sampleType: 'uint32', channels: 1, planar: false } as const
-  return {
+  const dataset: ScientificDataset = {
     descriptor,
     async *readPlane(request: Readonly<ScientificPlaneReadRequest>) {
       const selection = normalizeScientificPlaneReadRequest(descriptor, request)
@@ -258,4 +259,12 @@ export const bcfMapDataset = (
       yield { start, length, format, data: output }
     },
   }
+  packedSpectra.set(dataset, {
+    axisId: energy.id,
+    readCounts(x, y, first, bins) {
+      bins.fill(0)
+      unpack(view, offsets[y * width + x] ?? 0, first, bins)
+    },
+  })
+  return dataset
 }

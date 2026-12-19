@@ -10,6 +10,7 @@ import type {
 } from '../../scientific/reader.ts'
 import { bcfReader } from '../../scientific/readers/bcf.ts'
 import { wdfReader } from '../../scientific/readers/wdf.ts'
+import { packedSpectra } from '../../scientific/spectra-source.ts'
 import { type ImageSource, withSourceSession } from '../../source.ts'
 import { AnalysisNodeExecutionError } from '../executor.ts'
 import type { AnalysisProjectV1 } from '../project.ts'
@@ -94,14 +95,17 @@ function spectralBinding(
   dataset: ScientificDataset | undefined,
   document?: ScientificDocument,
 ) {
-  function prepare(request: MeasurementRequest, evidence?: EvidenceContext) {
+  function prepare(request: MeasurementRequest, evidence?: EvidenceContext, usePlanes = false) {
     const operation = inspection.operations.find((o) => o.operation === request.operation)
     if (request.operation !== 'peak-ratio' || !operation?.available)
       throw unsupportedOperation(operation?.reason ?? 'Operation is unavailable')
     if (!identity || !dataset || request.datasetId !== identity.datasetId)
       throw invalidInput('Requested measurement dataset is unavailable')
+    const map = usePlanes
+      ? { descriptor: dataset.descriptor, readPlane: dataset.readPlane.bind(dataset) }
+      : dataset
     return {
-      prepared: prepareSpectralMeasurement(request, dataset, inspection, evidence),
+      prepared: prepareSpectralMeasurement(request, map, inspection, evidence),
       identity,
       resources: [{ id: 'primary', source }],
       companions: undefined,
@@ -147,6 +151,10 @@ async function acquire(
           throw invalidInput('Cannot read pixels from BCF planning metadata')
         },
       }
+      // Keep only the access method in the plan. A bound method from the
+      // original dataset would retain the entire packed member.
+      if (metadata)
+        packedSpectra.set(metadata, { axisId: 'energy', readCounts: metadata.readPlane })
       return spectralBinding(source, meter, inspection, summary?.identity, metadata)
     }
     const dataset = summary ? await document.openDataset(summary.id, options) : undefined
@@ -204,7 +212,12 @@ export async function openMeasurement(
       if (raw.schemaVersion !== 1) throw invalidInput('Unsupported measurement job version')
       const request = parseMeasurementRequest(raw.request)
       const serialized = measurementJson(raw)
-      const binding = initial.prepare(request)
+      // Replay an explicitly planned BCF plane traversal with its original
+      // working set. Both passes must still reproduce the complete saved job.
+      const usePlanes =
+        kind === 'bcf' &&
+        recordValue(raw.access, 'Measurement access').strategy === 'selected-planes'
+      const binding = initial.prepare(request, undefined, usePlanes)
       const { resources, companions } = binding
       const job = await dryRunMeasurement(binding.prepared, binding.identity, abort)
       if (serialized !== measurementJson(job))
@@ -246,7 +259,7 @@ export async function openMeasurement(
           )
           try {
             const evidence = createEvidenceSession({ mode: 'summary' })
-            const { prepared } = live.prepare(request, evidence.context)
+            const { prepared } = live.prepare(request, evidence.context, usePlanes)
             const current = await dryRunMeasurement(prepared, identity, abort)
             if (measurementJson(current) !== serialized)
               throw invalidInput('Measurement source changed after planning')

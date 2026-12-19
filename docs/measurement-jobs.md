@@ -74,9 +74,25 @@ opening. It checks the map dimensions and event counts before accepting a
 spatial operation. The per-member limit is 16 MiB both before and after
 decompression. The source budget applies to the bytes requested from the
 file. During planning the session retains the descriptor and drops its
-reference to the packed map. The run scans the member again and decodes
-the events for each selected channel from memory. This accounts for the
-zero additional source reads during calculation.
+reference to the packed map. The run scans the member again. All pixel
+records are then in memory. This accounts for the zero additional source
+reads during calculation.
+
+The `packed-spectra` strategy unpacks the events at each requested pixel
+once. A single uint32 buffer covers the interval between the first and
+last selected channels. The [real example](../examples/verified-measurements/bruker.json)
+uses 158 bins, or 632 bytes, for 82 selected channels. Only the selected
+counts enter the sums or embedded subset. At most 4,096 bins fit this
+reader profile. The plan includes the buffer in `maxKernelBytes`.
+
+Widely separated channels or a small memory budget can favor
+`selected-planes`. Each selected plane traverses those pixels again
+and expands only one channel per pixel. Check both `access` and
+`withSubset` when retaining samples. When replaying a job saved with
+`selected-planes`, the runner uses that traversal and checks the
+entire plan, including its memory bounds. To try the current reader
+choice, plan again from the saved request. Editing the strategy field
+alone fails revalidation. See [the three map comparisons](verified-scientific-measurements.md#packed-spectra-on-bruker-maps).
 
 Use the sibling corpus to repeat the [independent comparison](verified-scientific-measurements.md#bruker-count-comparisons).
 Follow its setup and licensing instructions before fetching any external

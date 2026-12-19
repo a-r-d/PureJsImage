@@ -2613,5 +2613,6 @@ independent of this work. New APIs are provisional.
       six damaged answers and accepted six corrected answers. Only
       scripted practice trials ran (EX.05).
       [Bruker controls](../verified-scientific-measurements.md#packed-spectra-on-bruker-maps)
-      match 42 generic executions on three real maps. The packed path
-      comparison remains open (EX.06).
+      matched all 756 executions on three real maps. The packed path
+      decodes each selected pixel once. Sparse channels can use the
+      earlier plane path. All four saved plane jobs replayed exactly (EX.06).

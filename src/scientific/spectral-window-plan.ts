@@ -40,7 +40,7 @@ export interface SpectralWindowLimits {
   readonly maxSelectedChannels?: number
   /** Execution buffers. Reader internals, source backing stores and metadata are separate. */
   readonly maxWorkingBytes?: number
-  /** Maximum native span or decoded scalar plane request, before source buffering. */
+  /** Maximum native span, unpacked count interval or scalar plane request, before source buffering. */
   readonly maxReadBytes?: number
 }
 

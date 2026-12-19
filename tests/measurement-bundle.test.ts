@@ -194,6 +194,16 @@ describe('measurement artifact verification', () => {
       await expect(verifyMeasurement(reads, { mode: 'integrity' })).rejects.toThrow(
         /after the member scan/,
       )
+      const wrongLayout = repack(files, (m) => {
+        const job = recordValue(m.job, 'job')
+        m.job = {
+          ...job,
+          withSubset: { ...recordValue(job.withSubset, 'access'), strategy: 'interleaved-spectra' },
+        }
+      })
+      await expect(verifyMeasurement(wrongLayout, { mode: 'subset' })).rejects.toThrow(
+        /Recorded access/,
+      )
     } finally {
       await source.close()
     }
@@ -340,6 +350,10 @@ describe('measurement artifact verification', () => {
     })
     await expect(verifyMeasurement(incompatible, { mode: 'integrity' })).rejects.toThrow('version')
     const edits = [
+      (job: Record<string, unknown>) => ({
+        ...job,
+        access: { ...recordValue(job.access, 'access'), strategy: 'packed-spectra' },
+      }),
       (job: Record<string, unknown>) => ({
         ...job,
         request: { ...request, roi: { ...request.roi, x: 0 } },

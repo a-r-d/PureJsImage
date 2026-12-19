@@ -99,6 +99,14 @@ for (const item of cases) {
     )
     expect(browser.job).not.toContain('private-acquisition')
     expect(browser.observed.kernel.liveLeases).toBe(0)
+    if (item.kind === 'bcf') {
+      const plan: unknown = JSON.parse(browser.job)
+      expect(plan).toMatchObject({
+        access: { strategy: 'packed-spectra' },
+        withSubset: { strategy: 'packed-spectra' },
+      })
+      expect(browser.observed.execution).toEqual({ reads: 0, bytes: 0, largestRead: 0 })
+    }
     const directory = await mkdtemp(join(tmpdir(), 'measurement-browser-'))
     const job = join(directory, 'job.json')
     const output = join(directory, 'output')

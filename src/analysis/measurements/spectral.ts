@@ -181,7 +181,9 @@ export function prepareSpectralMeasurement(
   ]
   if (inspection.bcfCounts)
     warnings.push(
-      `BCF decodes the packed events at each selected pixel for each of ${selectedIndices.length} channels.`,
+      plan.access === 'packed-spectra'
+        ? 'BCF decodes the packed events once per selected pixel during calculation.'
+        : `BCF decodes the packed events at each selected pixel for each of ${selectedIndices.length} channels.`,
     )
   if (sourceBytes > limits.maxIdentityBytes)
     throw limitExceeded('Measurement exceeds maxIdentityBytes')
@@ -207,6 +209,8 @@ export function prepareSpectralMeasurement(
       throw limitExceeded('Embedding would exceed the execution budget')
     subset = candidate
     withSubset = { ...access(candidate.plan), ...costs }
+    if (inspection.bcfCounts && plan.access !== candidate.plan.access)
+      warnings.push('Embedding uses a separate plane per channel to fit the working budget.')
   } catch (error) {
     if (!(error instanceof ImageError) || error.code !== 'LIMIT_EXCEEDED') throw error
     warnings.push(`Embedding unavailable. ${error.message}`)

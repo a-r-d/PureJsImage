@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { deflateSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
+import { createEvidenceSession } from '../src/evidence.ts'
 import {
   integrateSpectralRange,
   prepareSpectralWindows,
@@ -22,6 +23,17 @@ const chunk = (index: number) => 312 + 4096 * index
 const sizeField = chunk(4) + 1024 + 4
 const mapStart = chunk(8)
 const firstRow = mapStart + 416
+const counts = {
+  selection: { displayAxes: ['x', 'y'], fixedIndices: [], x: 1, y: 0, width: 2, height: 2 },
+  spectralAxis: 'energy',
+  unit: 'keV',
+  windows: [
+    { name: 'peak', from: 0.375, to: 0.5, reduction: 'sum' },
+    { name: 'tail', from: 0.5, to: 0.625, reduction: 'mean' },
+    { name: 'area', from: 0.375, to: 0.625, reduction: 'integral' },
+  ],
+  retainSamples: true,
+} as const
 
 const plane = async (
   dataset: ScientificDataset,
@@ -69,6 +81,149 @@ const spectrum = async (
 }
 
 describe('Bruker BCF spatial EDS', () => {
+  it('keeps the count buffer through evidence wrapping and returns exact overlapping windows', async () => {
+    const evidence = createEvidenceSession({ mode: 'trace' })
+    const doc = await new ScientificReaderRegistry([bcfReader]).open({
+      primary: { id: 'scan', source: new MemorySource(bytes()) },
+      readerId: bcfReader.descriptor.id,
+      evidence: evidence.context,
+    })
+    const map = await doc.openDataset('map/0')
+    const job = prepareSpectralWindows(map, counts)
+    expect(job.plan).toMatchObject({
+      selectedIndices: [1, 2, 3],
+      access: 'packed-spectra',
+      maximumReadBytes: 12,
+      maximumWorkingBytes: 220,
+    })
+    const reference = prepareSpectralWindows(
+      {
+        descriptor: map.descriptor,
+        readPlane: map.readPlane.bind(map),
+      },
+      counts,
+    )
+    expect(reference.plan.access).toBe('selected-planes')
+    for (const prepared of [job, reference]) {
+      let received = 0
+      for await (const tile of prepared.read(
+        prepared === job ? { evidence: evidence.context } : {},
+      )) {
+        try {
+          expect([tile.x, tile.y, tile.width, tile.height]).toEqual([1, 0, 2, 2])
+          expect(tile.valid).toEqual(new Uint8Array(12).fill(1))
+          expect(tile.samples).toEqual(
+            new Uint32Array([2, 20, 0, 3, 30, 0, 5, 50, 0, 6, 60, 70000]),
+          )
+          expect(tile.data).toEqual(
+            new Float64Array([
+              22,
+              33,
+              55,
+              66,
+              10,
+              15,
+              25,
+              35030,
+              42 / 16,
+              63 / 16,
+              105 / 16,
+              70126 / 16,
+            ]),
+          )
+          received++
+        } finally {
+          tile.release()
+        }
+      }
+      expect(received).toBe(1)
+    }
+    await doc.close?.()
+    const report = evidence.finalize()
+    expect(report.operations).toContainEqual(
+      expect.objectContaining({
+        operationId: 'scientific-packed-spectra',
+        phase: 'complete',
+        count: 1,
+      }),
+    )
+    expect(report.managedMemory).toMatchObject({ stillLiveLeases: 0, peakLiveBytes: 220 })
+  })
+
+  it('honors a narrow decoded interval and releases packed counts on cancellation', async () => {
+    const map = await (await open()).openDataset('map/0')
+    const planes = prepareSpectralWindows(map, { ...counts, limits: { maxReadBytes: 8 } })
+    expect(planes.plan).toMatchObject({ access: 'selected-planes', maximumReadBytes: 8 })
+    const rows: number[] = []
+    for await (const tile of planes.read()) {
+      try {
+        rows.push(...tile.data.subarray(0, tile.width))
+      } finally {
+        tile.release()
+      }
+    }
+    expect(rows).toEqual([22, 33, 55, 66])
+    const job = prepareSpectralWindows(map, { ...counts, limits: { maxWorkingBytes: 104 } })
+    expect(job.plan).toMatchObject({ access: 'packed-spectra', tileWidth: 1, tileHeight: 1 })
+    const cancel = new AbortController()
+    const evidence = createEvidenceSession({ mode: 'summary' })
+    const iterator = job.read({ signal: cancel.signal, evidence: evidence.context })
+    const first = await iterator.next()
+    if (first.done) throw new Error('Missing packed spectrum')
+    expect(first.value.samples).toEqual(new Uint32Array([2, 20, 0]))
+    first.value.release()
+    cancel.abort()
+    await expect(iterator.next()).rejects.toMatchObject({ name: 'AbortError' })
+    expect(evidence.finalize().managedMemory).toMatchObject({
+      peakLiveBytes: 103,
+      stillLiveLeases: 0,
+    })
+    const last: number[] = []
+    for await (const tile of job.read()) {
+      last.push(tile.samples?.[2] ?? -1)
+      tile.release()
+    }
+    expect(last).toEqual([0, 0, 0, 70000])
+  })
+
+  it('avoids expanding a wide gap between two isolated count channels', async () => {
+    // Extend the stored spectrum with zero high-energy channels. Each pixel
+    // record keeps its original shorter event list and channel limit.
+    const input = bytes()
+    const view = new DataView(input.buffer)
+    const size = chunk(4) + 512 + 4
+    const header = new TextDecoder().decode(
+      input.subarray(chunk(6), chunk(6) + Number(view.getBigUint64(size, true))),
+    )
+    const changed = new TextEncoder().encode(
+      header
+        .replace('<ChannelCount>4', '<ChannelCount>257')
+        .replace('</Channels>', `${',0'.repeat(253)}</Channels>`),
+    )
+    input.set(changed, chunk(6))
+    view.setBigUint64(size, BigInt(changed.byteLength), true)
+    const map = await (await open(input)).openDataset('map/0')
+    const job = prepareSpectralWindows(map, {
+      ...counts,
+      windows: [
+        { name: 'lo', from: 0.25, to: 0.25, reduction: 'sum' },
+        { name: 'hi', from: 32.25, to: 32.25, reduction: 'sum' },
+      ],
+    })
+    expect(job.plan).toMatchObject({ access: 'selected-planes', selectedIndices: [0, 256] })
+    let pixels = 0
+    for await (const tile of job.read()) {
+      try {
+        expect(tile.samples).toEqual(new Uint32Array([8, 0, 9, 0, 2, 0, 3, 0]))
+        expect(tile.valid).toEqual(new Uint8Array(8).fill(1))
+        pixels += tile.width * tile.height
+      } finally {
+        tile.release()
+      }
+    }
+    expect(pixels).toBe(4)
+  })
+
   it('reads uncalibrated channels by index without assigning energies', async () => {
     const doc = await open(uncalibratedBcf(bytes()))
     const aggregate = await doc.openDataset('SpectrumData0')

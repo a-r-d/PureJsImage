@@ -25,7 +25,7 @@ import type {
   ScientificSeriesReadRequest,
 } from './dataset.ts'
 import { normalizeScientificMetadataObject } from './dataset.ts'
-import { interleavedSpectra } from './spectra-source.ts'
+import { interleavedSpectra, packedSpectra } from './spectra-source.ts'
 
 /** One named input resource used by a scientific reader. */
 export interface ScientificResource {
@@ -773,6 +773,22 @@ const evidenceDataset = (
           }
           throw error
         }
+      },
+    })
+  }
+  const packed = packedSpectra.get(dataset)
+  if (packed) {
+    const runs = scope.child('scientific-spectra')
+    let block = 0
+    packedSpectra.set(wrapped, {
+      ...packed,
+      recordBlock() {
+        runs.operation({ operationId: 'scientific-packed-spectra', phase: 'complete' })
+        runs.dependency({
+          outputId: `scientific-packed-spectra:${block++}`,
+          inputIds: source[drainSourceEvidenceDependencies]?.() ?? [],
+          granularity: 'block',
+        })
       },
     })
   }

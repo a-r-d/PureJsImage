@@ -19704,3 +19704,109 @@ session after planning.
 | 16 × 16 | 22 | 68,721 | 10.03 | 16.44 / 9.98 | 15,573 / 25,654 | 92.57 / 95.06 |
 | 30 × 30 | 223 | 888,161 | 51.69 | 112.29 / 109.89 | 8,015 / 8,190 | 101.02 / 103.59 |
 | 50 × 50 | 31 | 1,725,153 | 73.08 | 180.01 / 166.47 | 13,888 / 15,017 | 110.94 / 111.36 |
+
+**BCF-002.** Run the benchmark added at `95713035`. A prototype using
+the public energy-by-X plane produced the right samples but still
+serialized and converted every spectrum. One repeat on the 50 × 50
+map took 36.82 ms for the ratio and 62.89 ms for channels 100 and
+2,047. The two isolated planes took 5.17 ms. Discard the prototype.
+
+Directly unpacking the selected interval into one reusable uint32
+buffer avoided these copies. An initial version expanded long gaps too.
+On each map, compare two end windows starting at channel 100 and ending
+at 100 + span − 1. Split 2, 3, 4, 8, 16 or 32 selected channels between
+them, with the extra channel on the right. Use spans 8, 32, 64, 96,
+128, 256, 512, 768, 1,024, 1,536 and 1,948. Skip spans shorter than
+the selection. Compare all 192 pairs after two warmups, five repeats
+each. Product values and masks matched. At two selected channels on
+the 30 × 30 map, ratios of median plane time to packed time were 1.29,
+0.97 and 0.42 for spans 256, 512 and 1,948. On the 16 × 16 map the
+last ratio was 1.33. Use the more conservative cutoff of 128 bins
+per selected channel. Retain planes above it and if the unpacked
+interval exceeds the working or read limit. This can forgo a speedup
+on a sparse event list. It keeps highly separated peaks selective.
+
+Nine paired trials of the final selector used 378 fresh Node processes.
+Alternate launch order by trial. Each cell gives the generic plane
+method followed by the reader choice. Report medians and median
+absolute deviations in parentheses. Managed bytes are the high water
+mark of tracked kernel allocations, separate from reader state, input
+storage and collected arrays. The RSS column includes those costs.
+All 756 executions matched the independent values and masks. All 108
+embedded subsets matched the independent sample digests.
+
+| Map | Output | State | Time ms | Pixels/s | Peak RSS MiB | Kernel bytes |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| 16 × 16 | Ratio | First | 16.31 (0.12) / 2.70 (0.05) | 15691 (118) / 94850 (1930) | 95.6 (0.2) / 95.3 (0.3) | 17480 / 17088 |
+| 16 × 16 | Ratio | Repeat | 10.07 (0.06) / 1.23 (0.03) | 25424 (161) / 207397 (4939) | 97.9 (0.2) / 97.6 (0.3) | 17480 / 17088 |
+| 16 × 16 | With samples | First | 16.99 (0.18) / 3.33 (0.07) | 15067 (161) / 76762 (1726) | 95.9 (0.3) / 95.3 (0.7) | 101448 / 101056 |
+| 16 × 16 | With samples | Repeat | 11.03 (0.27) / 1.83 (0.03) | 23206 (582) / 139691 (2018) | 98.1 (0.3) / 97.6 (0.8) | 101448 / 101056 |
+| 30 × 30 | Ratio | First | 108.10 (0.46) / 7.86 (0.08) | 8325 (35) / 114549 (1155) | 101.6 (0.4) / 100.8 (0.5) | 60628 / 57660 |
+| 30 × 30 | Ratio | Repeat | 102.99 (0.62) / 4.25 (0.08) | 8739 (52) / 211693 (3832) | 104.3 (0.4) / 103.0 (0.4) | 60628 / 57660 |
+| 30 × 30 | With samples | First | 110.23 (0.74) / 8.79 (0.08) | 8165 (55) / 102422 (908) | 101.6 (0.5) / 101.9 (0.6) | 355828 / 352860 |
+| 30 × 30 | With samples | Repeat | 106.52 (1.33) / 5.20 (0.03) | 8449 (104) / 173146 (1010) | 104.7 (0.4) / 104.4 (0.8) | 355828 / 352860 |
+| 50 × 50 | Ratio | First | 177.89 (1.02) / 10.41 (0.21) | 14054 (80) / 240153 (5046) | 112.2 (0.4) / 113.3 (0.5) | 164228 / 158460 |
+| 50 × 50 | Ratio | Repeat | 166.25 (0.63) / 7.07 (0.15) | 15038 (57) / 353517 (7512) | 112.9 (0.8) / 113.3 (0.5) | 164228 / 158460 |
+| 50 × 50 | With samples | First | 180.89 (1.27) / 12.49 (0.10) | 13821 (98) / 200083 (1557) | 113.0 (0.3) / 112.5 (0.9) | 984228 / 978460 |
+| 50 × 50 | With samples | Repeat | 170.43 (1.86) / 9.19 (0.16) | 14668 (162) / 272048 (4663) | 113.2 (0.4) / 113.3 (0.6) | 984228 / 978460 |
+
+Repeat times in milliseconds for smaller selections use the same
+method. Both variants take the plane path for the distant pair.
+
+| Selection | 16 × 16 | 30 × 30 | 50 × 50 |
+| --- | ---: | ---: | ---: |
+| `single` | 0.70 (0.01) / 0.56 (0.01) | 1.61 (0.01) / 1.49 (0.01) | 2.75 (0.02) / 2.70 (0.04) |
+| `pair` | 1.13 (0.01) / 0.60 (0.03) | 2.96 (0.02) / 1.52 (0.01) | 5.31 (0.02) / 2.81 (0.02) |
+| `distant` | 1.08 (0.00) / 1.09 (0.01) | 2.98 (0.01) / 2.98 (0.02) | 5.12 (0.10) / 5.12 (0.09) |
+| `point` | 3.02 (0.07) / 0.16 (0.00) | 3.05 (0.08) / 0.19 (0.01) | 2.84 (0.04) / 0.17 (0.00) |
+| `crop` | 3.45 (0.06) / 0.24 (0.01) | 3.40 (0.05) / 0.23 (0.01) | 4.06 (0.09) / 0.29 (0.00) |
+
+Opening still reads the members and validates the complete pixel
+index. No extra logical reads were observed during execution on either
+path. A 3 × 2 selection with retained samples used 3,306 tracked bytes,
+up from 2,698 bytes. Its 632-byte scratch buffer has 158 bins even
+though only 82 are selected. The buffer replaces repeated plane
+assembly on larger maps. RSS differences were small in either direction.
+
+**BCF-003.** Compare a fresh build against the source at `95713035`.
+Use the same session benchmark on both trees. Include the 3 × 2
+[request](../examples/verified-measurements/bruker.json) and a copy with
+`roi.x` and `roi.y` set to zero and width and height equal to the full
+map. Use `cold` for a fresh invocation. For `warm` perform a complete
+warmup, close the session and collect until the live ArrayBuffer
+count stabilizes. The benchmark checks the invocation hash and
+output digest on both warmup and measured jobs. It verifies the
+embedded subset after timing.
+
+Seven paired trials per input, request and state. Use a separate
+process per variant. Reverse the order between trials. Time the
+run after the initial open and plan. Include the second open,
+both content checks, graph execution, collected samples and masks.
+Compare the numeric digests across trees. Throughput covers the
+requested pixels in the timed run. Peak RSS includes startup,
+initial open and any warmup. Keep the same environment, column
+order and median absolute deviations as BCF-002.
+
+| Map | Region | State | Run ms | Pixels/s | Peak RSS MiB |
+| --- | --- | --- | ---: | ---: | ---: |
+| 16 × 16 | 3 × 2 | cold | 30.41 (0.19) / 24.76 (0.21) | 197 (1) / 242 (2) | 106.3 (0.9) / 107.0 (0.3) |
+| 16 × 16 | 3 × 2 | warm | 33.06 (0.42) / 27.89 (0.53) | 181 (2) / 215 (4) | 116.2 (0.3) / 109.0 (0.6) |
+| 16 × 16 | Full | cold | 40.45 (0.24) / 28.06 (1.44) | 6329 (38) / 9124 (445) | 107.1 (0.5) / 105.9 (0.4) |
+| 16 × 16 | Full | warm | 42.21 (1.09) / 31.35 (0.93) | 6064 (161) / 8165 (249) | 116.9 (1.0) / 109.8 (1.1) |
+| 30 × 30 | 3 × 2 | cold | 68.79 (1.95) / 61.89 (1.33) | 87 (3) / 97 (2) | 120.2 (1.0) / 116.8 (0.2) |
+| 30 × 30 | 3 × 2 | warm | 63.15 (1.77) / 60.14 (1.46) | 95 (3) / 100 (2) | 126.5 (0.1) / 125.1 (0.6) |
+| 30 × 30 | Full | cold | 170.64 (1.69) / 69.12 (1.04) | 5274 (53) / 13021 (198) | 123.5 (0.4) / 118.6 (0.9) |
+| 30 × 30 | Full | warm | 166.73 (1.54) / 64.05 (0.47) | 5398 (50) / 14052 (104) | 131.3 (0.5) / 126.1 (0.2) |
+| 50 × 50 | 3 × 2 | cold | 112.47 (0.81) / 106.66 (1.56) | 53 (0) / 56 (1) | 138.7 (1.0) / 138.3 (0.3) |
+| 50 × 50 | 3 × 2 | warm | 108.32 (0.97) / 105.38 (1.40) | 55 (1) / 57 (1) | 140.1 (1.0) / 139.0 (0.8) |
+| 50 × 50 | Full | cold | 284.52 (2.29) / 117.95 (1.58) | 8787 (71) / 21196 (287) | 138.7 (0.3) / 139.5 (0.3) |
+| 50 × 50 | Full | warm | 281.84 (2.81) / 115.61 (1.95) | 8870 (87) / 21625 (371) | 142.3 (0.6) / 141.0 (0.9) |
+
+The 168 measured jobs agreed on numeric digests for each file and
+selection. Both variants had the same median change in live ArrayBuffer
+bytes after planning. It was 512 bytes on the 16 × 16 cold session,
+2,528 on both other cold sessions and zero in warm sessions. The packed
+member was not retained between opens. The 50 × 50 cold full-map run
+needed 0.8 MiB more peak RSS with the new strategy. There is no
+consistent process-memory benefit. Keep the bounded reader for its
+measured reduction in repeated event decoding.
