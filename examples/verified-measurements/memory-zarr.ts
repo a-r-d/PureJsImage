@@ -53,8 +53,16 @@ export function memoryZarrSink(): { sink: OmeZarrSink; objects: ReadonlyMap<stri
       if (busy || objects.has('.zgroup') || (mode === 'create') !== (objects.size === 0))
         throw new Error('Conflicting memory destination')
       busy = true
+      let closed = false
+      const check = () => {
+        if (closed) throw new Error('Session has closed')
+      }
+      const close = () => {
+        closed = true
+        busy = false
+      }
       const save = (key: string, bytes: Uint8Array, prefixBytes?: number) => {
-        if (!busy) throw new Error('Session has closed')
+        check()
         const previous = objects.get(key)
         if (
           previous?.length !== prefixBytes ||
@@ -69,12 +77,14 @@ export function memoryZarrSink(): { sink: OmeZarrSink; objects: ReadonlyMap<stri
       }
       return {
         async *keys(signal) {
+          check()
           for (const key of objects.keys()) {
             signal?.throwIfAborted()
             yield key
           }
         },
         async resolve(key, signal) {
+          check()
           signal?.throwIfAborted()
           const bytes = objects.get(key)
           return bytes ? { id: key, source: new MemorySource(bytes) } : undefined
@@ -86,14 +96,15 @@ export function memoryZarrSink(): { sink: OmeZarrSink; objects: ReadonlyMap<stri
         async publish(group, signal) {
           signal?.throwIfAborted()
           save('.zgroup', group)
-          busy = false
+          close()
         },
         async abort(discard) {
+          if (closed) return
           if (discard && mode === 'create') {
             objects.clear()
             stored = 0
           }
-          busy = false
+          close()
         },
       }
     },

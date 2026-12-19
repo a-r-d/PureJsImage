@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { build } from 'esbuild'
 import { createScientificPathContext } from '../src/scientific/node.ts'
-import { writeOmeZarrStack } from '../src/scientific/ome-zarr/index.ts'
+import { type OmeZarrSink, writeOmeZarrStack } from '../src/scientific/ome-zarr/index.ts'
 import { createOmeZarrDirectorySink } from '../src/scientific/ome-zarr/node.ts'
 import { lifReader } from '../src/scientific/readers/lif.ts'
 
@@ -46,6 +46,28 @@ test('a resumed portable CZYX export reopens and matches a fresh Node directory 
     const input = new File([await (await fetch('/channels.lif')).blob()], 'private.lif')
     const { sink, objects } = memoryZarrSink()
     const conversion = { fidelity: 'report', tileWidth: 2, tileHeight: 2 } as const
+    const damaged: OmeZarrSink = {
+      async begin(mode, signal) {
+        const session = await sink.begin(mode, signal)
+        return {
+          ...session,
+          async put(key, bytes, prefix, signal) {
+            if (key === '.zattrs') bytes[0] = 0
+            await session.put(key, bytes, prefix, signal)
+          },
+        }
+      },
+    }
+    try {
+      await exportLeicaStack(input, 'Scan', damaged, { conversion })
+      throw Error('Expected a metadata mismatch')
+    } catch (error) {
+      if (!(error instanceof Error && error.message.includes('content mismatch for .zattrs')))
+        throw error
+    }
+    if (objects.size) throw Error('Damaged stack survived cleanup')
+    const old = await sink.begin('create')
+    await old.abort(true)
     const controller = new AbortController()
     try {
       await exportLeicaStack(input, 'Scan', sink, {
@@ -62,7 +84,10 @@ test('a resumed portable CZYX export reopens and matches a fresh Node directory 
     }
     if (objects.has('.zgroup')) throw Error('Partial group exposed')
     const partial = objects.size
+    await old.abort(true)
+    if (objects.size !== partial) throw Error('Closed session removed a later checkpoint')
     const result = await exportLeicaStack(input, 'Scan', sink, { conversion, mode: 'resume' })
+    await old.abort(true)
     const doc = await openMemoryStack(objects)
     try {
       const dataset = await doc.openDataset('image')

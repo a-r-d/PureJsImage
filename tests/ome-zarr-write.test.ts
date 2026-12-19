@@ -271,6 +271,49 @@ describe('calibrated stack writer', () => {
     expect(existsSync(target)).toBe(false)
     expect(state.releases).toBe(17)
   })
+  it('keeps the preflight source when the caller reuses a dataset object during open', async () => {
+    const original = source()
+    const alternate = source()
+    alternate.state.offset = 1000
+    const shared = { ...original.dataset }
+    const pending = write(shared)
+    shared.descriptor = normalizeScientificDatasetDescriptor({
+      ...alternate.dataset.descriptor,
+      sampleType: 'int16',
+    })
+    shared.readPlane = async function* (request) {
+      for await (const block of alternate.dataset.readPlane(request)) {
+        yield { ...block, format: { ...block.format, sampleType: 'int16' } }
+      }
+    }
+    const output = await pending
+    expect(output.plan.sampleType).toBe('uint16')
+    expect((await readFile(pathOf(firstKey))).readUInt16BE(0)).toBe(100)
+    expect(original.state.reads).toBe(32)
+    expect(alternate.state.reads).toBe(0)
+  })
+  it.each(['purejsimage.json', '.zattrs', '0/.zattrs', '0/.zarray'])(
+    'keeps an independent verification copy if a sink damages %s before storing it',
+    async (name) => {
+      const directory = createOmeZarrDirectorySink(target)
+      const sink: OmeZarrSink = {
+        async begin(mode, signal) {
+          const session = await directory.begin(mode, signal)
+          return {
+            ...session,
+            async put(key, bytes, prefix, signal) {
+              if (key === name) bytes[0] = 0
+              await session.put(key, bytes, prefix, signal)
+            },
+          }
+        },
+      }
+      await expect(writeOmeZarrStack(source().dataset, sink, { conversion })).rejects.toThrow(
+        /mismatch/,
+      )
+      expect(existsSync(target)).toBe(false)
+    },
+  )
   it('catches corruption after a put and before final publication', async () => {
     const { dataset } = source()
     await expect(

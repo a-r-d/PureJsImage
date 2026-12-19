@@ -209,6 +209,17 @@ export const preflightOmeZarrStack = (
   descriptor: ScientificDatasetDescriptor,
   options: Readonly<OmeZarrStackOptions> = {},
 ): OmeZarrStackPreflight => {
+  const result = prepareStack(descriptor, options)
+  if (result.status === 'refused') return result
+  return { status: result.status, fields: result.fields, plan: result.plan }
+}
+
+// Keep the checked, frozen descriptor for both passes without exposing it in
+// a preflight report or validating large annotations again for every chunk.
+export function prepareStack(
+  descriptor: ScientificDatasetDescriptor,
+  options: Readonly<OmeZarrStackOptions> = {},
+) {
   onlyKeys(
     recordValue(options, 'OME-Zarr options'),
     ['fidelity', 'tileWidth', 'tileHeight'],
@@ -221,7 +232,7 @@ export const preflightOmeZarrStack = (
   const report: ReportField = (field, disposition, reason) => {
     fields.push({ field, disposition, reason })
   }
-  const refuse = (): OmeZarrStackPreflight => ({ status: 'refused', fields })
+  const refuse = () => ({ status: 'refused' as const, fields })
   validateScientificDatasetDescriptor(descriptor)
   const { metadata, ...shape } = descriptor
   if (!boundedAnnotations([shape.axes, shape.components, shape.levels])) {
@@ -459,5 +470,5 @@ export const preflightOmeZarrStack = (
     )
     return refuse()
   }
-  return { status: 'ready', fields, plan }
+  return { status: 'ready' as const, fields, plan, descriptor: d }
 }

@@ -87,17 +87,20 @@ if (check.status === 'ready') {
 ```
 
 Keep the source open and unchanged until the promise settles. The
-writer does its own preflight. It never accepts a saved plan in place
-of checking the current input.
+writer checks the current input, captures its normalized descriptor
+and binds the plane reader before opening the sink. It uses that
+same reader for identification and writing.
 
 The [browser example](../examples/verified-measurements/memory-zarr.ts)
 accepts a File and an explicit sink. Its in-memory sink keeps a copy
 of the output, capped at 16 MiB of stored objects. A larger destination
 should implement [the sink interface](../src/scientific/ome-zarr/sink.ts)
-on storage. Consume or copy each borrowed tile before resolving
-`put`. The writer waits for each operation before reusing the tile.
-A sink must own its namespace exclusively, expose stored keys for
-verification and publish the group atomically.
+on storage. Treat borrowed bytes as read-only and consume or copy
+each tile before resolving `put`. The writer waits for each operation
+before reusing the tile. A sink must own its namespace exclusively,
+expose stored keys for verification and publish the exact group
+marker atomically. A late cleanup from a closed session must leave
+later checkpoints and complete groups intact.
 
 ## Resume and verify
 
@@ -150,7 +153,9 @@ The default tile is at most 256 × 256. Each edge can be set from
 1 to 1,024 samples. Preflight reports the padded payload bytes and
 chunk count. The writer holds one tile (up to 4 MiB), up to 2 MiB
 of digest data for 65,536 chunks, at most 64 KiB of resume flags,
-bounded metadata and readback buffers. The Node adapter also tracks
+bounded metadata and readback buffers. When writing the receipt or
+a metadata object, the writer gives the sink a separate copy of at
+most 1 MiB and keeps the original for readback. The Node adapter also tracks
 file and directory identities for cleanup. Allow for reader state,
 destination storage and filesystem overhead separately.
 

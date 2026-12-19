@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.27.0",
-    "unpackedPackageBytes": 14641469,
+    "unpackedPackageBytes": 14642485,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1605,13 +1605,13 @@
         "packageExports": ["purejsimage/scientific/writers/ome-zarr"],
         "sourceEntries": ["./src/scientific/ome-zarr/index.ts"]
       },
-      "gzipBytes": 16304,
+      "gzipBytes": 16377,
       "id": "scientific-writer-ome-zarr",
       "implementation": "package-core",
-      "minifiedJsBytes": 47449,
+      "minifiedJsBytes": 47654,
       "name": "Calibrated OME-Zarr stack writer",
       "recordedBaselineMinifiedBytes": 47449,
-      "brotliBytes": 14298
+      "brotliBytes": 14354
     },
     {
       "category": "purejsimage-entry",

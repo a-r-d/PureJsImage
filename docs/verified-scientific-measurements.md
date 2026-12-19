@@ -1387,6 +1387,31 @@ recompute the outer digests. The verifier refuses each without printing
 the private identifier. These messages do not remove measurement values
 from successful output or mismatch reports. Treat those as sensitive.
 
+### Keeping the stack bound to its source
+
+On `615775f5`, changing a dataset object after launch could switch a
+uint16 export to an int16 reader without changing its declared type.
+The first value changed from 100 to 1,100. A separate test sink
+changed the first byte of the receipt or one of three metadata files
+before storing it. All four damaged stacks passed readback because
+the sink had also changed the expected bytes. The
+[writer tests](../tests/ome-zarr-write.test.ts) now require the original
+reader and an independent metadata check. The chunk digests already
+had separate storage. In [all three browsers](../browser-tests/ome-zarr-writer.pw.ts),
+a late abort from an earlier in-memory session used to remove a new
+checkpoint. It now leaves both the checkpoint and the published output
+alone.
+
+Five alternating pairs of `project-wide` conversion workers on the
+[Leica benchmark](../benchmark/scientific/run-ome-zarr-stack.ts)
+produced identical 33-file trees for all cold and warm runs. Python
+Zarr and the original Leica data agreed for all 7,340,032 samples
+in one new tree. The writer still requested 15,400,269 source bytes in
+912 calls. Median cold / warm times including open went from
+378.71 / 381.89 to 379.61 / 394.05 ms (2.63 / 2.54 stacks per second
+after the change). Highest RSS went from 110.12 / 120.83 to
+107.26 / 121.32 MiB. The extra metadata copy is for correctness.
+
 ## Additional checks
 
 Keep the same original baselines and record new evidence separately.

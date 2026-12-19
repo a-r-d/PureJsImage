@@ -2639,3 +2639,7 @@ independent of this work. New APIs are provisional.
       cover private field names, units and ROI references in CLI errors
       and altered bundles. The original unit and field requirements
       still apply (QA.03).
+      [Stack write checks](../verified-scientific-measurements.md#keeping-the-stack-bound-to-its-source)
+      pin the reader during preflight and detect a sink that changes
+      metadata. Late browser cleanup preserves newer output. Paired
+      Leica conversions produced identical bytes (QA.03).

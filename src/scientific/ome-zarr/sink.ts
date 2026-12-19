@@ -12,7 +12,7 @@ export interface OmeZarrWriteSession extends Pick<ZarrObjectStore, 'resolve'> {
   /** Enumerate all stored keys exactly once, without following links. */
   keys(signal?: AbortSignal): AsyncIterable<string>
   /**
-   * Consume the borrowed bytes before settling. Create exclusively when
+   * Treat bytes as read-only and consume them before settling. Create exclusively when
    * prefixBytes is undefined. Otherwise append only the missing suffix to
    * the same previously checked object or fail if its prefix has changed.
    */
@@ -22,7 +22,7 @@ export interface OmeZarrWriteSession extends Pick<ZarrObjectStore, 'resolve'> {
     prefixBytes: number | undefined,
     signal?: AbortSignal,
   ): Promise<void>
-  /** Atomically make the verified group visible at .zgroup and release this session. */
+  /** Atomically expose these exact bytes at .zgroup and release this session. */
   publish(group: Uint8Array, signal?: AbortSignal): Promise<void>
   /** Release the session. Discard only objects owned by a failed fresh write. */
   abort(discard: boolean): Promise<void>

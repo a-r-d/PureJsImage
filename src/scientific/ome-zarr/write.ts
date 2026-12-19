@@ -4,7 +4,7 @@ import { MemorySource } from '../../source.ts'
 import { onlyKeys, recordValue, type ScientificDataset } from '../dataset.ts'
 import { getScientificDatasetIdentity } from '../reader.ts'
 import { encode, readStackChunk, receiptKey, stackChunks, stackMetadata } from './layout.ts'
-import { type OmeZarrStackPlan, preflightOmeZarrStack } from './plan.ts'
+import { type OmeZarrStackPlan, prepareStack } from './plan.ts'
 import type {
   OmeZarrSink,
   OmeZarrWriteOptions,
@@ -75,12 +75,13 @@ export async function writeOmeZarrStack(
   throwIfAborted(signal)
   if (mode !== 'create' && mode !== 'checkpoint' && mode !== 'resume')
     throw invalidInput('Unknown OME-Zarr write mode')
-  const preflight = preflightOmeZarrStack(dataset.descriptor, conversion)
+  const preflight = prepareStack(dataset.descriptor, conversion)
   if (preflight.status === 'refused') {
     const issues = preflight.fields.filter((f) => f.disposition === 'unsupported')
     throw unsupportedOperation(issues.map((f) => `${f.field} ${f.reason}`).join(' '))
   }
-  const { plan, fields } = preflight
+  const { plan, fields, descriptor } = preflight
+  const source = { descriptor, readPlane: dataset.readPlane.bind(dataset) }
   const identity = getScientificDatasetIdentity(dataset)
   const selection = identity ? { reader: identity.reader, datasetId: identity.datasetId } : null
   const metadata = stackMetadata(plan)
@@ -98,7 +99,7 @@ export async function writeOmeZarrStack(
     const total = plan.chunkCount
     for (const chunk of stackChunks(plan)) {
       throwIfAborted(signal)
-      await readStackChunk(dataset, plan, chunk, buffer, signal)
+      await readStackChunk(source, plan, chunk, buffer, signal)
       digestBytes(
         await digest(buffer, abort),
         table.subarray(32 * chunk.index, 32 * chunk.index + 32),
@@ -115,7 +116,9 @@ export async function writeOmeZarrStack(
       fields,
       metadataSha256: await digest(encode(metadata), abort),
     })
-    if (!resume) await store.put(receiptKey, receipt, undefined, signal)
+    // Keep the expected metadata independent of the sink's borrowed bytes.
+    // Chunk contents are already checked against the private digest table.
+    if (!resume) await store.put(receiptKey, receipt.slice(), undefined, signal)
     await verifyObject(store, receiptKey, receipt, abort)
     if (mode === 'checkpoint') discard = false
     const prior = resume ? await resumeChunks(store, plan, table, abort) : undefined
@@ -127,7 +130,7 @@ export async function writeOmeZarrStack(
       const { index, key } = chunk
       if (prior?.[index] === 1) reusedChunks++
       else {
-        await readStackChunk(dataset, plan, chunk, buffer, signal)
+        await readStackChunk(source, plan, chunk, buffer, signal)
         await checkDigest(memory, table, index, `source ${key}`, abort)
         const action = await storeObject(store, key, buffer, prior?.[index] === 2, abort)
         if (action === 'reused') throw invalidInput('OME-Zarr destination changed during resume')
@@ -138,7 +141,7 @@ export async function writeOmeZarrStack(
     }
     let outputBytes = plan.paddedBytes + receipt.length + group.length
     for (const { key, bytes } of objects) {
-      await storeObject(store, key, bytes, resume, abort)
+      await storeObject(store, key, bytes.slice(), resume, abort)
       outputBytes += bytes.length
     }
     // No user progress callbacks between readback and the commit point.
