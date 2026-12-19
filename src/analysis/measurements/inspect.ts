@@ -1,7 +1,7 @@
 import { invalidInput } from '../../errors.ts'
 import { recordValue, type ScientificAxisDescriptor } from '../../scientific/dataset.ts'
 import type { ScientificDatasetSummary, ScientificDocument } from '../../scientific/reader.ts'
-import { bcfReaderDescriptor } from '../../scientific/readers/bcf.ts'
+import { bcfReaderDescriptor } from '../../scientific/readers/bcf-descriptor.ts'
 import type { MeasurementAxis, MeasurementDataset, MeasurementInspection } from './model.ts'
 import { measurementJson } from './request.ts'
 import type { MeasurementLimits, MeasurementReads } from './source.ts'

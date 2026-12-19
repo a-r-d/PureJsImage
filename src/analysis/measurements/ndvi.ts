@@ -1,6 +1,6 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded } from '../../errors.ts'
-import { descriptor } from '../../geo/readers/sentinel2-safe.ts'
+import { descriptor } from '../../geo/readers/sentinel2-safe-descriptor.ts'
 import {
   calibratedPlane,
   difference,

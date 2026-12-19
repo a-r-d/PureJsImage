@@ -7,8 +7,8 @@ import {
   positiveInteger,
   recordValue,
 } from '../../scientific/dataset.ts'
-import { bcfReaderDescriptor } from '../../scientific/readers/bcf.ts'
-import { wdfReaderDescriptor } from '../../scientific/readers/wdf.ts'
+import { bcfReaderDescriptor } from '../../scientific/readers/bcf-descriptor.ts'
+import { wdfReaderDescriptor } from '../../scientific/readers/wdf-descriptor.ts'
 import { resolveSpectralWindows } from '../../scientific/spectral-window-plan.ts'
 import { reduceSelectedSpectra } from '../../scientific/spectral-windows.ts'
 import { type AnalysisProjectV1, validateAnalysisProjectV1 } from '../project.ts'

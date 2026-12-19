@@ -18,14 +18,9 @@ import { createContiguousArrayDataset } from './interchange-shared.ts'
 import { checkExtent, microscopyLimits, uint64, viewOf } from './microscopy-shared.ts'
 import { singleDatasetDocument } from './shared.ts'
 
-export const wdfReaderDescriptor = Object.freeze({
-  id: 'purejsimage/wdf',
-  version: '1.0.0',
-  format: 'Renishaw WiRE WDF',
-  extensions: Object.freeze(['wdf']),
-  mediaTypes: Object.freeze(['application/x-renishaw-wdf']),
-  capabilities: Object.freeze({ resources: 'single', datasets: 'single', axes: 'ranked' }),
-})
+import { wdfReaderDescriptor } from './wdf-descriptor.ts'
+
+export { wdfReaderDescriptor }
 
 const signature = (bytes: Uint8Array) =>
   bytes.length >= 4 && bytes[0] === 87 && bytes[1] === 68 && bytes[2] === 70 && bytes[3] === 49

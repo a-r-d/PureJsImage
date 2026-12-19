@@ -5,18 +5,12 @@ import type { ScientificAxisDescriptor } from '../dataset.ts'
 import { isBcfContainer, readBcfDatabase } from '../formats/bcf.ts'
 import { bcfMapDataset } from '../formats/bcf-map.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
+import { bcfReaderDescriptor } from './bcf-descriptor.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
 import { indexAxis, microscopyLimits } from './microscopy-shared.ts'
 import { arrayDocument, resourceHasHint } from './shared.ts'
 
-export const bcfReaderDescriptor = Object.freeze({
-  id: 'purejsimage/bcf',
-  version: '1.0.0',
-  format: 'Bruker BCF',
-  extensions: Object.freeze(['bcf']),
-  mediaTypes: Object.freeze(['application/x-bruker-bcf']),
-  capabilities: Object.freeze({ resources: 'single', datasets: 'multiple', axes: 'ranked' }),
-})
+export { bcfReaderDescriptor }
 
 const required = (node: XmlElement, key: string) => {
   const value = xmlChild(node, key)?.text.trim()

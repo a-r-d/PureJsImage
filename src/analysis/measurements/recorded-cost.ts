@@ -1,7 +1,7 @@
 import { invalidInput } from '../../errors.ts'
 import { arrayValue, positiveInteger, recordValue } from '../../scientific/dataset.ts'
 import type { ScientificDatasetIdentity } from '../../scientific/reader.ts'
-import { bcfReaderDescriptor } from '../../scientific/readers/bcf.ts'
+import { bcfReaderDescriptor } from '../../scientific/readers/bcf-descriptor.ts'
 import type { MeasurementDefinition } from './model.ts'
 import { ndviSpecification } from './ndvi.ts'
 import { maxSubsetBytes, measurementJson, measurementKeys } from './request.ts'

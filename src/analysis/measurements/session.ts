@@ -8,8 +8,6 @@ import type {
   ScientificDatasetIdentity,
   ScientificDocument,
 } from '../../scientific/reader.ts'
-import { bcfReader } from '../../scientific/readers/bcf.ts'
-import { wdfReader } from '../../scientific/readers/wdf.ts'
 import { packedSpectra } from '../../scientific/spectra-source.ts'
 import { type ImageSource, withSourceSession } from '../../source.ts'
 import { AnalysisNodeExecutionError } from '../executor.ts'
@@ -23,7 +21,6 @@ import {
   measurementJson,
   parseMeasurementRequest,
 } from './request.ts'
-import { acquireSentinel } from './sentinel.ts'
 import {
   identifyResources,
   type MeasurementLimits,
@@ -86,8 +83,6 @@ function signalOnly({ signal }: AbortOptions): AbortOptions {
   return signal === undefined ? {} : { signal }
 }
 
-const library = createScientificLibrary({ readers: [wdfReader, bcfReader] })
-
 function spectralBinding(
   source: ImageSource,
   meter: ReadMeter,
@@ -132,12 +127,19 @@ async function acquire(
   verbose = false,
 ) {
   const scope = phase === 'preview' ? 'preview' : 'full'
-  if (kind === 'sentinel2')
+  if (kind === 'sentinel2') {
+    const { acquireSentinel } = await import('./sentinel.ts')
     return acquireSentinel(source, companions, limits, options, verbose, primaryName, scope)
+  }
+  const reader =
+    kind === 'wdf'
+      ? (await import('../../scientific/readers/wdf.ts')).wdfReader
+      : (await import('../../scientific/readers/bcf.ts')).bcfReader
+  const library = createScientificLibrary({ readers: [reader] })
   const meter = new ReadMeter(limits)
   const document = await library.open({
     primary: { id: 'primary', source: meter.measure(source) },
-    readerId: (kind === 'wdf' ? wdfReader : bcfReader).descriptor.id,
+    readerId: reader.descriptor.id,
     ...options,
   })
   try {

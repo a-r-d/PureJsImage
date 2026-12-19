@@ -9,16 +9,10 @@ import {
 import type { GeoRasterDocument } from './index.ts'
 import { metadataText, type OpticalBand, opticalDocument, productFiles } from './optical.ts'
 import { openSentinelBand } from './sentinel2-jp2.ts'
+import { descriptor } from './sentinel2-safe-descriptor.ts'
 import { decimal } from './terrain-grid.ts'
 
-export const descriptor = Object.freeze({
-  id: 'purejsimage/geo/sentinel2',
-  version: '1.0.0',
-  format: 'Sentinel-2 Level-2A SAFE',
-  extensions: Object.freeze(['xml']),
-  mediaTypes: Object.freeze([]),
-  capabilities: Object.freeze({ resources: 'companion-set', regionReads: true }),
-})
+export { descriptor }
 
 function child(parent: XmlElement, key: string, resolution?: number) {
   const nodes = xmlChildren(parent, key).filter(

@@ -705,6 +705,10 @@
         "name": "MeasurementBundle"
       },
       {
+        "kind": "value",
+        "name": "measurementCosts"
+      },
+      {
         "kind": "type",
         "name": "MeasurementDataset"
       },
@@ -735,6 +739,18 @@
       {
         "kind": "type",
         "name": "MeasurementPlan"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementPointSpectrum"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementPreview"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementPreviewSession"
       },
       {
         "kind": "type",
@@ -795,6 +811,10 @@
       {
         "kind": "type",
         "name": "OpenMeasurementOptions"
+      },
+      {
+        "kind": "value",
+        "name": "openMeasurementPreview"
       },
       {
         "kind": "value",
