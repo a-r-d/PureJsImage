@@ -116,6 +116,24 @@ import SiteLayout from '../layouts/SiteLayout.astro'
           </article>
         </div>
 
+        <details class="stem-evidence" id="stem-parallax">
+          <summary>Experimental parallax phase preview</summary>
+          <p>Use measured calibration for a defocused scan with aligned detector and scan axes. The preview reads up to 32 × 32 scan positions around the cursor. It can show edge artifacts and is not a quantitative phase image.</p>
+          <form class="stem-controls" id="stem-parallax-form">
+            <label>Scan step (nm)<input id="stem-parallax-step" type="number" step="any" required /></label>
+            <label>Detector step (1/nm)<input id="stem-parallax-detector-step" type="number" step="any" required /></label>
+            <label>Electron wavelength (nm)<input id="stem-parallax-wavelength" type="number" step="any" required /></label>
+            <label>Defocus (nm; under-focus is negative)<input id="stem-parallax-defocus" type="number" step="any" required /></label>
+            <label>Disk center X (px)<input id="stem-parallax-x" type="number" step="any" required /></label>
+            <label>Disk center Y (px)<input id="stem-parallax-y" type="number" step="any" required /></label>
+            <label>Disk radius (px)<input id="stem-parallax-radius" type="number" step="any" required /></label>
+            <label>Upsampling<select id="stem-parallax-upsample"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option></select></label>
+            <button class="button small" id="stem-parallax-run" type="submit" disabled>Run phase preview</button>
+          </form>
+          <p id="stem-parallax-status" aria-live="polite">Enter the scan calibration to preview.</p>
+          <canvas id="stem-parallax-canvas" width="1" height="1" hidden aria-label="Phase-flipped parallax preview"></canvas>
+        </details>
+
         <section class="stem-evidence" aria-labelledby="stem-evidence-title">
           <header>
             <div><p class="eyebrow">Observed session</p><h3 id="stem-evidence-title">Live execution evidence</h3></div>
@@ -162,6 +180,8 @@ import SiteLayout from '../layouts/SiteLayout.astro'
 </script>
 
 <style>
+  #stem-parallax { margin-top: 1.5rem; }
+  #stem-parallax-canvas { width: min(100%, 24rem); height: auto; image-rendering: pixelated; }
   .stem-hero { padding: 5rem 0 3.5rem; background: radial-gradient(circle at 80% 10%, rgba(236, 72, 153, .15), transparent 34%), linear-gradient(145deg, #090b16, #171125 65%, #0b1220); color: #f8fafc; }
   .stem-hero-grid, .stem-explainer-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(18rem, .65fr); gap: clamp(2rem, 5vw, 5rem); align-items: center; }
   .stem-hero h1 { max-width: 14ch; margin: .35rem 0 1rem; font-size: clamp(2.7rem, 7vw, 5.7rem); line-height: .94; letter-spacing: -.055em; }

@@ -119,3 +119,35 @@ npm run bench:4d-stem
 The generated `3 × 2` navigation tile and annular detector ROI use bounded detector bounding-box
 row spans for each requested scan position. The benchmark fails if that request reads the complete
 MIB source or uses a complete detector-frame read.
+
+## Experimental parallax phase preview
+
+Open the [4D-STEM explorer](https://purejsimage.com/4d-stem/) and expand
+**Experimental parallax phase preview**. Enter measured values for your scan:
+
+- Scan step and electron wavelength in nm, and detector pixel spacing in cycles per nm.
+- Signed defocus in nm (negative for under-focus) and bright-field disk center and radius
+  in pixels. The center of the top-left detector pixel is (0, 0).
+- An output grid at 1×, 2×, or 4× the scan sampling.
+
+For a browser smoke test only, the built-in synthetic fixture accepts values 1, 0.002,
+10, −25, (8, 7), and 1, respectively. At 2× the separate preview canvas is 14 × 10.
+These numbers are illustrative; the fixture has no physical calibration or phase ground truth.
+
+The worker reads a detector rectangle around the bright-field disk at each scan position
+in a region of up to 32 × 32 positions around the cursor. It deposits disk intensities
+at positions shifted by the defocus gradient, then applies the sign of the sine of the
+defocus aberration in Fourier space, with DC removed. It crops the padded result back
+to the selected scan region and displays signed contrast around gray. The virtual
+detector map remains unchanged.
+
+This follows the streaming parallax deposit and phase flip in Küçükoğlu et al. (2026),
+[*Streaming Parallax Imaging and Direct Ptychography for Tuning Defocused, Large-Step 4D-STEM Scans*](https://arxiv.org/abs/2612.22062),
+for the special case of aligned scan/detector axes, isotropic sampling, and known
+defocus without astigmatism. It processes a saved scan once and keeps no frame stack.
+The calculation caps the detector rectangle at 262,144 pixels, the requested scan ×
+detector samples at 32 million, and the Fourier grid at 524,288 cells (8 MiB for its
+two Float64 arrays). Those caps are not a measurement of total browser memory.
+Real scan edges and uneven coverage can produce artifacts. This is a visual preview,
+not a quantitative phase map or a guarantee of resolution. It does not fit geometry,
+perform ptychography, or control a microscope.

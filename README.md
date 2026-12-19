@@ -1679,6 +1679,11 @@ region, a spectrum, a volume plane, or a whole-slide tile. This includes workflo
 DM4, TIA SER and EMI, NCEM and Velox EMD, NIfTI, NRRD, MRC, OME-TIFF, Aperio SVS, AFM and surface
 metrology, and 4D-STEM data.
 
+The [4D-STEM explorer](docs/four-d-stem-explorer.md#experimental-parallax-phase-preview)
+has an experimental offline phase preview for calibrated defocused scans. It uses the
+shift-and-deposit and Fourier phase-flip method from Küçükoğlu et al. (2026),
+[*Streaming Parallax Imaging and Direct Ptychography for Tuning Defocused, Large-Step 4D-STEM Scans*](https://arxiv.org/abs/2612.22062).
+
 [Scientific format reference →](https://purejsimage.com/scientific-formats/) ·
 [Scientific API reference →](https://purejsimage.com/api/#scientific) ·
 [Scientific application guide →](docs/application-platform.md) ·
