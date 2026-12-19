@@ -1,0 +1,232 @@
+# Verified scientific measurements at bounded cost
+
+A developer should be able to select two peaks and two backgrounds on a real
+instrument map, check the calibration and cost, then repeat the measurement
+in a separate process. A second workflow writes regular calibrated stacks
+for use with an independent OME-Zarr reader. Raw samples must stay accessible
+when a physical measurement cannot be justified.
+
+This is an engineering checklist for the [application platform](architecture/application-platform.md#verified-scientific-measurements-at-bounded-cost).
+New interfaces are opt-in and provisional. A checked item means verified for
+the stated inputs. Open items are planned unless marked implemented, partially
+verified, deferred or blocked. The [reader manifest](../capabilities/manifest.json)
+defines the supported input profiles.
+
+## Starting point
+
+The library baseline is `0f238025805eaefa578e6a89ea3252e028e64860`.
+Use the [companion corpus](https://github.com/PureJsImage/PureJsImage-corpus)
+at `ed9956d09da3fb820195508898a290f1ee805313` for the baseline. Preserve
+[earlier comparisons](scientific-corpus-expansion.md) as historical records.
+
+Use the existing [reader registry](scientific-reader-registry.md), labeled
+datasets, [tile memory model](contracts/tile-memory-model.md),
+[graph controller](analysis-graphs.md), [ownership rules](contracts/lifecycle-and-ownership.md),
+[execution evidence](execution-evidence.md) and [reproducibility rules](contracts/reproducibility.md).
+Keep Node paths and filesystem adapters out of portable code. Use strict
+TypeScript, first-party implementations and the existing development tools.
+Measure any change to an entry point ceiling separately. Keep ordinary image
+imports and global limits unchanged.
+
+## M1. Read a WDF map once
+
+Start with the [Renishaw reader](../src/scientific/readers/wdf.ts),
+[spectral reductions](../src/scientific/spectral.ts), scalar strips, dataset
+wrappers and [WDF tests](../tests/scientific-wdf.test.ts). Compare on the
+same bytes and the same selection before and after the change.
+
+- [ ] **M1.01** Trace reads from a reduction to the source. Measure the base
+  before changing behavior. Retain a callable generic plane path for comparison.
+- [ ] **M1.02** Generate X-fast and Y-fast 128 × 64 × 1,024 float32 maps with
+  32 MiB of DATA. Set the stage to (x, y) µm, shift to `500 + k` cm⁻¹ and
+  intensity to `x + 256*y + k`. Open with the real reader, reset the counters
+  and call `reduceSpectralRange` for 1, 8, 32 and 64 channels from index 100.
+  For the inclusive interval [600, 599 + N], check every pixel against
+  `N*(x + 256*y + 100) + N*(N - 1)/2` and a separate native-order scan.
+  Keep the full TypeScript benchmark outside the fast test suite.
+- [ ] **M1.03** Compare requested MiB with the historical X-fast series
+  31.75, 254, 1,016, 2,032 and Y-fast series 31.50, 252, 1,008, 2,016.
+  Explain differences. Report logical bytes and calls separately from unique
+  bytes, network transfer, inflations, managed bytes, process RSS and time.
+- [ ] **M1.04** Read bounded groups of contiguous spectra. Preserve accumulation
+  order, precision, axes, crop origins, components, units, masks, nonfinite
+  behavior, plane and series reads, and buffer ownership. Keep narrow reads selective.
+- [ ] **M1.05** Require at most 40 MiB after open for either 64-channel map,
+  exact pixels and no full cube allocation or second pass. Gate a small fixture
+  in CI. Check off-origin rectangles, the last row and column, skinny crops,
+  a point, descending and uneven fractional coordinates, nonfinite samples,
+  cancellation, failed reads and cleanup.
+- [ ] **M1.06** On a genuine map, separate open and compute for cold and warm
+  local and controlled HTTP Range runs. Record input identity, environment,
+  repeats, requests, bytes, elapsed time, throughput and peak memory.
+
+## M2. Measure named windows together
+
+Use M1 for contiguous spectra and C.04–05 for independent reference values.
+
+- [ ] **M2.01** Expose a typed opt-in measurement of two peak sums, two
+  backgrounds, corrected values and a ratio in one bounded traversal. Keep
+  raw products. Document weights, formulas, units and a worked example.
+- [ ] **M2.02** Resolve inclusive physical bounds once. Record indices, units,
+  calibration evidence and invalid-sample rules. Check sums, means and
+  trapezoids on actual coordinates, reversals, overlaps, duplicate names,
+  empty windows, zero denominators and missing calibration.
+- [ ] **M2.03** Check one logical cube as ENVI BIP, BSQ and BIL. Reuse
+  contiguous spectra, read a single BSQ band selectively and test both byte
+  orders, offsets, nonzero origins and partial final blocks.
+- [ ] **M2.04** Share only the optional reader capability needed by these
+  layouts. Test wrappers, a declining reader and the generic fallback.
+  Enforce limits on outputs, selected channels, scratch and concurrent work.
+- [ ] **M2.05** Compare fused and separate reads on identical inputs in each
+  layout. Count calls and bytes, check the dense WDF job stays near one scan
+  and measure single-window behavior and crossover cases.
+
+## M3. Reuse compressed HDF5 chunks
+
+Follow M2 and the file survey in C.06. Keep sparse event storage separate.
+
+- [ ] **M3.01** Inspect a real acquisition with an independent reader. Verify
+  filters, chunk dimensions, storage order and calibrated signal coordinates.
+  Also generate a three-dimensional control. A 2D array tests mechanics only.
+- [ ] **M3.02** Group overlapping selections by native chunk. Bound reads,
+  leases and retained bytes. Preserve edge geometry, fill, masks and source
+  identity through cancellation and failure.
+- [ ] **M3.03** Count inflations and hits separately on seam, repeated,
+  disjoint and partial final chunks. Require one decode per required chunk
+  when the working set fits. Force eviction and compare with the pinned oracle.
+- [ ] **M3.04** Report costs through execution evidence. Compare local and
+  range reads and exercise overlapping spatial patches.
+
+## M4. Inspect and plan
+
+Use M2, the [application guide](application-platform.md) and the existing
+[geo analysis](geo-optical.md). Complete one WDF job through M5 before
+expanding the command line to BCF and Sentinel-2.
+
+- [ ] **M4.01** Provide portable TypeScript and an opt-in Node command for
+  inspect and plan. Document a local invocation without global installation.
+- [ ] **M4.02** For WDF, BCF and a pinned Sentinel-2 scene report accessible
+  and skipped datasets, axes, units, calibration, missing companions, operations
+  and refusal reasons. Use deterministic bounded versioned JSON on stdout,
+  opt-in detail and separate stderr diagnostics.
+- [ ] **M4.03** Bound metadata acquisition. Prove zero reads and zero execution
+  during graph dry runs. Show selections, output shape and type, access strategy,
+  enforced budgets, lower bounds, estimates, unknown costs and warnings.
+- [ ] **M4.04** Demonstrate an image and summed spectrum in a partial BCF,
+  refusal of spatial EDS and access to uncalibrated raw channels. For Sentinel-2,
+  check offsets exactly once, nodata, mask and overlap. Disclose required scans.
+- [ ] **M4.05** Run the public example in a clean consumer and browser. Test
+  invalid schema, stable diagnostics, exit codes, cancellation and limits.
+
+## M5. Execute and verify
+
+Use the M4 plan directly. Follow [Analysis Project v1](contracts/analysis-project-v1.md)
+for recipes and ROIs.
+
+- [ ] **M5.01** Run and verify a WDF ratio, spatial BCF measurement and
+  small Sentinel-2 NDVI region. Rebind sources explicitly and revalidate.
+- [ ] **M5.02** Store large payloads outside the project in a separately
+  versioned artifact. Keep source identity strength, graph and invocation
+  hashes, implementation versions, selections, masks, units, tolerances and I/O.
+- [ ] **M5.03** Save a compact summary, native numbers and preview. Reference
+  original inputs by default. Make the minimal numeric subset opt-in. Exclude
+  credentials, query strings, local paths and unrelated metadata. Check sizes,
+  identities and completeness before replay.
+- [ ] **M5.04** Distinguish original-source replay, subset replay and integrity
+  checks. Show the first differing coordinate and values. Test changed sources,
+  shifted origins, missing masks, edited recipes, corrupt output, interruptions
+  and incompatible versions.
+- [ ] **M5.05** Recompute the ratio and valid mask in a fresh process without
+  PureJsImage. Export a browser selection as a job and match values and
+  provenance on a headless rerun. Keep the example in this library.
+
+## M6. Write calibrated OME-Zarr
+
+Use the [virtual store](../src/scientific/virtual-ome-zarr.ts), existing Zarr
+substrate and C.09. Start with one interoperable profile.
+
+- [ ] **M6.01** Identify the exact profile for regular multichannel CZYX
+  stacks with bounded rectangle reads. First choice is NGFF 0.4 on Zarr v2.
+- [ ] **M6.02** Preflight retained, transformed, sidecar-only, dropped and
+  unsupported fields with reasons. Cover dtype, byte order, axes, channels,
+  origins, spacing, units, missing values, transforms and calibration evidence.
+  Decline unrepresentable strict conversions and distinguish fill from masks.
+- [ ] **M6.03** Stream chunks with backpressure to an explicit portable sink
+  and Node directory adapter. Check partial edges, memory, conflicts, interrupted
+  writes, cancellation, cleanup and preservation of existing data.
+- [ ] **M6.04** Bind resume state to strong source identity, plan, schema and
+  writer semantics. Verify completed chunks, repair incomplete ones, refuse
+  stale state and expose completion only after successful verification.
+- [ ] **M6.05** Reopen with Zarr Python and PureJsImage. Check corners,
+  interior, seams, final planes, channel identity, calibration and native values.
+  Validate the pinned NGFF metadata separately from array values. Compare
+  virtual and persisted access for 1, 10 and 100 identical query sets including
+  conversion time and storage.
+
+## C. Independent corpus checks
+
+Each crop is a measurement on an existing case. Count logical acquisitions,
+generated controls and refusals separately. Follow the companion repository's
+[oracle conventions](https://github.com/PureJsImage/PureJsImage-corpus/blob/ed9956d09da3fb820195508898a290f1ee805313/docs/ORACLES.md).
+
+- [x] **C.01** Inventory cached inputs and pinned oracles. Record case,
+  numerical evidence, family, vendored byte and offline comparison baselines.
+- [ ] **C.02** Add a focused collection and small offline numerical subset.
+  Use canonical records, independent recipes and the comparison runner.
+  Test compatibility of any schema or runner changes against the base.
+- [ ] **C.03** Target 24 new independent checks on at least 12 logical
+  datasets. Seek six new datasets including two real acquisitions. Report
+  the exact counts for each class and explain gaps.
+- [ ] **C.04** Add six checks across the Renishaw map, map2 and StreamLine
+  inputs. Use asymmetric positions, off-center crops, channel sums and a
+  corrected ratio. Verify native order against ORGN and reserve map2 for
+  a blind check of the first implementation.
+- [ ] **C.05** Add four ENVI checks. Distinguish the existing scientific and
+  geographic int16 cases. Generate matched BIP, BIL and BSQ acquisitions with
+  asymmetric values, irregular wavelengths, a known ratio and an uncalibrated control.
+- [ ] **C.06** Add four HDF5 checks. Inspect deflate.h5, HSpy example2 v3.1
+  and other dialects with h5py. Test seams, partial final chunks, overlap and
+  contiguous versus compressed storage.
+- [ ] **C.07** Add three BCF checks. Compare the 16 × 16 and 30 × 30 packed
+  acquisitions, disjoint energies and independent sums. Check the relation
+  to the stored aggregate. Include a reproducible partial-support case.
+- [ ] **C.08** Add three Sentinel-2 checks using T10SEG on 2024-06-25 and
+  the optical oracle. Check calibrated reflectance, mixed-validity NDVI and
+  already-applied offsets offline.
+- [ ] **C.09** Add four OME-Zarr checks without losing int16-2x3 or scene06.
+  Generate an odd-sized multichannel stack with distinct channels, nonzero
+  origin and anisotropic spacing. Check samples, axis order, transforms and
+  native edge chunks independently.
+- [ ] **C.10** Inspect [wood Raman data](https://zenodo.org/records/20675391)
+  and other pinned instrument sources for small complete acquisitions.
+  Check sizes, data, rights and privacy before admission. Keep uncertain assets external.
+- [ ] **C.11** Record revisions, measured hashes and sizes, attribution, rights,
+  privacy, companions, selections, tool versions, conventions, tolerances and
+  discrepancies. Preserve original bytes and deterministic generation or mutation
+  recipes. Regenerate reports and indexes from the canonical records.
+
+### Baseline evidence
+
+All 989 distinct opened blobs passed byte count and SHA-256 checks. The
+corpus had 701 cases in 187 families and 2,919,668 bytes stored in Git.
+The 623 numerical cases covered 168 families with 874 regions, 52 series,
+113 calibrated checks, 285 transforms, 243 masks and five reductions.
+548 cases had local oracle replay and 75 had published references. The
+99 packages in the Python 3.12.13 oracle environment matched the pins.
+The base offline run passed 700 cases. Only `geo/gsc/gsc-fakegsc-gsc`
+was unsupported. There were no failures, crashes, timeouts or missing inputs.
+
+## QA. Integration and review
+
+- [ ] **QA.01** Run focused tests, `npm run build`, `npm run check`, browser
+  checks in Chromium, Firefox and WebKit, [lane typechecks and scientific
+  benchmarks](../benchmark/README.md#scientific-reader-source-and-memory-harness).
+  Check manifests, package metrics, generated docs and a clean packed consumer.
+- [ ] **QA.02** In the corpus validate, build the index and run `npm run check`.
+  Replay independent oracles. Compare numeric-smoke, the focused collection
+  and all available inputs offline against the built library. Report deltas.
+- [ ] **QA.03** Review both cumulative diffs, trace a success and a refusal
+  to storage, recheck resource lifetimes, identity, precision, orientation,
+  masks, amplification, cold starts and import boundaries. Repeat affected gates.
+- [ ] **QA.04** Provide a reproducible short demo, revision references,
+  results and limitations. Distinguish actual measurements from estimates.

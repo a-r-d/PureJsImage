@@ -191,6 +191,10 @@ measurements needed to verify each reader on real data. The
 [progress report](docs/scientific-roadmap-progress.md) links each target to
 its tests and records browser reads on selected public files.
 
+The [verified measurements milestone](docs/verified-scientific-measurements.md)
+tracks the cost of measuring several spectral windows together, replaying a
+saved region and writing a calibrated stack.
+
 ### 4. Make the reference engine fast and measurable
 
 - Prefer TypedArrays, monomorphic kernels, reusable scratch buffers, and

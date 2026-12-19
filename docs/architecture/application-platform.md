@@ -2511,3 +2511,21 @@ ordinary image roots independent of the opt-in astronomy code.
 - [ ] Generate HiPS surveys with bounded memory.
 
 No release or version change is included.
+
+### Verified scientific measurements at bounded cost
+
+Use the [engineering checklist and evidence](../verified-scientific-measurements.md)
+for individual acceptance criteria. These opt-in additions use the existing
+scientific readers, graph controller, Analysis Project v1 and execution evidence.
+Reader code stays independent of analysis. The ordinary image entries stay
+independent of this work. New APIs are provisional.
+
+- [ ] M1. Verify bounded WDF reductions in both scan orders and on a real map.
+- [ ] M2. Resolve named physical windows once and measure them together on WDF
+      and ENVI. Compare raw and corrected results with independent calculations.
+- [ ] M3. Verify compressed HDF5 chunk reuse, eviction, cleanup and measured costs.
+- [ ] M4. Inspect real inputs and plan measurements without reading during a dry run.
+- [ ] M5. Execute the plan, save a project and independently verify results and masks.
+- [ ] M6. Write, resume and independently reopen a calibrated multichannel OME-Zarr stack.
+- [ ] C. Check the companion corpus, new measurements, rights and coverage deltas.
+- [ ] QA. Verify the packed package, browsers, benchmarks and offline comparisons.

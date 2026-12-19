@@ -14,6 +14,10 @@ acquisition mode or calibration a producer can write.
 The [scientific corpus results](scientific-corpus-expansion.md) cover 499 scientific
 datasets in a 701-case catalog, including instruments outside these 60 targets.
 
+The next [measurement checks](verified-scientific-measurements.md) cover
+spectral windows, compressed chunk reuse, reproducible jobs and calibrated
+OME-Zarr output. Each check specifies the data and operation it verifies.
+
 ## Additional geographic checks
 
 The following tests extend the original targets. The original benchmark
