@@ -19586,3 +19586,45 @@ instead of 57,360. At 100 reopens virtual file traffic rises from
 across repeated opens. This is a measured time and memory tradeoff on one
 source layout. The smaller stacks did not amortize conversion within
 100 sets. No precise crossover is inferred between the measured counts.
+
+### Reusing a detector frame
+
+**HDF5-003, December 19, 2026.** Measure EIGER on top of `4af51d43`
+with the [five-crop workload](../docs/verified-scientific-measurements.md#eiger-frame-reuse).
+One companion supplies two distinct native chunks. NumPy, h5py and
+hdf5plugin in corpus `54f2a7c` supplied the reference. Check 87 raw
+uint16 values per pass. Include gap codes and do no detector correction.
+Each cold pass follows an open in a fresh process. Repeat on the same
+document after three collections outside the timer. Keep encoded pages
+and the selected decoded cache. Rotate budgets on each trial. Leave the
+OS page cache alone. Use file input or a separate loopback server for
+each HTTP object. No injected delay.
+
+Nine trials per transport and budget on Linux x64, Core i7-10700, Node
+26.15.0. Show the first pass and repeat as a pair. Parentheses give
+median absolute deviations. Rates count output detector samples per
+second. RSS gives the median process high-water mark in MiB through
+each pass, including startup and any earlier phases.
+
+| Input | Retained frames | Open ms | Query ms | Samples/s | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| File | 0 | 37.84 (0.62) | 410.68 (3.00) / 386.63 (4.51) | 212 / 225 | 203.32 / 214.28 |
+| File | 1 | 37.62 (0.43) | 257.58 (3.40) / 162.20 (2.24) | 338 / 536 | 193.67 / 193.67 |
+| File | 2 | 37.45 (0.13) | 172.71 (0.76) / 1.01 (0.03) | 504 / 85,899 | 177.02 / 177.14 |
+| HTTP | 0 | 80.14 (1.27) | 511.54 (3.94) / 473.53 (2.65) | 170 / 184 | 161.44 / 182.50 |
+| HTTP | 1 | 79.81 (0.35) | 327.77 (3.16) / 195.76 (2.38) | 265 / 444 | 175.84 / 177.34 |
+| HTTP | 2 | 80.15 (0.75) | 222.67 (4.80) / 0.93 (0.02) | 391 / 93,500 | 174.93 / 174.93 |
+
+Keep the cache opt-in. One retained frame costs 20,333,180 bytes,
+in addition to decoder scratch. Across both transports the requested
+bytes were 11,103,475 / 11,099,379 without a cache, 6,662,780 /
+4,440,695 with one frame and 4,444,791 / 0 with two. The warm
+ArrayBuffer baseline above startup equaled the retained budget plus
+196,292 bytes for files or 765,496 to 799,420 bytes for HTTP. Managed
+chunk bytes returned to zero after close. The remaining ArrayBuffer
+delta was 608 bytes for files and 569,812 to 603,736 bytes for HTTP.
+Clearing the HTTP pages reduced that to 120,350 bytes. The largest
+observed process peak was 250.50 MiB without retention on file input.
+The HTTP first-pass peak increased under retention. Do not treat fewer
+decodes as a general memory reduction. The default path retains no
+decoded frames.

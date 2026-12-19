@@ -365,15 +365,16 @@ use indices 252–259, 250–253, 504–511 and 300–303. These are measured
 wavelengths. The spatial positions are pixel indices.
 
 To reuse decoded chunks, pass a positive `hdf5ChunkCacheBytes` to
-`ScientificReaderRegistry.open` with Delmic, HSpy or the generic HDF5
-reader. For direct access pass `decodedChunkCacheBytes` to
+`ScientificReaderRegistry.open` with Delmic, HSpy, [EIGER](#eiger-frame-reuse)
+or the generic HDF5 reader. For direct access pass `decodedChunkCacheBytes` to
 `openHdf5File` from `purejsimage/scientific/readers/hdf5`. Both options
 default to off. Specialized readers that open files directly, including
 NCEM and Velox, do not use the registry option. Close the document or file
 before finalizing the evidence session.
 
-The [cache](../src/scientific/formats/hdf5-chunk-cache.ts) uses the object
-address and native chunk coordinates within one file. It checks source
+The [cache](../src/scientific/formats/hdf5-chunk-cache.ts) uses the file,
+object address and native chunk coordinates. One EIGER document shares
+the byte and entry limits across all selected companions. It checks source
 identity on hits and after decoding. It retains at most the byte limit and
 4,096 entries, using the least recently used entry for eviction. A larger
 chunk still obeys the decoder limits and passes through without retention.
@@ -1232,7 +1233,7 @@ Keep the same original baselines and record new evidence separately.
 
 - [x] **EX.01** Check real spectral data with and without units. Isolate
   disagreements before adding comparisons to the corpus.
-- [ ] **EX.02** Measure a second chunked HDF5 dialect with a contrasting
+- [x] **EX.02** Measure a second chunked HDF5 dialect with a contrasting
   layout and an independent numerical reference.
 - [ ] **EX.03** Use seeded randomized differential tests across layouts.
 - [ ] **EX.04** Repeat range requests with realistic cache pressure.
@@ -1270,3 +1271,66 @@ The four new files add 5,106,087 external bytes and zero vendored
 bytes. The 28 focused cases replayed independently against 102 unique
 inputs. See `oracles/measurements.py`, `docs/ORACLES.md` and
 `test/spectral-measurements.test.ts` in the companion checkout.
+
+### EIGER frame reuse
+
+The [reader](../src/scientific/readers/eiger.ts) lists the segments
+in an NXmx master. Select the first segment with
+`createEigerReader({ segment: 1 })` and open `data_000001`. The
+corpus recipe in `oracles/hdf5_windows.py` uses h5py 3.16.0 with
+hdf5plugin 7.1.0. This acquisition lists 900 external links. The corpus
+supplies the master and one numbered file. Its frames are numbered
+1 to 50. Each 1 × 3269 × 3110 chunk contains one uint16 frame with
+Bitshuffle and LZ4. Both axes have a nominal 75 µm pitch. A 5 × 3 crop
+needs a 20,333,180-byte decode.
+
+Replay the five crops in corpus `54f2a7c` against both checkouts.
+The first 15 counts reproduce the published frame 49 reference. The
+second crop overlaps the first. Two more select frame 0, including a
+detector gap. Keep the stored 65535 counts. The last crop reaches the
+lower right corner of frame 49. Frame indices here start at zero.
+The base and branch match all 87 counts and the four additional axis
+checks. The original reference covers only the first crop.
+
+```sh
+data=../PureJsImage-corpus/.cache/materialized/scientific
+master=$data/eiger/200hz-0-1dpf-1-master-h5/200Hz_0.1dpf_1_master.h5
+node benchmark/scientific/run-hdf5-windows.ts eiger "$master" 9 65536 262144
+```
+
+The [runner](../benchmark/scientific/run-hdf5-windows.ts) checks
+both file hashes and the independent digest of the five crops on
+each execution. It tracks completed `hdf5-lz4` operations separately
+from Deflate and HTTP page hits. Frame 0 occupies 2,222,706 encoded
+bytes and frame 49 occupies 2,217,989. The cold read includes a
+4,096-byte index page. The master is read only during open. Each HTTP
+source has a separate 256 KiB page cache with 64 KiB pages.
+
+In nine isolated clients per configuration, the first five crops and
+their repeat gave these medians. Each execution checked all 87 values.
+The 54 clients made 108 passes. Opening the two files cost 57 logical
+reads of 191,463 bytes. HTTP used 31 requests and transferred 1,825,720
+bytes during open, including the probes. The table excludes open.
+
+| Retained frames | LZ4 decodes | Frame hits | Evictions | HTTP requests | Transfer bytes | File ms | HTTP ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Off | 5 / 5 | 0 / 0 | 0 / 0 | 175 / 175 | 11,367,028 / 11,367,028 | 410.68 / 386.63 | 511.54 / 473.53 |
+| 1 | 3 / 2 | 2 / 3 | 2 / 2 | 105 / 70 | 6,813,432 / 4,553,596 | 257.58 / 162.20 | 327.77 / 195.76 |
+| 2 | 2 / 0 | 3 / 5 | 0 / 0 | 70 / 0 | 4,553,596 / 0 | 172.71 / 1.01 | 222.67 / 0.93 |
+
+With room for one frame the first two queries share a decode, and
+the next two share another. Returning to frame 49 forces eviction.
+At 40,666,360 bytes both frames fit. The second pass needs no reads.
+This saves time but keeps two complete frames live. Median HTTP
+process peak through the first pass rose from 161.44 to 174.93 MiB.
+See [memory and variation](../benchmark/optimization-log.md#reusing-a-detector-frame).
+Retention stays off unless the caller requests it.
+
+The [two-file tests](../tests/scientific-eiger.test.ts) use matching
+object addresses, chunk coordinates and file lengths. They exercise
+eviction across companions, identity changes, cancellation after
+decompression and concurrent retries. The [browser test](../browser-tests/scientific-spectral-windows.pw.ts)
+checks both local frame zeros, two hits and zero retained bytes after
+close in Chromium, Firefox and WebKit. This option adds 1,809 minified
+bytes to the separate EIGER entry and 320 to all scientific readers.
+The root and browser entries do not import it.

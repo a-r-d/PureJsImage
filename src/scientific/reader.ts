@@ -85,7 +85,8 @@ export interface ScientificOpenContext extends AbortOptions {
   /** Disambiguate explicitly registered versions of one reader ID. */
   readonly readerVersion?: string
   readonly probeLimits?: ScientificProbeLimitOptions
-  /** Opt-in decoded chunk retention for HDF5 document readers. Disabled by default. */
+  /** Decoded chunk bytes to retain for participating HDF5 readers. EIGER
+   * shares this limit across all selected companions. Disabled by default. */
   readonly hdf5ChunkCacheBytes?: number
   /** Optional caller-owned execution evidence. No collector is created by default. */
   readonly evidence?: EvidenceContext

@@ -2598,3 +2598,7 @@ independent of this work. New APIs are provisional.
       remote access, independent scoring and a second signal domain.
       Two [ENVI acquisitions](../verified-scientific-measurements.md#envi-acquisitions)
       add a natural unit refusal and a calibrated dark line (EX.01).
+      [EIGER](../verified-scientific-measurements.md#eiger-frame-reuse)
+      shares one opt-in budget across numbered files. All 108 passes
+      matched the reference. With both frames cached, repeats needed
+      no LZ4 decoding or source reads (EX.02).

@@ -21,6 +21,7 @@ test.beforeEach(async ({ page }) => {
       export { wdfReader } from 'purejsimage/scientific/readers/wdf'
       export { bcfReader } from 'purejsimage/scientific/readers/bcf'
       export { enviReader } from 'purejsimage/scientific/readers/envi'
+      export { eigerReader } from 'purejsimage/scientific/readers/eiger'
       export { delmicReader } from 'purejsimage/scientific/readers/delmic'
       export { createEvidenceSession } from 'purejsimage/evidence'
     `,
@@ -155,6 +156,75 @@ test('reuses the compressed Delmic chunk for two browser XY selections', async (
     hits: 5,
     retained: 0,
   })
+})
+
+test('keeps EIGER frame caches separate within one browser document budget', async ({ page }) => {
+  type DetectorConsumer = Consumer &
+    Pick<typeof import('purejsimage/scientific/readers/eiger'), 'eigerReader'> &
+    Pick<typeof import('purejsimage/evidence'), 'createEvidenceSession'>
+  for (const name of ['eiger_master.h5', 'eiger_data_000001.h5', 'eiger_data_000002.h5']) {
+    const body = await readFile(`tests/fixtures/scientific-containers/${name}`)
+    await page.route(`/${name}`, (route) =>
+      route.fulfill({ body, contentType: 'application/x-hdf5' }),
+    )
+  }
+  const result = await page.evaluate(async (url) => {
+    const { eigerReader, ScientificReaderRegistry, createEvidenceSession }: DetectorConsumer =
+      await import(url)
+    const file = async (name: string) => {
+      const data = new Uint8Array(await (await fetch(`/${name}`)).arrayBuffer())
+      return {
+        id: name,
+        name,
+        source: {
+          size: data.length,
+          async read(offset: number, length: number) {
+            return data.subarray(offset, offset + length)
+          },
+        },
+      }
+    }
+    const evidence = createEvidenceSession()
+    const doc = await new ScientificReaderRegistry([eigerReader]).open({
+      primary: await file('eiger_master.h5'),
+      readerId: eigerReader.descriptor.id,
+      companions: {
+        async resolve(ref) {
+          return ref.kind === 'relative-name' ? file(ref.name) : undefined
+        },
+      },
+      hdf5ChunkCacheBytes: 80,
+      evidence: evidence.context,
+    })
+    const counts: number[] = []
+    try {
+      const dataset = await doc.openDataset('frames')
+      for (const index of [0, 2, 0, 2]) {
+        for await (const block of dataset.readPlane({
+          displayAxes: ['x', 'y'],
+          fixedIndices: [{ axisId: 'frame', index }],
+          x: 1,
+          y: 1,
+          width: 1,
+          height: 1,
+        })) {
+          counts.push(new DataView(block.data.buffer, block.data.byteOffset).getUint16(0))
+          block.release?.()
+        }
+      }
+    } finally {
+      await doc.close?.()
+    }
+    const report = evidence.finalize()
+    return {
+      counts,
+      decodes: report.operations.find((e) => e.operationId === 'hdf5-lz4')?.count,
+      hits: report.physicalTransfers.cacheHits,
+      peak: report.managedMemory.peakLiveBytes,
+      retained: report.managedMemory.retainedCacheBytes,
+    }
+  }, '/windows.js')
+  expect(result).toEqual({ counts: [11, 211, 11, 211], decodes: 2, hits: 2, peak: 80, retained: 0 })
 })
 
 test('buffers neighboring rows of a single-band ENVI Blob', async ({ page }) => {

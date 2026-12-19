@@ -1,18 +1,21 @@
-// node benchmark/scientific/run-hdf5-windows.ts delmic|hspy|patch <file> [trials] [HTTP page bytes] [HTTP cache bytes]
+// node benchmark/scientific/run-hdf5-windows.ts delmic|hspy|patch|eiger <file> [trials] [HTTP page bytes] [HTTP cache bytes]
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { cpus } from 'node:os'
+import { dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 import { createEvidenceSession } from '../../src/evidence.ts'
 import { FileSource } from '../../src/node-source.ts'
 import type { ScientificDataset } from '../../src/scientific/dataset.ts'
 import { ScientificReaderRegistry } from '../../src/scientific/reader.ts'
 import { delmicReader } from '../../src/scientific/readers/delmic.ts'
+import { createEigerReader } from '../../src/scientific/readers/eiger.ts'
 import { hdf5Reader } from '../../src/scientific/readers/hdf5.ts'
 import { hspyReader } from '../../src/scientific/readers/hspy.ts'
 import { prepareSpectralWindows } from '../../src/scientific/spectral-windows.ts'
 import { type ImageSource, withSourceSession } from '../../src/source.ts'
+import { imageSourceIdentity } from '../../src/source-identity.ts'
 import { HttpRangeSource, type HttpRangeSourceStats } from '../../src/sources/http-range.ts'
 import { CountingImageSource } from '../scientific-readers/sources.ts'
 import { serveFixture } from './loopback.ts'
@@ -20,7 +23,21 @@ import { serveFixture } from './loopback.ts'
 // From the h5py recipes in PureJsImage-corpus e6fa3ff. Hash each pixel's
 // seven (big-endian f64, validity byte) pairs. Use zero for invalid values.
 // For the spatial patches hash the concatenated native uint8 samples.
+// For EIGER use the five big-endian uint16 crops from corpus 54f2a7c.
 const fixtures = {
+  eiger: {
+    input: 'e4d809dbbe939b7811f099643af63f515f2e68a01475e6b97a8e005cccd027ac',
+    companion: '200Hz_0.1dpf_1_data_000001.h5',
+    companionDigest: 'e20248fa54a882a3e3226df8cb63c08381211bb0b726b40a43a06e9835f8ace6',
+    output: 'b029691399344cc1736cf566681d94df811de2cf9ccd698e55dbfe48001209d3',
+    reader: createEigerReader({ segment: 1 }),
+    dataset: 'data_000001',
+    adequate: 40666360,
+    pressure: 20333180,
+    chunks: 2,
+    uncached: 5,
+    samples: 87,
+  },
   delmic: {
     input: '7518419cf7949b8b07257cfac3f7f1ad91076501e15f6ad6fec3676b32f3f7f6',
     output: 'b36d53a15f146cabf274d801345354c314b31b3134bd7e48fc27aa6d653c4ed1',
@@ -85,10 +102,10 @@ const fixtures = {
   },
 } as const
 
-const [id, input, repetitions = '5', page = '4096', capacity = '8192', worker, bytes] =
+const [id, input, repetitions = '5', page = '4096', capacity = '8192', worker, bytes, extra] =
   process.argv.slice(2)
-if ((id !== 'delmic' && id !== 'hspy' && id !== 'patch') || !input)
-  throw new Error('Expected delmic|hspy|patch and a path')
+if ((id !== 'delmic' && id !== 'hspy' && id !== 'patch' && id !== 'eiger') || !input)
+  throw new Error('Expected delmic|hspy|patch|eiger and a path')
 const job = fixtures[id]
 const blockBytes = Number(page)
 const maxCacheBytes = Number(capacity)
@@ -97,28 +114,39 @@ if (!Number.isSafeInteger(trial) || trial < 1 || trial > 100)
   throw new Error('Expected 1 to 100 trials')
 
 async function patches(dataset: ScientificDataset) {
-  const data = new Uint8Array(30)
+  const eiger = id === 'eiger'
+  const pixelBytes = eiger ? 2 : 1
+  const data = new Uint8Array(job.samples * pixelBytes)
+  const crops = eiger
+    ? ([
+        [49, 1510, 1550, 5, 3],
+        [49, 1512, 1551, 6, 4],
+        [0, 1510, 1550, 5, 3],
+        [0, 1028, 1254, 6, 3],
+        [49, 3105, 3266, 5, 3],
+      ] as const)
+    : ([
+        [0, 11, 16, 5, 3],
+        [0, 15, 17, 5, 3],
+      ] as const)
   let base = 0
-  for (const [x, y] of [
-    [11, 16],
-    [15, 17],
-  ] as const) {
+  for (const [index, x, y, width, height] of crops) {
     const request = {
-      displayAxes: ['axis1', 'axis0'],
+      displayAxes: eiger ? (['x', 'y'] as const) : (['axis1', 'axis0'] as const),
       x,
       y,
-      width: 5,
-      height: 3,
-      fixedIndices: [],
-    } as const
+      width,
+      height,
+      fixedIndices: eiger ? [{ axisId: 'frame', index }] : [],
+    }
     let samples = 0
     for await (const block of dataset.readPlane(request)) {
       try {
         for (let row = 0; row < block.height; row++) {
           const start = row * block.stride
           data.set(
-            block.data.subarray(start, start + block.width),
-            base + 5 * (block.y + row - y) + block.x - x,
+            block.data.subarray(start, start + block.width * pixelBytes),
+            (base + width * (block.y + row - y) + block.x - x) * pixelBytes,
           )
           samples += block.width
         }
@@ -126,9 +154,10 @@ async function patches(dataset: ScientificDataset) {
         block.release?.()
       }
     }
-    assert.equal(samples, 15)
-    base += 15
+    assert.equal(samples, width * height)
+    base += samples
   }
+  assert.equal(base, job.samples)
   return data
 }
 
@@ -173,13 +202,63 @@ async function measure(dataset: ScientificDataset) {
   return result
 }
 
+async function metered(location: string, transport: 'file' | 'http') {
+  const remote =
+    transport === 'http'
+      ? await HttpRangeSource.open(location, { blockBytes, maxCacheBytes })
+      : undefined
+  const raw = remote ?? (await FileSource.open(location))
+  let counter = new CountingImageSource(raw)
+  let previous: HttpRangeSourceStats | undefined
+  const source: ImageSource = {
+    size: raw.size,
+    [imageSourceIdentity]: counter[imageSourceIdentity],
+    read: (...args) => counter.read(...args),
+  }
+  function snapshot() {
+    const { requestedBytes, readCalls, returnedBytes, uniqueSourceBytesTouched } = counter.snapshot
+    assert.equal(requestedBytes, returnedBytes)
+    const now = remote?.stats
+    const requests = (now?.requests ?? 0) - (previous?.requests ?? 0)
+    const transferBytes = (now?.transferBytes ?? 0) - (previous?.transferBytes ?? 0)
+    const pageHits = (now?.cacheHits ?? 0) - (previous?.cacheHits ?? 0)
+    previous = now
+    counter = new CountingImageSource(raw)
+    return {
+      requestedBytes,
+      readCalls,
+      uniqueSourceBytesTouched,
+      requests,
+      transferBytes,
+      pageHits,
+    }
+  }
+  async function releasePages() {
+    if (!remote) return
+    await remote.quiesce()
+    remote.clearCache()
+    assert.equal(remote.stats.cacheBytes, 0)
+  }
+  return { raw, source, snapshot, releasePages }
+}
+
+async function reclaimed() {
+  assert(global.gc)
+  for (let i = 0; i < 3; i++) {
+    global.gc()
+    await new Promise<void>((resolve) => setImmediate(resolve))
+  }
+  return process.memoryUsage()
+}
+
 async function client(location: string, transport: 'file' | 'http', budget: number) {
   const registry = new ScientificReaderRegistry([job.reader])
   const evidence = createEvidenceSession({ mode: 'trace' })
   let hits = 0,
     misses = 0,
     evictions = 0,
-    inflations = 0
+    inflations = 0,
+    lz4 = 0
   evidence.subscribe((event) => {
     if (
       event.type === 'operation' &&
@@ -187,31 +266,39 @@ async function client(location: string, transport: 'file' | 'http', budget: numb
       event.phase === 'complete'
     )
       inflations++
+    if (
+      event.type === 'operation' &&
+      event.operationId === 'hdf5-lz4' &&
+      event.phase === 'complete'
+    )
+      lz4++
     if (event.type === 'cache') {
       if (event.action === 'hit') hits++
       if (event.action === 'miss') misses++
       if (event.action === 'evict') evictions++
     }
   })
-  global.gc?.({ type: 'major', execution: 'sync', flavor: 'last-resort' })
-  const initial = process.memoryUsage()
+  const initial = await reclaimed()
+  // Both HTTP page caches stay open. Reject even one additional retained
+  // EIGER frame after collection, allowing for pages and metadata.
+  const pageBudget = transport === 'http' ? maxCacheBytes * 2 : 0
+  function checkFrames(memory: NodeJS.MemoryUsage, expected: number) {
+    if (id !== 'eiger') return
+    const delta = memory.arrayBuffers - initial.arrayBuffers
+    assert(
+      delta >= expected && delta < expected + pageBudget + job.pressure / 2,
+      `Unexpected EIGER ArrayBuffer retention: ${delta} bytes`,
+    )
+  }
   const start = performance.now()
-  const remote =
-    transport === 'http'
-      ? await HttpRangeSource.open(location, { blockBytes, maxCacheBytes })
-      : undefined
-  const raw = remote ?? (await FileSource.open(location))
+  const primary = await metered(location, transport)
+  const companion = extra ? await metered(extra, transport) : undefined
   const phases: Array<{ state: string; ms: number; digest?: string; samplesPerSecond?: number }> =
     []
-  await withSourceSession(raw, async () => {
-    let counter = new CountingImageSource(raw)
-    let previous: HttpRangeSourceStats | undefined
-    const source: ImageSource = { size: raw.size, read: (...args) => counter.read(...args) }
-    function phase(state: string, ms: number) {
-      const { requestedBytes, readCalls, returnedBytes, uniqueSourceBytesTouched } =
-        counter.snapshot
-      assert.equal(requestedBytes, returnedBytes)
-      const now = remote?.stats
+  async function read() {
+    function phase(state: string, ms: number, baseline: NodeJS.MemoryUsage) {
+      const a = primary.snapshot()
+      const b = companion?.snapshot()
       const result = {
         state,
         ms,
@@ -219,47 +306,75 @@ async function client(location: string, transport: 'file' | 'http', budget: numb
         misses,
         evictions,
         inflations,
-        requestedBytes,
-        readCalls,
-        uniqueSourceBytesTouched,
-        ...(now
+        lz4,
+        requestedBytes: a.requestedBytes + (b?.requestedBytes ?? 0),
+        readCalls: a.readCalls + (b?.readCalls ?? 0),
+        uniqueSourceBytesTouched: a.uniqueSourceBytesTouched + (b?.uniqueSourceBytesTouched ?? 0),
+        ...(transport === 'http'
           ? {
-              requests: now.requests - (previous?.requests ?? 0),
-              transferBytes: now.transferBytes - (previous?.transferBytes ?? 0),
+              requests: a.requests + (b?.requests ?? 0),
+              transferBytes: a.transferBytes + (b?.transferBytes ?? 0),
+              pageHits: a.pageHits + (b?.pageHits ?? 0),
             }
           : {}),
+        ...(b ? { master: a, companion: b } : {}),
+        baseline,
         memory: process.memoryUsage(),
         peakRssKiB: process.resourceUsage().maxRSS,
       }
-      hits = misses = evictions = inflations = 0
-      previous = now
-      counter = new CountingImageSource(raw)
+      hits = misses = evictions = inflations = lz4 = 0
       return result
     }
     const doc = await registry.open({
-      primary: { source, id: 'input' },
+      primary: { source: primary.source, id: 'input' },
+      companions: {
+        async resolve(ref) {
+          if (
+            'companion' in job &&
+            companion &&
+            ref.kind === 'relative-name' &&
+            ref.name === job.companion
+          )
+            return { source: companion.source, id: ref.name }
+          throw new Error('Unexpected companion')
+        },
+      },
       readerId: job.reader.descriptor.id,
       evidence: evidence.context,
       ...(budget ? { hdf5ChunkCacheBytes: budget } : {}),
     })
     try {
       const dataset = await doc.openDataset(job.dataset)
-      phases.push(phase('open', performance.now() - start))
+      phases.push(phase('open', performance.now() - start, initial))
       for (const state of ['cold', 'warm']) {
-        if (state === 'warm')
-          global.gc?.({ type: 'major', execution: 'sync', flavor: 'last-resort' })
+        const baseline = state === 'warm' ? await reclaimed() : process.memoryUsage()
+        if (state === 'warm') checkFrames(baseline, budget)
         const before = performance.now()
         const result = await measure(dataset)
-        const resultPhase = phase(state, performance.now() - before)
+        const resultPhase = phase(state, performance.now() - before, baseline)
         const digest = createHash('sha256').update(result).digest('hex')
         assert.equal(digest, job.output)
-        if (budget === job.adequate)
-          assert.equal(resultPhase.inflations, state === 'cold' ? job.chunks : 0)
+        const cold = state === 'cold'
+        const decodes = id === 'eiger' ? resultPhase.lz4 : resultPhase.inflations
+        if (budget === job.adequate) assert.equal(decodes, cold ? job.chunks : 0)
         if (budget === job.pressure) {
-          assert.equal(resultPhase.inflations, job.chunks)
+          assert.equal(decodes, id === 'eiger' && cold ? 3 : job.chunks)
           assert.ok(resultPhase.evictions > 0)
         }
-        if (!budget) assert.equal(resultPhase.inflations, job.uncached)
+        if (!budget) assert.equal(decodes, job.uncached)
+        if (id === 'eiger') {
+          assert.equal(resultPhase.inflations, 0)
+          assert.equal(resultPhase.misses, budget ? decodes : 0)
+          assert.equal(resultPhase.hits, budget ? 5 - decodes : 0)
+          assert.equal(resultPhase.master?.readCalls, 0)
+          // h5py get_chunk_info_by_coord for frames 0 and 49. The first
+          // selection also needs one index page.
+          const zeros = !decodes ? 0 : budget ? 1 : 2
+          const payload = zeros * 2222706 + (decodes - zeros) * 2217989
+          assert.equal(resultPhase.requestedBytes, payload + (cold ? 4096 : 0))
+          assert.equal(resultPhase.readCalls, decodes + (cold ? 1 : 0))
+          if (!decodes) assert.equal(resultPhase.transferBytes ?? 0, 0)
+        }
         phases.push({
           ...resultPhase,
           digest,
@@ -269,24 +384,37 @@ async function client(location: string, transport: 'file' | 'http', budget: numb
     } finally {
       await doc.close?.()
     }
-  })
+  }
+  await withSourceSession(primary.raw, () =>
+    companion ? withSourceSession(companion.raw, read) : read(),
+  )
   const report = evidence.finalize()
+  const afterClose = await reclaimed()
+  checkFrames(afterClose, 0)
+  await primary.releasePages()
+  await companion?.releasePages()
+  const afterPageRelease = transport === 'http' ? await reclaimed() : afterClose
+  checkFrames(afterPageRelease, 0)
   assert.equal(report.session.droppedEvents, 0)
   assert.equal(report.managedMemory.retainedCacheBytes, 0)
   const peakCacheBytes = report.managedMemory.categories['hdf5-decoded-chunks']?.peakBytes ?? 0
   assert.ok(peakCacheBytes <= budget)
+  if (id === 'eiger') assert.equal(peakCacheBytes, budget)
   for (const phase of phases)
     console.log(
       JSON.stringify({
         id,
         trial,
         input: job.input,
+        ...('companionDigest' in job ? { companionDigest: job.companionDigest } : {}),
         transport,
         budget,
         blockBytes,
         maxCacheBytes,
         peakCacheBytes,
         initial,
+        afterClose,
+        afterPageRelease,
         node: process.version,
         cpu: cpus()[0]?.model,
         platform: process.platform,
@@ -298,7 +426,11 @@ async function client(location: string, transport: 'file' | 'http', budget: numb
 if (worker === 'file' || worker === 'http') await client(input, worker, Number(bytes))
 else {
   const server = await serveFixture(input, job.input)
+  const other = 'companion' in job ? join(dirname(input), job.companion) : undefined
+  let companion: Awaited<ReturnType<typeof serveFixture>> | undefined
   try {
+    if (other && 'companionDigest' in job)
+      companion = await serveFixture(other, job.companionDigest)
     const budgets = [0, job.pressure, job.adequate]
     for (let run = 1; run <= trial; run++) {
       for (const transport of ['file', 'http']) {
@@ -315,6 +447,7 @@ else {
               capacity,
               transport,
               String(budget),
+              ...(other && companion ? [transport === 'file' ? other : companion.url] : []),
             ],
             { timeout: 60000 },
           )
@@ -325,6 +458,6 @@ else {
       if (first !== undefined) budgets.push(first)
     }
   } finally {
-    await server.close()
+    await Promise.all([server.close(), companion?.close()])
   }
 }

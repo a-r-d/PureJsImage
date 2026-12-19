@@ -330,6 +330,7 @@ export const decodeHdf5ChunkFilters = async (
       current = verifyFletcher32(current, label)
     } else if (filter.id === 32004 || filter.id === 32008) {
       current = decodeHdf5Lz4(current, filter, expectedBytes, elementBytes, label, options.signal)
+      options.evidence?.operation({ operationId: 'hdf5-lz4', phase: 'complete' })
     } else if (filter.id === 6) {
       if (index !== 0) throw unsupportedOperation(`${label} must precede other filters`)
       current = decodeIntegerScaleOffset(current, filter, expectedBytes, options.datatype, label)

@@ -56,8 +56,9 @@ export async function openHdf5FileWithCache(
   return openHdf5File(source, options, cache, evidence)
 }
 
-/** One file owns the keys. A hard link to the same object can safely reuse a chunk. */
+/** One lifetime per document. Object addresses are only unique within a file. */
 export class Hdf5ChunkCache {
+  readonly #files = new Map<Hdf5FileLayer, number>()
   readonly #entries = new Map<string, Entry>()
   readonly #lifetime = new AbortController()
   readonly #limit: number
@@ -74,7 +75,9 @@ export class Hdf5ChunkCache {
   }
 
   close() {
+    if (this.#lifetime.signal.aborted) return
     this.#lifetime.abort(invalidInput('HDF5 file is closed'))
+    this.#files.clear()
     for (const entry of this.#entries.values()) entry.lease?.release()
     this.#entries.clear()
     this.#resident = 0
@@ -107,7 +110,12 @@ export class Hdf5ChunkCache {
     options: Readonly<Hdf5ChunkReadOptions>,
   ) {
     throwIfAborted(options.signal)
-    const key = `${object.address}/${plan.scaledCoordinates.join(',')}`
+    let id = this.#files.get(file)
+    if (id === undefined) {
+      id = this.#files.size
+      this.#files.set(file, id)
+    }
+    const key = `${id}/${object.address}/${plan.scaledCoordinates.join(',')}`
     const entry = this.#entries.get(key)
     if (entry) {
       // A hit bypasses both the chunk index and readRaw. Check the same identity.
