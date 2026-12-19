@@ -27,6 +27,7 @@ import {
 import { parseCapabilityManifest } from '../scripts/capability-manifest.ts'
 import { ciPlan } from '../scripts/ci-scope.ts'
 import * as analysisApi from '../src/analysis/index.ts'
+import * as measurementApi from '../src/analysis/measurements/index.ts'
 import * as analysisProjectApi from '../src/analysis/project-entry.ts'
 import * as analysisResultsApi from '../src/analysis/results.ts'
 import * as analysisRoiApi from '../src/analysis/roi-entry.ts'
@@ -42,6 +43,7 @@ import { allWebCodecs } from '../src/codec-entries/web.ts'
 import * as publicApi from '../src/index.ts'
 import * as pathologyApi from '../src/pathology/index.ts'
 import * as scientificApi from '../src/scientific/index.ts'
+import * as omeZarrWriter from '../src/scientific/ome-zarr/index.ts'
 import * as allScientificReaders from '../src/scientific/readers/all.ts'
 import * as enviReaderApi from '../src/scientific/readers/envi.ts'
 import * as gsfReaderApi from '../src/scientific/readers/gsf.ts'
@@ -217,6 +219,14 @@ describe('package contract', () => {
       baselineMinifiedBytes: 143_546,
       maxMinifiedBytes: 300_000,
     })
+    expect(
+      pureJsImageEntryTargets.find(({ id }) => id === 'scientific-writer-ome-zarr'),
+    ).toMatchObject({
+      packageExport: 'purejsimage/scientific/writers/ome-zarr',
+      sourceEntries: ['./src/scientific/ome-zarr/index.ts'],
+      baselineMinifiedBytes: 47_449,
+      maxMinifiedBytes: 52_000,
+    })
     const expectedReaderTargetIds = [
       ...capabilityManifest.scientificReaders.map(
         ({ packageExport }) =>
@@ -251,6 +261,7 @@ describe('package contract', () => {
           maxMinifiedBytes,
         ]),
     ).toEqual([
+      ['analysis-measurements', 433_580, 465_000],
       ['analysis-results', 55_713, 72_427],
       ['analysis-roi', 32_622, 42_409],
       ['analysis-runtime', 57_784, 75_120],
@@ -1327,6 +1338,8 @@ describe('package contract', () => {
       './scientific/writers/asdf',
       './scientific/writers/xisf',
       './scientific/writers/fits',
+      './scientific/writers/ome-zarr',
+      './scientific/writers/ome-zarr/node',
       './scientific/astronomy',
       './scientific/fits-tan',
       './scientific/readers/mrc',
@@ -1505,6 +1518,8 @@ describe('package contract', () => {
       './operations',
       './analysis',
       './analysis/4d-stem',
+      './analysis/measurements',
+      './analysis/measurements/node',
       './analysis/results',
       './analysis/roi',
       './analysis/runtime',
@@ -1544,6 +1559,14 @@ describe('package contract', () => {
     expect(analysisApi).toHaveProperty('validateGraph')
     expect(analysisApi).toHaveProperty('hashAnalysisGraph')
     expect(analysisApi).not.toHaveProperty('createImageLibrary')
+    for (const api of [publicApi, analysisApi, scientificApi]) {
+      expect(api).not.toHaveProperty('openMeasurement')
+      expect(api).not.toHaveProperty('writeOmeZarrStack')
+    }
+    expect(measurementApi).toHaveProperty('openMeasurement')
+    expect(measurementApi).not.toHaveProperty('openMeasurementFile')
+    expect(omeZarrWriter).toHaveProperty('writeOmeZarrStack')
+    expect(omeZarrWriter).not.toHaveProperty('createOmeZarrDirectorySink')
     expect(analysisResultsApi).toHaveProperty('validateScalarResult')
     expect(analysisRoiApi).toHaveProperty('createRoiMask')
     expect(analysisRuntimeApi).toHaveProperty('createTileRuntime')

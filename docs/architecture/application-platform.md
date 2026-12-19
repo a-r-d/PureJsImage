@@ -2573,7 +2573,7 @@ independent of this work. New APIs are provisional.
       checked all 7,340,761 native samples in three exports.
       [Virtual and persisted reads](../verified-scientific-measurements.md#virtual-and-persisted-access)
       matched for 57,600 crops at 1, 10 and 100 sets (M6.05).
-- [ ] C. Check the companion corpus, new measurements, rights and coverage deltas.
+- [x] C. Check the companion corpus, new measurements, rights and coverage deltas.
       [Base inventory](../verified-scientific-measurements.md#baseline-evidence)
       verified 989 distinct input blobs and 700 passes in 701 cases (C.01).
       [Three instrument acquisitions](../verified-scientific-measurements.md#new-instrument-acquisitions)
@@ -2586,4 +2586,8 @@ independent of this work. New APIs are provisional.
       The [CZYX control](../verified-scientific-measurements.md#calibrated-ome-zarr-control)
       adds six checks (C.09). The [selection count](../verified-scientific-measurements.md#independent-selection-count)
       reaches 46 distinct regions and five windows on 18 logical datasets (C.03).
+      The [source and evidence audit](../verified-scientific-measurements.md#source-and-evidence-audit)
+      checks all 99 materialized paths and 98 unique inputs (C.11).
 - [ ] QA. Verify the packed package, browsers, benchmarks and offline comparisons.
+      The [package checks](../verified-scientific-measurements.md#package-boundaries)
+      cover the explicit imports and both dedicated budgets.
