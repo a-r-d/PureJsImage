@@ -1,0 +1,106 @@
+capabilities/manifest.json
+  s_54f3aec499a630::t_23ed36ff6ce1b7 94,97,5835
+src/analysis/measurements/inspect.ts
+  s_54f3aec499a630::t_956c979ede04a2 5,105-112,119-120,126-134,144,162
+  s_54f3aec499a630::t_df719ad376c332 113-118,121-125,146-154,174-178
+src/analysis/measurements/spectral.ts
+  s_54f3aec499a630::t_9fd6a9e4dd60d5 4,50,53,75,78-83,86,89,95,104-105,128-135,145,149,223
+  s_54f3aec499a630::t_729bdf03149d34 6,228
+  s_54f3aec499a630::t_df719ad376c332 212-213,227,229,242-247
+docs-astro/src/data/documentation-data.json
+  s_54f3aec499a630::t_da781c66ea3bd9 215-217,220-222,245,713,979,2491
+tests/fixtures/measurement-envi/signal.hdr
+  s_54f3aec499a630::t_b1dacf28035c30 1-12
+src/scientific/spectral-windows.ts
+  s_54f3aec499a630::t_adf66f37209b1b 374
+tests/fixtures/measurement-envi/README.md
+  s_54f3aec499a630::t_23ed36ff6ce1b7 1-12
+README.md
+  s_54f3aec499a630::t_da781c66ea3bd9 1875
+  s_54f3aec499a630::t_784f5152d456d6 1894
+src/scientific/readers/envi-descriptor.ts
+  s_54f3aec499a630::t_785b08179e01b4 1-3
+  s_54f3aec499a630::t_adf66f37209b1b 4-10
+examples/verified-measurements/envi.json
+  s_54f3aec499a630::t_d5850860bbb3d5 1-29
+src/scientific/readers/envi.ts
+  s_54f3aec499a630::t_adf66f37209b1b 13-14,19
+src/analysis/measurements/node-input.ts
+  s_54f3aec499a630::t_729bdf03149d34 5,9-14,16-19,42
+  s_54f3aec499a630::t_adf66f37209b1b 27,30,41
+  s_54f3aec499a630::t_62ff3959a40dec 15,33-36
+src/analysis/measurements/model.ts
+  s_54f3aec499a630::t_adf66f37209b1b 88,179
+  s_54f3aec499a630::t_df719ad376c332 184-192
+  s_54f3aec499a630::t_ac952432f6506a 193-194
+src/analysis/measurements/graph.ts
+  s_54f3aec499a630::t_15e71330a8921b 349
+  s_54f3aec499a630::t_df719ad376c332 36
+examples/verified-measurements/headwall.json
+  s_54f3aec499a630::t_d5850860bbb3d5 1-29
+docs/measurement-jobs.md
+  s_54f3aec499a630::t_c44382f64d0a4b 56-89
+src/analysis/measurements/cli.ts
+  s_54f3aec499a630::t_df719ad376c332 132-137
+  s_54f3aec499a630::t_adf66f37209b1b 18,59,138
+src/analysis/measurements/envi.ts
+  s_54f3aec499a630::t_57f4a255cd4db9 6,26-33,43,46-53
+  s_54f3aec499a630::t_c76e048ed40e86 1-5,7-25,34-42,44-45,54-68
+tests/measurement-cli.test.ts
+  s_54f3aec499a630::t_729bdf03149d34 123
+  s_54f3aec499a630::t_8e773facba748e 84-89,93-101,105-107,130,138-140,142-144
+  s_54f3aec499a630::t_0ee7b7c9173474 90-92,102-104,108-122,124-129,131-137,141
+docs/scientific-measurement-site.md
+  s_54f3aec499a630::t_0e97399bf142c5 110-111
+tests/measurement-envi.test.ts
+  s_54f3aec499a630::t_df719ad376c332 55-60,80,90,97-102,104-116,118,120-126,128-132,135,137-139,141-143,145-147,156-160,162,165,167-169,206-217,219-220,222-223,225-227,229-232,234-240,242-244,247-253,259
+  s_54f3aec499a630::t_62ff3959a40dec 174-175,177-190,192-200
+  s_54f3aec499a630::t_913a8bf7c9eb18 173,176,191,201-204
+  s_54f3aec499a630::t_6f93e8cdc399b3 1-54,61-79,81-89,91-96,103,117,119,127,133-134,136,140,144,148-155,161,163-164,166,170-172,205,218,221,224,228,233,241,245-246,254-258,260-264
+src/analysis/measurements/replay.ts
+  s_54f3aec499a630::t_adb524d6cd4161 3,12,18,49,108-110,121,129,139,239,246,250
+  s_54f3aec499a630::t_df719ad376c332 101,111-115,122-128,130-138,169-171,370-372
+  s_54f3aec499a630::t_57f4a255cd4db9 118-120
+  s_54f3aec499a630::t_785b08179e01b4 89-100,102-103,190-191,200-201
+src/analysis/measurements/session.ts
+  s_54f3aec499a630::t_c76e048ed40e86 28,36,38,40,88,95,109-110,125-141,143,150,156,182,220
+  s_54f3aec499a630::t_df719ad376c332 124,158-164,185-194
+scripts/bundle-size-budgets.ts
+  s_54f3aec499a630::t_72ec59ab6129a0 208-210
+src/analysis/measurements/recorded-cost.ts
+  s_54f3aec499a630::t_0ba0ebbddb7f19 2,6,60,93-96,98-100,170-173,175-176
+  s_54f3aec499a630::t_df719ad376c332 62-63,97,136-138
+src/analysis/measurements/payload.ts
+  s_54f3aec499a630::t_9fd6a9e4dd60d5 7,17-18,55,171
+  s_54f3aec499a630::t_df719ad376c332 10-14,118
+benchmark/generated/package-metrics.json
+  s_54f3aec499a630::t_2ed3a875d6a18c 179,1638,1641,1644,1678,1683,1686,1689,1848,1851,1854,3243,3246,3249,3288,3291,3294,3798,3801,3804
+docs-astro/public/capabilities.json
+  s_54f3aec499a630::t_6f2bfddb34767b 6068-6071,8145,8148
+docs-astro/src/data/package-metrics.json
+  s_54f3aec499a630::t_5953c2675f03bd 179,1638,1641,1644,1678,1683,1686,1689,1848,1851,1854,3243,3246,3249,3288,3291,3294,3798,3801,3804
+docs/codecs/envi-scientific-raster-support.md
+  s_54f3aec499a630::t_f9e1441e383189 18
+src/analysis/measurements/build-id.generated.ts
+  s_54f3aec499a630::t_1d9a1c5e3017e5 5
+src/scientific/browser-reader-catalog.generated.ts
+  s_54f3aec499a630::t_d5aad460c02915 205
+tests/generated/capability-expectations.json
+  s_54f3aec499a630::t_a68f3a5d40a0a7 766
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1969295f6bbb58f0445ee255aec2f5429f7efeae",
+  "prompts": {},
+  "sessions": {
+    "s_54f3aec499a630": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28cf2-b981-7850-ad6b-45e7a404712c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
