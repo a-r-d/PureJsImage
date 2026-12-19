@@ -1,0 +1,239 @@
+import { type AbortOptions, throwIfAborted } from '../../abort.ts'
+import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import { createEvidenceSession, type EvidenceContext } from '../../evidence.ts'
+import { recordValue } from '../../scientific/dataset.ts'
+import { createScientificLibrary } from '../../scientific/library.ts'
+import type { ScientificDatasetIdentity } from '../../scientific/reader.ts'
+import { wdfReader } from '../../scientific/readers/wdf.ts'
+import { type ImageSource, withSourceSession } from '../../source.ts'
+import { AnalysisNodeExecutionError } from '../executor.ts'
+import type { AnalysisProjectV1 } from '../project.ts'
+import { dryRunMeasurement, executeMeasurement } from './graph.ts'
+import { inspectDocument } from './inspect.ts'
+import type { MeasurementArrays, MeasurementInspection, MeasurementPlan } from './model.ts'
+import {
+  type MeasurementRequest,
+  maxSubsetBytes,
+  measurementJson,
+  parseMeasurementRequest,
+} from './request.ts'
+import {
+  identifyResources,
+  type MeasurementLimits,
+  type MeasurementReads,
+  ReadMeter,
+  resolveMeasurementLimits,
+  resourceBytes,
+} from './source.ts'
+import { prepareSpectralMeasurement } from './spectral.ts'
+
+export interface MeasurementInput {
+  readonly kind: 'wdf'
+  readonly source: ImageSource
+}
+
+export interface OpenMeasurementOptions extends AbortOptions {
+  readonly limits?: MeasurementLimits
+  readonly verbose?: boolean
+}
+
+export interface MeasurementRunOptions extends AbortOptions {
+  /** Include only the contributing native samples in the result. */
+  readonly embedSubset?: boolean
+  /** Require the SHA-256 identities from a prior run before executing. */
+  readonly expectedIdentity?: ScientificDatasetIdentity
+}
+
+export interface MeasurementResult extends MeasurementArrays {
+  readonly job: MeasurementPlan
+  readonly project: AnalysisProjectV1
+  readonly observed: {
+    readonly metadata: MeasurementReads
+    readonly identityBefore: MeasurementReads
+    readonly revalidation: MeasurementReads
+    readonly execution: MeasurementReads
+    readonly kernel: {
+      readonly peakManagedBytes: number
+      readonly liveLeases: number
+      readonly droppedAllocations: number
+    }
+    readonly identityAfter: MeasurementReads
+  }
+}
+
+export interface MeasurementSession {
+  readonly inspection: MeasurementInspection
+  plan(request: MeasurementRequest, options?: AbortOptions): Promise<MeasurementPlan>
+  /** Rebind a serialized job. Recompute and check all selections against this source. */
+  run(job: unknown, options?: MeasurementRunOptions): Promise<MeasurementResult>
+  close(): Promise<void>
+}
+
+function signalOnly({ signal }: AbortOptions): AbortOptions {
+  throwIfAborted(signal)
+  return signal === undefined ? {} : { signal }
+}
+
+const library = createScientificLibrary({ readers: [wdfReader] })
+
+async function acquire(
+  source: ImageSource,
+  limits: Required<MeasurementLimits>,
+  verbose: boolean,
+  options: AbortOptions,
+) {
+  const meter = new ReadMeter(limits)
+  const document = await library.open({
+    primary: { id: 'primary', source: meter.measure(source) },
+    readerId: wdfReader.descriptor.id,
+    ...options,
+  })
+  try {
+    const summary = document.datasets.find((d) => d.id === 'image')
+    const dataset = summary ? await document.openDataset(summary.id, options) : undefined
+    const inspection = inspectDocument(document, source.size, limits, meter.snapshot(), verbose)
+    function prepare(request: MeasurementRequest, evidence?: EvidenceContext) {
+      const operation = inspection.operations.find((o) => o.operation === request.operation)
+      if (!operation?.available)
+        throw unsupportedOperation(operation?.reason ?? 'Operation is unavailable')
+      if (!summary || !dataset || request.datasetId !== summary.id)
+        throw invalidInput('Requested measurement dataset is unavailable')
+      return {
+        prepared: prepareSpectralMeasurement(request, dataset, inspection, evidence),
+        identity: summary.identity,
+      }
+    }
+    return {
+      meter,
+      inspection,
+      prepare,
+      close: async () => {
+        await document.close?.()
+      },
+    }
+  } catch (error) {
+    await document.close?.()
+    throw error
+  }
+}
+
+/** Open a measured, explicitly selected reader. Only this step acquires planning metadata. */
+export async function openMeasurement(
+  input: MeasurementInput,
+  options: OpenMeasurementOptions = {},
+): Promise<MeasurementSession> {
+  const { source } = input
+  if (input.kind !== 'wdf') throw unsupportedOperation('Unsupported measurement input')
+  const resources = [{ id: 'primary', source }]
+  resourceBytes(resources)
+  const limits = resolveMeasurementLimits(options.limits)
+  const initial = await withSourceSession(source, () =>
+    acquire(source, limits, options.verbose === true, signalOnly(options)),
+  )
+  let closed = false
+  let busy = false
+  function check() {
+    if (closed) throw invalidInput('Measurement session is closed')
+    if (busy) throw invalidInput('Measurement session is busy')
+  }
+  const session: MeasurementSession = {
+    inspection: initial.inspection,
+    async plan(value, options = {}) {
+      check()
+      const abort = signalOnly(options)
+      const { prepared, identity } = initial.prepare(parseMeasurementRequest(value))
+      return dryRunMeasurement(prepared, identity, abort)
+    },
+    async run(value, options = {}) {
+      check()
+      const abort = signalOnly(options)
+      const raw = recordValue(value, 'Measurement job')
+      if (raw.schemaVersion !== 1) throw invalidInput('Unsupported measurement job version')
+      const request = parseMeasurementRequest(raw.request)
+      const serialized = measurementJson(raw)
+      const job = await session.plan(request, abort)
+      if (serialized !== measurementJson(job))
+        throw invalidInput(
+          'Measurement job differs from the source, recipe or active limits. Plan it again.',
+        )
+      const embed = options.embedSubset === true
+      if (embed && job.costs.selectedSampleBytes > maxSubsetBytes)
+        throw limitExceeded('Numeric subset exceeds maxSubsetBytes')
+      if (embed && !job.withSubset) throw limitExceeded('Numeric subset exceeds the active budget')
+      check()
+      busy = true
+      try {
+        return await withSourceSession(source, async () => {
+          const before = await identifyResources(resources, limits, abort)
+          const identity: ScientificDatasetIdentity = {
+            kind: 'scientific-dataset',
+            reader: job.reader,
+            datasetId: request.datasetId,
+            resources: before.identities,
+          }
+          if (
+            options.expectedIdentity !== undefined &&
+            measurementJson(identity) !== measurementJson(options.expectedIdentity)
+          )
+            throw invalidInput('Original source identity mismatch')
+          // The caller may have changed the source since inspection. Do not run
+          // from cached reader state outside the two content checks.
+          const live = await acquire(source, limits, false, abort)
+          try {
+            const evidence = createEvidenceSession({ mode: 'summary' })
+            const { prepared } = live.prepare(request, evidence.context)
+            const current = await dryRunMeasurement(prepared, identity, abort)
+            if (measurementJson(current) !== serialized)
+              throw invalidInput('Measurement source changed after planning')
+            live.meter.beginExecution(evidence.context)
+            const { arrays, project } = await executeMeasurement(prepared, identity, embed, abort)
+            const { managedMemory, session, logicalReads } = evidence.finalize()
+            const execution = live.meter.snapshot()
+            if (
+              logicalReads.count !== execution.reads ||
+              logicalReads.returnedBytes !== execution.bytes
+            )
+              throw invalidInput('Measurement evidence does not match the source reads')
+            const after = await identifyResources(resources, limits, abort)
+            if (measurementJson(before.identities) !== measurementJson(after.identities))
+              throw invalidInput('Measurement source changed during execution')
+            return Object.freeze({
+              ...arrays,
+              job,
+              project,
+              observed: Object.freeze({
+                metadata: initial.inspection.observedMetadata,
+                identityBefore: before.observed,
+                revalidation: live.inspection.observedMetadata,
+                execution,
+                kernel: Object.freeze({
+                  peakManagedBytes: managedMemory.peakLiveBytes,
+                  liveLeases: managedMemory.stillLiveLeases,
+                  droppedAllocations: session.droppedAllocations,
+                }),
+                identityAfter: after.observed,
+              }),
+            })
+          } finally {
+            await live.close()
+          }
+        })
+      } catch (error) {
+        // Keep the caller's cancellation reason and the reader's structured error.
+        throwIfAborted(abort.signal)
+        if (error instanceof AnalysisNodeExecutionError && error.cause instanceof ImageError)
+          throw error.cause
+        throw error
+      } finally {
+        busy = false
+      }
+    },
+    async close() {
+      if (closed) return
+      check()
+      closed = true
+      await initial.close()
+    },
+  }
+  return Object.freeze(session)
+}

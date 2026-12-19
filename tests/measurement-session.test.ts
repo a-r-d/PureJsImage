@@ -1,0 +1,303 @@
+import { readFile } from 'node:fs/promises'
+import { describe, expect, it, vi } from 'vitest'
+import { wdfMap } from '../benchmark/scientific/wdf-map.ts'
+import { AnalysisController } from '../src/analysis/controller.ts'
+import { measurementBuild } from '../src/analysis/measurements/graph.ts'
+import {
+  type PeakRatioRequest,
+  parseMeasurementRequest,
+} from '../src/analysis/measurements/request.ts'
+import { openMeasurement } from '../src/analysis/measurements/session.ts'
+import { type ImageSource, MemorySource } from '../src/source.ts'
+
+const request: PeakRatioRequest = {
+  schemaVersion: 1,
+  operation: 'peak-ratio',
+  datasetId: 'image',
+  spectralAxis: 'shift',
+  unit: 'cm⁻¹',
+  roi: { x: 2, y: 1, width: 3, height: 2 },
+  peakA: { from: 500, to: 501 },
+  backgroundA: { from: 502, to: 502 },
+  peakB: { from: 504, to: 504 },
+  backgroundB: { from: 507, to: 507 },
+}
+
+function map(fast: 'x' | 'y' = 'x') {
+  const { bytes, dataOffset } = wdfMap(6, 5, 12, fast)
+  const calls: { offset: number; length: number }[] = []
+  const source: ImageSource = {
+    size: bytes.length,
+    async read(offset, length) {
+      calls.push({ offset, length })
+      return bytes.subarray(offset, offset + length)
+    },
+  }
+  function set(x: number, y: number, channel: number, value: number) {
+    const point = fast === 'x' ? y * 6 + x : x * 5 + y
+    new DataView(bytes.buffer).setFloat32(dataOffset + (point * 12 + channel) * 4, value, true)
+  }
+  return { source, calls, set, bytes, dataOffset }
+}
+
+describe('measured WDF jobs', () => {
+  it('records the package version in the project', async () => {
+    const pkg: unknown = JSON.parse(
+      await readFile(new URL('../package.json', import.meta.url), 'utf8'),
+    )
+    expect(pkg).toMatchObject({ version: measurementBuild.packageVersion })
+  })
+  it.each(['x', 'y'] as const)(
+    'acquires metadata once and dry-runs %s-fast maps without I/O',
+    async (fast) => {
+      const { calls, source, bytes, dataOffset, set } = map(fast)
+      set(4, 1, 4, 4 + 256 + 7)
+      set(3, 2, 0, Number.NaN)
+      const session = await openMeasurement({ kind: 'wdf', source })
+      const duplicate = await openMeasurement(
+        { kind: 'wdf', source: new MemorySource(bytes) },
+        { verbose: true },
+      )
+      const executions = vi.spyOn(AnalysisController.prototype, 'executeGraph')
+      try {
+        const { inspection } = session
+        expect(inspection.observedMetadata).toMatchObject({
+          reads: calls.length,
+          bytes: calls.reduce((sum, c) => sum + c.length, 0),
+        })
+        expect(calls.every((c) => c.offset + c.length <= dataOffset)).toBe(true)
+        expect(inspection.datasets[0]?.axes[2]).toMatchObject({
+          id: 'shift',
+          unit: 'cm⁻¹',
+          calibration: { kind: 'embedded', locator: 'XLST' },
+          coordinates: { type: 'lookup', first: 500, last: 511 },
+        })
+        expect(JSON.stringify(inspection)).not.toContain('"head"')
+        expect(duplicate.inspection.datasets[0]?.axes[2]?.coordinates).toMatchObject({
+          head: Array.from({ length: 12 }, (_, i) => 500 + i),
+        })
+        calls.length = 0
+        const job = await session.plan(request)
+        expect(job).toEqual(await session.plan(request))
+        expect(job).toEqual(await duplicate.plan(request))
+        expect(calls).toEqual([])
+        expect(executions).not.toHaveBeenCalled()
+        expect(job.selection.selectedIndices).toEqual([0, 1, 2, 4, 7])
+        expect(job.output.shape).toEqual([7, 2, 3])
+        expect(job.costs).toMatchObject({
+          selectedSampleBytes: 120,
+          outputBytesWithMask: 378,
+          estimatedExecutionReads: fast === 'x' ? 2 : 3,
+          estimatedExecutionBytes: fast === 'x' ? 256 : 240,
+          estimatedMilliseconds: null,
+        })
+        const result = await session.run(JSON.parse(JSON.stringify(job)), { embedSubset: true })
+        expect(result.observed.execution).toMatchObject({
+          reads: job.costs.estimatedExecutionReads,
+          bytes: job.costs.estimatedExecutionBytes,
+        })
+        expect(result.observed.kernel).toMatchObject({ liveLeases: 0, droppedAllocations: 0 })
+        expect(result.observed.kernel.peakManagedBytes).toBeGreaterThan(0)
+        expect(result.observed.identityBefore).toEqual({
+          reads: 1,
+          bytes: bytes.length,
+          largestRead: bytes.length,
+        })
+        expect(result.observed.identityAfter).toEqual(result.observed.identityBefore)
+        expect(result.observed.revalidation).toEqual(inspection.observedMetadata)
+        expect(calls.length).toEqual(
+          inspection.observedMetadata.reads + result.observed.execution.reads + 2,
+        )
+        expect(Array.from(result.values.slice(-6))).toEqual([1, 1, Number.NaN, 1, Number.NaN, 1])
+        expect(Array.from(result.mask.slice(-6))).toEqual([1, 1, 0, 1, 0, 1])
+        expect(result.samples).toBeInstanceOf(Float32Array)
+        expect(result.samples?.slice(0, 5)).toEqual(new Float32Array([258, 259, 260, 262, 265]))
+        expect(result.project.schemaVersion).toBe(1)
+        expect(result.project.hashes.graph).toBe(job.graphHash)
+        expect(result.project.roiSet.rois[0]?.geometry).toMatchObject({
+          kind: 'rectangle',
+          ...request.roi,
+        })
+        const rebound = await duplicate.run(job)
+        expect(executions).toHaveBeenCalledTimes(2)
+        expect(rebound.samples).toBeUndefined()
+        expect(rebound.values).toEqual(result.values)
+        expect(rebound.project).toEqual(result.project)
+        expect(JSON.stringify(result.project)).not.toMatch(
+          /session|local-file|nameOrPath|signed|file:\/\//u,
+        )
+      } finally {
+        executions.mockRestore()
+        await session.close()
+        await duplicate.close()
+      }
+      await expect(session.plan(request)).rejects.toThrow('closed')
+    },
+  )
+
+  it.each(['x', 'y'] as const)(
+    'predicts actual %s-fast calls across split tiles and retained samples',
+    async (fast) => {
+      const { source } = map(fast)
+      const session = await openMeasurement(
+        { kind: 'wdf', source },
+        { limits: { maxWorkingBytes: 400 } },
+      )
+      try {
+        const job = await session.plan({ ...request, roi: { x: 1, y: 1, width: 5, height: 4 } })
+        const basic = await session.run(job)
+        const retained = await session.run(job, { embedSubset: true })
+        expect(basic.observed.execution).toMatchObject({
+          reads: job.costs.estimatedExecutionReads,
+          bytes: job.costs.estimatedExecutionBytes,
+        })
+        expect(retained.observed.execution).toMatchObject({
+          reads: job.withSubset?.estimatedExecutionReads,
+          bytes: job.withSubset?.estimatedExecutionBytes,
+        })
+        expect(retained.values).toEqual(basic.values)
+        expect(retained.mask).toEqual(basic.mask)
+        expect(retained.samples?.slice(-5)).toEqual(
+          Float32Array.from([1029, 1030, 1031, 1033, 1036]),
+        )
+      } finally {
+        await session.close()
+      }
+    },
+  )
+
+  it('cancels mid-range and permits another execution after cleanup', async () => {
+    const { source, dataOffset } = map()
+    const cancellation = new AbortController()
+    let abort = true
+    const wrapped: ImageSource = {
+      size: source.size,
+      async read(offset, length, options) {
+        if (abort && offset >= dataOffset) cancellation.abort()
+        return source.read(offset, length, options)
+      },
+    }
+    const session = await openMeasurement({ kind: 'wdf', source: wrapped })
+    try {
+      const job = await session.plan(request)
+      await expect(session.run(job, { signal: cancellation.signal })).rejects.toMatchObject({
+        name: 'AbortError',
+      })
+      abort = false
+      expect((await session.run(job)).observed.kernel.liveLeases).toBe(0)
+    } finally {
+      await session.close()
+    }
+  })
+
+  it('checks each binding against physical selections and the strong content identity', async () => {
+    const { source, calls, set } = map()
+    const session = await openMeasurement({ kind: 'wdf', source })
+    try {
+      const job = await session.plan(request)
+      calls.length = 0
+      await expect(
+        session.run({ ...job, request: { ...request, roi: { ...request.roi, x: 1 } } }),
+      ).rejects.toThrow('differs')
+      await expect(
+        session.run({ ...job, selection: { ...job.selection, centers: [1] } }),
+      ).rejects.toThrow('differs')
+      await expect(session.run({ ...job, schemaVersion: 2 })).rejects.toThrow('version')
+      expect(calls.length).toBe(0)
+      const first = await session.run(job)
+      const expectedIdentity = first.project.sourceReferences[0]?.identity
+      if (expectedIdentity?.kind !== 'scientific-dataset')
+        throw new Error('Missing dataset identity')
+      set(2, 1, 0, 300)
+      calls.length = 0
+      await expect(session.run(job, { expectedIdentity })).rejects.toThrow(
+        'Original source identity mismatch',
+      )
+      expect(calls).toEqual([{ offset: 0, length: source.size }])
+      const rebound = await session.run(job)
+      expect(rebound.project.hashes.graph).toBe(first.project.hashes.graph)
+      expect(rebound.project.hashes.invocation).not.toBe(first.project.hashes.invocation)
+      expect(rebound.values[0]).not.toEqual(first.values[0])
+    } finally {
+      await session.close()
+    }
+  })
+
+  it('refuses a changing source between identity passes', async () => {
+    const { source, set, dataOffset } = map()
+    const wrapped: ImageSource = {
+      size: source.size,
+      async read(offset, length) {
+        if (offset >= dataOffset) set(2, 1, 0, 400)
+        return source.read(offset, length)
+      },
+    }
+    const session = await openMeasurement({ kind: 'wdf', source: wrapped })
+    try {
+      await expect(session.run(await session.plan(request))).rejects.toThrow(
+        'changed during execution',
+      )
+    } finally {
+      await session.close()
+    }
+  })
+
+  it('rejects malformed and oversized requests without reading numeric data', async () => {
+    const { calls, source } = map()
+    const session = await openMeasurement({ kind: 'wdf', source })
+    try {
+      calls.length = 0
+      for (const bad of [
+        null,
+        [],
+        { ...request, schemaVersion: 2 },
+        { ...request, path: '/secret' },
+        { ...request, peakB: { from: 0, to: Infinity } },
+        { ...request, roi: { ...request.roi, x: -1 } },
+        { ...request, roi: { ...request.roi, width: 999999 } },
+      ])
+        expect(() => parseMeasurementRequest(bad)).toThrow()
+      await expect(session.plan({ ...request, unit: 'nm' })).rejects.toThrow('uses cm⁻¹')
+      await expect(session.plan({ ...request, roi: { ...request.roi, x: 5 } })).rejects.toThrow()
+      await expect(session.plan({ ...request, spectralAxis: 'bad' })).rejects.toThrow('axis')
+      await expect(session.plan({ ...request, peakB: { from: 490, to: 493 } })).rejects.toThrow()
+      await expect(session.plan(request, { signal: AbortSignal.abort() })).rejects.toMatchObject({
+        name: 'AbortError',
+      })
+      expect(calls.length).toBe(0)
+    } finally {
+      await session.close()
+    }
+  })
+
+  it('enforces metadata, identity, execution and working budgets before overreading', async () => {
+    const { calls, source } = map()
+    const input = { kind: 'wdf' as const, source }
+    await expect(openMeasurement(input, { limits: { maxMetadataBytes: 1 } })).rejects.toMatchObject(
+      { code: 'LIMIT_EXCEEDED' },
+    )
+    await expect(openMeasurement(input, { signal: AbortSignal.abort() })).rejects.toMatchObject({
+      name: 'AbortError',
+    })
+    expect(calls).toEqual([])
+    await expect(openMeasurement(input, { limits: { maxMetadataReads: 2 } })).rejects.toThrow(
+      'read count',
+    )
+    expect(calls).toHaveLength(2)
+    for (const limits of [
+      { maxWorkingBytes: 2 },
+      { maxExecutionBytes: 4 },
+      { maxIdentityBytes: 10 },
+      { maxExecutionReads: 1 },
+    ]) {
+      const session = await openMeasurement(input, { limits })
+      try {
+        calls.length = 0
+        await expect(session.plan(request)).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+        expect(calls).toEqual([])
+      } finally {
+        await session.close()
+      }
+    }
+  })
+})

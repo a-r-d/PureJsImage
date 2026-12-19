@@ -2540,7 +2540,11 @@ independent of this work. New APIs are provisional.
       needed only two Delmic inflations and eleven HSpy inflations with
       enough space. Repeats needed none (M3.02–04).
 - [ ] M4. Inspect real inputs and plan measurements without reading during a dry run.
+      [WDF dry runs](../verified-scientific-measurements.md#wdf-acquisition-and-dry-runs)
+      issue zero reads after bounded acquisition (M4.03).
 - [ ] M5. Execute the plan, save a project and independently verify results and masks.
+      [WDF graph execution](../verified-scientific-measurements.md#wdf-execution)
+      matched the StreamLine reference. Artifact replay is pending.
 - [ ] M6. Write, resume and independently reopen a calibrated multichannel OME-Zarr stack.
 - [ ] C. Check the companion corpus, new measurements, rights and coverage deltas.
       [Base inventory](../verified-scientific-measurements.md#baseline-evidence)

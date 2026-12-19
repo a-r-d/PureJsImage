@@ -446,7 +446,7 @@ expanding the command line to BCF and Sentinel-2.
   and skipped datasets, axes, units, calibration, missing companions, operations
   and refusal reasons. Use deterministic bounded versioned JSON on stdout,
   opt-in detail and separate stderr diagnostics.
-- [ ] **M4.03** Bound metadata acquisition. Prove zero reads and zero execution
+- [x] **M4.03** Bound metadata acquisition. Prove zero reads and zero execution
   during graph dry runs. Show selections, output shape and type, access strategy,
   enforced budgets, lower bounds, estimates, unknown costs and warnings.
 - [ ] **M4.04** Demonstrate an image and summed spectrum in a partial BCF,
@@ -454,6 +454,30 @@ expanding the command line to BCF and Sentinel-2.
   check offsets exactly once, nodata, mask and overlap. Disclose required scans.
 - [ ] **M4.05** Run the public example in a clean consumer and browser. Test
   invalid schema, stable diagnostics, exit codes, cancellation and limits.
+
+### WDF acquisition and dry runs
+
+The [measurement session](../src/analysis/measurements/session.ts) opens the
+reader before planning. WDF opening checks the stage coordinates of all
+acquired points. The reader skips the spectral payload. After opening,
+`plan` resolves the channels and asks the analysis controller to validate
+the graph. It reads no bytes and executes no nodes. The
+[counting tests](../tests/measurement-session.test.ts) check both scan
+directions, split tiles, altered input, reusing a session after cancellation
+and refusals at small budgets. Run `npm test -- tests/measurement-session.test.ts`.
+
+On the [StreamLine region](#independent-raman-measurements) in corpus revision
+`7bf0738`, opening took 28 source reads and 37,788 bytes. The 3 × 2 crop
+selects 19 channels or 456 bytes of float32 samples. The plan predicted three
+reads and 7,728 bytes because it uses contiguous intervals across neighboring
+spectra. The measured reads matched. All 42 values and 42 validity flags
+matched the independent record. These counts describe logical source reads.
+Reader memory, transport overhead and elapsed time remain unknown at plan time.
+
+The job records separate limits for one metadata pass, each identity pass,
+the numeric reads and the spectral kernel. Retaining samples can change the
+tile size, so the plan also reports a second estimate for that option.
+An unavailable subset does not prevent a reference-only run.
 
 ## M5. Execute and verify
 
@@ -476,6 +500,19 @@ for recipes and ROIs.
 - [ ] **M5.05** Recompute the ratio and valid mask in a fresh process without
   PureJsImage. Export a browser selection as a job and match values and
   provenance on a headless rerun. Keep the example in this library.
+
+### WDF execution
+
+Partially verified. The [reference provider](../src/analysis/measurements/graph.ts)
+binds a source dataset and a pixel ROI on the output grid. The graph records
+the physical windows and the hash of the resolved calibration and channels.
+The job checks the ROI hash separately because the rectangle is a graph input.
+Execution computes the full SHA-256 identities before and after reading,
+reopens the metadata between those passes and checks the graph, binding and
+invocation hashes against Analysis Project v1. Each identity pass read all
+3,689,873 bytes of StreamLine. The second metadata pass read 37,788 bytes.
+These checks assume a stable source. They cannot detect a temporary change
+that is reversed between hashes. Artifact replay is still pending.
 
 ## M6. Write calibrated OME-Zarr
 
