@@ -1,0 +1,84 @@
+scripts/check-package-types.ts
+  s_54f3aec499a630::t_10f275710ab463 1266,1268-1272
+  s_54f3aec499a630::t_e62a0aac4f3997 1350-1355
+browser-tests/verified-measurements.pw.ts
+  s_54f3aec499a630::t_e62a0aac4f3997 10
+  s_54f3aec499a630::t_10f275710ab463 11-13,15-17,36,44-45,47-48,50,64,77
+src/analysis/measurements/source.ts
+  s_54f3aec499a630::t_cc42d8c8dcf55b 94,103-105,128-141
+src/analysis/measurements/inspect.ts
+  s_54f3aec499a630::t_d8977ac60f5f23 2,4,62-103,112-118,126-127,132
+  s_54f3aec499a630::t_529ab0d958b200 128,133,137-139
+docs/verified-scientific-measurements.md
+  s_54f3aec499a630::t_6f08ef3e59931a 491-513,557-558,565-603
+docs/architecture/application-platform.md
+  s_54f3aec499a630::t_6f08ef3e59931a 2547-2548,2553-2555
+benchmark/scientific/run-measurement-session.ts
+  s_54f3aec499a630::t_885ffd69569355 1-14,21-61,73-88
+  s_54f3aec499a630::t_c82a16b349eea5 15-20,62-72,89-99
+tests/helpers/bcf.ts
+  s_54f3aec499a630::t_4128bdd4dfe604 17-37
+tests/measurement-bundle.test.ts
+  s_54f3aec499a630::t_0573cdec2de907 125-133
+  s_54f3aec499a630::t_7b3d5b5c4ba422 97-99,105-113,122-124
+  s_54f3aec499a630::t_3bc197589f2f50 115-120
+  s_54f3aec499a630::t_83f45666c244d3 93-96,100-104,114,121,134-138
+src/analysis/measurements/recorded-cost.ts
+  s_54f3aec499a630::t_0573cdec2de907 4,21-22,81,83-88,137-139,141-142
+  s_54f3aec499a630::t_8edca6ec3d2f5f 140
+tests/measurement-cli.test.ts
+  s_54f3aec499a630::t_4128bdd4dfe604 7,37-53,58-63,66-71
+  s_54f3aec499a630::t_7b3d5b5c4ba422 54-57,64-65
+docs-astro/src/data/package-metrics.json
+  s_54f3aec499a630::t_59a9187998abae 179
+examples/verified-measurements/check.ts
+  s_54f3aec499a630::t_10f275710ab463 2,10,15-23
+examples/verified-measurements/eds.json
+  s_54f3aec499a630::t_af36a5abb22769 1-29
+examples/verified-measurements/index.ts
+  s_54f3aec499a630::t_10f275710ab463 10,14,19,22
+  s_54f3aec499a630::t_e62a0aac4f3997 15-18
+benchmark/generated/package-metrics.json
+  s_54f3aec499a630::t_59a9187998abae 179
+src/analysis/measurements/model.ts
+  s_54f3aec499a630::t_71e2aac8d231eb 48-53
+docs/measurement-jobs.md
+  s_54f3aec499a630::t_6a6ab77e3c344d 45-113,116-118,175-191
+  s_54f3aec499a630::t_c3267a641b4f56 192
+src/analysis/measurements/spectral.ts
+  s_54f3aec499a630::t_cc42d8c8dcf55b 48-51,182-183
+  s_54f3aec499a630::t_8c56fedc3c9f66 184-185
+tests/measurement-session.test.ts
+  s_54f3aec499a630::t_7b3d5b5c4ba422 57-59,64-66,71-72,77-79,82-84,94-101,110-112
+  s_54f3aec499a630::t_83f45666c244d3 44-56,60-63,67-70,73-76,80-81,85-93,102-109,113-116
+src/analysis/measurements/session.ts
+  s_54f3aec499a630::t_230359d300d628 4,6,80-106,112,114,124-135,137,139-140,158,208
+  s_54f3aec499a630::t_71e2aac8d231eb 7,32,78,109,119,152-153
+  s_54f3aec499a630::t_88a8ee00c62cfc 79
+src/analysis/measurements/cli.ts
+  s_54f3aec499a630::t_71e2aac8d231eb 19-21,23,86
+  s_54f3aec499a630::t_8abe5119237f92 87
+src/analysis/measurements/replay.ts
+  s_54f3aec499a630::t_7c10816e5524c9 11,46-73,78-80,82-99,107,112,120-121,131,135,140-141,144-145,147-150,152-162
+  s_54f3aec499a630::t_659e831eef8268 163-167,174,177
+docs-astro/src/data/documentation-data.json
+  s_54f3aec499a630::t_f534c798feb35d 245
+examples/verified-measurements/bruker.json
+  s_54f3aec499a630::t_ae38d4528b3af2 1-29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "80e9834ab65fff19725c906ced8d7232dc622aea",
+  "prompts": {},
+  "sessions": {
+    "s_54f3aec499a630": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28cf2-b981-7850-ad6b-45e7a404712c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
