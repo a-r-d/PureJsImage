@@ -2684,3 +2684,7 @@ independent of this work. New APIs are provisional.
       Corpus `e5e7dd7` rejected 39 inconsistent submissions and
       accepted the valid numeric jobs with two sets of limits
       (QA.03, EX.05).
+      Corpus `d175ac8` also checks
+      [replay selections](../verified-scientific-measurements.md#replaying-the-recorded-selection)
+      separately from output pixels. The 29 focused cases and five
+      exports passed. All 66 altered stack receipts failed (QA.03).

@@ -1651,6 +1651,27 @@ for the time and memory tradeoff. The core plus scientific entry
 grew by 197 minified bytes to 271,779. The core entry stayed at
 28,830 bytes. No ceiling changed.
 
+### Replaying the recorded selection
+
+Corpus `d175ac8` checks the spectral plan even when the returned
+values and masks are right. The previous runner accepted a test
+plan with swapped axes, a shifted crop, the wrong source type and
+a different policy for invalid samples. The new tests also change
+the fixed depth while keeping a singleton axis. Run
+`npm test -- test/spectral-measurements.test.ts` in the corpus.
+All 29 focused cases passed with the added checks.
+
+In a separate local test, changing one claim in each copy of a stack
+receipt left the array, NGFF metadata and both digests intact. The
+previous check accepted 61 of 66 inconsistent receipts. The updated
+`oracles/verify_ome_export.py` rejected all 66. It checks the original
+calibration, channel identity, output layout, byte counts and field
+decisions against the pinned examples. The three
+[regular stacks](#independent-stack-verification) and both
+[native controls](#native-words-and-calibrated-positions) still passed.
+Run `.cache/oracles/bin/python -B oracles/test_regions.py` in the corpus
+for regression cases. See its `docs/ORACLES.md` for the five export commands.
+
 ## Additional checks
 
 Keep the same original baselines and record new evidence separately.
