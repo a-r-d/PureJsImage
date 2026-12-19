@@ -1,0 +1,36 @@
+benchmark/scientific/loopback.ts
+  s_54f3aec499a630::t_d581283b6c08d0 7,10-14,34-36,58-60
+benchmark/scientific/run-spectral-windows.ts
+  s_54f3aec499a630::t_d581283b6c08d0 12,148-154,167
+docs/architecture/application-platform.md
+  s_54f3aec499a630::t_77a4598f67c302 2608-2610
+benchmark/scientific/window-comparison.ts
+  s_54f3aec499a630::t_35d2384634845d 1-8,12-90
+  s_54f3aec499a630::t_d581283b6c08d0 9-11
+benchmark/scientific/run-remote-windows.ts
+  s_54f3aec499a630::t_c37766dcb155f3 190-195
+  s_54f3aec499a630::t_0768250a5f60f6 1-22,36-38,52-57,60-83,88-89,92,94-113,115-125,129-137,145-148,154-172,174-179,183-185,188-189,197-198,218-221,223-225,227,229-230,234,249-257,261
+  s_54f3aec499a630::t_bd50093144cf64 23-35,39-51,58-59,84-87,90-91,93,114,126-128,138-144,149-153,173,180-182,186-187,196,199-217,222,226,228,231-233,235-248,258-260
+docs/verified-scientific-measurements.md
+  s_54f3aec499a630::t_7a431f601ac3d5 1239
+  s_54f3aec499a630::t_68d0f719b5007b 1364-1379,1381-1428
+  s_54f3aec499a630::t_641b08371e9578 1380
+benchmark/optimization-log.md
+  s_54f3aec499a630::t_1d0d82b3dbfdd7 19631-19677
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ea1ff6ec19562fec5367128dca8a8d12e2f78f2e",
+  "prompts": {},
+  "sessions": {
+    "s_54f3aec499a630": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28cf2-b981-7850-ad6b-45e7a404712c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
