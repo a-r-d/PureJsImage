@@ -2,7 +2,7 @@
 // This harness never launches an agent. Use --practice for scripted validation.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { lstat, mkdir, opendir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, opendir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { isTask, stage, type Task, tasks } from './agent-tasks.ts'
@@ -15,6 +15,7 @@ function argumentsForRun() {
       task: { type: 'string' },
       corpus: { type: 'string' },
       practice: { type: 'boolean' },
+      neutral: { type: 'boolean' },
       interventions: { type: 'string' },
       tokens: { type: 'string' },
     },
@@ -65,16 +66,18 @@ async function attempts(run: string, task: Task) {
   return results
 }
 
-async function start(run: string, task: Task, practice: boolean) {
+async function start(run: string, task: Task, practice: boolean, neutral: boolean) {
   await mkdir(run, { recursive: true })
   const kind = practice ? 'practice' : 'agent'
   const config = join(run, 'campaign.json')
   if ((await readdir(run)).includes('campaign.json')) {
+    const existing = await read(config)
+    assert(existing.kind === kind, 'Use separate directories for practice and agent trials')
     assert(
-      (await read(config)).kind === kind,
-      'Use separate directories for practice and agent trials',
+      (existing.neutral ?? false) === neutral,
+      'Use separate directories for different deliverables',
     )
-  } else await save(config, { kind })
+  } else await save(config, { kind, neutral })
   const existing = await attempts(run, task)
   assert(!existing.length || existing.at(-1)?.result, 'Finish the open attempt before retrying')
   const attempt = existing.length + 1
@@ -83,8 +86,8 @@ async function start(run: string, task: Task, practice: boolean) {
   await mkdir(dir)
   const work = join(dir, 'work')
   try {
-    const sizes = await stage(task, work)
-    const begin = { task, attempt, kind, ...sizes, startedMs: Date.now() }
+    const sizes = await stage(task, work, neutral)
+    const begin = { task, attempt, kind, neutral, ...sizes, startedMs: Date.now() }
     await save(join(dir, 'start.json'), begin)
     return { ...begin, work, prompt: join(work, 'TASK.md') }
   } catch (error) {
@@ -124,9 +127,11 @@ async function finish(run: string, task: Task, values: Options) {
   const work = join(folder, 'work')
   const answerBytes = await answerSize(work).catch(() => null)
   const corpus = resolve(values.corpus ?? join(import.meta.dirname, '../../../PureJsImage-corpus'))
+  const grader =
+    begin.neutral === true ? 'score_measurement_outcome.py' : 'score_measurement_task.py'
   const text = execFileSync(
     join(corpus, '.cache/oracles/bin/python'),
-    ['-B', join(corpus, 'oracles/score_measurement_task.py'), task, work],
+    ['-B', join(corpus, 'oracles', grader), task, work],
     {
       cwd: corpus,
       encoding: 'utf8',
@@ -165,13 +170,14 @@ async function finish(run: string, task: Task, values: Options) {
 }
 
 async function report(run: string) {
-  const { kind } = await read(join(run, 'campaign.json'))
+  const { kind, neutral = false } = await read(join(run, 'campaign.json'))
   assert(kind === 'agent' || kind === 'practice')
+  assert(typeof neutral === 'boolean')
   const rows = []
   for (const task of tasks) {
     const history = await attempts(run, task)
     for (const { begin, result } of history) {
-      assert(begin.kind === kind)
+      assert(begin.kind === kind && (begin.neutral ?? false) === neutral)
       if (!result) continue
       const { grade } = result
       assert(
@@ -203,6 +209,7 @@ async function report(run: string) {
   return {
     schemaVersion: 1,
     kind,
+    neutral,
     tasks: tasks.length,
     submitted: first.length,
     unsubmitted: tasks.filter((t) => !first.some((r) => r.task === t)),
@@ -231,7 +238,7 @@ async function run() {
   const usage =
     'Use start|finish|report --run DIR [--task ' +
     tasks.join('|') +
-    '] [--practice] [--interventions N] [--tokens N] [--corpus DIR]'
+    '] [--practice] [--neutral] [--interventions N] [--tokens N] [--corpus DIR]'
   assert(values.run && positionals.length === 1, usage)
   const dir = resolve(values.run)
   if (action !== 'finish')
@@ -239,13 +246,14 @@ async function run() {
       values.interventions === undefined && values.tokens === undefined && !values.corpus,
       usage,
     )
-  if (action !== 'start') assert(!values.practice, usage)
+  if (action !== 'start') assert(!values.practice && !values.neutral, usage)
   if (action === 'report') {
     assert(!values.task, usage)
     return report(dir)
   }
   assert(isTask(values.task), usage)
-  if (action === 'start') return start(dir, values.task, values.practice ?? false)
+  if (action === 'start')
+    return start(dir, values.task, values.practice ?? false, values.neutral ?? false)
   if (action === 'finish') return finish(dir, values.task, values)
   throw new Error(usage)
 }

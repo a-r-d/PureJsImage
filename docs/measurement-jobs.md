@@ -100,7 +100,7 @@ cli=dist/analysis/measurements/cli.js
 input=tests/fixtures/scientific-containers/bcf-map.bcf
 node "$cli" inspect --reader bcf --input "$input"
 node "$cli" plan --reader bcf --input "$input" \
-  --request examples/verified-measurements/eds.json > "$demo/job.json"
+  --request examples/verified-measurements/eds.json > "$demo/job.json" 2> "$demo/diagnostic.json"
 node "$cli" run --reader bcf --input "$input" --plan "$demo/job.json" \
   --output "$demo/result" --embed-subset
 node "$cli" verify --bundle "$demo/result" --mode subset
@@ -110,6 +110,11 @@ node "$cli" verify --bundle "$demo/result" --mode original --reader bcf --input 
 At (0, 0) the corrected counts are 7 − 1 and 10 − 0. Their ratio is 0.6.
 At (2, 1) they are 3 − 6 and 60 − 70,000. Negative differences remain
 valid. These windows demonstrate arithmetic without identifying elements.
+
+The command above separates the plan on stdout from a possible diagnostic
+on stderr. If the map lacks rows or an energy calibration, planning exits
+with status 1. Read `diagnostic.json` for the reason. The shell still
+creates `job.json`, but that file is empty. Stop before running the job.
 
 The reader loads complete SFS members and indexes the packed records during
 opening. It checks the map dimensions and event counts before accepting a

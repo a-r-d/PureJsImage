@@ -2170,7 +2170,9 @@ The [practice test](../tests/measurement-eval.test.ts) rejected six
 damaged answers and accepted all six retries. First-attempt accuracy
 stayed at 0/6. A mixed trial scored 2/3 with one unassisted success.
 The stack with an empty field report failed. These are harness checks.
-No fresh-agent accuracy or token usage was measured.
+That rehearsal did not measure agent performance. See the
+[54 fresh trials](measurement-agent-trials.md) for the later comparison,
+setup, scoring rules and limitations.
 
 ### Checking evaluation receipts
 

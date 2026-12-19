@@ -56,6 +56,13 @@ it('stages separate, exclusive attempts and never counts an unfinished task as a
       firstAttempts: { correct: 0, accuracy: null, reportedTokens: null },
       attempts: [],
     })
+    command(2, cli, 'start', '--run', dir, '--task', 'eds-b', '--practice', '--neutral')
+    const other = join(dir, 'neutral')
+    command(0, cli, 'start', '--run', other, '--task', 'eds-b', '--practice', '--neutral')
+    const neutral = await readFile(join(other, 'eds-b', '1', 'work', 'TASK.md'), 'utf8')
+    expect(neutral).toContain('answer/outcome.json')
+    expect(neutral).not.toMatch(/PureJsImage|verify\.json/u)
+    expect(report(other)).toMatchObject({ neutral: true, kind: 'practice', submitted: 0 })
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -292,6 +299,33 @@ if (corpus) {
           reportedTokens: null,
           tasksWithTokens: 0,
         },
+      })
+
+      // The neutral scorer only needs the acquisition decision. It must
+      // reject a plausible explanation that applies to the other map.
+      const neutral = join(dir, 'outcomes')
+      for (const task of ['eds-a', 'eds-c']) {
+        const flags = ['--run', neutral, '--task', task]
+        command(0, cli, 'start', ...flags, '--practice', '--neutral')
+        const output = join(neutral, task, '1', 'work', 'answer', 'outcome.json')
+        await writeFile(output, JSON.stringify({ reason: 'incomplete-spatial-map' }))
+        const verdict = command(
+          task === 'eds-a' ? 0 : 1,
+          cli,
+          'finish',
+          ...flags,
+          '--corpus',
+          corpus,
+          '--interventions',
+          '0',
+        )
+        if (task === 'eds-c') expect(verdict).toContain('IncorrectRefusal')
+      }
+      expect(report(neutral)).toMatchObject({
+        kind: 'practice',
+        neutral: true,
+        submitted: 2,
+        firstAttempts: { correct: 1, interventions: 0 },
       })
 
       // One unassisted refusal, one assisted answer and a stack missing its

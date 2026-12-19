@@ -48,6 +48,10 @@ describe('measurement command line', () => {
       expect(page.schemaVersion).toBe(1)
       expect(page.commands).toContainEqual(expect.stringMatching(`^${action} `))
       expect(page.examples).toContainEqual(expect.stringMatching(`^purejsimage ${action} `))
+      if (action === 'plan')
+        expect(page.examples).toContainEqual(
+          expect.stringMatching(/> job\.json 2> diagnostic\.json$/u),
+        )
       expect(usage.commands).toContainEqual(expect.stringMatching(`^${action} `))
     }
     expect(success('-h')).toEqual(usage)

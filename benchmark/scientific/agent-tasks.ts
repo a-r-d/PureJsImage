@@ -35,9 +35,42 @@ background mean once for each included channel and divide corrected
 A by corrected B. Keep both sums, both means, both corrections and the
 ratio with validity masks. Keep signed values.`
 
-function instructions(task: Task) {
+const neutralIntro = `Work offline with the installed tools and unchanged input. Save only
+the requested deliverable in answer/. Do not consult the evaluator or
+another attempt. Coordinates are zero based. Width and height count pixels.`
+
+function outcome(task: Task) {
   if (task === 'stack')
-    return `Export the Scan image in input/channels.lif as answer/stack.zarr using
+    return `Export the Scan image in input/channels.lif as answer/stack.zarr.
+Use OME-NGFF 0.4 on Zarr v2 with one float32 array at path 0. Keep
+all native samples, names, colors and physical positions. Use C,Z,Y,X
+order with increasing physical Z and uncompressed C-order chunks one
+channel, one Z plane, one row and two columns wide. Include multiscales
+axes, units, scale and translation, and omero.channels labels and colors.`
+  const keys = task === 'ndvi' ? 'ndvi' : 'sumA, meanA, sumB, meanB, netA, netB, ratio'
+  const format =
+    task === 'ndvi'
+      ? 'Submit NDVI rounded to float32.'
+      : 'Use float64 for calculations and report full precision.'
+  return (
+    `Save answer/outcome.json. Use a single top-level key "products" with
+an object containing these arrays in [row][column] order: ${keys}.
+Write JSON numbers for finite values and null for invalid cells. ${format}` +
+    (task.startsWith('eds-')
+      ? `
+If this request is impossible, save only {"reason":"incomplete-spatial-map"}
+or {"reason":"missing-energy-calibration"} as appropriate. Do not invent
+missing samples or calibration.`
+      : '')
+  )
+}
+
+function instructions(task: Task, neutral: boolean) {
+  const deliverable = neutral ? outcome(task) : measurement
+  if (task === 'stack')
+    return neutral
+      ? deliverable
+      : `Export the Scan image in input/channels.lif as answer/stack.zarr using
 the calibrated stack writer. Keep all native samples, names, colors and
 physical positions. Use C,Z,Y,X order with increasing physical Z and
 uncompressed chunks one channel, one Z plane, one row and two columns
@@ -47,9 +80,9 @@ report mode for metadata that cannot be represented.`
     return `Calculate Sentinel-2 NDVI from input/MTD_MSIL2A.xml on the 10 m B04
 grid. Start at (62, 61) and measure 7 columns by 5 rows. Use B08 as
 NIR. Apply the acquisition's calibration once and screen clouds using
-the native scene classification. Include the mask and original samples.
+the native scene classification. ${neutral ? 'Mark invalid pixels.' : 'Include the mask and original samples.'}
 
-${measurement}`
+${deliverable}`
   const windows =
     task === 'raman'
       ? `Measure the Raman map in input/raman.wdf over 3 columns and 2 rows
@@ -64,13 +97,13 @@ at 0.375. A total spectrum cannot resolve this rectangle.`
 
 ${spectra}
 
-${measurement}`
+${deliverable}`
 }
 
 const fixtures = resolve(import.meta.dirname, '../../tests/fixtures')
 const tile = 'GRANULE/L2A_T10SEG_A000001_20250304T000000'
 
-export async function stage(task: Task, work: string) {
+export async function stage(task: Task, work: string, neutral = false) {
   await mkdir(join(work, 'answer'), { recursive: true })
   let inputBytes = 0
   async function save(name: string, data: Uint8Array) {
@@ -95,7 +128,7 @@ export async function stage(task: Task, work: string) {
     else if (task === 'eds-c') await save('map.bcf', uncalibratedBcf(bytes))
     else await save(task === 'eds-b' ? 'map.bcf' : name, bytes)
   }
-  const prompt = `${common}\n\n${instructions(task)}\n`
+  const prompt = `${neutral ? neutralIntro : common}\n\n${instructions(task, neutral)}\n`
   await writeFile(join(work, 'TASK.md'), prompt, { flag: 'wx' })
   return { inputBytes, promptBytes: Buffer.byteLength(prompt) }
 }

@@ -25,8 +25,11 @@ const usage = {
   },
   plan: {
     commands: [`plan ${sourceFlags} --request REQUEST.json`],
-    examples: [`purejsimage plan ${exampleInput} --request raman.json > job.json`],
-    result: 'Review the resolved region, selected channels, read budgets and both identity passes.',
+    examples: [
+      `purejsimage plan ${exampleInput} --request raman.json > job.json 2> diagnostic.json`,
+    ],
+    result:
+      'On success review the region, channels, read budgets and both identity passes in job.json. On failure read diagnostic.json. The plan file will be empty.',
   },
   run: {
     commands: [`run ${sourceFlags} --plan PLAN.json --output NEW_DIRECTORY [--embed-subset]`],
