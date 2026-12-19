@@ -1,0 +1,61 @@
+docs/scientific-measurement-site.md
+  s_54f3aec499a630::t_df6dab7d302d9a 61-62,88-89
+benchmark/scientific/run-measurement-costs.ts
+  s_54f3aec499a630::t_bf0ec9e46af1e4 46-50
+  s_54f3aec499a630::t_56e82880e4c5be 1-45,51-200
+tests/measurement-costs.test.ts
+  s_54f3aec499a630::t_029e0d569388f4 145-159
+  s_54f3aec499a630::t_fbb45c261cd7e6 1-74,83,89-133,136-144,160-334
+  s_54f3aec499a630::t_7119544bace2ce 77-81
+  s_54f3aec499a630::t_ca975a0a8250f3 75-76,82,84-87
+  s_54f3aec499a630::t_f969e5e689fc0c 88,134-135
+src/analysis/measurements/sentinel.ts
+  s_54f3aec499a630::t_7f69af5afc5991 66,92,133,250
+  s_54f3aec499a630::t_3b5990a5ed35e5 26
+docs/measurement-jobs.md
+  s_54f3aec499a630::t_a00c0bff63d364 8-10
+browser-tests/measurement-costs.pw.ts
+  s_54f3aec499a630::t_945716871e6bb8 1-31,42,68,85,89-104
+  s_54f3aec499a630::t_fb0196c35283c3 32-40,43-67,69-84,86-88
+  s_54f3aec499a630::t_b144f5b78c4c7d 41
+src/analysis/measurements/costs.ts
+  s_54f3aec499a630::t_7119544bace2ce 24
+  s_54f3aec499a630::t_91fa34050a0087 2-23,25-32,42-73
+  s_54f3aec499a630::t_ca975a0a8250f3 1
+  s_54f3aec499a630::t_f969e5e689fc0c 33-34,41
+  s_54f3aec499a630::t_a257a0e08e91c3 35-40
+src/analysis/measurements/cost-preview.ts
+  s_54f3aec499a630::t_3700eed85f3f06 72,86-93,142,154,167
+  s_54f3aec499a630::t_dd7c7d7feaedc0 1-71,73-85,94-141,143-153,155-166,168-185
+src/analysis/measurements/spectral.ts
+  s_54f3aec499a630::t_7f69af5afc5991 183,235
+src/analysis/measurements/source.ts
+  s_54f3aec499a630::t_3700eed85f3f06 3,130,141-152
+  s_54f3aec499a630::t_7f69af5afc5991 131-133
+  s_54f3aec499a630::t_70c00838daa5bc 153-154
+src/analysis/measurements/ndvi.ts
+  s_54f3aec499a630::t_7f69af5afc5991 178,193
+src/analysis/measurements/session.ts
+  s_54f3aec499a630::t_7f69af5afc5991 98,110,119,130,134,136,165,174,185,187-189,202,205-211,213
+  s_54f3aec499a630::t_3700eed85f3f06 204,212,282,295
+docs/measurement-costs.md
+  s_54f3aec499a630::t_128e8cd9ad3080 1-168
+src/analysis/measurements/index.ts
+  s_54f3aec499a630::t_3a892bb7f92006 5-11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "18dbb86fd44928b4b37a6457e6555fa540ad0d3f",
+  "prompts": {},
+  "sessions": {
+    "s_54f3aec499a630": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28cf2-b981-7850-ad6b-45e7a404712c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
