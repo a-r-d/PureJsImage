@@ -2727,8 +2727,8 @@ the acceptance tests, revision pairs and evidence. The web tools
 use the same public scientific APIs as the local examples.
 
 - [x] R1–R3. Preserve the reviewed heads, contracts and earlier results.
-- [ ] W1–W6. Link the unreleased guides and publish rights-cleared examples.
-- [ ] A, B, D and V. Verify the three tools in Chromium, Firefox and WebKit.
-- [ ] P and T. Read earlier results and run the installed CLI independently.
+- [x] W1–W6. Link the unreleased guides and include rights-cleared examples in the site build.
+- [x] A, B, D and V. Verify the three tools in Chromium, Firefox and WebKit.
+- [x] P and T. Read earlier results and run the installed CLI independently.
 - [ ] C, L and E. Check companion data, resource costs and fresh evaluations.
 - [ ] R4, R5 and Q. Verify the cumulative changes and both review branches.

@@ -62,7 +62,7 @@ const options = raman ? [
           <button id="sp-pin" type="button" aria-pressed="false">Pin point</button>
           <button id="sp-compare" type="button" aria-pressed="false">Compare</button>
         </div>
-        <p class="hint" id="sp-guidance">Hover to inspect. Click to pin or drag a rectangle to crop.</p>
+        <p class="hint" id="sp-guidance">Hover to inspect. Tap or click to pin. Drag a rectangle to crop.</p>
         <form id="sp-raw-position" hidden>
           <label>Pixel X<input id="sp-raw-x" type="number" min="0" step="1" required /></label>
           <label>Pixel Y<input id="sp-raw-y" type="number" min="0" step="1" required /></label>
@@ -112,7 +112,12 @@ const options = raman ? [
           {intervals.map((name,i)=>
             <div class={`window-row ${name}`}>
               <span class="win-name">{windowLabels[i]}</span>
-              {['from','to'].map(bound=><input id={`sp-${name}-${bound}`} type="number" step="any" required aria-label={`${windowLabels[i]} ${bound}`} />)}
+              {['from','to'].map(bound=>
+                <label class="bound">
+                  <span>{bound === 'from' ? 'From' : 'To'}</span>
+                  <input id={`sp-${name}-${bound}`} type="number" step="any" required aria-label={`${windowLabels[i]} ${bound}`} />
+                </label>
+              )}
               <output id={`sp-n-${name}`} aria-label={`${windowLabels[i]} channel count`}></output>
               <output id={`sp-v-${name}`} aria-label={`${windowLabels[i]} ${i%2?'mean':'sum'}`}></output>
             </div>

@@ -284,6 +284,16 @@
   appearance: textfield;
   font-variant-numeric: tabular-nums;
 }
+.spectral .bound {
+  min-width: 0;
+  font: inherit;
+}
+.spectral .bound span {
+  display: none;
+}
+.spectral .spectrum-pane {
+  container-type: inline-size;
+}
 .spectral input::-webkit-inner-spin-button {
   appearance: none;
 }
@@ -557,21 +567,6 @@
   .spectral .location #sp-position {
     width: 100%;
   }
-  .spectral .window-row {
-    grid-template-columns: 1fr 1fr 1fr 0.34fr 0.85fr;
-    gap: 4px;
-    font-size: 0.77rem;
-  }
-  .spectral .window-row input {
-    padding: 6px 2px;
-  }
-  .spectral .window-row output {
-    font-size: 0.73rem;
-  }
-  .spectral .win-name {
-    gap: 3px;
-    overflow-wrap: anywhere;
-  }
   .spectral .arithmetic {
     display: block;
     padding: 6px 0;
@@ -601,5 +596,41 @@
   }
   .spectral .map-notes {
     font-size: 0.76rem;
+  }
+}
+@container (max-width: 470px) {
+  .spectral .window-row.labels {
+    display: none;
+  }
+  .spectral .window-row {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px 10px;
+    margin: 9px 0;
+    padding-top: 9px;
+    border-top: 1px solid var(--line);
+  }
+  .spectral .win-name {
+    grid-area: 1 / 1 / 2 / 3;
+  }
+  .spectral .bound {
+    grid-row: 2;
+    grid-column: span 2;
+  }
+  .spectral .bound span {
+    display: block;
+    margin-bottom: 3px;
+    font-size: 0.8rem;
+  }
+  .spectral .window-row input {
+    min-height: 40px;
+    padding-inline: 6px;
+    font-size: 1rem;
+  }
+  .spectral .window-row output {
+    grid-row: 1;
+  }
+  .spectral .window-row output:first-of-type::before {
+    content: "N = ";
+    color: var(--text-soft);
   }
 }

@@ -316,7 +316,14 @@ test('drag a rectangular selection, move through all products, and read the map 
   for (const key of ['peakA', 'backgroundA', 'peakB', 'backgroundB']) {
     await control(page, `handle-${key}`).press('ArrowRight')
     await ready(page)
+    const input = control(page, `${key}-from`)
+    expect(await input.evaluate((field) => field.clientWidth)).toBeGreaterThan(136)
   }
+  await control(page, 'peakA-from').fill('10')
+  await expect(page.locator('#sp-windows + #sp-notice')).toContainText('between')
+  await control(page, 'reset').click()
+  await ready(page)
+  await expect(control(page, 'notice')).toBeHidden()
 })
 
 test('measure spatial EDS counts and recover from a partial map and absent energy calibration', async ({

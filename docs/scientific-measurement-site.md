@@ -39,10 +39,10 @@ The examples use W1 and W6. Saved results also depend on P1–P4. Cross-runtime 
 - [x] **D2** Explain arrays, ROI, units, costs, versions and manifest. Track integrity, subset and original status independently.
 - [x] **D3** Show discrepancy details and run a NumPy-only check. Cover lost masks and changed source or calibration.
 - [x] **D4** Replay browser downloads in the installed CLI and import CLI and other browsers' files, with and without samples.
-- [ ] **V1** Verify legible plots, keyboard and touch controls, focus and error handling on narrow and wide screens.
-- [ ] **V2** Check loading, local file privacy, network isolation, cancellation and cleanup on replacement.
-- [ ] **V3** Drive the built pages in Chromium, Firefox and WebKit. Assert visible results, downloads and recovery.
-- [ ] **V4** Inspect loaded, edited, error and dark views at 1440, 1024 and 390 CSS pixels. Correct visual defects.
+- [x] **V1** Verify legible plots, keyboard and touch controls, focus and error handling on narrow and wide screens.
+- [x] **V2** Check loading, local file privacy, network isolation, cancellation and cleanup on replacement.
+- [x] **V3** Drive the built pages in Chromium, Firefox and WebKit. Assert visible results, downloads and recovery.
+- [x] **V4** Inspect loaded, edited, error and dark views at 1440, 1024 and 390 CSS pixels. Correct visual defects.
 
 ## Files, distribution and comparisons
 
@@ -71,6 +71,45 @@ The examples use W1 and W6. Saved results also depend on P1–P4. Cross-runtime 
 - [ ] **Q3** Recheck remote heads, update only the existing branches and preserve both PR descriptions and review context.
 - [ ] **Q4** Inspect the actual new checks, resolve actionable failures and distinguish scheduled from executed work.
 - [ ] **Q5** Supply revisions, previews, screenshots, runnable instructions, measured results and limits.
+
+## Screenshots from the local build
+
+Run `npm run build`, `npm run docs:build` and `npm run docs:preview`.
+Use the preview address printed by Astro. These captures show the
+development build. Timings vary by device.
+
+<details>
+<summary>Raman map, corrected peaks and the selected wood spectrum</summary>
+
+Open `/scientific/raman/`. Pixel (16, 21) gives a ratio of 1.371996.
+The plot uses a cropped and averaged [wood sample by Sultan et al.](https://doi.org/10.5281/zenodo.20675391)
+under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+See the [full credit and processing steps](measurement-raman.md#sample-credit).
+
+![Raman workbench with the selected pixel, four intervals and the corrected ratio](measurements/raman-map.png)
+
+</details>
+
+<details>
+<summary>Leica conversion after pausing and resuming</summary>
+
+Open `/scientific/ome-zarr-writing/`. Choose report mode, channel C and
+the second source plane. Pause after one chunk and resume. Check the
+plane at −2 µm and all 36 samples.
+
+![Channel C at minus two micrometres with six chunks checked and the ZIP ready](measurements/leica-conversion.png)
+
+</details>
+
+<details>
+<summary>Raman result checked against embedded samples and the original</summary>
+
+Open `/scientific/reproducibility/`. Choose **Replay subset** and
+**Use example WDF** to check all three modes.
+
+![Three successful checks and the raw counts for the first pixel](measurements/verified-bundle.png)
+
+</details>
 
 ## Evidence
 
@@ -111,3 +150,5 @@ reported two file access findings and one unmatched configuration. Both
 **E1 core and R5.** Added an explicit `envi` input to the saved peak-ratio path. The [offline example](measurement-jobs.md#measure-wavelengths-from-a-paired-envi-cube) checks a header and one binary. Only uncompressed ENVI Standard int16 and uint16 cubes with 2 to 1,000 bands and explicit nm calibration qualify. Indices remain usable without units. Run `npm run build`, `npm run browser:check`, `npm run typecheck:lanes` and `npm test -- tests/measurement-*.test.ts tests/capability-manifest.test.ts tests/envi.test.ts tests/scientific-*.test.ts` with the evaluation corpus. These passed with 1,490 tests and the optional GDAL command-line check skipped. The manifest, reader catalog, analysis API and documentation checks passed. `npm run size` recorded 477,562 minified measurement bytes against 440,358 at review. ENVI and its data path account for 17,758 bytes in the combined build. Only this optional entry's 465,000-byte ceiling moved to 480,000. Root, execution and common web codec sizes stayed at 28,830, 102,057 and 958,371 bytes. The seven existing public benchmark snapshots passed `npm run benchmark:public:check` before `node scripts/render-documentation.ts --write`. The ignored original reader timing file was unavailable for regenerating the historical benchmark archive.
 
 **E1 public example.** [ENVI usage](measurement-workflow.md#envi) and [replay](measurement-replay.md#verify-an-envi-header-and-binary) now run from a clean local tarball. Corpus commit `241128d` independently matched all 784 values and masks and 1,162 native samples at zero tolerance across BIP, BIL, BSQ and the 978-band PlantCV Headwall dark reference. Both unitless inputs refused calibrated requests. `npm run test:measurement-site` passed 72 checks across the three engines. Its ENVI check loads a fresh CLI result and exercises missing, ambiguous, changed and uncalibrated pairs. A separate three-engine comparison produced the same eight files as the CLI for each of four acquisitions. The next jobs to consider, in order, are arbitrary named windows, more geographic products, surface metrology, FITS photometry and detector measurements.
+
+**V1–V4.** `npm run docs:build && npm run test:measurement-site` passed 72 tests on the actual Astro pages. Each engine ran the local file, offline, cancellation, recovery, keyboard, download and cross-runtime checks. Independent Python comparison matched all 28 Raman values and masks plus 36 calibrated stack samples per engine. Inspected 48 captures at 1,440, 1,024 and 390 CSS pixels including edited, paused, failed and dark states. The phone view hid part of long bounds and broke background labels. Widened the fields, placed corrections beside their controls and repeated all 48 captures. No horizontal overflow or page errors. `npm run test:measurement-site -- measurement-raman` passed all 15 cases after the adjustment. See the [three screenshots](#screenshots-from-the-local-build).

@@ -123,10 +123,14 @@ export function startWorkbench() {
   function hideMessage() {
     element('notice').hidden = true
   }
-  function warn(text: string, retry = true) {
-    element('notice').hidden = false
+  function warn(text: string, retry = true, near?: 'windows' | 'region') {
+    const notice = element('notice')
+    if (near) element(near).after(notice)
+    else element('info').before(notice)
+    notice.hidden = false
     label('message', text)
     control('retry').hidden = !retry
+    control('restore').hidden = near !== undefined
   }
   function clearOutput() {
     cancel('save')
@@ -201,7 +205,7 @@ export function startWorkbench() {
         ? 'The dashed trace keeps this point. Move to compare a second spectrum.'
         : pinned
           ? 'Click another pixel to move the pin. Use arrow keys on the map to step.'
-          : 'Hover to inspect. Click to pin or drag a rectangle to crop.',
+          : 'Hover to inspect. Tap or click to pin. Drag a rectangle to crop.',
     )
     element('reference').hidden = !reference
     if (reference) label('reference', `Dashed reference · (${reference.at.x}, ${reference.at.y})`)
@@ -322,7 +326,7 @@ export function startWorkbench() {
     if (problem) {
       idle()
       label('status', 'Check the selection')
-      warn(problem, false)
+      warn(problem, false, 'windows')
       return
     }
     label('status', 'Calculating preview…')
@@ -337,7 +341,7 @@ export function startWorkbench() {
     const proposed = { ...request, roi }
     const problem = inputIssue(proposed, grid, trace.data.coordinates)
     if (problem) {
-      warn(problem, false)
+      warn(problem, false, 'region')
       return
     }
     resetPointer()
@@ -359,7 +363,7 @@ export function startWorkbench() {
       label('status', 'Spatial measurement unavailable')
       label('origin', `Available datasets · ${info.datasets.map((d) => d.id).join(', ') || 'none'}`)
       warn(
-        `${reason ?? 'No spatial spectrum map.'} ${raman ? 'Choose a rectangular WDF map.' : 'A stored aggregate spectrum cannot replace the missing pixel spectra. Choose a complete BCF map.'}`,
+        `${reason?.replace(/\.$/u, '') ?? 'No spatial spectrum map'}. ${raman ? 'Choose a rectangular WDF map.' : 'A stored aggregate spectrum cannot replace the missing pixel spectra. Choose a complete BCF map.'}`,
         false,
       )
       return
