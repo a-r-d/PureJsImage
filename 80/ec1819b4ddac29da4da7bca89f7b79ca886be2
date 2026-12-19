@@ -1,0 +1,47 @@
+docs/verified-scientific-measurements.md
+  s_54f3aec499a630::t_1cfde8cd0d36c8 1324-1375
+docs/architecture/application-platform.md
+  s_54f3aec499a630::t_1cfde8cd0d36c8 2634,2636-2637
+  s_54f3aec499a630::t_ddea78047e9cc5 2635
+examples/verified-measurements/t10seg-water.json
+  s_54f3aec499a630::t_5fa40ffe06d5dc 1-12
+src/codecs/jpeg2000-packets.ts
+  s_54f3aec499a630::t_c3a055e0f7b117 10-12
+  s_54f3aec499a630::t_16f436c861f386 666-668
+docs-astro/src/data/documentation-data.json
+  s_54f3aec499a630::t_1578dd5ea3d59a 215-217,220-222,225-227,245
+tests/jpeg2000-hardening.test.ts
+  s_54f3aec499a630::t_51aee6e99937d8 213-255
+README.md
+  s_54f3aec499a630::t_1578dd5ea3d59a 1866,1870
+  s_54f3aec499a630::t_6b64ac1e816ab6 1885
+browser-tests/verified-measurements.pw.ts
+  s_54f3aec499a630::t_c50015e49e014f 16-19,108-114
+benchmark/scientific/verify-sentinel-tiles.ts
+  s_54f3aec499a630::t_344fb59f2263ef 2
+  s_54f3aec499a630::t_9b06cada3591e2 14-15,32,36,42-45
+  s_54f3aec499a630::t_a7ea529cb43ae3 1,3-13,16-31,33-35,37-41,46-48
+browser-tests/geometry.pw.ts
+  s_54f3aec499a630::t_af1ae0e19bcdd9 11-13,18-27
+  s_54f3aec499a630::t_85d06b44da0c9a 14-17,28-29
+benchmark/generated/package-metrics.json
+  s_54f3aec499a630::t_8b0614dbc228f0 179,1638,1641,1644,1683,1686,1689,2013,2016,2019,2028,2031,2034,2043,2046,2049,2073,2076,2079,2238,2241,2244,2493,2496,2499,2508,2511,2514,2613,2616,2619,2643,2646,2649,3063,3066,3069,3183,3186,3189,3198,3201,3204,3213,3216,3219,3768,3771,3774,3798,3801,3804,3873,3876,3879,3918,3921,3924,4070,4073,4076,4115,4118,4121
+docs-astro/src/data/package-metrics.json
+  s_54f3aec499a630::t_6e0d12f510f617 179,1638,1641,1644,1683,1686,1689,2013,2016,2019,2028,2031,2034,2043,2046,2049,2073,2076,2079,2238,2241,2244,2493,2496,2499,2508,2511,2514,2613,2616,2619,2643,2646,2649,3063,3066,3069,3183,3186,3189,3198,3201,3204,3213,3216,3219,3768,3771,3774,3798,3801,3804,3873,3876,3879,3918,3921,3924,4070,4073,4076,4115,4118,4121
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "80ec1819b4ddac29da4da7bca89f7b79ca886be2",
+  "prompts": {},
+  "sessions": {
+    "s_54f3aec499a630": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28cf2-b981-7850-ad6b-45e7a404712c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
