@@ -7,7 +7,11 @@ import { build } from 'esbuild'
 import packageJson from '../package.json' with { type: 'json' }
 import { checkJpegXlPackageBoundary } from './check-jpegxl-package-boundary.ts'
 import { checkMeasurementCli } from './check-measurement-cli.ts'
-import { assertPortableInputs, buildPackedBrowser } from './check-packed-browser.ts'
+import {
+  assertPortableInputs,
+  buildPackedBrowser,
+  checkBrowserExports,
+} from './check-packed-browser.ts'
 
 const repositoryRoot = dirname(dirname(fileURLToPath(import.meta.url)))
 const fixtureRoot = join(repositoryRoot, 'test-fixtures/packed-package-consumer')
@@ -1297,6 +1301,7 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
   )
   await checkJpegXlPackageBoundary(join(consumerDirectory, 'node_modules/purejsimage/dist/codecs'))
   await buildPackedBrowser(consumerDirectory)
+  await checkBrowserExports(consumerDirectory, Object.keys(packageJson.exports))
   // A dedicated worker has OffscreenCanvas but no document or HTML elements.
   await writeFile(
     join(consumerDirectory, 'tsconfig.worker.json'),

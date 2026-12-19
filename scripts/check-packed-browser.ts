@@ -15,20 +15,13 @@ export function assertPortableInputs({ inputs }: Metafile) {
   }
 }
 
-/** Exercise bare imports from the installed tarball, without checkout aliases or dead-code removal. */
-export async function buildPackedBrowser(consumerDirectory: string) {
+const dist = 'node_modules/purejsimage/dist/'
+
+/** Resolve the installed tarball without checkout aliases or dead-code removal. */
+async function bundle(consumerDirectory: string, contents: string) {
   const result = await build({
     absWorkingDir: consumerDirectory,
-    stdin: {
-      resolveDir: consumerDirectory,
-      contents: `
-        export * as root from 'purejsimage'
-        export * as browser from 'purejsimage/browser'
-        export * as measurements from 'purejsimage/analysis/measurements'
-        export * as scientific from 'purejsimage/scientific/browser'
-        export * as png from 'purejsimage/codecs/png'
-      `,
-    },
+    stdin: { resolveDir: consumerDirectory, contents },
     tsconfigRaw: {},
     bundle: true,
     platform: 'browser',
@@ -39,8 +32,39 @@ export async function buildPackedBrowser(consumerDirectory: string) {
     write: false,
   })
   assertPortableInputs(result.metafile)
+  for (const input of Object.keys(result.metafile.inputs)) {
+    if (input !== '<stdin>' && !input.startsWith(dist))
+      throw new Error(`Packed browser graph escaped the installed package: ${input}`)
+  }
+  return result
+}
+
+/** Check optional entry points too, without running them in the browser smoke test. */
+export async function checkBrowserExports(consumerDirectory: string, paths: readonly string[]) {
+  const entries = paths
+    .filter((path) => !path.endsWith('/node'))
+    .map((path) => `purejsimage${path.slice(1)}`)
+  const imports = entries.map((entry) => `import ${JSON.stringify(entry)}`)
+  const result = await bundle(consumerDirectory, imports.join('\n'))
+  const inputs = result.metafile.inputs
+  assert.equal(inputs['<stdin>']?.imports.length, entries.length)
+  console.log(
+    `Checked ${entries.length} browser exports across ${Object.keys(inputs).length - 1} installed modules`,
+  )
+}
+
+export async function buildPackedBrowser(consumerDirectory: string) {
+  const result = await bundle(
+    consumerDirectory,
+    `
+    export * as root from 'purejsimage'
+    export * as browser from 'purejsimage/browser'
+    export * as measurements from 'purejsimage/analysis/measurements'
+    export * as scientific from 'purejsimage/scientific/browser'
+    export * as png from 'purejsimage/codecs/png'
+  `,
+  )
   const imports = result.metafile.inputs['<stdin>']?.imports
-  const dist = 'node_modules/purejsimage/dist/'
   assert.deepEqual(
     imports?.map(({ path }) => path),
     [
@@ -51,10 +75,6 @@ export async function buildPackedBrowser(consumerDirectory: string) {
       `${dist}codec-entries/png.js`,
     ],
   )
-  for (const input of Object.keys(result.metafile.inputs)) {
-    if (input !== '<stdin>' && !input.startsWith(dist))
-      throw new Error(`Packed browser graph escaped the installed package: ${input}`)
-  }
   const body = result.outputFiles[0]?.text
   assert.ok(body, 'Missing installed browser bundle')
   return body
