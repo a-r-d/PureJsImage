@@ -1,0 +1,52 @@
+docs-astro/src/scripts/astronomy-worker-entry.ts
+  s_54f3aec499a630::t_afef4250985145 1-3
+docs/architecture/application-platform.md
+  s_54f3aec499a630::t_c648b628505d6e 2733
+docs/scientific-measurement-site.md
+  s_54f3aec499a630::t_ce13d6fb315f76 179-182
+  s_54f3aec499a630::t_5c13706b17d1cb 57-58,71,177-178
+docs-astro/src/scripts/alpha-debugger-worker-entry.ts
+  s_54f3aec499a630::t_afef4250985145 1-3
+docs-astro/src/scripts/scientific-worker-entry.ts
+  s_54f3aec499a630::t_4c97708782aa2b 1-3
+browser-tests/docs-examples.pw.ts
+  s_54f3aec499a630::t_7978216be91d95 51-56,58-60
+browser-tests/astronomy.pw.ts
+  s_54f3aec499a630::t_b4a76e3865acc7 82-83
+docs-astro/src/scripts/astronomy-worker.ts
+  s_54f3aec499a630::t_afef4250985145 336-337,375
+docs-astro/src/scripts/scientific-worker.ts
+  s_54f3aec499a630::t_4c97708782aa2b 61-62,1106
+browser-tests/alpha-debugger.pw.ts
+  s_54f3aec499a630::t_b4a76e3865acc7 76-78
+browser-tests/scientific.pw.ts
+  s_54f3aec499a630::t_b4a76e3865acc7 242-245
+docs-astro/src/scripts/alpha-debugger-worker.ts
+  s_54f3aec499a630::t_afef4250985145 16-17,19,29
+docs-astro/src/scripts/alpha-debugger.ts
+  s_54f3aec499a630::t_afef4250985145 285
+docs-astro/src/scripts/scientific-explorer.ts
+  s_54f3aec499a630::t_4c97708782aa2b 9,438,440,888
+  s_54f3aec499a630::t_2e1c05188c8b86 439
+docs-astro/src/scripts/astronomy.ts
+  s_54f3aec499a630::t_afef4250985145 419
+docs-astro/src/scripts/worker-message.ts
+  s_54f3aec499a630::t_4c97708782aa2b 10-11
+  s_54f3aec499a630::t_afef4250985145 6-9,12-17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "278c10c7e5eb25bdb70c43778fd1756b054fcacf",
+  "prompts": {},
+  "sessions": {
+    "s_54f3aec499a630": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28cf2-b981-7850-ad6b-45e7a404712c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
