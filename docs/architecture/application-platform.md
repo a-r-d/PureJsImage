@@ -2524,12 +2524,14 @@ independent of this work. New APIs are provisional.
       [WDF results](../verified-scientific-measurements.md#wdf-results)
       show 31.77 and 31.53 MiB for 64 channels. Two instrument maps matched
       independent sums in cold and warm file and HTTP trials (M1.01–06).
-- [ ] M2. Resolve named physical windows once and measure them together on WDF
+- [x] M2. Resolve named physical windows once and measure them together on WDF
       and ENVI. Compare raw and corrected results with independent calculations.
       [Named windows and layout trials](../verified-scientific-measurements.md#named-window-calculation)
       passed generated controls in all five layouts (M2.01–05).
       [Four Raman map comparisons](../verified-scientific-measurements.md#independent-raman-measurements)
-      passed, including the blind map2 check (C.04). C.05 is pending.
+      passed, including the blind map2 check (C.04). The
+      [offline ENVI controls](../verified-scientific-measurements.md#offline-envi-controls)
+      matched all masks and preserved raw reads without units (C.02, C.05).
 - [ ] M3. Verify compressed HDF5 chunk reuse, eviction, cleanup and measured costs.
 - [ ] M4. Inspect real inputs and plan measurements without reading during a dry run.
 - [ ] M5. Execute the plan, save a project and independently verify results and masks.

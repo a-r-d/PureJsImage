@@ -407,7 +407,7 @@ generated controls and refusals separately. Follow the companion repository's
 
 - [x] **C.01** Inventory cached inputs and pinned oracles. Record case,
   numerical evidence, family, vendored byte and offline comparison baselines.
-- [ ] **C.02** Add a focused collection and small offline numerical subset.
+- [x] **C.02** Add a focused collection and small offline numerical subset.
   Use canonical records, independent recipes and the comparison runner.
   Test compatibility of any schema or runner changes against the base.
 - [ ] **C.03** Target 24 new independent checks on at least 12 logical
@@ -417,7 +417,7 @@ generated controls and refusals separately. Follow the companion repository's
   inputs. Use asymmetric positions, off-center crops, channel sums and a
   corrected ratio. Verify native order against ORGN and reserve map2 for
   a blind check of the first implementation.
-- [ ] **C.05** Add four ENVI checks. Distinguish the existing scientific and
+- [x] **C.05** Add four ENVI checks. Distinguish the existing scientific and
   geographic int16 cases. Generate matched BIP, BIL and BSQ acquisitions with
   asymmetric values, irregular wavelengths, a known ratio and an uncalibrated control.
 - [ ] **C.06** Add four HDF5 checks. Inspect deflate.h5, HSpy example2 v3.1
@@ -472,7 +472,7 @@ Commit `746d80d` prevents a saved control build from inheriting a surrounding
 checkout's Git revision. Its executed build digest matched the original
 baseline. All four initial collection cases passed against the base and
 `c5b3134b`. The four independent replays, 11 Python tests and 77 corpus
-tests passed. C.02 and C.03 are in progress.
+tests passed.
 
 ```sh
 npm run corpus -- sync --collection verified-measurements
@@ -509,6 +509,38 @@ independent Python test also covers missing data and division by zero.
 With the new expectations the base passed both Velox cases and reported
 four unsupported window jobs. The branch passed all six cases and the
 independent replay. No new input bytes were required.
+
+### Offline ENVI controls
+
+Corpus `f39b583` includes `verified-measurements` and the fully offline
+`verified-measurements-smoke`. To reproduce the small comparison from
+the corpus checkout after building the library, run
+
+```sh
+npm run corpus -- sync --collection verified-measurements-smoke --offline
+.cache/oracles/bin/python -B oracles/regions.py --collection verified-measurements-smoke
+npm run report:purejsimage -- --library ../PureJsImage --offline --collection verified-measurements-smoke --output .cache/measurements/small
+```
+
+The existing two-band ENVI controls cover a scientific BSQ pair and three
+registered geographic rasters. The new signal uses 7 × 5 pixels, eleven
+uneven wavelengths, a three-byte offset and signed int16 samples. BIP and
+BSQ are little-endian. BIL is big-endian. These encodings and the BIP
+header with no wavelength unit count as one logical signal. They add
+seven unique blobs and 3,273 vendored bytes under CC0.
+
+Rasterio 1.5.2 and NumPy 2.5.5 gave identical results on all three layouts.
+In the 4 × 3 crop at (2, 1), the corrected ratio is
+`(34 + 4x) / (6 + 3y)` at nine valid pixels. A zero divisor at (4, 2)
+and missing samples at (3, 3) and (5, 2) invalidate seven of the 84
+products. The unitless header preserves raw results and rejects the nm
+window. See `docs/ORACLES.md` in the corpus for endpoint and mask rules.
+
+At this checkpoint the small collection passed 4/4, the focused collection
+passed 10/10 on the branch and 2/10 on the base. All eight base differences
+were missing support for named windows. Both collections passed independent
+replay. The corpus now has 708 cases, 630 numerical cases and 895 regions.
+The additional selections include equivalent encodings and controls.
 
 ## QA. Integration and review
 
