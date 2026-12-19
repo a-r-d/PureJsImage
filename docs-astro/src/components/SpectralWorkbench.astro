@@ -1,0 +1,183 @@
+---
+import { intervals, products, roiFields, windowLabels } from '../scripts/measurements/spectral-model.ts'
+
+interface Props {kind: 'wdf'|'bcf'}
+const { kind } = Astro.props
+const raman = kind === 'wdf'
+const format = raman ? 'WDF' : 'BCF'
+const options = raman ? [
+  ['wood.wdf','Wood · Raman map'],
+  ['raman.wdf','Four-channel control'],
+] : [
+  ['bcf-map.bcf','Complete EDS map'],
+  ['partial.bcf','Partial map'],
+  ['raw.bcf','Missing calibration'],
+]
+---
+<section class="spectral" id="workbench" data-kind={kind} aria-label={`${format} measurement workbench`}>
+  <header class="source">
+    <div class="identity">
+      <svg aria-hidden="true" width="36" height="36" viewBox="0 0 36 36" fill="none">
+        <rect x="1" y="1" width="34" height="34" rx="9" fill="var(--brand-soft)"/>
+        <path d="M6 23h5l3-12 4 16 4-20 3 16h5" stroke="var(--brand-strong)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div>
+        <h2>{raman?'Raman map':'EDS map'} <span id="sp-shape"></span></h2>
+        <div id="sp-origin">Opening example…</div>
+      </div>
+    </div>
+    <div class="choices">
+      <select id="sp-example" aria-label="Example map">
+        {options.map(([value,label])=><option value={value}>{label}</option>)}
+        <option value="local" hidden disabled>Local file</option>
+      </select>
+      <button id="sp-file-open" type="button">Open local {format}</button>
+      <input hidden type="file" id="sp-file" accept={`.${kind}`} aria-label={`Local ${format} file`}/>
+    </div>
+  </header>
+  <noscript>To use this workbench, enable JavaScript. You can also run the examples below with the CLI.</noscript>
+  <div class="notice" id="sp-notice" hidden>
+    <p role="alert" id="sp-message"></p>
+    <button type="button" id="sp-retry">Retry</button>
+    <button type="button" id="sp-restore">Use example</button>
+  </div>
+  <p id="sp-info" class="info" hidden></p>
+    <div id="sp-display" hidden>
+    <div class="plots">
+      <section class="map-pane" aria-label="Quantitative map">
+        <div class="plot-tools">
+          <label for="sp-product">Map <span id="sp-unit"></span></label>
+          <select id="sp-product">{products.map((name,i)=><option value={i}>{name}</option>)}</select>
+        </div>
+        <div class="map-stack" id="sp-map-stack">
+          <canvas id="sp-map" aria-label="False-color map of the current product"></canvas>
+          <canvas id="sp-cursor" role="application" aria-label="Map cursor. Move with arrow keys, press Enter to pin." tabindex="0"></canvas>
+        </div>
+        <div class="map-notes">
+          <span id="sp-axes">Pixels · X right, Y down</span>
+          <span id="sp-invalid"></span>
+        </div>
+        <div class="location">
+          <span id="sp-position"></span>
+          <button id="sp-pin" type="button" aria-pressed="false">Pin point</button>
+          <button id="sp-compare" type="button" aria-pressed="false">Compare</button>
+        </div>
+        <p class="hint" id="sp-guidance">Hover to inspect. Click to pin or drag a rectangle to crop.</p>
+        <form id="sp-raw-position" hidden>
+          <label>Pixel X<input id="sp-raw-x" type="number" min="0" step="1" required /></label>
+          <label>Pixel Y<input id="sp-raw-y" type="number" min="0" step="1" required /></label>
+          <button type="submit">Inspect pixel</button>
+        </form>
+        <details id="sp-region">
+          <summary>Region <span id="sp-region-size"></span></summary>
+          <form id="sp-roi">
+            {roiFields.map(field=><label>{field}<input id={`sp-${field}`} type="number" min={field==='x'||field==='y'?0:1} step="1" required /></label>)}
+            <button type="submit">Apply</button>
+          </form>
+          <button id="sp-reset-region" type="button">Reset region</button>
+          <button id="sp-full" type="button">Whole map</button>
+        </details>
+      </section>
+      <section class="spectrum-pane" aria-label="Spectrum and intervals">
+        <div class="plot-tools">
+          <h3>Raw spectrum <span id="sp-values-unit"></span></h3>
+          <output id="sp-probe"></output><output id="sp-live"></output>
+        </div>
+        <div class="spectrum-stack" id="sp-spectrum-stack">
+          <canvas id="sp-spectrum" aria-label="Raw spectrum at the selected pixel"></canvas>
+          {intervals.map((name,i)=>
+            <button class={`handle ${name}`} id={`sp-handle-${name}`} type="button" hidden
+              title={`Drag ${windowLabels[i]} or use the arrow keys`}
+              aria-label={`Move ${windowLabels[i]}`}>{['A','A₀','B','B₀'][i]}</button>
+          )}
+        </div>
+        <p id="sp-reference" class="hint" hidden></p>
+        <details id="sp-raw">
+          <summary>Channel values <span id="sp-raw-count"></span></summary>
+          <div class="table-wrap">
+            <table><thead><tr><th>Index</th><th id="sp-center">Center</th><th>Value</th></tr></thead>
+              <tbody id="sp-raw-data"></tbody>
+            </table>
+          </div>
+          <div id="sp-page" hidden><button id="sp-prev" type="button">Previous</button> <button id="sp-next" type="button">Next</button></div>
+        </details>
+        <div id="sp-windows">
+          <div class="window-heading">
+            <h3 id="sp-scale">Windows</h3>
+            <button id="sp-reset" type="button">Reset windows</button>
+          </div>
+          <div class="window-row labels" aria-hidden="true">
+            <span>Inclusive</span><span>From</span><span>To</span><abbr title="Selected channels">N</abbr><span>Value</span>
+          </div>
+          {intervals.map((name,i)=>
+            <div class={`window-row ${name}`}>
+              <span class="win-name">{windowLabels[i]}</span>
+              {['from','to'].map(bound=><input id={`sp-${name}-${bound}`} type="number" step="any" required aria-label={`${windowLabels[i]} ${bound}`} />)}
+              <output id={`sp-n-${name}`} aria-label={`${windowLabels[i]} channel count`}></output>
+              <output id={`sp-v-${name}`} aria-label={`${windowLabels[i]} ${i%2?'mean':'sum'}`}></output>
+            </div>
+          )}
+          <p class="hint">Drag a label to move a window. N counts channel centers. Peaks show sums and backgrounds show means.</p>
+        </div>
+      </section>
+    </div>
+    <div class="arithmetic" id="sp-arithmetic">
+      {['Corrected A','Corrected B','Ratio A / B'].map((label,i)=>
+        <div>
+          <span>{label}</span>
+          <strong id={`sp-out-${i}`}>…</strong>
+          <small id={`sp-how-${i}`}></small>
+        </div>
+      )}
+    </div>
+  </div>
+  <div class="run">
+    <div class="progress">
+      <span id="sp-status" role="status">Opening example…</span>
+      <span id="sp-cost"></span>
+    </div>
+    <button id="sp-stop" type="button">Cancel</button>
+    <button class="primary" id="sp-run" type="button" disabled>Run and verify</button>
+  </div>
+  <div id="sp-execute" hidden>
+    <div class="export">
+      <div class="preview-files">
+        <a id="sp-original" download>Source {format}</a>
+        <button id="sp-request" type="button">Request JSON</button>
+        <button id="sp-png" type="button">Map PNG</button>
+      </div>
+      <label class="embed"><input id="sp-embed" type="checkbox"/> Embed selected samples in the ZIP</label>
+    </div>
+    <p class="hint" id="sp-budget"></p>
+    <details class="cost">
+      <summary>Read budget and observed costs</summary>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Phase</th><th>Planned B</th><th>Read B</th><th>Planned reads</th><th>Reads</th></tr></thead>
+          <tbody id="sp-phases"></tbody>
+        </table>
+      </div>
+      <p id="sp-usage"></p>
+      <p class="hint">Bytes here are logical source reads. The kernel counts its own managed buffers. Network transfer, reader allocations and total process memory are unmeasured. Point reads are separate.</p>
+    </details>
+    <div class="saved" id="sp-saved" hidden>
+      <h3 id="sp-verified"></h3>
+      <div class="downloads">
+        <button class="primary" id="sp-zip" type="button">Download ZIP</button>
+        <button id="sp-inspect" type="button">Open in verifier</button>
+        <button id="sp-plan" type="button">Plan JSON</button>
+        <button id="sp-numeric" type="button">Values NPY</button>
+        <button id="sp-mask" type="button">Mask NPY</button>
+      </div>
+      <p>Put the source <code id="sp-source-name"></code> and <code>job.json</code> together. Use the <a href="/cli/">installed development CLI</a> in that directory with a fresh output path.</p>
+      <pre id="sp-command"></pre>
+      <button type="button" id="sp-copy">Copy command</button>
+    </div>
+  </div>
+</section>
+
+<script>
+  import '../styles/spectral-workbench.css'
+  import {startWorkbench} from '../scripts/measurements/spectral-workbench.ts'
+  startWorkbench()
+</script>

@@ -24,12 +24,12 @@ Checks apply only to the profiles and inputs named here.
 
 The examples use W1 and W6. Saved results also depend on P1–P4. Cross-runtime checks use T3.
 
-- [ ] **A1** Open an attributed map in a worker. Retain the small exact WDF control and support local files.
-- [ ] **A2** Link a scaled map, selected and comparison spectra, calibrated axes and a rectangular selection.
-- [ ] **A3** Drag or type four inclusive windows. Check counts, corrections, masks, switching products, reversed and irregular axes.
-- [ ] **A4** Coalesce input, cancel stale work and measure bounded previews separately from verified runs.
-- [ ] **A5** Recover from invalid inputs, keep raw access, download the request, plan, arrays, PNG and bundle and open it in the verifier.
-- [ ] **A6** Exercise both scan orders, borders, edits, missing calibration, nonfinite data and overlapping windows. Check the tiny 30 / 10 control and independent map positions.
+- [x] **A1** Open an attributed map in a worker. Retain the small exact WDF control and support local files.
+- [x] **A2** Link a scaled map, selected and comparison spectra, calibrated axes and a rectangular selection.
+- [x] **A3** Drag or type four inclusive windows. Check counts, corrections, masks, switching products, reversed and irregular axes.
+- [x] **A4** Coalesce input, cancel stale work and measure bounded previews separately from verified runs.
+- [x] **A5** Recover from invalid inputs, keep raw access, download the request, plan, arrays, PNG and bundle and open it in the verifier.
+- [x] **A6** Exercise both scan orders, borders, edits, missing calibration, nonfinite data and overlapping windows. Check the tiny 30 / 10 control and independent map positions.
 - [ ] **B1** Show the real Leica Scan dataset and accept compatible local stacks with selectable channels and depth.
 - [ ] **B2** Display preflight field decisions, strict refusal, explicit report consent, chunks, padding and budgets.
 - [ ] **B3** Track identify, write and verify. Pause after a real chunk, resume, cancel and cap memory.
@@ -38,7 +38,7 @@ The examples use W1 and W6. Saved results also depend on P1–P4. Cross-runtime 
 - [x] **D1** Open a direct result, a ZIP or a CLI directory and offer embedded, reference and changed examples.
 - [x] **D2** Explain arrays, ROI, units, costs, versions and manifest. Track integrity, subset and original status independently.
 - [x] **D3** Show discrepancy details and run a NumPy-only check. Cover lost masks and changed source or calibration.
-- [ ] **D4** Replay browser downloads in the installed CLI and import CLI and other browsers' files, with and without samples.
+- [x] **D4** Replay browser downloads in the installed CLI and import CLI and other browsers' files, with and without samples.
 - [ ] **V1** Verify legible plots, keyboard and touch controls, focus and error handling on narrow and wide screens.
 - [ ] **V2** Check loading, local file privacy, network isolation, cancellation and cleanup on replacement.
 - [ ] **V3** Drive the built pages in Chromium, Firefox and WebKit. Assert visible results, downloads and recovery.
@@ -99,3 +99,5 @@ reported two file access findings and one unmatched configuration. Both
 **W3.** `npm run docs:build` now creates 228 pages. The [workflow](measurement-workflow.md), [window guide](measurement-spectral.md), [HDF5 guide](measurement-hdf5.md) and [CLI](measurement-cli.md) have runnable examples outside the published API reference. Node 22, 24 and 26 produced the same ratio of 3 and trapezoidal integral of 1,025. A 36-byte cache reduced the HDF5 inflations from five to three on the same values. Packed consumer checks exercise both files.
 
 **D1–D3.** The [verifier](measurement-replay.md) checks a stored ZIP or a selected directory. It checks integrity, samples and the original separately. `npm run test:measurement-site -- measurement-verifier` passed 21 cases in three engines. Cases include wrong data with consistent hashes, unknown schemas, changed source or units and a missing mask. The independent WDF recipe ran with only NumPy in Python 3.12 and agreed on the wood sample and all 28 control values and masks.
+
+**A1–A6 and D4.** `npm run test:measurement-site -- measurement-raman measurement-roundtrip` passed 18 tests. Controls include X-fast and Y-fast scans, raw indices, partial BCF, nonfinite values, non-square crops, all seven products, editing and cancelling. The [Raman](measurement-raman.md) control reads 2, 12, 22 and 32 and returns 30 / 10 = 3. Independent wood positions matched. All 18 browser-to-browser exchanges and six packed CLI round trips matched the same plans, NumPy data, masks, project, identity and receipts. Both Python checks passed on the three downloaded embedded results.

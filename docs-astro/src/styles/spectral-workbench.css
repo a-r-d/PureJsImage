@@ -1,0 +1,605 @@
+.spectral {
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-sm);
+  border-radius: var(--radius);
+  overflow: clip;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+#workbench [hidden] {
+  display: none;
+}
+.spectral :is(button, input, select) {
+  min-width: 0;
+  font: inherit;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  padding: 7px 11px;
+  color: var(--text);
+  background: var(--surface);
+  line-height: 1.25;
+}
+.spectral :is(button, select) {
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 36px;
+}
+.spectral select {
+  max-width: 100%;
+}
+.spectral button:enabled:hover {
+  border-color: var(--brand-strong);
+  color: var(--brand-strong);
+}
+.spectral button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.spectral :focus-visible {
+  outline: 3px solid var(--brand-strong);
+  outline-offset: 2px;
+}
+.spectral button.primary,
+.spectral #sp-file-open,
+.spectral [aria-pressed="true"] {
+  color: var(--surface);
+  background: var(--brand-strong);
+  border-color: transparent;
+}
+.spectral button:is(.primary, #sp-file-open, [aria-pressed="true"]):enabled:hover {
+  filter: brightness(0.91);
+  color: var(--surface);
+}
+.spectral :is(p, h2, h3, pre) {
+  margin: 0;
+}
+.spectral h2 {
+  font-size: 1.12rem;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.spectral h3 {
+  font-size: 0.98rem;
+  line-height: 1.25;
+}
+.spectral :is(h2, h3, label) span {
+  color: var(--text-soft);
+  font-weight: 450;
+}
+.spectral
+  :is(
+    .source,
+    .identity,
+    .choices,
+    .plot-tools,
+    .location,
+    .map-notes,
+    .window-heading,
+    .run,
+    .export,
+    .preview-files,
+    .downloads,
+    .notice,
+    .embed
+  ) {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+.spectral :is(.source, .plot-tools, .map-notes, .window-heading, .export) {
+  justify-content: space-between;
+}
+.spectral .source,
+.spectral .run {
+  padding: 14px 20px;
+  background: color-mix(in srgb, var(--surface-soft) 45%, var(--surface));
+}
+.spectral .source,
+.spectral .notice,
+.spectral .info {
+  border-bottom: 1px solid var(--line);
+}
+.spectral .identity {
+  gap: 0.85rem;
+}
+.spectral #sp-shape {
+  font-size: 0.9rem;
+  margin-inline-start: 0.4rem;
+}
+.spectral #sp-origin {
+  font-size: 0.81rem;
+  color: var(--text-soft);
+  margin-top: 0.15rem;
+}
+.spectral .notice,
+.spectral .info {
+  padding: 10px 20px;
+}
+.spectral .notice {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 5%, var(--surface));
+  font-weight: 600;
+}
+.spectral .info {
+  color: var(--text-soft);
+}
+.spectral .notice p {
+  flex: 1 1 260px;
+}
+.spectral .plots {
+  display: grid;
+  grid-template-columns: 1fr 1.04fr;
+}
+.spectral .plots > section {
+  padding: 15px 20px 14px;
+  min-width: 0;
+}
+.spectral .plot-tools {
+  min-height: 38px;
+  gap: 0.4rem;
+}
+.spectral .plot-tools label {
+  font-size: 0.98rem;
+  font-weight: 700;
+}
+.spectral .plot-tools select {
+  max-width: 60%;
+}
+.spectral .plot-tools output {
+  font: 0.79rem var(--font-mono);
+  color: var(--text-soft);
+}
+.spectral #sp-probe:empty,
+.spectral #sp-probe:not(:empty) + output {
+  display: none;
+}
+.spectral #sp-live {
+  color: var(--brand-strong);
+  font-weight: 700;
+}
+.spectral form#sp-raw-position {
+  grid-template-columns: minmax(0, 7rem) minmax(0, 7rem) auto;
+  max-width: 380px;
+}
+.spectral .map-pane {
+  border-inline-end: 1px solid var(--line);
+}
+.spectral .map-stack,
+.spectral .spectrum-stack {
+  position: relative;
+}
+.spectral .map-stack {
+  height: clamp(340px, 35.6vw, 456px);
+  margin: 4px 0;
+}
+.spectral .spectrum-stack {
+  height: 266px;
+  margin-top: 6px;
+}
+.spectral canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.spectral .outdated {
+  opacity: 0.23;
+}
+.spectral #sp-cursor {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+  touch-action: none;
+}
+.spectral #sp-spectrum {
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.spectral .hint,
+.spectral .map-notes,
+.spectral #sp-raw {
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--text-soft);
+}
+.spectral .hint {
+  margin: 0.45rem 0 0;
+}
+.spectral #sp-reference {
+  color: var(--orange);
+  margin-top: 0;
+}
+.spectral #sp-invalid::before {
+  display: inline-block;
+  content: "";
+  width: 10px;
+  height: 10px;
+  background: #eb3c90;
+  margin-right: 5px;
+  border-radius: 2px;
+}
+.spectral .location {
+  margin-top: 0.8rem;
+}
+.spectral #sp-position {
+  flex: 1 1 auto;
+  font-size: 0.91rem;
+  font-weight: 650;
+}
+.spectral .location button,
+.spectral .window-heading button {
+  font-size: 0.83rem;
+}
+.spectral details {
+  margin-top: 0.55rem;
+}
+.spectral summary {
+  width: fit-content;
+  color: var(--brand-strong);
+  font-weight: 600;
+  cursor: pointer;
+  padding: 4px 0;
+}
+.spectral summary span {
+  color: var(--text-soft);
+  font-weight: 450;
+}
+.spectral form {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  gap: 7px;
+  align-items: end;
+  margin: 0.65rem 0;
+}
+.spectral :is(#sp-roi, #sp-raw-position) label {
+  text-transform: capitalize;
+  color: var(--text-soft);
+  font-size: 0.82rem;
+}
+.spectral form input {
+  width: 100%;
+  display: block;
+  margin-top: 3px;
+  padding-inline: 5px;
+}
+.spectral .window-heading {
+  margin: 0.45rem 0 0.2rem;
+}
+.spectral .window-row {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr 1fr 0.38fr 0.97fr;
+  align-items: center;
+  gap: 7px;
+  margin-top: 5px;
+  text-align: right;
+  font-size: 0.86rem;
+}
+.spectral .window-row input {
+  text-align: right;
+  padding: 6px;
+  width: 100%;
+  appearance: textfield;
+  font-variant-numeric: tabular-nums;
+}
+.spectral input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.spectral .window-row span:first-child {
+  text-align: left;
+}
+.spectral .win-name {
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.1;
+}
+.spectral .labels {
+  color: var(--text-soft);
+  font-size: 0.77rem;
+}
+.spectral .window-row output {
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+}
+.spectral .peakA {
+  --ink: #5244c5;
+}
+.spectral .backgroundA {
+  --ink: #08775d;
+}
+.spectral .peakB {
+  --ink: #bd354b;
+}
+.spectral .backgroundB {
+  --ink: #0769a7;
+}
+[data-theme="dark"] .spectral .peakA {
+  --ink: #ae9afa;
+}
+[data-theme="dark"] .spectral .backgroundA {
+  --ink: #50d3a2;
+}
+[data-theme="dark"] .spectral .peakB {
+  --ink: #ff8a97;
+}
+[data-theme="dark"] .spectral .backgroundB {
+  --ink: #65c3fb;
+}
+.spectral .win-name::before {
+  content: "";
+  height: 18px;
+  width: 0;
+  border-right: 4px solid var(--ink);
+}
+.spectral :is(.backgroundA, .backgroundB) .win-name::before {
+  border-right-style: dashed;
+}
+.spectral button.handle {
+  position: absolute;
+  z-index: 2;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  transform: translateX(-50%);
+  background: var(--ink);
+  color: var(--surface);
+  padding: 0;
+  width: 35px;
+  height: 24px;
+  min-height: 24px;
+  font-weight: 750;
+  font-size: 0.84rem;
+  border: 0;
+  border-radius: 6px;
+}
+.spectral button.handle:enabled:hover,
+.spectral button.handle:active {
+  color: var(--surface);
+  filter: brightness(1.15);
+  z-index: 4;
+}
+.spectral button.handle:active {
+  cursor: grabbing;
+}
+.spectral button.handle::after {
+  content: "";
+  position: absolute;
+  inset: -3px 0;
+}
+.spectral .arithmetic {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-block: 1px solid var(--line);
+  padding: 14px 0;
+}
+.spectral .arithmetic > div {
+  padding: 0 1.4rem;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 2px 0.9rem;
+}
+.spectral .arithmetic > div + div {
+  border-inline-start: 1px solid var(--line);
+}
+.spectral .arithmetic span {
+  font-weight: 600;
+}
+.spectral .arithmetic strong {
+  font: 650 1.3rem var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.spectral .arithmetic > div:last-child strong {
+  color: var(--brand-strong);
+}
+.spectral .arithmetic small {
+  grid-column: 1 / -1;
+  color: var(--text-soft);
+  overflow-wrap: anywhere;
+  font-size: 0.84rem;
+}
+.spectral .run {
+  justify-content: flex-end;
+}
+.spectral .progress {
+  margin-right: auto;
+  display: grid;
+  gap: 0.1rem;
+}
+.spectral #sp-status {
+  font-weight: 700;
+}
+.spectral #sp-cost {
+  color: var(--text-soft);
+  font-size: 0.83rem;
+}
+.spectral #sp-execute {
+  padding: 12px 20px;
+  border-top: 1px solid var(--line);
+}
+.spectral .preview-files,
+.spectral .embed,
+.spectral .cost {
+  font-size: 0.83rem;
+}
+.spectral .embed input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--brand);
+}
+.spectral .table-wrap {
+  margin: 0.4rem 0;
+  overflow: auto;
+  max-height: 240px;
+}
+.spectral table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: right;
+  line-height: 1.65;
+}
+.spectral :is(td, th) {
+  padding: 0.3rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+.spectral :is(td, th):first-child {
+  text-align: left;
+}
+.spectral th {
+  position: sticky;
+  top: 0;
+  background: var(--surface-soft);
+}
+.spectral .saved {
+  border-top: 1px solid var(--line);
+  padding: 1rem 0 0.4rem;
+  margin-top: 0.8rem;
+}
+.spectral .saved h3 {
+  color: var(--mint);
+}
+.spectral .saved :is(pre, p, .downloads) {
+  margin: 0.75rem 0;
+}
+.spectral pre {
+  font: 0.83rem / 1.6 var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--surface-soft);
+  color: var(--text);
+  padding: 0.8rem;
+  border-radius: 8px;
+}
+.spectral.raw-only .map-pane :is(.plot-tools, .map-notes, .hint, .location button) {
+  display: none;
+}
+.spectral.raw-only .plots {
+  display: block;
+}
+.spectral.raw-only .plots .map-pane {
+  border: 0;
+  padding-block: 0;
+}
+@media (max-width: 1080px) {
+  .spectral .plots > section {
+    padding-inline: 13px;
+  }
+  .spectral .arithmetic > div {
+    grid-template-columns: 1fr;
+    gap: 0.3rem;
+  }
+  .spectral .window-row {
+    gap: 5px;
+  }
+}
+@media (max-width: 880px) {
+  .spectral .plots {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .spectral .map-pane {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .spectral .map-stack {
+    height: clamp(265px, 76vw, 470px);
+  }
+  .spectral .arithmetic > div {
+    padding: 0 10px;
+  }
+  .spectral .arithmetic strong {
+    font-size: 1.05rem;
+  }
+  .spectral .window-row input {
+    font-size: 1rem;
+  }
+  .spectral .choices {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .spectral .choices select {
+    flex: 1;
+  }
+  .spectral .source,
+  .spectral .run,
+  .spectral #sp-execute {
+    padding: 12px;
+  }
+  .spectral .progress {
+    width: 100%;
+  }
+}
+@media (max-width: 520px) {
+  .spectral .plot-tools label {
+    font-size: 0.84rem;
+  }
+  .spectral .choices {
+    gap: 0.4rem;
+  }
+  .spectral .choices :is(button, select),
+  .spectral .plot-tools select {
+    font-size: 0.83rem;
+    max-width: 56%;
+    padding-inline: 5px;
+  }
+  .spectral .source,
+  .spectral .notice,
+  .spectral .info {
+    padding-inline: 10px;
+  }
+  .spectral .plots > section {
+    padding: 10px;
+  }
+  .spectral .location #sp-position {
+    width: 100%;
+  }
+  .spectral .window-row {
+    grid-template-columns: 1fr 1fr 1fr 0.34fr 0.85fr;
+    gap: 4px;
+    font-size: 0.77rem;
+  }
+  .spectral .window-row input {
+    padding: 6px 2px;
+  }
+  .spectral .window-row output {
+    font-size: 0.73rem;
+  }
+  .spectral .win-name {
+    gap: 3px;
+    overflow-wrap: anywhere;
+  }
+  .spectral .arithmetic {
+    display: block;
+    padding: 6px 0;
+  }
+  .spectral .arithmetic > div {
+    grid-template-columns: 1fr auto;
+    gap: 1px;
+    padding: 5px 10px;
+  }
+  .spectral .arithmetic > div + div {
+    border-left: 0;
+  }
+  .spectral .arithmetic small {
+    font-size: 0.77rem;
+  }
+  .spectral .plot-tools output {
+    font-size: 0.75rem;
+  }
+  .spectral .spectrum-stack {
+    height: 242px;
+  }
+  .spectral form {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .spectral :is(button, select) {
+    min-height: 40px;
+  }
+  .spectral .map-notes {
+    font-size: 0.76rem;
+  }
+}
