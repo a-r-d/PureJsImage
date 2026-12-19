@@ -253,6 +253,15 @@ describe('Renishaw WiRE WDF', () => {
     tooMany.writeUInt32LE(65537, 88)
     await expect(open(new MemorySource(tooMany))).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
   })
+  it('keeps channel counts accessible without assigning a unit to an uncalibrated map', async () => {
+    const bytes = fixture()
+    bytes.writeUInt32LE(0, bytes.indexOf('XLST') + 20)
+    const raw = await open(new MemorySource(bytes))
+    const axis = raw.descriptor.axes.find((a) => a.id === 'shift')
+    expect(axis?.unit).toBeUndefined()
+    expect(axis?.coordinates).toEqual({ type: 'index' })
+    expect(await plane(raw, 1)).toEqual(await plane(await open(new MemorySource(fixture())), 1))
+  })
   it('rejects invalid coordinates, missing wavelength calibration and unsupported intensity units', async () => {
     const nan = fixture()
     nan.writeFloatLE(Number.NaN, nan.indexOf('XLST') + 24)

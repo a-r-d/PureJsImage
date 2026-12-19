@@ -157,6 +157,18 @@ const shifts = async (
   const { source, id: resourceId } = context.primary
   const list = viewOf(await readExactly(source, block.offset, block.size, context))
   const unit = list.getUint32(4, true)
+  // A map with an explicitly unitless X list still has a known channel order.
+  // Do not reinterpret those coordinates as Raman shifts or wavelengths.
+  if (!native && list.getUint32(0, true) === 1 && unit === 0) {
+    const axis: ScientificAxisDescriptor = {
+      id: 'shift',
+      name: 'Channel index',
+      kind: 'spectral',
+      length: bands,
+      coordinates: { type: 'index' },
+    }
+    return { axis, wavelengths: [] }
+  }
   if (list.getUint32(0, true) !== 1 || (unit !== 1 && unit !== 3))
     throw unsupportedOperation('WDF requires Raman shifts or wavelengths in nanometers')
   if (!native && unit === 3 && (!Number.isFinite(laser) || laser <= 0))

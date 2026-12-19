@@ -1,7 +1,16 @@
 # OME-Zarr / NGFF
 
-PureJsImage includes an explicit, browser-portable OME-Zarr reader. Importing the base scientific
-package still does not register any reader automatically.
+The [OME-Zarr viewer](https://purejsimage.com/ome-zarr/) and the reader below are
+read-only. Register the reader explicitly in Node.js or in a browser.
+
+To create a new store, try the [Leica LIF conversion example](https://purejsimage.com/scientific/ome-zarr-writing/).
+The separate [stack writer](ome-zarr-stack.md) is an unreleased opt-in import from
+`purejsimage/scientific/writers/ome-zarr`. It writes one regular, calibrated
+multichannel CZYX image as uncompressed NGFF 0.4 on Zarr v2. It accepts
+`uint8`, `uint16`, `int16` and `float32`. Check the metadata report before
+writing. Pyramids, labels, plates and Zarr v3 output are unsupported.
+
+## Open an existing store
 
 The reader uses the internal generic Zarr substrate described in
 [Generic Zarr substrate](./zarr-architecture.md). OME multiscales, OMERO channels, labels, plates,
@@ -236,7 +245,7 @@ selected chunk.
 - Zarr v3 `storage_transformers` (any nonempty list)
 - Tables
 - RFC-9 zip-comment / `jsonFirst` profile requirements
-- Writers
+- Updating an existing store through the reader
 - Complex, boolean, and structured data types
 
 Zarr v2 integer `fill_value` still accepts decimal strings, hex bit patterns, and booleans as a

@@ -115,7 +115,9 @@ export function inspectDocument(
     ? bcf.reason
     : map?.rawReads.includes('plane') && map.axes.some((a) => a.id === 'shift' && a.unit)
       ? null
-      : 'A spatial ratio requires a calibrated Raman map. A trace only supports series reads.'
+      : map?.rawReads.includes('plane')
+        ? 'The Raman map has no calibrated shift unit. Read counts by channel index.'
+        : 'A spatial ratio requires a calibrated Raman map. A trace only supports series reads.'
   const inspection: MeasurementInspection = Object.freeze({
     schemaVersion: 1,
     reader: document.reader,

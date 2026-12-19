@@ -1033,6 +1033,9 @@
         "tests/lz4-block.test.ts",
         "tests/ome-zarr-http.test.ts",
         "tests/ome-zarr-compatibility.test.ts",
+        "tests/ome-zarr-preflight.test.ts",
+        "tests/ome-zarr-write.test.ts",
+        "browser-tests/ome-zarr-writer.pw.ts",
         "browser-tests/ome-zarr.pw.ts"
       ],
       "fixtures": [
