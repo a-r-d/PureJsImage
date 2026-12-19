@@ -10,6 +10,9 @@ export type {
   MeasurementDefinition,
   MeasurementInspection,
   MeasurementPlan,
+  NdviSelection,
+  SentinelBand,
+  SentinelGrid,
   SpectralMeasurementSelection,
 } from './model.ts'
 export type { MeasurementProductSummary, MeasurementSummary } from './payload.ts'
@@ -17,6 +20,7 @@ export type {
   MeasurementRequest,
   MeasurementRoi,
   MeasurementWindow,
+  NdviRequest,
   PeakRatioRequest,
 } from './request.ts'
 export { parseMeasurementRequest } from './request.ts'

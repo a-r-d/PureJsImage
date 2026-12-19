@@ -13,12 +13,12 @@ import { openMeasurementFile } from '../../src/analysis/measurements/node.ts'
 
 const [format, file, recipe, mode] = process.argv.slice(2)
 if (
-  (format !== 'bcf' && format !== 'wdf') ||
+  (format !== 'bcf' && format !== 'wdf' && format !== 'sentinel2') ||
   !file ||
   !recipe ||
   (mode !== 'cold' && mode !== 'warm')
 )
-  throw new Error('Expected wdf|bcf INPUT REQUEST.json cold|warm')
+  throw new Error('Expected wdf|bcf|sentinel2 INPUT REQUEST.json cold|warm')
 const gc = globalThis.gc
 if (!gc) throw new Error('Use node --expose-gc')
 const request = parseMeasurementRequest(await readJobJson(recipe, {}))
@@ -35,7 +35,7 @@ async function reclaimed(collect: () => void) {
   throw new Error('ArrayBuffer bytes did not stabilize')
 }
 
-async function run(reader: 'wdf' | 'bcf', path: string, collect: () => void) {
+async function run(reader: 'wdf' | 'bcf' | 'sentinel2', path: string, collect: () => void) {
   const start = performance.now()
   const session = await openMeasurementFile(reader, path)
   try {

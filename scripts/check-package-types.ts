@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { copyFile, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { builtinModules } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -1263,8 +1263,11 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
 
   const demo = join(repositoryRoot, 'examples/verified-measurements')
   await mkdir(join(consumerDirectory, 'measurement'))
-  for (const file of ['index.ts', 'check.ts', 'raman.json', 'eds.json'])
+  for (const file of ['index.ts', 'check.ts', 'raman.json', 'eds.json', 'ndvi.json'])
     await copyFile(join(demo, file), join(consumerDirectory, 'measurement', file))
+  await cp(join(repositoryRoot, 'tests/fixtures/optical'), join(consumerDirectory, 'optical'), {
+    recursive: true,
+  })
   for (const file of ['raman.wdf', 'bcf-map.bcf'])
     await copyFile(
       join(repositoryRoot, 'tests/fixtures/scientific-containers', file),
@@ -1349,7 +1352,7 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
   await assertPortableBundle('measurement/index.ts', consumerDirectory)
   run(
     process.execPath,
-    ['measurement/check.ts', 'raman.wdf', 'bcf-map.bcf'],
+    ['measurement/check.ts', 'raman.wdf', 'bcf-map.bcf', 'optical'],
     consumerDirectory,
     environment,
   )

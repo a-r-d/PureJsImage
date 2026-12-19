@@ -2539,20 +2539,25 @@ independent of this work. New APIs are provisional.
       [File and HTTP trials](../verified-scientific-measurements.md#hdf5-reuse-measurements)
       needed only two Delmic inflations and eleven HSpy inflations with
       enough space. Repeats needed none (M3.02–04).
-- [ ] M4. Inspect real inputs and plan measurements without reading during a dry run.
+- [x] M4. Inspect real inputs and plan measurements without reading during a dry run.
       [WDF dry runs](../verified-scientific-measurements.md#wdf-acquisition-and-dry-runs)
       issue zero reads after bounded acquisition (M4.03).
       The [portable example and local CLI](../measurement-jobs.md) passed
       browser and packed consumer checks (M4.01, M4.05).
       [BCF acquisition](../verified-scientific-measurements.md#bcf-acquisition-and-refusals)
       reports a sparse map, a missing calibration and full member scans.
-- [ ] M5. Execute the plan, save a project and independently verify results and masks.
+      [SAFE dry runs](../verified-scientific-measurements.md#sentinel-2-acquisition-and-planning)
+      report missing bands and JP2 scan bounds. All three readers
+      passed inspection and refusal tests (M4.02, M4.04).
+- [x] M5. Execute the plan, save a project and independently verify results and masks.
       [WDF graph execution](../verified-scientific-measurements.md#wdf-execution)
       matched the StreamLine reference. Original, subset and integrity
       checks passed, including independent NumPy replay and a browser job
       rerun in Node (M5.02–05).
       [BCF replay](../verified-scientific-measurements.md#bcf-execution-and-memory)
-      matched three original maps. Sentinel-2 remains open under M5.01.
+      matched three original maps.
+      [Sentinel-2 verification](../verified-scientific-measurements.md#sentinel-2-execution-and-verification)
+      reproduced all 135 NDVI values and masks from three crops (M5.01).
 - [ ] M6. Write, resume and independently reopen a calibrated multichannel OME-Zarr stack.
 - [ ] C. Check the companion corpus, new measurements, rights and coverage deltas.
       [Base inventory](../verified-scientific-measurements.md#baseline-evidence)

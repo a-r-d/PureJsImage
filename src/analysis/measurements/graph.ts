@@ -32,7 +32,7 @@ import type {
   MeasurementPlan,
   PreparedMeasurement,
 } from './model.ts'
-import { measurementJson } from './request.ts'
+import { measurementJson, type MeasurementRequest } from './request.ts'
 
 export const measurementBuild = Object.freeze({
   packageVersion: '0.27.0',
@@ -68,7 +68,7 @@ const bounds = {
   closed: true,
 }
 const text = { type: 'string', minLength: 1, maxLength: 128 }
-const parameters = {
+const spectralParameters = {
   datasetId: text,
   spectralAxis: text,
   unit: text,
@@ -78,30 +78,42 @@ const parameters = {
   backgroundB: bounds,
   selectionHash: text,
 }
-const ratio = createOperationDefinition({
-  descriptor: {
-    id: 'purejsimage.measurements.peak-ratio',
-    version: 1,
-    title: 'Background-corrected peak ratio',
-    category: 'scientific-analysis',
-    tags: ['scientific', 'roi'],
-    inputs: [
-      { name: 'dataset', valueType: sourceType },
-      { name: 'roi', valueType: roiType },
-    ],
-    outputs: [{ name: 'planes', valueType: resultType }],
-    parameters: {
-      type: 'object',
-      properties: parameters,
-      required: Object.keys(parameters),
-      closed: true,
+function defineOperation(
+  operation: MeasurementRequest['operation'],
+  title: string,
+  parameters: Record<string, unknown>,
+) {
+  return createOperationDefinition({
+    descriptor: {
+      id: `purejsimage.measurements.${operation}`,
+      version: 1,
+      title,
+      category: 'scientific-analysis',
+      tags: ['scientific', 'roi'],
+      inputs: [
+        { name: 'dataset', valueType: sourceType },
+        { name: 'roi', valueType: roiType },
+      ],
+      outputs: [{ name: 'planes', valueType: resultType }],
+      parameters: {
+        type: 'object',
+        properties: parameters,
+        required: Object.keys(parameters),
+        closed: true,
+      },
+      execution: 'reduction',
+      reproducibility: { class: 'bit-exact' },
+      builtIn: true,
     },
-    execution: 'reduction',
-    reproducibility: { class: 'bit-exact' },
-    builtIn: true,
-  },
+  })
+}
+const ratio = defineOperation('peak-ratio', 'Background-corrected peak ratio', spectralParameters)
+const ndvi = defineOperation('ndvi', 'Normalized difference vegetation index', {
+  datasetId: text,
+  maskClouds: { type: 'boolean' },
+  selectionHash: text,
 })
-const operations = createOperationRegistry([ratio])
+const operations = createOperationRegistry([ratio, ndvi])
 
 /** The ROI lives on the output grid. A spectral window is not a fixed channel. */
 export async function measurementGraph({
@@ -113,7 +125,7 @@ export async function measurementGraph({
   const descriptor = normalizeScientificDatasetDescriptor({
     schemaVersion: 1,
     axes: spatialAxes,
-    sampleType: 'float64',
+    sampleType: selection.kind === 'spectral' ? 'float64' : 'float32',
     components: [{ id: 'result', kind: 'scalar' }],
     capabilities: {
       regionReads: true,
@@ -143,17 +155,9 @@ export async function measurementGraph({
     spatialAxes,
     selection,
   })
-  const { datasetId, spectralAxis, unit, peakA, backgroundA, peakB, backgroundB } = request
-  const nodeParameters = normalizeOperationJsonObject({
-    datasetId,
-    spectralAxis,
-    unit,
-    peakA,
-    backgroundA,
-    peakB,
-    backgroundB,
-    selectionHash,
-  })
+  const operation = request.operation === 'ndvi' ? ndvi : ratio
+  const { schemaVersion: _schema, operation: _name, roi: _region, ...parameters } = request
+  const nodeParameters = normalizeOperationJsonObject({ ...parameters, selectionHash })
   const graph: AnalysisGraph = {
     schemaVersion: 1,
     inputs: [
@@ -163,7 +167,7 @@ export async function measurementGraph({
     nodes: [
       {
         id: 'measure',
-        operation: { id: ratio.descriptor.id, version: 1 },
+        operation: { id: operation.descriptor.id, version: 1 },
         inputs: [
           { port: 'dataset', source: { kind: 'input', input: 'source' } },
           { port: 'roi', source: { kind: 'input', input: 'selection' } },
@@ -183,6 +187,7 @@ export async function measurementGraph({
     roi,
     roiIdentity,
     nodeParameters,
+    operation,
     context: { operations, valueTypes, roi: { descriptor } },
   }
 }
@@ -238,7 +243,7 @@ function controllerFor(prepared: PreparedMeasurement, recipe: Recipe, embedSubse
     prepare: async () => [
       {
         descriptor: {
-          operationId: ratio.descriptor.id,
+          operationId: recipe.operation.descriptor.id,
           operationVersion: 1,
           implementationVersion: measurementImplementation.implementationVersion,
           bitExactConformance: true,
@@ -332,12 +337,14 @@ function outputArrays(value: unknown): value is MeasurementArrays {
     value !== null &&
     typeof value === 'object' &&
     'values' in value &&
-    value.values instanceof Float64Array &&
+    (value.values instanceof Float64Array || value.values instanceof Float32Array) &&
     'mask' in value &&
     value.mask instanceof Uint8Array &&
     (!('samples' in value) ||
       value.samples instanceof Float32Array ||
-      value.samples instanceof Uint32Array)
+      value.samples instanceof Uint32Array ||
+      value.samples instanceof Uint16Array) &&
+    (!('classes' in value) || value.classes instanceof Uint8Array)
   )
 }
 

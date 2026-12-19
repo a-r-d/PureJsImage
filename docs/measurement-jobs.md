@@ -111,12 +111,76 @@ To reproduce that case offline, run
 `npm test -- tests/scientific-bcf-map.test.ts tests/measurement-cli.test.ts`.
 The tests remove both coefficients in memory without changing the fixture.
 
+## Measure a Sentinel-2 NDVI region
+
+Use a single Level-2A SAFE product. Keep the relative paths from
+`MTD_MSIL2A.xml` to the granule metadata and JP2 files. The small
+[offline selection](../examples/verified-measurements/ndvi.json) crosses
+a tile seam and starts on odd X and Y coordinates.
+
+```sh
+npm run build
+cli=dist/analysis/measurements/cli.js
+input=tests/fixtures/optical/MTD_MSIL2A.xml
+request=examples/verified-measurements/ndvi.json
+demo=$(mktemp -d)
+node "$cli" inspect --reader sentinel2 --input "$input" --verbose
+node "$cli" plan --reader sentinel2 --input "$input" --request "$request" > "$demo/job.json"
+node "$cli" run --reader sentinel2 --input "$input" --plan "$demo/job.json" \
+  --embed-subset --output "$demo/result"
+node "$cli" verify --bundle "$demo/result" --mode subset
+node "$cli" verify --bundle "$demo/result" --mode original --reader sentinel2 --input "$input"
+```
+
+The result has four valid pixels out of 15. Coordinates are indices on
+the 10 m B04 grid. The transform describes pixel corners and the axes
+give pixel centers in metres. The 5 × 3 region uses six distinct scene
+classification cells. `maskClouds` must be explicit. When true it
+excludes SCL codes 0, 1, 3, 8, 9 and 10. When false, the job needs only
+the two XML files, red B04 and near-infrared B08. A missing classification
+file still allows unscreened NDVI. A missing reflectance band prevents
+NDVI even if the remaining band can supply raw values.
+
+Each zero DN means no data. Apply scale and offset once per band and
+compute (NIR − red) / (NIR + red) in float64. A denominator within
+four JavaScript machine epsilons of zero yields NaN. Store the result in
+float32, as in [satellite analysis](geo-optical.md). The CLI reads SAFE
+metadata. The [offline STAC test](verified-scientific-measurements.md#sentinel-2-offsets-and-masks)
+checks the separate convention for assets that already include the offset.
+
+To repeat the [real acquisition](../examples/verified-measurements/t10seg.json),
+sync the sibling corpus as above. Set the input and request below and
+repeat the plan, run and verify commands in a fresh directory. Then
+check the original resources and the exported data in Python.
+
+```sh
+corpus=../PureJsImage-corpus
+input="$corpus/.cache/materialized/geo/sentinel2/t10seg-20240625/MTD_MSIL2A.xml"
+request=examples/verified-measurements/t10seg.json
+demo=$(mktemp -d)
+node "$cli" plan --reader sentinel2 --input "$input" --request "$request" > "$demo/job.json"
+node "$cli" run --reader sentinel2 --input "$input" --plan "$demo/job.json" \
+  --embed-subset --output "$demo/result"
+"$corpus/.cache/oracles/bin/python" -B "$corpus/oracles/verify_measurement.py" \
+  "$demo/result" --source "$input"
+```
+
+Expect nine valid NDVI values and 36 excluded pixels. The plan reports
+the number of tiles to index and to decode. The first read scans tile-part
+headers in every contributing JP2 file. Execution enforces read and byte
+budgets as it learns the lengths. The reported minimum assumes one part
+per tile. The exact read count, compressed size and decoder memory are
+unknown at planning time. Two complete SHA-256 passes over the selected
+resources can dominate the cost even for a tiny region.
+
 ## Select in a browser and replay in Node
 
 The [portable example](../examples/verified-measurements/index.ts) takes the
 reader name (`wdf` or `bcf`), a local File, an untrusted JSON selection and
-an optional AbortSignal. It
-validates the request, opens an explicit reader, plans the job and runs it.
+an optional AbortSignal. For a SAFE directory, call
+`measureSentinelScene(files, selection, signal)` with the files from
+one directory picker. Preserve their relative paths for resolution.
+The example validates the request, opens an explicit reader, plans the job and runs it.
 It returns the JSON job and a map of files suitable for saving. The example
 opts into embedding to demonstrate subset verification. To share only the
 selection, save `jobJson` and pass that file to `run --plan`. The recipient
@@ -153,15 +217,16 @@ channels between peaks. The selected bytes alone understate that cost.
 | `maxMetadataBytes`, `maxMetadataReads` | 16 MiB and 8,192 reads per open |
 | `maxIdentityBytes` | 512 MiB per complete SHA-256 pass across all inputs |
 | `maxExecutionBytes`, `maxExecutionReads` | 128 MiB and 65,536 reads during the numeric operation |
-| `maxWorkingBytes` | 16 MiB of spectral kernel buffers |
-| Output | 262,144 pixels, up to 7 float64 products and masks |
+| `maxWorkingBytes` | 16 MiB of numeric kernel buffers |
+| Output | 262,144 pixels, up to 7 float64 spectral products or one float32 NDVI plane, plus masks |
 | Embedded subset | Up to 4,096 selected channels and 16 MiB of samples |
 
 Pass a JSON object of positive integers to `--limits FILE` when opening or
 planning. A saved job carries the chosen limits. The CLI restores them for
 run and original verification. The library still enforces fixed ceilings.
 Check `withSubset` before requesting samples. A null estimate for this option
-means the extra storage cannot fit. Time and reader memory remain unknown.
+means the extra storage cannot fit. A plan can also allow embedding while the
+execution byte estimate is unknown. Time and reader memory remain unknown.
 
 Execution checks the full source before and after computation. It reopens
 the metadata between the hashes to avoid running on stale reader state.
@@ -180,6 +245,8 @@ node --expose-gc benchmark/scientific/run-measurement-session.ts bcf \
   tests/fixtures/scientific-containers/bcf-map.bcf examples/verified-measurements/eds.json cold
 node --expose-gc benchmark/scientific/run-measurement-session.ts wdf \
   tests/fixtures/scientific-containers/raman.wdf examples/verified-measurements/raman.json warm
+node --expose-gc benchmark/scientific/run-measurement-session.ts sentinel2 \
+  tests/fixtures/optical/MTD_MSIL2A.xml examples/verified-measurements/ndvi.json cold
 ```
 
 The script measures opening, planning and a run with the subset enabled.
@@ -197,8 +264,9 @@ from the independently verified result.
 | `project.json` | [Analysis Project v1](contracts/analysis-project-v1.md), rectangle, graph, strong source references, pinned provider and invocation hashes |
 | `measurement.json` | Companion v1 with the job, selected channels, calibration, units, tolerances, observed reads, implementation versions and payload lengths and SHA-256 digests |
 | `summary.json` | Valid and invalid counts and finite range of each product |
-| `values.npy`, `mask.npy` | Row-major NumPy v1 arrays in product, Y, X order. Big-endian float64 and uint8. A mask of 0 accompanies NaN and 1 accompanies a finite value |
-| `samples.npy` | Optional native samples in Y, X, selected-channel order. A shared channel appears once |
+| `values.npy`, `mask.npy` | Row-major NumPy v1 arrays in product, Y, X order. Big-endian float64 for spectra or float32 for NDVI, with a uint8 mask. A mask of 0 accompanies NaN and 1 accompanies a finite value |
+| `samples.npy` | Optional native samples in Y, X, selected-channel order. A shared channel appears once. Sentinel-2 stores uint16 red and NIR pairs |
+| `classes.npy` | Only with a screened NDVI subset. Native uint8 SCL cells on their 20 m grid, in Y, X order |
 | `preview.bmp` | A linear grayscale preview of the last product. Invalid pixels are magenta. A constant valid plane is gray |
 | `complete.json` | Length and SHA-256 of the manifest, saved last |
 
@@ -212,12 +280,14 @@ are omitted.
 | Verification mode | What a pass establishes |
 | --- | --- |
 | `integrity` | Files, lengths, digests, project bindings, selection, array layout, masks, summary and preview agree within this bundle |
-| `subset` | The recorded sample subset reproduces all seven products and validity flags with zero tolerance |
+| `subset` | The recorded sample subset reproduces every product and validity flag with zero tolerance |
 | `original` | The supplied input matches the saved content identities and live execution reproduces the numbers, masks, project and any embedded samples |
 
 A local digest does not authenticate the producer. Subset replay cannot
 establish whether channels were omitted from the acquisition. Use the
-original or an external trusted record to check that.
+original or an external trusted record to check that. A changed SCL code
+can give the same exclusion decision. Original verification compares those
+cells too and reports the first difference in 20 m coordinates.
 
 ## Repeat on StreamLine with an independent reader
 

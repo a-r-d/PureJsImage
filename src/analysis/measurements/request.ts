@@ -33,7 +33,16 @@ export interface PeakRatioRequest {
   readonly backgroundB: MeasurementWindow
 }
 
-export type MeasurementRequest = PeakRatioRequest
+export interface NdviRequest {
+  readonly schemaVersion: 1
+  readonly operation: 'ndvi'
+  /** The native 10 m red grid is the reference for both bands. */
+  readonly datasetId: 'B04'
+  readonly roi: MeasurementRoi
+  readonly maskClouds: boolean
+}
+
+export type MeasurementRequest = PeakRatioRequest | NdviRequest
 
 export const maxJobBytes = 1024 * 1024
 export const maxSubsetBytes = 16 * 1024 * 1024
@@ -81,6 +90,22 @@ function window(value: unknown, field: string): MeasurementWindow {
 export function parseMeasurementRequest(value: unknown): MeasurementRequest {
   const r = recordValue(value, 'Measurement request')
   if (r.schemaVersion !== 1) throw invalidInput('Unsupported measurement request version')
+  if (r.operation === 'ndvi') {
+    onlyKeys(
+      r,
+      ['schemaVersion', 'operation', 'datasetId', 'roi', 'maskClouds'],
+      'Measurement request',
+    )
+    if (r.datasetId !== 'B04') throw invalidInput('NDVI requires the B04 reference grid')
+    if (typeof r.maskClouds !== 'boolean') throw invalidInput('Specify maskClouds as a boolean')
+    return Object.freeze({
+      schemaVersion: 1,
+      operation: r.operation,
+      datasetId: r.datasetId,
+      roi: rectangle(r.roi),
+      maskClouds: r.maskClouds,
+    })
+  }
   if (r.operation !== 'peak-ratio') throw invalidInput('Unknown measurement operation')
   onlyKeys(
     r,

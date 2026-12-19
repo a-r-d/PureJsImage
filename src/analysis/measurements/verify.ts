@@ -91,6 +91,24 @@ function compare(
       break
     }
   }
+  if (!input && saved.classes && recomputed.classes) {
+    const q = definition.selection.kind === 'ndvi' ? definition.selection.quality : undefined
+    if (!q || saved.classes.length !== recomputed.classes.length)
+      throw invalidInput('Replayed classification grid differs')
+    for (let i = 0; i < saved.classes.length; i++) {
+      if (saved.classes[i] === recomputed.classes[i]) continue
+      input = {
+        x: q.roi.x + (i % q.roi.width),
+        y: q.roi.y + Math.floor(i / q.roi.width),
+        field: 'sample',
+        product: q.id,
+        channel: null,
+        saved: sample(saved.classes[i]),
+        recomputed: sample(recomputed.classes[i]),
+      }
+      break
+    }
+  }
   return { output, input }
 }
 
@@ -120,7 +138,7 @@ export async function verifyOpenedMeasurement(
       throw unsupportedOperation(
         'No numeric subset was embedded. Supply the original source for replay.',
       )
-    computed = replay(arrays.samples, abort)
+    computed = replay(arrays, abort)
   } else if (mode === 'original') {
     if (!options.source) throw invalidInput('Original verification requires an open source')
     const result = await options.source.run(job, {

@@ -22,6 +22,7 @@ import {
   verifyMeasurement,
 } from '../src/analysis/measurements/index.ts'
 import {
+  openMeasurementFile,
   readMeasurementDirectory,
   writeMeasurementDirectory,
 } from '../src/analysis/measurements/node.ts'
@@ -90,6 +91,68 @@ function repack(
 }
 
 describe('measurement artifact verification', () => {
+  it('checks the exact Sentinel-2 grid, 20 m classes and their effect on 10 m pixels', async () => {
+    const source = await openMeasurementFile('sentinel2', 'tests/fixtures/optical/MTD_MSIL2A.xml')
+    try {
+      const job = await source.plan({
+        schemaVersion: 1,
+        operation: 'ndvi',
+        datasetId: 'B04',
+        roi: { x: 63, y: 63, width: 5, height: 3 },
+        maskClouds: true,
+      })
+      const result = await source.run(job, { embedSubset: true })
+      const { files } = await createMeasurementBundle(result)
+      const missing = new Map(files)
+      missing.delete('classes.npy')
+      await expect(verifyMeasurement(missing, { mode: 'subset' })).rejects.toThrow()
+      const shifted = repack(files, (m) => {
+        const job = recordValue(m.job, 'job')
+        m.job = {
+          ...job,
+          selection: {
+            ...recordValue(job.selection, 'selection'),
+            regionPixelToWorld: [10, 0, 500640, 0, -10, 4199370],
+          },
+        }
+      })
+      await expect(verifyMeasurement(shifted, { mode: 'integrity' })).rejects.toThrow(
+        /calibration/u,
+      )
+      const changeClass = (code: number) =>
+        repack(files, (_, copy) => {
+          const classes = Uint8Array.from(file(copy, 'classes.npy'))
+          classes[classes.length - 6] = code
+          copy.set('classes.npy', classes)
+        })
+      await expect(verifyMeasurement(changeClass(12), { mode: 'integrity' })).rejects.toThrow(
+        /classes/u,
+      )
+      // Class 1 and class 3 both invalidate the pixel. Only the original
+      // can catch this change to the contributing cell itself.
+      const altered = changeClass(3)
+      expect((await verifyMeasurement(altered, { mode: 'subset' })).verified).toBe(true)
+      expect(await verifyMeasurement(altered, { mode: 'original', source })).toMatchObject({
+        verified: false,
+        checks: { numericValuesAndMaskMatched: true, embeddedSamplesMatched: false },
+        firstDifference: {
+          x: 31,
+          y: 31,
+          product: 'SCL_20m',
+          field: 'sample',
+          saved: 3,
+          recomputed: 1,
+        },
+      })
+      expect(await verifyMeasurement(changeClass(2), { mode: 'subset' })).toMatchObject({
+        verified: false,
+        checks: { numericValuesAndMaskMatched: false },
+        firstDifference: { x: 63, y: 63, product: 'ndvi', field: 'mask', saved: 0, recomputed: 1 },
+      })
+    } finally {
+      await source.close()
+    }
+  })
   it('recomputes BCF memberships from the full linear axis and preserves uint32 counts', async () => {
     const bytes = await readFile('tests/fixtures/scientific-containers/bcf-map.bcf')
     const source = await openMeasurement({ kind: 'bcf', source: new MemorySource(bytes) })

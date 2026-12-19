@@ -1,10 +1,12 @@
 import {
   createMeasurementBundle,
+  type MeasurementInput,
   openMeasurement,
   parseMeasurementRequest,
   verifyMeasurement,
 } from 'purejsimage/analysis/measurements'
 import { BlobSource } from 'purejsimage/browser'
+import { createScientificFileContext } from 'purejsimage/scientific/browser'
 
 /**
  * Pair a WDF or BCF File with a parsed request for that acquisition.
@@ -17,9 +19,39 @@ export async function measureSpectralFile(
   selection: unknown,
   signal?: AbortSignal,
 ) {
+  return measure({ kind, source: new BlobSource(file) }, selection, signal)
+}
+
+/** Pass the SAFE directory from a file picker. Keep relative paths intact. */
+export async function measureSentinelScene(
+  files: Iterable<File>,
+  selection: unknown,
+  signal?: AbortSignal,
+) {
+  const inputs = Array.from(files)
+  const products = inputs.filter((f) => f.name.split('/').pop() === 'MTD_MSIL2A.xml')
+  const product = products[0]
+  if (!product || products.length !== 1)
+    throw new Error('Select one SAFE directory containing MTD_MSIL2A.xml')
+  const { primary, companions } = createScientificFileContext(product, {
+    companions: inputs.filter((f) => f !== product),
+  })
+  return measure(
+    {
+      kind: 'sentinel2',
+      source: primary.source,
+      ...(primary.name ? { primaryName: primary.name } : {}),
+      ...(companions ? { companions } : {}),
+    },
+    selection,
+    signal,
+  )
+}
+
+async function measure(input: MeasurementInput, selection: unknown, signal?: AbortSignal) {
   const request = parseMeasurementRequest(selection)
   const options = signal ? { signal } : {}
-  const session = await openMeasurement({ kind, source: new BlobSource(file) }, options)
+  const session = await openMeasurement(input, options)
   try {
     const job = await session.plan(request, options)
     const result = await session.run(job, { ...options, embedSubset: true })

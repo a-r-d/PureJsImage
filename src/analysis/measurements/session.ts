@@ -3,7 +3,11 @@ import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '.
 import { createEvidenceSession, type EvidenceContext } from '../../evidence.ts'
 import { recordValue, type ScientificDataset } from '../../scientific/dataset.ts'
 import { createScientificLibrary } from '../../scientific/library.ts'
-import type { ScientificDatasetIdentity, ScientificDocument } from '../../scientific/reader.ts'
+import type {
+  ScientificDatasetIdentity,
+  ScientificDocument,
+  ScientificCompanionResolver,
+} from '../../scientific/reader.ts'
 import { bcfReader } from '../../scientific/readers/bcf.ts'
 import { wdfReader } from '../../scientific/readers/wdf.ts'
 import { type ImageSource, withSourceSession } from '../../source.ts'
@@ -26,11 +30,16 @@ import {
   resolveMeasurementLimits,
   resourceBytes,
 } from './source.ts'
+import { acquireSentinel } from './sentinel.ts'
 import { prepareSpectralMeasurement } from './spectral.ts'
 
 export interface MeasurementInput {
-  readonly kind: 'wdf' | 'bcf'
+  readonly kind: 'wdf' | 'bcf' | 'sentinel2'
   readonly source: ImageSource
+  /** Preserve a directory picker prefix when resolving SAFE companions. */
+  readonly primaryName?: string
+  /** Resolve relative names below the SAFE product directory. */
+  readonly companions?: ScientificCompanionResolver
 }
 
 export interface OpenMeasurementOptions extends AbortOptions {
@@ -78,6 +87,7 @@ function signalOnly({ signal }: AbortOptions): AbortOptions {
 const library = createScientificLibrary({ readers: [wdfReader, bcfReader] })
 
 function spectralBinding(
+  source: ImageSource,
   meter: ReadMeter,
   inspection: MeasurementInspection,
   identity: ScientificDatasetIdentity | undefined,
@@ -86,13 +96,15 @@ function spectralBinding(
 ) {
   function prepare(request: MeasurementRequest, evidence?: EvidenceContext) {
     const operation = inspection.operations.find((o) => o.operation === request.operation)
-    if (!operation?.available)
+    if (request.operation !== 'peak-ratio' || !operation?.available)
       throw unsupportedOperation(operation?.reason ?? 'Operation is unavailable')
     if (!identity || !dataset || request.datasetId !== identity.datasetId)
       throw invalidInput('Requested measurement dataset is unavailable')
     return {
       prepared: prepareSpectralMeasurement(request, dataset, inspection, evidence),
       identity,
+      resources: [{ id: 'primary', source }],
+      companions: undefined,
     }
   }
   return {
@@ -106,13 +118,14 @@ function spectralBinding(
 }
 
 async function acquire(
-  kind: MeasurementInput['kind'],
-  source: ImageSource,
+  { kind, source, companions, primaryName }: MeasurementInput,
   limits: Required<MeasurementLimits>,
   phase: 'planning' | 'execution',
   options: AbortOptions,
   verbose = false,
 ) {
+  if (kind === 'sentinel2')
+    return acquireSentinel(source, companions, limits, options, verbose, primaryName)
   const meter = new ReadMeter(limits)
   const document = await library.open({
     primary: { id: 'primary', source: meter.measure(source) },
@@ -134,14 +147,27 @@ async function acquire(
           throw invalidInput('Cannot read pixels from BCF planning metadata')
         },
       }
-      return spectralBinding(meter, inspection, summary?.identity, metadata)
+      return spectralBinding(source, meter, inspection, summary?.identity, metadata)
     }
     const dataset = summary ? await document.openDataset(summary.id, options) : undefined
-    return spectralBinding(meter, inspection, summary?.identity, dataset, document)
+    return spectralBinding(source, meter, inspection, summary?.identity, dataset, document)
   } catch (error) {
     await document.close?.()
     throw error
   }
+}
+
+// At most five resources, including the two SAFE metadata files. Keep a
+// single file handle per resource across the many small JP2 index reads.
+function withResourceSessions<T>(
+  resources: readonly { source: ImageSource }[],
+  run: () => Promise<T>,
+  index = 0,
+): Promise<T> {
+  const resource = resources[index]
+  return resource
+    ? withSourceSession(resource.source, () => withResourceSessions(resources, run, index + 1))
+    : run()
 }
 
 /** Open a measured, explicitly selected reader. Only this step acquires planning metadata. */
@@ -149,13 +175,13 @@ export async function openMeasurement(
   input: MeasurementInput,
   options: OpenMeasurementOptions = {},
 ): Promise<MeasurementSession> {
-  const { kind, source } = input
-  if (kind !== 'wdf' && kind !== 'bcf') throw unsupportedOperation('Unsupported measurement input')
-  const resources = [{ id: 'primary', source }]
-  resourceBytes(resources)
+  const { kind, source, primaryName } = input
+  if (kind !== 'wdf' && kind !== 'bcf' && kind !== 'sentinel2')
+    throw unsupportedOperation('Unsupported measurement input')
+  resourceBytes([{ id: 'primary', source }])
   const limits = resolveMeasurementLimits(options.limits)
   const initial = await withSourceSession(source, () =>
-    acquire(kind, source, limits, 'planning', signalOnly(options), options.verbose === true),
+    acquire(input, limits, 'planning', signalOnly(options), options.verbose === true),
   )
   let closed = false
   let busy = false
@@ -178,7 +204,9 @@ export async function openMeasurement(
       if (raw.schemaVersion !== 1) throw invalidInput('Unsupported measurement job version')
       const request = parseMeasurementRequest(raw.request)
       const serialized = measurementJson(raw)
-      const job = await session.plan(request, abort)
+      const binding = initial.prepare(request)
+      const { resources, companions } = binding
+      const job = await dryRunMeasurement(binding.prepared, binding.identity, abort)
       if (serialized !== measurementJson(job))
         throw invalidInput(
           'Measurement job differs from the source, recipe or active limits. Plan it again.',
@@ -190,7 +218,7 @@ export async function openMeasurement(
       check()
       busy = true
       try {
-        return await withSourceSession(source, async () => {
+        return await withResourceSessions(resources, async () => {
           const before = await identifyResources(resources, limits, abort)
           const identity: ScientificDatasetIdentity = {
             kind: 'scientific-dataset',
@@ -205,7 +233,17 @@ export async function openMeasurement(
             throw invalidInput('Original source identity mismatch')
           // The caller may have changed the source since inspection. Do not run
           // from cached reader state outside the two content checks.
-          const live = await acquire(kind, source, limits, 'execution', abort)
+          const live = await acquire(
+            {
+              kind,
+              source,
+              ...(primaryName ? { primaryName } : {}),
+              ...(companions ? { companions } : {}),
+            },
+            limits,
+            'execution',
+            abort,
+          )
           try {
             const evidence = createEvidenceSession({ mode: 'summary' })
             const { prepared } = live.prepare(request, evidence.context)

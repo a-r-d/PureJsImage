@@ -16,6 +16,7 @@ import { normalizeAnalysisProjectV1 } from '../project.ts'
 import { createMeasurementProject, measurementGraph } from './graph.ts'
 import { describeAxis } from './inspect.ts'
 import type { MeasurementArrays, MeasurementDefinition } from './model.ts'
+import { restoreNdvi } from './ndvi.ts'
 import { measurementShape } from './payload.ts'
 import {
   maxChannels,
@@ -182,7 +183,9 @@ function restoreSpectral(job: Record<string, unknown>, request: PeakRatioRequest
       outputs,
     },
   }
-  function replay(samples: NonNullable<MeasurementArrays['samples']>, options: AbortOptions) {
+  function replay({ samples }: MeasurementArrays, options: AbortOptions) {
+    if (!samples || samples instanceof Uint16Array)
+      throw invalidInput('Invalid spectral subset type')
     return reduceSelectedSpectra(
       plan,
       samples,
@@ -217,7 +220,9 @@ export async function restoreMeasurement(rawJob: unknown, rawProject: unknown) {
   if (job.schemaVersion !== 1) throw invalidInput('Unsupported measurement job version')
   const request = parseMeasurementRequest(job.request)
   requireEqual(job.request, request, 'Noncanonical measurement request')
-  const { definition, replay } = restoreSpectral(job, request)
+  const { definition, replay } =
+    request.operation === 'ndvi' ? restoreNdvi(job, request) : restoreSpectral(job, request)
+  requireEqual(job.reader, definition.reader, 'Unknown measurement reader version')
   requireEqual(job.spatialAxes, definition.spatialAxes, 'Measurement spatial grid changed')
   requireEqual(
     job.selection,
@@ -229,7 +234,7 @@ export async function restoreMeasurement(rawJob: unknown, rawProject: unknown) {
     {
       axes: ['product', 'y', 'x'],
       shape: measurementShape(definition),
-      sampleType: 'float64',
+      sampleType: definition.selection.kind === 'ndvi' ? 'float32' : 'float64',
       mask: 'uint8',
       absoluteTolerance: 0,
       relativeTolerance: 0,
@@ -239,12 +244,15 @@ export async function restoreMeasurement(rawJob: unknown, rawProject: unknown) {
   const recipe = await measurementGraph(definition)
   const project = await normalizeAnalysisProjectV1(rawProject, recipe.context)
   const identity = project.sourceReferences[0]?.identity
+  const expected =
+    request.operation === 'ndvi'
+      ? ['B04', 'B08', ...(request.maskClouds ? ['SCL_20m'] : []), 'primary', 'tile']
+      : ['primary']
   if (
     identity?.kind !== 'scientific-dataset' ||
     identity.datasetId !== request.datasetId ||
-    identity.resources.length !== 1 ||
-    identity.resources[0]?.id !== 'primary' ||
-    identity.resources[0]?.identity.kind !== 'content'
+    identity.resources.length !== expected.length ||
+    identity.resources.some((r, i) => r.id !== expected[i] || r.identity.kind !== 'content')
   )
     throw invalidInput('Measurement requires a content-addressed source')
   requireEqual(identity.reader, definition.reader, 'Measurement reader differs from project')

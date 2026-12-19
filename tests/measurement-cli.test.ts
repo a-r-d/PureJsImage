@@ -34,6 +34,29 @@ function failure(...args: string[]) {
 }
 
 describe('measurement command line', () => {
+  it('inspects a partial SAFE directory and refuses to plan without a tile grid', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'private-scene-'))
+    try {
+      const path = join(dir, 'MTD_MSIL2A.xml')
+      await writeFile(path, await readFile('tests/fixtures/optical/MTD_MSIL2A.xml'))
+      const args = ['--reader', 'sentinel2', '--input', path]
+      const inspection = success('inspect', ...args)
+      expect(inspection).toMatchObject({
+        datasets: [],
+        missingCompanions: ['tile'],
+        operations: [{ operation: 'ndvi', available: false }],
+      })
+      expect(JSON.stringify(inspection)).not.toContain(dir)
+      expect(
+        failure('plan', ...args, '--request', 'examples/verified-measurements/ndvi.json'),
+      ).toMatchObject({
+        code: 'UNSUPPORTED_OPERATION',
+        message: 'Missing Sentinel-2 tile metadata MTD_TL.xml.',
+      })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
   it('explains sparse maps and missing calibration without rejecting the BCF document', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'measurement-cli-'))
     try {

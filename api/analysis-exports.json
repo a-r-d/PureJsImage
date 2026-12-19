@@ -781,6 +781,14 @@
         "name": "MeasurementWindow"
       },
       {
+        "kind": "type",
+        "name": "NdviRequest"
+      },
+      {
+        "kind": "type",
+        "name": "NdviSelection"
+      },
+      {
         "kind": "value",
         "name": "openMeasurement"
       },
@@ -795,6 +803,14 @@
       {
         "kind": "type",
         "name": "PeakRatioRequest"
+      },
+      {
+        "kind": "type",
+        "name": "SentinelBand"
+      },
+      {
+        "kind": "type",
+        "name": "SentinelGrid"
       },
       {
         "kind": "type",

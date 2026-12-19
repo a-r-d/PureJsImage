@@ -10,8 +10,8 @@ import type { AnalysisProjectHashes } from '../project.ts'
 import type { MeasurementArrays, MeasurementDefinition } from './model.ts'
 import { maxPixels, maxSubsetBytes } from './request.ts'
 
-type SampleType = 'float64' | 'uint8' | 'float32' | 'uint32'
-type Samples = Float64Array | Uint8Array | Float32Array | Uint32Array
+type SampleType = 'float64' | 'uint8' | 'float32' | 'uint32' | 'uint16'
+type Samples = Float64Array | Uint8Array | Float32Array | Uint32Array | Uint16Array
 
 function changeOrder(data: Uint8Array, size: number) {
   if (!littleEndian) return
@@ -39,6 +39,14 @@ export function sampleShape({
   return [request.roi.height, request.roi.width, selection.selectedIndices.length]
 }
 
+export function classShape(definition: MeasurementDefinition): readonly [number, number] {
+  const { selection } = definition
+  if (selection.kind !== 'ndvi' || !selection.quality)
+    throw invalidInput('Unexpected scene classification subset')
+  const { width, height } = selection.quality.roi
+  return [height, width]
+}
+
 export function encodeArray(data: Samples, shape: readonly number[]) {
   const type =
     data instanceof Float64Array
@@ -47,7 +55,9 @@ export function encodeArray(data: Samples, shape: readonly number[]) {
         ? 'float32'
         : data instanceof Uint32Array
           ? 'uint32'
-          : 'uint8'
+          : data instanceof Uint16Array
+            ? 'uint16'
+            : 'uint8'
   if (data.length !== shape.reduce((n, v) => n * v, 1))
     throw invalidInput('Numeric payload length differs from the job')
   const { npy, offset } = allocateNpy(type, shape, data.byteLength)
@@ -80,14 +90,36 @@ export function decodeArrays(
   valuesFile: Uint8Array,
   maskFile: Uint8Array,
   subsetFile?: Uint8Array,
+  classFile?: Uint8Array,
 ): MeasurementArrays {
   const shape = measurementShape(definition)
-  const values = decodeArray(valuesFile, 'float64', shape)
+  const values = decodeArray(
+    valuesFile,
+    definition.selection.kind === 'ndvi' ? 'float32' : 'float64',
+    shape,
+  )
   const mask = decodeArray(maskFile, 'uint8', shape)
-  if (!(values instanceof Float64Array) || !(mask instanceof Uint8Array))
+  if (
+    !(values instanceof Float64Array || values instanceof Float32Array) ||
+    !(mask instanceof Uint8Array)
+  )
     throw invalidInput('Unsupported result dtype')
-  if (!subsetFile) return { values, mask }
+  if (!subsetFile) {
+    if (classFile) throw invalidInput('Scene classes require embedded samples')
+    return { values, mask }
+  }
   const samples = decodeArray(subsetFile, definition.selection.sampleType, sampleShape(definition))
+  if (definition.selection.kind === 'ndvi') {
+    if (!(samples instanceof Uint16Array)) throw invalidInput('Expected raw uint16 digital numbers')
+    if (!classFile && definition.selection.quality)
+      throw invalidInput('Missing classes.npy for screened NDVI')
+    if (!classFile) return { values, mask, samples }
+    const classes = decodeArray(classFile, 'uint8', classShape(definition))
+    if (!(classes instanceof Uint8Array) || classes.some((n) => n > 11))
+      throw invalidInput('Invalid Sentinel-2 scene classes')
+    return { values, mask, samples, classes }
+  }
+  if (classFile) throw invalidInput('Unexpected scene classification subset')
   if (!(samples instanceof Float32Array || samples instanceof Uint32Array))
     throw invalidInput('Unsupported subset dtype')
   return { values, mask, samples }
@@ -121,23 +153,43 @@ export function summarizeMeasurement(
   hashes: AnalysisProjectHashes,
   arrays: MeasurementArrays,
 ): MeasurementSummary {
-  const { values, mask, samples } = arrays
+  const { values, mask, samples, classes } = arrays
   const { roi, operation } = definition.request
-  const outputs = definition.selection.outputs
+  const { selection } = definition
+  const { outputs } = selection
   const pixels = roi.width * roi.height
   if (!Number.isSafeInteger(pixels) || pixels < 1 || pixels > maxPixels || outputs.length > 7)
     throw limitExceeded('Measurement result exceeds the output budget')
-  if (values.length !== pixels * outputs.length || mask.length !== values.length)
+  if (
+    !(selection.kind === 'ndvi'
+      ? values instanceof Float32Array
+      : values instanceof Float64Array) ||
+    !(mask instanceof Uint8Array) ||
+    values.length !== pixels * outputs.length ||
+    mask.length !== values.length
+  )
     throw invalidInput('Measurement result dimensions disagree')
+  const embeddedSampleBytes = (samples?.byteLength ?? 0) + (classes?.byteLength ?? 0)
   if (
     samples &&
-    (samples.byteLength > maxSubsetBytes ||
-      samples.length !== pixels * definition.selection.selectedIndices.length ||
-      !(definition.selection.sampleType === 'float32'
-        ? samples instanceof Float32Array
-        : samples instanceof Uint32Array))
+    (embeddedSampleBytes > maxSubsetBytes ||
+      samples.length !== pixels * selection.selectedIndices.length ||
+      !(selection.sampleType === 'uint16'
+        ? samples instanceof Uint16Array
+        : selection.sampleType === 'float32'
+          ? samples instanceof Float32Array
+          : samples instanceof Uint32Array))
   )
     throw invalidInput('Numeric subset type or length differs from the job')
+  const quality = selection.kind === 'ndvi' && samples ? selection.quality?.roi : undefined
+  if (
+    quality
+      ? !(classes instanceof Uint8Array) ||
+        classes.length !== quality.width * quality.height ||
+        classes.some((v) => v > 11)
+      : classes !== undefined
+  )
+    throw invalidInput('Scene classification subset differs from the job')
   const products = outputs.map(({ name, unit }, plane) => {
     let minimum = Infinity
     let maximum = -Infinity
@@ -169,7 +221,7 @@ export function summarizeMeasurement(
     hashes,
     products,
     preview: { product: last.name, scale: 'linear', invalidColor: 'magenta' },
-    embeddedSampleBytes: samples?.byteLength ?? 0,
+    embeddedSampleBytes,
   }
 }
 

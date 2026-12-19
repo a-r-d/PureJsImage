@@ -1,16 +1,19 @@
 import { execFile } from 'node:child_process'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 import { expect, test } from '@playwright/test'
 import { build } from 'esbuild'
 
 const run = promisify(execFile)
-const cases: { name: string; kind: 'wdf' | 'bcf'; path: string }[] = [
+const cases: { name: string; kind: 'wdf' | 'bcf' | 'sentinel2'; path: string }[] = [
   { name: 'raman', kind: 'wdf', path: 'tests/fixtures/scientific-containers/raman.wdf' },
   { name: 'eds', kind: 'bcf', path: 'tests/fixtures/scientific-containers/bcf-map.bcf' },
+  { name: 'ndvi', kind: 'sentinel2', path: 'tests/fixtures/optical/MTD_MSIL2A.xml' },
 ]
+const sentinel = process.env.PUREJSIMAGE_SENTINEL_SAFE
+if (sentinel) cases.push({ name: 't10seg', kind: 'sentinel2', path: sentinel })
 const streamline = process.env.PUREJSIMAGE_STREAMLINE_WDF
 if (streamline) cases.push({ name: 'streamline', kind: 'wdf', path: streamline })
 const bruker = process.env.PUREJSIMAGE_BRUKER_BCF
@@ -29,6 +32,21 @@ for (const item of cases) {
     const body = bundle.outputFiles[0]?.text
     if (!body) throw new Error('No portable example bundle')
     const input = await readFile(item.path)
+    const companions: string[] = []
+    if (item.kind === 'sentinel2') {
+      const dir = dirname(item.path)
+      for (const name of await readdir(dir, { recursive: true })) {
+        if (!/MTD_TL\.xml$|_(B04_10m|B08_10m|SCL_20m)\.jp2$/u.test(name)) continue
+        await page.route(`/companion/${companions.length}`, async (route) =>
+          route.fulfill({
+            contentType: 'application/octet-stream',
+            body: await readFile(join(dir, name)),
+          }),
+        )
+        companions.push(name.replaceAll('\\', '/'))
+      }
+      expect(companions.length).toBe(4)
+    }
     const request = await readFile(`examples/verified-measurements/${item.name}.json`, 'utf8')
     await page.route('/measurement.js', (route) =>
       route.fulfill({ contentType: 'text/javascript', body }),
@@ -41,18 +59,34 @@ for (const item of cases) {
     )
     await page.goto('/measurement.html')
     const browser = await page.evaluate(
-      async ({ modulePath, kind, request }) => {
-        const { measureSpectralFile }: typeof import('../examples/verified-measurements/index.ts') =
-          await import(modulePath)
+      async ({ modulePath, kind, request, companions }) => {
+        const {
+          measureSpectralFile,
+          measureSentinelScene,
+        }: typeof import('../examples/verified-measurements/index.ts') = await import(modulePath)
         const response = await fetch('/input')
-        const file = new File([await response.blob()], `private-acquisition.${kind}`)
+        const file = new File(
+          [await response.blob()],
+          kind === 'sentinel2'
+            ? 'private-acquisition/MTD_MSIL2A.xml'
+            : `private-acquisition.${kind}`,
+        )
+        const inputs = [file]
+        for (const [i, name] of companions.entries()) {
+          const data = await (await fetch(`/companion/${i}`)).blob()
+          inputs.push(new File([data], `private-acquisition/${name}`))
+        }
         const parsed: unknown = JSON.parse(request)
-        const result = await measureSpectralFile(kind, file, parsed)
+        const result =
+          kind === 'sentinel2'
+            ? await measureSentinelScene(inputs, parsed)
+            : await measureSpectralFile(kind, file, parsed)
         const outputs = [
           'project.json',
           'values.npy',
           'mask.npy',
           'samples.npy',
+          ...(kind === 'sentinel2' ? ['classes.npy'] : []),
           'preview.bmp',
         ].map((name) => {
           const bytes = result.files.get(name)
@@ -61,7 +95,7 @@ for (const item of cases) {
         })
         return { job: result.jobJson, outputs, summary: result.summary, observed: result.observed }
       },
-      { modulePath: '/measurement.js', kind: item.kind, request },
+      { modulePath: '/measurement.js', kind: item.kind, request, companions },
     )
     expect(browser.job).not.toContain('private-acquisition')
     expect(browser.observed.kernel.liveLeases).toBe(0)

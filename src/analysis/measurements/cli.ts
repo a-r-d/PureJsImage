@@ -16,11 +16,11 @@ import { verifyOpenedMeasurement } from './verify.ts'
 const usage = {
   schemaVersion: 1,
   commands: [
-    'inspect --reader wdf|bcf --input FILE [--verbose]',
-    'plan --reader wdf|bcf --input FILE --request REQUEST.json',
-    'run --reader wdf|bcf --input FILE --plan PLAN.json --output NEW_DIRECTORY [--embed-subset]',
+    'inspect --reader wdf|bcf|sentinel2 --input FILE [--verbose]',
+    'plan --reader wdf|bcf|sentinel2 --input FILE --request REQUEST.json',
+    'run --reader wdf|bcf|sentinel2 --input FILE --plan PLAN.json --output NEW_DIRECTORY [--embed-subset]',
     'verify --bundle DIRECTORY --mode integrity|subset',
-    'verify --bundle DIRECTORY --mode original --reader wdf|bcf --input FILE',
+    'verify --bundle DIRECTORY --mode original --reader wdf|bcf|sentinel2 --input FILE',
   ],
   limits: 'Add --limits LIMITS.json to set source budgets when opening a reader.',
 }
@@ -83,8 +83,8 @@ async function command(args: string[], signal: AbortSignal) {
       : undefined
   if (files && (mode === 'integrity' || mode === 'subset'))
     return verifyMeasurement(files, { mode, signal })
-  if (values.reader !== 'wdf' && values.reader !== 'bcf')
-    throw invalidInput('Choose --reader wdf or bcf')
+  if (values.reader !== 'wdf' && values.reader !== 'bcf' && values.reader !== 'sentinel2')
+    throw invalidInput('Choose --reader wdf, bcf or sentinel2')
   const path = required(values.input, 'input')
   const plan =
     action === 'run' ? await readJobJson(required(values.plan, 'plan'), { signal }) : undefined

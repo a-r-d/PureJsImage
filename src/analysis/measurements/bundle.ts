@@ -5,6 +5,7 @@ import { MemorySource } from '../../source.ts'
 import { hashImageSource } from '../../source-identity.ts'
 import { measurementImplementation } from './graph.ts'
 import {
+  classShape,
   decodeArrays,
   encodeArray,
   type MeasurementSummary,
@@ -24,7 +25,7 @@ export interface MeasurementBundle {
   readonly summary: MeasurementSummary
 }
 const required = ['project.json', 'values.npy', 'mask.npy', 'summary.json', 'preview.bmp']
-export const payloadNames = [...required, 'samples.npy']
+export const payloadNames = [...required, 'samples.npy', 'classes.npy']
 export const bundleNames = [...payloadNames, 'measurement.json', 'complete.json']
 
 export function fileLimit(name: string): number {
@@ -42,6 +43,8 @@ export function fileLimit(name: string): number {
       return 7 * maxPixels + 256
     case 'preview.bmp':
       return 4 * maxPixels + 54
+    case 'classes.npy':
+      return maxPixels + 256
     case 'samples.npy':
       return maxSubsetBytes + 256
     default:
@@ -93,7 +96,7 @@ async function fingerprint(bytes: Uint8Array, options: AbortOptions) {
 async function fileIndex(files: MeasurementFiles, options: AbortOptions) {
   const index: Record<string, { bytes: number; sha256: string }> = {}
   for (const name of payloadNames) {
-    if (name === 'samples.npy' && !files.has(name)) continue
+    if ((name === 'samples.npy' || name === 'classes.npy') && !files.has(name)) continue
     index[name] = await fingerprint(requireFile(files, name), options)
   }
   return index
@@ -117,6 +120,7 @@ export async function createMeasurementBundle(
   files.set('values.npy', encodeArray(values, shape))
   files.set('mask.npy', encodeArray(mask, shape))
   if (samples) files.set('samples.npy', encodeArray(samples, sampleShape(job)))
+  if (result.classes) files.set('classes.npy', encodeArray(result.classes, classShape(job)))
   files.set('summary.json', jsonFile(summary))
   files.set('preview.bmp', await measurementPreview(result, summary, options))
   const manifest = jsonFile({
@@ -184,6 +188,7 @@ export async function openMeasurementBundle(input: MeasurementFiles, options: Ab
     requireFile(files, 'values.npy'),
     requireFile(files, 'mask.npy'),
     files.get('samples.npy'),
+    files.get('classes.npy'),
   )
   const summary = summarizeMeasurement(saved.definition, saved.project.hashes, arrays)
   requireEqual(readJson(files, 'summary.json'), summary, 'Measurement summary differs from output')

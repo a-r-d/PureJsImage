@@ -15,7 +15,7 @@ export interface MeasurementLimits {
   /** Cumulative ImageSource requests during one numeric execution. */
   readonly maxExecutionBytes?: number
   readonly maxExecutionReads?: number
-  /** Spectral kernel budget. Result arrays and reader internals are separate. */
+  /** Numeric kernel budget. Result arrays and reader internals are separate. */
   readonly maxWorkingBytes?: number
 }
 

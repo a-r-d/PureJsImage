@@ -65,7 +65,7 @@ export async function readMeasurementDirectory(
   }
   const files = new Map<string, Uint8Array>()
   for (const name of [...bundleNames].reverse()) {
-    if (name === 'samples.npy' && !names.has(name)) continue
+    if ((name === 'samples.npy' || name === 'classes.npy') && !names.has(name)) continue
     if (!names.has(name)) throw invalidInput(`Incomplete measurement. Missing ${name}`)
     files.set(name, await readBounded(join(path, name), fileLimit(name), options))
   }

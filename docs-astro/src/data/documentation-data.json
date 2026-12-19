@@ -212,9 +212,9 @@
   },
   "sizes": {
     "allGeoReaders": {
-      "brotliBytes": 245466,
-      "gzipBytes": 303973,
-      "minifiedBytes": 982269
+      "brotliBytes": 245607,
+      "gzipBytes": 304032,
+      "minifiedBytes": 982473
     },
     "allReaders": {
       "brotliBytes": 473312,
@@ -237,12 +237,12 @@
       "minifiedBytes": 28668
     },
     "geoPlatform": {
-      "brotliBytes": 37459,
-      "gzipBytes": 43832,
-      "minifiedBytes": 155206
+      "brotliBytes": 37435,
+      "gzipBytes": 43866,
+      "minifiedBytes": 155411
     },
     "installedPackage": {
-      "bytes": 14544902,
+      "bytes": 14581373,
       "productionPackageCount": 1
     },
     "packageVersion": "0.27.0",

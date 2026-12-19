@@ -3,7 +3,8 @@ import { arrayValue, onlyKeys, positiveInteger, recordValue } from '../../scient
 import type { ScientificDatasetIdentity } from '../../scientific/reader.ts'
 import { bcfReaderDescriptor } from '../../scientific/readers/bcf.ts'
 import type { MeasurementDefinition } from './model.ts'
-import { maxChannels, maxPixels, maxSubsetBytes } from './request.ts'
+import { ndviSpecification } from './ndvi.ts'
+import { maxChannels, maxPixels, maxSubsetBytes, measurementJson } from './request.ts'
 import { savedLimits } from './source.ts'
 
 function count(n: unknown, max = Number.MAX_SAFE_INTEGER) {
@@ -48,9 +49,20 @@ export function checkRecordedCost(
   )
     throw invalidInput('Measurement limits differ from the profile')
   const { width, height } = definition.request.roi
-  const selected = width * height * definition.selection.selectedIndices.length * 4
-  const output = width * height * definition.selection.outputs.length * 9
+  const { selection, request } = definition
   const source = identity.resources.reduce((n, r) => n + r.identity.size, 0)
+  const region =
+    selection.kind === 'ndvi' && request.operation === 'ndvi'
+      ? ndviSpecification({ ...definition, request, selection }, source, limits)
+      : undefined
+  if (region) {
+    const { schemaVersion: _version, graphHash: _graph, roiHash: _roi, ...specification } = job
+    if (measurementJson(specification) !== measurementJson(region))
+      throw invalidInput('Recorded NDVI plan differs from the scene and selection')
+  }
+  const selected =
+    region?.costs.selectedSampleBytes ?? width * height * selection.selectedIndices.length * 4
+  const output = region?.costs.outputBytesWithMask ?? width * height * selection.outputs.length * 9
   const costs = recordValue(job.costs, 'Measurement costs')
   onlyKeys(
     costs,
@@ -88,41 +100,42 @@ export function checkRecordedCost(
       count(estimate.estimatedExecutionReads, limits.maxExecutionReads)
   }
   prediction(costs)
-  for (const key of ['access', 'withSubset']) {
-    if (key === 'withSubset' && job[key] === null) continue
-    const access = recordValue(job[key], 'Measurement access')
-    const optional =
-      key === 'withSubset' ? ['estimatedExecutionBytes', 'estimatedExecutionReads'] : []
-    onlyKeys(
-      access,
-      [
-        'strategy',
-        'maxTileWidth',
-        'maxTileHeight',
-        'maxReadBytes',
-        'maxKernelBytes',
-        'maxInFlight',
-        ...optional,
-      ],
-      'Measurement access',
-    )
-    if (key === 'withSubset') prediction(access)
-    if (
-      access.maxInFlight !== 1 ||
-      typeof access.strategy !== 'string' ||
-      ![
-        'interleaved-spectra',
-        'selected-intervals',
-        'selected-planes',
-        'chunk-aligned-planes',
-      ].includes(access.strategy) ||
-      positiveInteger(access.maxTileWidth, 'Tile width') > width ||
-      positiveInteger(access.maxTileHeight, 'Tile height') > height ||
-      positiveInteger(access.maxKernelBytes, 'Kernel bytes') > limits.maxWorkingBytes ||
-      positiveInteger(access.maxReadBytes, 'Read bytes') > 1024 * 1024
-    )
-      throw invalidInput('Recorded access exceeds measurement limits')
-  }
+  if (!region)
+    for (const key of ['access', 'withSubset']) {
+      if (key === 'withSubset' && job[key] === null) continue
+      const access = recordValue(job[key], 'Measurement access')
+      const optional =
+        key === 'withSubset' ? ['estimatedExecutionBytes', 'estimatedExecutionReads'] : []
+      onlyKeys(
+        access,
+        [
+          'strategy',
+          'maxTileWidth',
+          'maxTileHeight',
+          'maxReadBytes',
+          'maxKernelBytes',
+          'maxInFlight',
+          ...optional,
+        ],
+        'Measurement access',
+      )
+      if (key === 'withSubset') prediction(access)
+      if (
+        access.maxInFlight !== 1 ||
+        typeof access.strategy !== 'string' ||
+        ![
+          'interleaved-spectra',
+          'selected-intervals',
+          'selected-planes',
+          'chunk-aligned-planes',
+        ].includes(access.strategy) ||
+        positiveInteger(access.maxTileWidth, 'Tile width') > width ||
+        positiveInteger(access.maxTileHeight, 'Tile height') > height ||
+        positiveInteger(access.maxKernelBytes, 'Kernel bytes') > limits.maxWorkingBytes ||
+        positiveInteger(access.maxReadBytes, 'Read bytes') > 1024 * 1024
+      )
+        throw invalidInput('Recorded access exceeds measurement limits')
+    }
   const warnings = arrayValue(job.warnings, 'Measurement warnings')
   if (warnings.length > 32 || warnings.some((w) => typeof w !== 'string' || w.length > 1024))
     throw invalidInput('Invalid measurement warnings')
@@ -139,6 +152,12 @@ export function checkRecordedCost(
     limits.maxExecutionReads,
     limits.maxExecutionBytes,
   )
+  if (
+    selection.kind === 'ndvi' &&
+    (executionBytes < selection.minimumExecutionBytes ||
+      count(recordValue(phases.execution, 'Execution').reads) < selection.minimumExecutionReads)
+  )
+    throw invalidInput('Recorded reads are below the JP2 scan lower bound')
   if (bcf && executionBytes !== 0) throw invalidInput('Unexpected BCF reads after the member scan')
   for (const step of [phases.identityBefore, phases.identityAfter]) {
     if (checkReads(step, Number.MAX_SAFE_INTEGER, limits.maxIdentityBytes) !== source)

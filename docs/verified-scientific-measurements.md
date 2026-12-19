@@ -442,14 +442,14 @@ expanding the command line to BCF and Sentinel-2.
 
 - [x] **M4.01** Provide portable TypeScript and an opt-in Node command for
   inspect and plan. Document a local invocation without global installation.
-- [ ] **M4.02** For WDF, BCF and a pinned Sentinel-2 scene report accessible
+- [x] **M4.02** For WDF, BCF and a pinned Sentinel-2 scene report accessible
   and skipped datasets, axes, units, calibration, missing companions, operations
   and refusal reasons. Use deterministic bounded versioned JSON on stdout,
   opt-in detail and separate stderr diagnostics.
 - [x] **M4.03** Bound metadata acquisition. Prove zero reads and zero execution
   during graph dry runs. Show selections, output shape and type, access strategy,
   enforced budgets, lower bounds, estimates, unknown costs and warnings.
-- [ ] **M4.04** Demonstrate an image and summed spectrum in a partial BCF,
+- [x] **M4.04** Demonstrate an image and summed spectrum in a partial BCF,
   refusal of spatial EDS and access to uncalibrated raw channels. For Sentinel-2,
   check offsets exactly once, nodata, mask and overlap. Disclose required scans.
 - [x] **M4.05** Run the public example in a clean consumer and browser. Test
@@ -511,12 +511,35 @@ The dry run issues zero reads. Execution includes a second open and
 two content hashes. The packed events are already in memory when the
 numeric step starts. Its zero source reads exclude both opens and hashes.
 
+### Sentinel-2 acquisition and planning
+
+The [SAFE workflow](measurement-jobs.md#measure-a-sentinel-2-ndvi-region)
+opens a Level-2A product with an explicit companion resolver. The
+[tests](../tests/measurement-ndvi.test.ts) count reads on the product,
+tile XML, B04, B08 and SCL. They check that a second dry run reads nothing.
+The inspection identifies skipped bands and missing grid or band files.
+The normal Sentinel-2 reader still checks every declared native band.
+The job profile inspects the two 10 m reflectance bands and the 20 m
+quality band. Without SCL, a caller must request unscreened NDVI.
+
+On [T10SEG](#sentinel-2-offsets-and-masks), inspection took 86 reads and
+247,363 bytes. The plan records the origin, signed pixel spacing, EPSG
+code, native coefficients and quality window. It rejects nonoverlapping
+grids. Each 10 m file has 121 tiles and the quality file has 81. The
+screened region touches just one tile per file. Before reading a pixel,
+the reader must index every tile-part header. The lower bound for the
+operation was 329 reads and 3,924 bytes. Split tile parts or larger
+payloads can cost more. The plan leaves both estimates null. A budget
+violation during the scan stops the read. Tests cover cancellation,
+retry, an absent file, a source change outside the selected samples
+and a threshold one byte below the actual cost.
+
 ## M5. Execute and verify
 
 Use the M4 plan directly. Follow [Analysis Project v1](contracts/analysis-project-v1.md)
 for recipes and ROIs.
 
-- [ ] **M5.01** Run and verify a WDF ratio, spatial BCF measurement and
+- [x] **M5.01** Run and verify a WDF ratio, spatial BCF measurement and
   small Sentinel-2 NDVI region. Rebind sources explicitly and revalidate.
 - [x] **M5.02** Store large payloads outside the project in a separately
   versioned artifact. Keep source identity strength, graph and invocation
@@ -575,8 +598,7 @@ checked all 492 samples, 42 output values and 42 mask entries on each
 map exactly. The browser checks include the local EDS file. Set
 `PUREJSIMAGE_BRUKER_BCF` to the 30 × 30 file to add compressed input.
 Together with both WDF cases, 12 checks passed across three engines.
-The packed consumer ran both local examples. Sentinel-2 remains open
-under M4.02, M4.04 and M5.01.
+The packed consumer ran both local examples.
 
 During development the first BCF open kept its packed map through the
 second open. Retaining just the descriptor reduced measured live
@@ -601,6 +623,65 @@ checks follow the timed run.
 | 50 × 50 v2 | warm | 55.83 | 3.14 | 107.77 | 55.67 | 138.86 |
 | StreamLine | cold | 5.86 | 19.75 | 71.91 | 83.43 | 106.09 |
 | StreamLine | warm | 2.21 | 2.22 | 79.48 | 75.49 | 108.84 |
+
+### Sentinel-2 execution and verification
+
+Run the [NDVI commands](measurement-jobs.md#measure-a-sentinel-2-ndvi-region)
+and the [session benchmark](../benchmark/scientific/run-measurement-session.ts).
+For the second row set `maskClouds` to false. Keep that setting and
+change the third row's origin to (2499, 5117). All regions are 9 × 5.
+The [independent reference](#sentinel-2-offsets-and-masks) in corpus
+`91a211a` verified each bundle from its subset and again with the pinned
+originals. Rasterio mapped pixel centers to SCL cells and NumPy computed
+NDVI with integer reflectance numerators. All 135 values and mask entries
+matched exactly, including 20 nodata pixels and the cloud boundary.
+
+| Region | Valid | Embedded bytes | Bytes per identity pass | Numeric reads | Numeric bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Cirrus, screened | 9 | 195 | 51,070,214 | 329 | 2,096,388 |
+| Cirrus, unscreened | 45 | 180 | 50,696,796 | 246 | 2,023,509 |
+| Tile seam, unscreened | 25 | 180 | 50,696,796 | 248 | 1,805,190 |
+
+Five isolated processes per row and temperature produced the same
+numeric digest and invocation as the verified job. Each cell shows the
+cold and warm medians. Execution includes two complete identity passes,
+a second metadata acquisition and the JP2 operation. Peak RSS includes
+startup and any warmup through execution. Time excludes forced collection
+and bundle creation. The screened kernel counted 960 bytes. That excludes
+decoder memory and outputs. The maximum absolute peak was 164.27 MiB.
+
+| Region | Open ms | Plan ms | Execute ms | Pixels/s | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Cirrus, screened | 26.85 / 15.78 | 19.48 / 3.40 | 2,311 / 2,249 | 19.48 / 20.01 | 157.24 / 160.97 |
+| Cirrus, unscreened | 27.14 / 13.85 | 18.65 / 1.82 | 2,195 / 2,126 | 20.50 / 21.17 | 150.59 / 150.05 |
+| Tile seam, unscreened | 27.16 / 13.78 | 19.08 / 1.85 | 2,398 / 2,378 | 18.77 / 18.93 | 152.00 / 153.83 |
+
+The [browser tests](../browser-tests/verified-measurements.pw.ts) use a
+directory prefix that must disappear from the job. Set
+`PUREJSIMAGE_SENTINEL_SAFE` to the product XML file to include T10SEG.
+All 18 checks passed across Chromium, Firefox and WebKit with both WDF,
+both BCF and both SAFE inputs enabled. The headless CLI reproduced the
+browser projects and quantitative files byte for byte. The
+[artifact tests](../tests/measurement-bundle.test.ts) change an excluded
+SCL code into a different excluded code. Subset arithmetic still passes.
+Original verification locates the changed 20 m cell.
+
+The focused suite passed 392 tests. `npm run package:types` installed
+the packed package in a clean consumer and ran all three workflows.
+The explicit measurement entry includes three readers, project support,
+the graph engine and artifact verification. The new size check records
+433,580 minified bytes and caps that entry at 465,000 bytes. The initial
+core chunk stayed at 28,668 bytes. The full geo reader bundle grew by
+204 bytes to 982,473 bytes within its 985,000 byte ceiling.
+
+The existing `analyzeSatelliteRegion` path now shares its calibration
+and classification code with subset replay. Compare `ndvi` and
+`cloud-mask` together on the three regions in table order, reopening
+the product in three separate processes per revision. All output hashes
+matched. The first region took a median 1,464 ms on the base and 1,435 ms
+on the branch (30.75 and 31.36 pixels/s). Median peak RSS through the last
+region was 169.85 and 169.70 MiB. These short checks establish parity.
+They do not establish a speed improvement.
 
 ## M6. Write calibrated OME-Zarr
 

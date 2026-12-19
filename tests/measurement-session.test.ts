@@ -65,6 +65,7 @@ describe('measured BCF jobs', () => {
         await readFile('examples/verified-measurements/eds.json', 'utf8'),
       )
       const recipe = parseMeasurementRequest(raw)
+      if (recipe.operation !== 'peak-ratio') throw new Error('Expected an EDS ratio request')
       const plan = await session.plan(recipe)
       expect(plan.access.strategy).toBe('selected-planes')
       expect(plan.selection).toMatchObject({
