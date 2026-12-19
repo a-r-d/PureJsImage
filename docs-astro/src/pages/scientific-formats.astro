@@ -64,6 +64,8 @@ const families = documentation.support.scientificReaderFamilies.map((family) => 
           <strong>Related</strong>
           <a href="../codecs/">Codec support</a>
           <a href="../scientific/">Scientific explorer</a>
+          <a href="/scientific/measurements/">Measurement examples</a>
+          <a href="/scientific/corpus/">Tested inputs and results</a>
           <a href="../geo/">GeoTIFF and GeoZarr viewer</a>
           <a href="../ome-zarr/">OME-Zarr WSI viewer</a>
           <a href="../scientific/benchmarks/">Reader benchmarks</a>
@@ -77,6 +79,7 @@ const families = documentation.support.scientificReaderFamilies.map((family) => 
           <p>Use a scientific reader when you need the original measurements, such as heights or detector counts. For an ordinary photo resize or conversion, use an <a href="../codecs/">image codec</a>.</p>
           <ul>
             <li><strong>Preview a file.</strong> Open it in the <a href="../scientific/">local viewer</a>. For a public slide URL, choose <a href="../wsi/">Aperio SVS</a> or <a href="../ome-zarr/">OME-Zarr</a>.</li>
+            <li><strong>Keep the numbers.</strong> The development build can <a href="/scientific/measurements/">save and verify measurements</a> on selected inputs. Check the <a href="/scientific/corpus/">case list</a> for tested operations and layouts.</li>
             <li><strong>Read samples in code.</strong> Register the reader with <a href="../api/#scientific"><code>createScientificLibrary()</code></a>. See how to read <a href="../scientific/fits/">a region of a FITS image</a> or <a href="../scientific/envi/">one ENVI band</a>.</li>
             <li><strong>Work with a large file.</strong> Look for <strong>Range reads: Yes</strong>. The reader can request part of the file, though it may also need metadata or companion files.</li>
           </ul>

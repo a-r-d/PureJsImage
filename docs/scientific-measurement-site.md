@@ -14,10 +14,10 @@ Checks apply only to the profiles and inputs named here.
 - [ ] **R4** Separate the CodeQL analysis job from its result. Address both file checks, compare the baseline configuration and verify the new result.
 - [ ] **R5** Review scoped changes and compare portable imports and sizes with the reviewed head. Keep ordinary paths and runtime dependencies unchanged.
 - [x] **W1** Build the baseline site and inspect existing tools, navigation, search, mobile layouts and examples.
-- [ ] **W2** Link the new workflows from the homepage, related formats, guides, API and READMEs. Reach a demo within two clicks.
-- [ ] **W3** Publish distinct guides for measurements, windows, Raman, EDS, HDF5, stack conversion, verification, CLI, benchmarks and corpus. Test examples and expected values.
-- [ ] **W4** Reconcile the read-only OME-Zarr viewer with the narrower writer. Regenerate capability surfaces and date historical corpus results.
-- [ ] **W5** Verify HTML, Markdown, headings, search, indexes, sitemap, downloads and unreleased labels without changing published examples.
+- [x] **W2** Link the new workflows from the homepage, related formats, guides, API and READMEs. Reach a demo within two clicks.
+- [x] **W3** Publish distinct guides for measurements, windows, Raman, EDS, HDF5, stack conversion, verification, CLI, benchmarks and corpus. Test examples and expected values.
+- [x] **W4** Reconcile the read-only OME-Zarr viewer with the narrower writer. Regenerate capability surfaces and date historical corpus results.
+- [x] **W5** Verify HTML, Markdown, headings, search, indexes, sitemap, downloads and unreleased labels without changing published examples.
 - [x] **W6** Ship only deterministic samples with hashes, provenance and rights. Build offline without a corpus checkout.
 
 ## Live examples
@@ -105,3 +105,5 @@ reported two file access findings and one unmatched configuration. Both
 **B1–B5.** `npm run test:measurement-site -- measurement-conversion` passed 12 cases. Each browser wrote six default chunks after explicit report mode, with independent Zarr and NumPy agreement on 36 samples including reversed Z. A 111,643,445-byte local LIF resumed and verified 112 chunks. The larger example compared 38,400 preview values. The Chromium conflict test used a real OPFS directory with the native picker substituted. Resume is scoped to the current tab. See [conversion limits](measurement-conversion.md).
 
 **C1, C3 and C4.** Corpus `npm run check:measurements` exercised 34 Python tests, all three sibling evaluations and both offline comparisons (8/8) with the reviewed library. A full cached run passed 29/29 on both sides. Empty external storage produced 21 unavailable cases and exit 1. Commit `dd2c985` retains the 0.17 check. The [pinned coverage summary](../docs-astro/src/data/measurement-corpus.json) preserves 712/713, including one unsupported GSC grid, 57 additional regions and five optical windows across 21 datasets. Five unchanged controls do not count as new coverage. All six documented measurement benchmarks completed their correctness checks.
+
+**W2–W5.** `npm run test:measurement-site -- measurement-discovery measurement-evidence` passed 18 tests across Chromium, Firefox and WebKit. Ten unreleased guides have working HTML and Markdown, index entries, canonical URLs, site search and sitemap coverage. All eight keyboard queries selected the intended first result. The homepage links directly to the Raman map. The versioned 0.27.0 reference remains separate. The OME-Zarr viewer only reads stores. New writing is opt-in. Two source links found by the link scan now point to the generated format IDs.

@@ -45,16 +45,27 @@ const api: Chapter = {
   title: 'API reference',
   summary:
     'Open a file or a byte array, choose your changes, then write the result. Select a method for its options, defaults, return value and a complete example.',
-  sections: methodGroups.map(({ label, items }) => ({
-    id: label.toLowerCase().replaceAll(' ', '-'),
-    title: label,
-    text: '',
-    links: items.map(({ id, name, summary }) => ({
-      href: methodUrl(id),
-      label: `${name}()`,
-      summary,
+  sections: [
+    ...methodGroups.map(({ label, items }) => ({
+      id: label.toLowerCase().replaceAll(' ', '-'),
+      title: label,
+      text: '',
+      links: items.map(({ id, name, summary }) => ({
+        href: methodUrl(id),
+        label: `${name}()`,
+        summary,
+      })),
     })),
-  })),
+    {
+      id: 'measurements',
+      title: 'Scientific measurements (unreleased)',
+      text: 'These opt-in APIs require the development build. They are outside the npm 0.27.0 reference.',
+      links: [
+        { href: '/api/#entry-measurements', label: 'Measurement and stack writer imports' },
+        { href: '/scientific/measurements/', label: 'Inspect a file, plan a job and verify it' },
+      ],
+    },
+  ],
   related: [],
 }
 
@@ -72,6 +83,10 @@ const agents: Chapter = {
         { href: '/troubleshooting/index.json', label: 'Troubleshooting by symptom (JSON)' },
         { href: '/docs/index.md', label: 'Start here in Markdown' },
         { href: '/docs/index.json', label: 'Documentation index (JSON)' },
+        {
+          href: '/scientific/measurements/index.md',
+          label: 'Unreleased measurement examples and the local CLI (Markdown)',
+        },
         { href: '/llms.txt', label: 'Implementation guide and format notes' },
       ],
     },

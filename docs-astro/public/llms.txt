@@ -29,6 +29,19 @@ Find a symptom or error in the [troubleshooting index](https://purejsimage.com/t
 - [npm 0.27.0 methods and examples in one Markdown file](https://purejsimage.com/docs/v/0.27.0/api.md)
 - [resize() in Markdown](https://purejsimage.com/docs/api/resize.md) or [resize() with a visual guide](https://purejsimage.com/docs/api/resize/)
 
+## Scientific measurements (unreleased)
+
+Use the [CLI and local tarball](https://purejsimage.com/cli/index.md). These examples require the development build. npm 0.27.0 lacks these exports. See `measurementGuides` in the [current JSON index](https://purejsimage.com/docs/index.json) for both HTML and Markdown.
+
+- [Inspect, plan and run a measurement](https://purejsimage.com/scientific/measurements/index.md) with `openMeasurement` from `purejsimage/analysis/measurements`. For Sentinel-2 NDVI use local SAFE files and check the masks. Budget both passes over the inputs for identity checks.
+- [Measure a Raman ratio in a Renishaw WDF map](https://purejsimage.com/scientific/raman/index.md) using two peaks and their background windows.
+- [Compare a Bruker BCF map with its EDS spectrum](https://purejsimage.com/scientific/eds/index.md). A stored spectrum alone cannot supply a spatial map.
+- [Choose calibrated spectral windows](https://purejsimage.com/scientific/spectral-windows/index.md) with `prepareSpectralWindows` from `purejsimage/scientific`. Compare ENVI BIP, BIL and BSQ layouts.
+- [Set the HDF5 chunk cache size](https://purejsimage.com/scientific/hdf5/index.md) and measure repeated reads.
+- [Preflight and write one calibrated multichannel CZYX stack](https://purejsimage.com/scientific/ome-zarr-writing/index.md) with `purejsimage/scientific/writers/ome-zarr`. The writer produces uncompressed NGFF 0.4 on Zarr v2. The OME-Zarr viewer remains read-only.
+- [Verify a measurement bundle](https://purejsimage.com/scientific/reproducibility/index.md) with `verifyMeasurement`. Distinguish integrity checks, replay on embedded samples and replay on the original input.
+- Check [benchmark conditions](https://purejsimage.com/scientific/benchmarks/index.md) and [pinned corpus cases, rights and limitations](https://purejsimage.com/scientific/corpus/index.md).
+
 ## Short Markdown examples
 
 - [Make a JPEG thumbnail in Node.js](https://purejsimage.com/recipes/thumbnail.md)

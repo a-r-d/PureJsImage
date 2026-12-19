@@ -1620,6 +1620,13 @@ reads and file ranges. Use it to see which parts of a large source an operation 
 
 ## Scientific datasets
 
+**Scientific measurements (unreleased).** [Measure a Raman ratio](https://purejsimage.com/scientific/raman/),
+[verify the saved result](https://purejsimage.com/scientific/reproducibility/) or
+[convert a Leica LIF stack to OME-Zarr](https://purejsimage.com/scientific/ome-zarr-writing/).
+The [measurement guide](https://purejsimage.com/scientific/measurements/) and
+[offline examples](docs/measurement-jobs.md) use the [CLI from a local tarball](https://purejsimage.com/cli/).
+These APIs are unavailable in npm 0.27.0.
+
 **Astronomy processing.** [Stack seven TESS exposures](docs/astronomy-stack.md#stack-seven-tess-exposures),
 [measure a star](docs/astronomy.md#measure-a-star) or [open your own FITS cube](https://purejsimage.com/astronomy/cube/).
 Install `purejsimage` and import `purejsimage/scientific/astronomy` to

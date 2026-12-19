@@ -11,8 +11,11 @@ the measurements used to check a particular file. The tests and measurements
 can cover different cases. A passing crop does not validate every axis,
 acquisition mode or calibration a producer can write.
 
-The [scientific corpus results](scientific-corpus-expansion.md) cover 499 scientific
-datasets in a 701-case catalog, including instruments outside these 60 targets.
+The [18 December 2026 comparison](scientific-corpus-expansion.md#701-cases-on-18-december-2026)
+included 499 scientific datasets in a 701-case catalog. On 19 December 2026,
+[the expanded comparison](verified-scientific-measurements.md#comparing-both-corpus-revisions)
+passed 712 of 713 cases with library `3a1f7676` and corpus `d175ac8`.
+The artificial GSC grid remains unsupported.
 
 The [measurement checks](verified-scientific-measurements.md) cover
 spectral windows, compressed chunk reuse, reproducible jobs and calibrated

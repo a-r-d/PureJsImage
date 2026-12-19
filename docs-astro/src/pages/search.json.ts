@@ -3,6 +3,7 @@ import { blogPosts } from '../data/blog.ts'
 import { pages } from '../data/docs/catalog.ts'
 import documentation from '../data/documentation-data.json' with { type: 'json' }
 import { integrations } from '../data/integrations.ts'
+import { measurementGuides } from '../data/measurement-guides.ts'
 import { recipePath } from '../data/recipes.ts'
 import { imageTasks } from '../data/tasks.ts'
 import { tools } from '../data/tools.ts'
@@ -94,6 +95,12 @@ export function GET(): Response {
       href: `/integrations/${slug}/`,
       keywords: `@purejsimage/${slug} ${keywords} ${description}`,
       markdown: `/integrations/${slug}.md`,
+    })),
+    ...measurementGuides.map(({ title, href, keywords, markdown, version }) => ({
+      title: `${title} (${version})`,
+      href,
+      keywords,
+      markdown,
     })),
     {
       title: 'Read scientific files',

@@ -1,14 +1,27 @@
 # Scientific corpus results
 
-## Current catalog
+## 713 cases on 19 December 2026
 
-The offline comparison passes 700 of 701 cases. All 499 scientific datasets,
-63 ordinary images and 15 expected rejections pass. Of 124 geospatial cases,
-123 pass and one remains unsupported. The artificial GSC grid lacks an
+[PureJsImage `3a1f7676`](https://github.com/PureJsImage/PureJsImage/tree/3a1f7676a4b061fa7e93e156246790685924bcf9)
+passed 712 of 713 cases in [corpus `d175ac8`](https://github.com/PureJsImage/PureJsImage-corpus/tree/d175ac8f7e93a76d24ff4476be9a0125b7906672).
+The artificial GSC grid remains unsupported. There were no failures, crashes,
+timeouts or missing inputs. The [additional checks](verified-scientific-measurements.md#corpus-after-the-additional-checks)
+cover 57 new regions and five optical windows on 21 logical datasets.
+
+The [comparison of both builds and catalogs](verified-scientific-measurements.md#comparing-both-corpus-revisions)
+also reran the original 701 cases at corpus `ed9956d`. Every record matched
+after excluding elapsed time and peak RSS. Browse the [measurement cases](https://purejsimage.com/scientific/corpus/)
+to check the inputs and operations behind each result.
+
+## 701 cases on 18 December 2026
+
+The offline comparison passed 700 of 701 cases. All 499 scientific datasets,
+63 ordinary images and 15 expected rejections passed. Of 124 geospatial cases,
+123 passed and one was unsupported. The artificial GSC grid lacks an
 independent reference for registration. There were no failures, crashes,
 timeouts or missing inputs.
 
-The catalog now includes checks for [satellite analysis](geo-optical.md),
+This catalog included checks for [satellite analysis](geo-optical.md),
 [positioning](geo-architecture.md#geotiff-rpc-metadata),
 [climate grids](netcdf-cf.md) and [cloud arrays](geozarr-reader.md#replaying-the-cloud-checks).
 A pass covers the declared measurements on the pinned inputs. It says nothing
@@ -69,7 +82,7 @@ and rejects a fabricated map grid. Geographic registration remains unverified.
 The [RPC-only GeoTIFF](geo-architecture.md#geotiff-rpc-metadata) added one
 pass. Rasterio and tifffile agree on all 400 native byte values. The harness
 checks the original 92 doubles by digest. The original case did not test
-positioning. The current catalog checks positioning separately.
+positioning. The 701-case catalog checks positioning separately.
 
 The [IRIS CAPPI reader](geo-iris.md) added one pass. The corpus oracle checks
 all 68,120 samples against Rasterio before applying Vaisala's missing-code rule.
@@ -262,7 +275,10 @@ lookup tests. These readers are for research use.
 
 ## Reproduce
 
-For the current counts use corpus revision
+For the 713-case comparison, follow the [offline commands](verified-scientific-measurements.md#first-full-comparison)
+with the [pinned revisions](verified-scientific-measurements.md#comparing-both-corpus-revisions).
+
+For the 18 December comparison use corpus revision
 [`cf9af4d3e041e9c7206f74d63facf34d0a810d9e`](https://github.com/PureJsImage/PureJsImage-corpus/tree/cf9af4d3e041e9c7206f74d63facf34d0a810d9e).
 Its `generated/cases.jsonl` has 701 cases and SHA-256
 `53ff19ff6d03a9c3bc780f0e450e97bac1b952c18a39c5545282798a689b6965`.
@@ -282,7 +298,7 @@ for repeated dimensions and second-record values.
 The revision selects the pixel-space API for the three classic NetCDF files
 and checks index axes and the time vector. Input hashes, selections and sample
 expectations are unchanged. The earlier corpus requests a map grid for those
-three files, which do not supply one. The current revision also checks four
+three files, which do not supply one. Revision `cf9af4d` also checks four
 datum grids at the first node from Rasterio.
 The header coordinates independently confirm these positions. The GTX mask
 check now compares the original no-data metadata and the stored float32 marker

@@ -2,6 +2,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { docsVersion, linksFor, methods, pages } from '../docs-astro/src/data/docs/catalog.ts'
 import { pageMarkdown, reference } from '../docs-astro/src/data/docs/markdown.ts'
+import { measurementGuideForReader } from '../docs-astro/src/data/measurement-guides.ts'
+import { GET as searchIndex } from '../docs-astro/src/pages/search.json.ts'
 
 describe('documentation index', () => {
   it('offers a dedicated page for every method in the single-page API', () => {
@@ -51,6 +53,42 @@ describe('documentation index', () => {
       expect(pageMarkdown(page, true)).toContain(feature)
       expect(published.optionNotes[id]).toContain(feature)
     }
+  })
+
+  it('links unreleased measurement guides from search and the current reference only', async () => {
+    const { measurementGuides } = reference()
+    if (!measurementGuides) throw new Error('Missing measurement guides')
+    expect(reference(true)).not.toHaveProperty('measurementGuides')
+    expect(new Set(measurementGuides.map(({ href }) => href)).size).toBe(10)
+    const search: unknown = await searchIndex().json()
+    const llms = readFileSync('docs-astro/public/llms.txt', 'utf8')
+    for (const { title, description, href, markdown, version } of measurementGuides) {
+      expect(version).toBe('unreleased')
+      expect(description.length).toBeGreaterThan(0)
+      expect(description.length).toBeLessThan(160)
+      expect(markdown).toBe(`${href}index.md`)
+      expect(llms).toContain(`https://purejsimage.com${markdown}`)
+      expect(search).toContainEqual(
+        expect.objectContaining({ title: `${title} (unreleased)`, href, markdown }),
+      )
+    }
+  })
+
+  it('connects each scientific format card to a compatible example', () => {
+    for (const [reader, slug] of Object.entries({
+      wdf: 'raman',
+      bcf: 'eds',
+      envi: 'spectral-windows',
+      hdf5: 'hdf5',
+      hspy: 'hdf5',
+      delmic: 'hdf5',
+      eiger: 'hdf5',
+      lif: 'ome-zarr-writing',
+      'ome-zarr': 'ome-zarr-writing',
+    })) {
+      expect(measurementGuideForReader(`purejsimage/${reader}`)?.href).toBe(`/scientific/${slug}/`)
+    }
+    expect(measurementGuideForReader('purejsimage/ome-tiff')).toBeUndefined()
   })
 
   it('separates source-only methods from the published reference', () => {
