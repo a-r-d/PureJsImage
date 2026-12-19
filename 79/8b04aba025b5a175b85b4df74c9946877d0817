@@ -1,0 +1,22 @@
+docs/verified-scientific-measurements.md
+  s_54f3aec499a630::t_698259123bed7c 655
+  s_54f3aec499a630::t_cdb0360f374304 830-855
+docs/architecture/application-platform.md
+  s_54f3aec499a630::t_cdb0360f374304 2565-2566
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "798b04aba025b5a175b85b4df74c9946877d0817",
+  "prompts": {},
+  "sessions": {
+    "s_54f3aec499a630": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28cf2-b981-7850-ad6b-45e7a404712c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
