@@ -1,10 +1,20 @@
 import { type BigIntStats, constants } from 'node:fs'
-import { link, lstat, mkdir, open, opendir, realpath, rmdir, unlink } from 'node:fs/promises'
+import {
+  type FileHandle,
+  link,
+  lstat,
+  mkdir,
+  open,
+  opendir,
+  realpath,
+  rmdir,
+  unlink,
+} from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, truncatedInput } from '../../errors.ts'
 import { FileSource, localFiles } from '../../node-source.ts'
-import { groupKey, receiptKey } from './layout.ts'
+import { groupBytes, groupKey, receiptKey } from './layout.ts'
 import type { OmeZarrSink, OmeZarrWriteSession } from './sink.ts'
 
 const active = new Set<string>()
@@ -30,6 +40,37 @@ const regular = (info: BigIntStats) => {
     throw invalidInput('Expected an independent regular file in the OME-Zarr directory')
 }
 
+async function stagingLength(handle: FileHandle, group: Uint8Array, info: BigIntStats) {
+  if (info.size > BigInt(group.length)) throw invalidInput('Invalid OME-Zarr group staging file')
+  const length = Number(info.size)
+  if (length) {
+    const copy = new Uint8Array(length)
+    const { bytesRead } = await handle.read(copy, 0, length, 0)
+    if (bytesRead !== length || !copy.every((v, i) => v === group[i]))
+      throw invalidInput('Invalid OME-Zarr group staging prefix')
+  }
+  return length
+}
+
+// A stopped publisher can leave a prefix of .zgroup. Check that before
+// the first repair and bind the later append to this same file.
+async function checkStaging(root: string) {
+  const path = join(root, pendingGroup)
+  const info = await inspect(path)
+  if (!info) return
+  regular(info)
+  const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
+  try {
+    const opened = await handle.stat({ bigint: true })
+    regular(opened)
+    if (!matches(info, opened)) throw invalidInput('OME-Zarr group staging file changed')
+    await stagingLength(handle, groupBytes(), opened)
+    return identity(opened)
+  } finally {
+    await handle.close()
+  }
+}
+
 async function* entries(
   path: string,
   prefix: string,
@@ -51,9 +92,14 @@ async function* entries(
   }
 }
 
-function directorySession(root: string, stamp: Entry, fresh: boolean): OmeZarrWriteSession {
+function directorySession(
+  root: string,
+  stamp: Entry,
+  fresh: boolean,
+  staged: Entry | undefined,
+): OmeZarrWriteSession {
   let closed = false
-  const owned = new Map<string, Entry>()
+  const tracked = new Map<string, Entry>()
   const checkRoot = async () => {
     if (closed || !matches(stamp, await lstat(root, { bigint: true })))
       throw invalidInput('OME-Zarr destination changed or closed')
@@ -74,14 +120,16 @@ function directorySession(root: string, stamp: Entry, fresh: boolean): OmeZarrWr
       path = join(path, name)
       let info = await inspect(path)
       if (!info) {
+        if (tracked.has(path)) throw invalidInput('OME-Zarr subdirectory changed')
         if (!create) return undefined
         await mkdir(path, { mode: 0o700 })
         info = await lstat(path, { bigint: true })
-        owned.set(path, identity(info))
+        tracked.set(path, identity(info))
       }
-      const previous = owned.get(path)
+      const previous = tracked.get(path)
       if (!info.isDirectory() || (previous ? !matches(previous, info) : fresh))
         throw invalidInput('OME-Zarr subdirectory changed or is a link')
+      if (!previous) tracked.set(path, identity(info))
     }
     return join(root, key)
   }
@@ -91,7 +139,7 @@ function directorySession(root: string, stamp: Entry, fresh: boolean): OmeZarrWr
       // An ancestor might have been moved or replaced by a link on failure.
       if (path !== root) {
         for (let parent = dirname(path); parent !== root; parent = dirname(parent)) {
-          const expected = owned.get(parent)
+          const expected = tracked.get(parent)
           const current = await inspect(parent)
           if (!expected || !current?.isDirectory() || !matches(expected, current)) return
         }
@@ -113,9 +161,7 @@ function directorySession(root: string, stamp: Entry, fresh: boolean): OmeZarrWr
     async *keys(signal) {
       await checkRoot()
       for await (const key of entries(root, '', 0, signal)) {
-        // A stopped publisher can leave its private group staging file.
-        // Validate it on the open handle before linking it on resume.
-        if (!fresh && key === pendingGroup) continue
+        if (staged && key === pendingGroup) continue
         yield key
       }
     },
@@ -124,18 +170,22 @@ function directorySession(root: string, stamp: Entry, fresh: boolean): OmeZarrWr
       const path = await locate(key, false)
       if (!path) return undefined
       const info = await inspect(path)
-      if (!info) return undefined
+      const previous = tracked.get(path)
+      if (!info) {
+        if (previous) throw invalidInput('OME-Zarr file changed')
+        return undefined
+      }
       regular(info)
-      const written = owned.get(path)
       const source = await FileSource.open(path, signal ? { signal } : {})
       const opened = localFiles.get(source)
       if (
         !opened ||
         info.dev !== opened.dev ||
         info.ino !== opened.ino ||
-        (written && !matches(written, info))
+        (previous && !matches(previous, info))
       )
         throw invalidInput('OME-Zarr file changed while opening')
+      if (!previous && !fresh) tracked.set(path, identity(info))
       return { id: key, source }
     },
     async put(key, bytes, prefixBytes, signal) {
@@ -150,6 +200,8 @@ function directorySession(root: string, stamp: Entry, fresh: boolean): OmeZarrWr
           prefixBytes >= bytes.length)
       )
         throw invalidInput('Invalid OME-Zarr repair prefix')
+      const prior = tracked.get(path)
+      if (prefixBytes === undefined && prior) throw invalidInput('OME-Zarr file changed')
       const flags =
         prefixBytes === undefined
           ? 'wx'
@@ -158,11 +210,11 @@ function directorySession(root: string, stamp: Entry, fresh: boolean): OmeZarrWr
       try {
         const opened = await handle.stat({ bigint: true })
         regular(opened)
-        if (prefixBytes === undefined) owned.set(path, identity(opened))
+        if (prefixBytes === undefined) tracked.set(path, identity(opened))
         else {
           // Never truncate or replace a path. Recheck the prefix on the
           // very handle that will append the missing suffix.
-          if (opened.size !== BigInt(prefixBytes))
+          if (!prior || !matches(prior, opened) || opened.size !== BigInt(prefixBytes))
             throw invalidInput('OME-Zarr partial file changed')
           const page = new Uint8Array(Math.min(prefixBytes, 65_536))
           for (let pos = 0; pos < prefixBytes; ) {
@@ -199,30 +251,20 @@ function directorySession(root: string, stamp: Entry, fresh: boolean): OmeZarrWr
       await checkRoot()
       throwIfAborted(signal)
       const path = join(root, pendingGroup)
-      const prior = fresh ? undefined : await inspect(path)
-      if (prior) regular(prior)
-      const flags = prior ? constants.O_RDWR | constants.O_NOFOLLOW | constants.O_NONBLOCK : 'wx+'
+      const flags = staged ? constants.O_RDWR | constants.O_NOFOLLOW | constants.O_NONBLOCK : 'wx+'
       const handle = await open(path, flags, 0o600)
       let pending: Entry
       try {
         const info = await handle.stat({ bigint: true })
         regular(info)
         pending = identity(info)
-        if (!prior) owned.set(path, pending)
-        if ((prior && !matches(prior, info)) || info.size > BigInt(group.length))
-          throw invalidInput('Invalid OME-Zarr group staging file')
-        const copy = new Uint8Array(group.length)
-        const length = Number(info.size)
-        if (length > 0) {
-          const prefix = await handle.read(copy, 0, length, 0)
-          if (
-            prefix.bytesRead !== length ||
-            !copy.subarray(0, length).every((v, i) => v === group[i])
-          )
-            throw invalidInput('Invalid OME-Zarr group staging prefix')
-        }
+        if (!staged) tracked.set(path, pending)
+        if (staged && !matches(staged, info))
+          throw invalidInput('OME-Zarr group staging file changed')
+        const length = await stagingLength(handle, group, info)
         if (length < group.length) await handle.write(group, length, group.length - length, length)
         await handle.sync()
+        const copy = new Uint8Array(group.length)
         const { bytesRead } = await handle.read(copy, 0, copy.length, 0)
         if (bytesRead !== copy.length || !group.every((v, i) => v === copy[i]))
           throw invalidInput('Failed to verify OME-Zarr group')
@@ -243,11 +285,11 @@ function directorySession(root: string, stamp: Entry, fresh: boolean): OmeZarrWr
       if (closed) return
       try {
         if (discard && fresh) {
-          for (const [path, entry] of Array.from(owned).reverse()) await removeOwned(path, entry)
+          for (const [path, entry] of Array.from(tracked).reverse()) await removeOwned(path, entry)
           await removeOwned(root, stamp)
         } else {
           const path = join(root, pendingGroup)
-          const pending = owned.get(path)
+          const pending = tracked.get(path)
           if (pending) await removeOwned(path, pending)
         }
       } finally {
@@ -274,7 +316,8 @@ export function createOmeZarrDirectorySink(path: string): OmeZarrSink {
         if (!directory.isDirectory()) throw invalidInput('Expected a directory without links')
         if (mode === 'resume' && (await inspect(join(root, groupKey))))
           throw invalidInput('OME-Zarr group already complete')
-        return directorySession(root, identity(directory), mode === 'create')
+        const staged = mode === 'resume' ? await checkStaging(root) : undefined
+        return directorySession(root, identity(directory), mode === 'create', staged)
       } catch (error) {
         active.delete(root)
         if (hasCode(error, 'EEXIST')) throw invalidInput('OME-Zarr destination already exists')

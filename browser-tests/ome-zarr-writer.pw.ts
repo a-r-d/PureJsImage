@@ -69,6 +69,39 @@ test('a resumed portable CZYX export reopens and matches a fresh Node directory 
         throw error
     }
     if (objects.size) throw Error('Damaged stack survived cleanup')
+    // Leave an earlier hole and a short, corrupt later tile. Resume must
+    // refuse before making even a single write to the checkpoint.
+    const broken = memoryZarrSink()
+    const interrupted: OmeZarrSink = {
+      async begin(mode, signal) {
+        const session = await broken.sink.begin(mode, signal)
+        return {
+          ...session,
+          async put(key, bytes, prefix, signal) {
+            if (key === '0/0/0/0/0') return
+            if (key === '0/0/0/0/1') {
+              await session.put(key, Uint8Array.of((bytes[0] ?? 0) ^ 255), prefix, signal)
+              throw Error('Stopped at second tile')
+            }
+            await session.put(key, bytes, prefix, signal)
+          },
+        }
+      },
+    }
+    try {
+      await exportLeicaStack(input, 'Scan', interrupted, { conversion, mode: 'checkpoint' })
+      throw Error('Expected a failed write')
+    } catch (error) {
+      if (!(error instanceof Error && error.message === 'Stopped at second tile')) throw error
+    }
+    try {
+      await exportLeicaStack(input, 'Scan', broken.sink, { conversion, mode: 'resume' })
+      throw Error('Expected a mismatched prefix')
+    } catch (error) {
+      if (!(error instanceof Error && error.message.includes('mismatch for 0/0/0/0/1'))) throw error
+    }
+    if (broken.objects.size !== 2 || broken.objects.has('0/0/0/0/0'))
+      throw Error('Changed a conflicting checkpoint')
     const old = await sink.begin('create')
     await old.abort(true)
     const controller = new AbortController()

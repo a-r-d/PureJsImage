@@ -8,6 +8,8 @@ export const groupKey = '.zgroup'
 export const encode = (value: unknown): Uint8Array<ArrayBuffer> =>
   new TextEncoder().encode(canonicalJson(value, { maxBytes: 1_048_576, maxValues: 100_000 }))
 
+export const groupBytes = () => encode({ zarr_format: 2 })
+
 export const stackMetadata = (plan: OmeZarrStackPlan) => {
   const { sampleType, channels, scale, translation, spaceUnits, shape, chunks, dtype } = plan
   const min = sampleType === 'int16' ? -32768 : 0

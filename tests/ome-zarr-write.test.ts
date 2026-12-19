@@ -514,6 +514,91 @@ describe('calibrated stack writer', () => {
     }
     expect(existsSync(pathOf('.zgroup'))).toBe(false)
   })
+  it.each([secondKey, '.zattrs', '0/.zattrs', '0/.zarray', '.purejsimage-pending-group'])(
+    'refuses a conflicting %s before filling an earlier gap',
+    async (key) => {
+      const { dataset } = source()
+      await interrupt(dataset)
+      await rename(pathOf(firstKey), join(root, 'old'))
+      await writeFile(pathOf(key), new Uint8Array([0xff]))
+      const before = await snapshot(target)
+      await expect(write(dataset, { mode: 'resume' })).rejects.toThrow(/mismatch|staging prefix/)
+      expect(await snapshot(target)).toEqual(before)
+    },
+  )
+  it.each(['before rechecking', 'before appending'])(
+    'preserves a replacement file with a matching prefix %s',
+    async (when) => {
+      const { dataset } = source()
+      await interrupt(dataset)
+      await truncate(pathOf(secondKey), 3)
+      const prefix = await readFile(pathOf(secondKey))
+      const replace = async () => {
+        await rename(pathOf(secondKey), join(root, 'original'))
+        await writeFile(pathOf(secondKey), prefix)
+      }
+      const directory = createOmeZarrDirectorySink(target)
+      const sink: OmeZarrSink = {
+        async begin(mode, signal) {
+          const session = await directory.begin(mode, signal)
+          return {
+            ...session,
+            async put(key, bytes, count, signal) {
+              if (key === secondKey && when === 'before appending') await replace()
+              await session.put(key, bytes, count, signal)
+            },
+          }
+        },
+      }
+      await expect(
+        writeOmeZarrStack(dataset, sink, {
+          conversion,
+          mode: 'resume',
+          async onProgress({ phase, completed }) {
+            if (phase === 'write' && completed === 1 && when === 'before rechecking')
+              await replace()
+          },
+        }),
+      ).rejects.toThrow(/changed/)
+      expect(await readFile(pathOf(secondKey))).toEqual(prefix)
+      expect(await readFile(join(root, 'original'))).toEqual(prefix)
+      expect(existsSync(pathOf('.zgroup'))).toBe(false)
+    },
+  )
+  it('leaves matching metadata that arrived after the scan untouched', async () => {
+    const { dataset } = source()
+    await interrupt(dataset)
+    const path = pathOf('0/.zarray')
+    await expect(
+      write(dataset, {
+        mode: 'resume',
+        async onProgress({ phase, completed }) {
+          if (phase === 'write' && completed === 1) await writeFile(path, '{')
+        },
+      }),
+    ).rejects.toThrow(/EEXIST|changed/)
+    expect(await readFile(path, 'utf8')).toBe('{')
+    expect(existsSync(pathOf('.zgroup'))).toBe(false)
+  })
+  it('rejects a replacement for a previously checked group prefix', async () => {
+    const { dataset } = source()
+    await interrupt(dataset)
+    const path = pathOf('.purejsimage-pending-group')
+    await writeFile(path, '{')
+    await expect(
+      write(dataset, {
+        mode: 'resume',
+        async onProgress({ phase, completed }) {
+          if (phase === 'write' && completed === 1) {
+            await rename(path, join(root, 'old'))
+            await writeFile(path, '{')
+          }
+        },
+      }),
+    ).rejects.toThrow(/staging file changed/)
+    expect(await readFile(path, 'utf8')).toBe('{')
+    expect(existsSync(pathOf('.zgroup'))).toBe(false)
+  })
   it('refuses a checksum mismatch and a nonmatching partial chunk without overwriting either', async () => {
     const { dataset } = source()
     await interrupt(dataset)

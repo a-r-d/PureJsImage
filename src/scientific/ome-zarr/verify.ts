@@ -2,7 +2,7 @@ import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput } from '../../errors.ts'
 import { type ImageSource, MemorySource, readExactly } from '../../source.ts'
 import { hashImageSource } from '../../source-identity.ts'
-import { groupKey, receiptKey, stackChunks } from './layout.ts'
+import { groupKey, receiptKey } from './layout.ts'
 import type { OmeZarrStackPlan } from './plan.ts'
 import type { OmeZarrWriteSession } from './sink.ts'
 
@@ -61,21 +61,23 @@ export const checkNames = async (
   if (stage === 'complete' && count !== total) throw invalidInput('Incomplete OME-Zarr output')
 }
 
-export const checkPrefix = async (
+export async function matchesPrefix(
   source: ImageSource,
   expected: Uint8Array,
-  key: string,
   options: AbortOptions,
-) => {
-  if (!Number.isSafeInteger(source.size) || source.size < 0 || source.size > expected.length)
-    throw invalidInput(`Invalid OME-Zarr size for ${key}`)
-  for (let offset = 0; offset < source.size; offset += 65_536) {
+) {
+  const length = source.size
+  if (!Number.isSafeInteger(length) || length < 0 || length > expected.length) return false
+  const page = 1_048_576
+  for (let offset = 0; offset < length; offset += page) {
     throwIfAborted(options.signal)
-    const bytes = await readExactly(source, offset, Math.min(source.size - offset, 65_536), options)
+    const bytes = await readExactly(source, offset, Math.min(length - offset, page), options)
     throwIfAborted(options.signal)
-    if (!bytes.every((value, index) => value === expected[offset + index]))
-      throw invalidInput(`OME-Zarr content mismatch for ${key}`)
+    for (let i = 0; i < bytes.length; i++) {
+      if (bytes[i] !== expected[offset + i]) return false
+    }
   }
+  return source.size === length
 }
 
 export async function verifyObject(
@@ -87,28 +89,6 @@ export async function verifyObject(
   const file = await store.resolve(key, options.signal)
   if (!file || file.source.size !== expected.length)
     throw invalidInput(`Missing or incorrect OME-Zarr object ${key}`)
-  await checkPrefix(file.source, expected, key, options)
-}
-
-/** Check all completed chunks before allowing a resume to change any file. */
-export async function resumeChunks(
-  store: OmeZarrWriteSession,
-  plan: OmeZarrStackPlan,
-  table: Uint8Array,
-  options: AbortOptions,
-) {
-  // Zero means absent. A short file is eligible only for verified suffix repair.
-  const state = new Uint8Array(plan.chunkCount)
-  for (const { key, index } of stackChunks(plan)) {
-    throwIfAborted(options.signal)
-    const file = await store.resolve(key, options.signal)
-    if (!file) continue
-    if (file.source.size > plan.chunkBytes)
-      throw invalidInput(`Invalid OME-Zarr chunk size for ${key}`)
-    if (file.source.size === plan.chunkBytes) {
-      await checkDigest(file.source, table, index, key, options)
-      state[index] = 1
-    } else state[index] = 2
-  }
-  return state
+  if (!(await matchesPrefix(file.source, expected, options)))
+    throw invalidInput(`OME-Zarr content mismatch for ${key}`)
 }

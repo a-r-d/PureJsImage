@@ -3,7 +3,14 @@ import { invalidInput, unsupportedOperation } from '../../errors.ts'
 import { MemorySource } from '../../source.ts'
 import { onlyKeys, recordValue, type ScientificDataset } from '../dataset.ts'
 import { getScientificDatasetIdentity } from '../reader.ts'
-import { encode, readStackChunk, receiptKey, stackChunks, stackMetadata } from './layout.ts'
+import {
+  encode,
+  groupBytes,
+  readStackChunk,
+  receiptKey,
+  stackChunks,
+  stackMetadata,
+} from './layout.ts'
 import { type OmeZarrStackPlan, prepareStack } from './plan.ts'
 import type {
   OmeZarrSink,
@@ -14,10 +21,9 @@ import type {
 import {
   checkDigest,
   checkNames,
-  checkPrefix,
   digest,
   digestBytes,
-  resumeChunks,
+  matchesPrefix,
   verifyObject,
 } from './verify.ts'
 
@@ -25,13 +31,15 @@ async function storeObject(
   store: OmeZarrWriteSession,
   key: string,
   expected: Uint8Array,
-  resume: boolean,
+  present: boolean,
   abort: AbortOptions,
 ) {
   throwIfAborted(abort.signal)
-  const existing = resume ? await store.resolve(key, abort.signal) : undefined
+  const existing = present ? await store.resolve(key, abort.signal) : undefined
+  if (present && !existing) throw invalidInput('OME-Zarr destination changed during resume')
   if (existing) {
-    await checkPrefix(existing.source, expected, key, abort)
+    if (!(await matchesPrefix(existing.source, expected, abort)))
+      throw invalidInput(`OME-Zarr content mismatch for ${key}`)
     if (existing.source.size === expected.length) return 'reused'
   }
   await store.put(key, expected, existing?.source.size, abort.signal)
@@ -85,8 +93,12 @@ export async function writeOmeZarrStack(
   const identity = getScientificDatasetIdentity(dataset)
   const selection = identity ? { reader: identity.reader, datasetId: identity.datasetId } : null
   const metadata = stackMetadata(plan)
-  const objects = Object.entries(metadata).map(([key, value]) => ({ key, bytes: encode(value) }))
-  const group = encode({ zarr_format: 2 })
+  const objects = Object.entries(metadata).map(([key, value]) => ({
+    key,
+    bytes: encode(value),
+    present: false,
+  }))
+  const group = groupBytes()
   const resume = mode === 'resume'
   const store = await sink.begin(resume ? 'resume' : 'create', signal)
   let discard = !resume
@@ -97,6 +109,10 @@ export async function writeOmeZarrStack(
     const buffer = new Uint8Array(plan.chunkBytes)
     const memory = new MemorySource(buffer)
     const total = plan.chunkCount
+    // While the original tile is available, check even incomplete prefixes.
+    // Keep no tiles across iterations. Zero is absent, 1 complete, 2 partial.
+    const prior = resume ? new Uint8Array(total) : undefined
+    let mismatch: string | undefined
     for (const chunk of stackChunks(plan)) {
       throwIfAborted(signal)
       await readStackChunk(source, plan, chunk, buffer, signal)
@@ -104,6 +120,13 @@ export async function writeOmeZarrStack(
         await digest(buffer, abort),
         table.subarray(32 * chunk.index, 32 * chunk.index + 32),
       )
+      if (prior && !mismatch) {
+        const file = await store.resolve(chunk.key, signal)
+        if (file) {
+          if (!(await matchesPrefix(file.source, buffer, abort))) mismatch = chunk.key
+          else prior[chunk.index] = file.source.size === buffer.length ? 1 : 2
+        }
+      }
       await onProgress?.({ phase: 'identify', completed: chunk.index + 1, total, key: chunk.key })
     }
     throwIfAborted(signal)
@@ -121,7 +144,17 @@ export async function writeOmeZarrStack(
     if (!resume) await store.put(receiptKey, receipt.slice(), undefined, signal)
     await verifyObject(store, receiptKey, receipt, abort)
     if (mode === 'checkpoint') discard = false
-    const prior = resume ? await resumeChunks(store, plan, table, abort) : undefined
+    // Give a changed source or plan priority over stale chunk diagnostics.
+    if (mismatch) throw invalidInput(`OME-Zarr content mismatch for ${mismatch}`)
+    if (resume) {
+      for (const object of objects) {
+        const file = await store.resolve(object.key, signal)
+        if (!file) continue
+        if (!(await matchesPrefix(file.source, object.bytes, abort)))
+          throw invalidInput(`OME-Zarr content mismatch for ${object.key}`)
+        object.present = true
+      }
+    }
     let writtenChunks = 0
     let repairedChunks = 0
     let reusedChunks = 0
@@ -140,8 +173,8 @@ export async function writeOmeZarrStack(
       await onProgress?.({ phase: 'write', completed: index + 1, total, key })
     }
     let outputBytes = plan.paddedBytes + receipt.length + group.length
-    for (const { key, bytes } of objects) {
-      await storeObject(store, key, bytes.slice(), resume, abort)
+    for (const { key, bytes, present } of objects) {
+      await storeObject(store, key, bytes.slice(), present, abort)
       outputBytes += bytes.length
     }
     // No user progress callbacks between readback and the commit point.

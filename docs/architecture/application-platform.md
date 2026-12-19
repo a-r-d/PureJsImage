@@ -2648,3 +2648,8 @@ independent of this work. New APIs are provisional.
       positions inside the grid, reversal rounding and the 24-bit RGB
       range. The two generated controls match all 144 sample words,
       including signed zero and NaN payloads (QA.03, corpus `7716d17`).
+      [Resume checks](../verified-scientific-measurements.md#checking-a-checkpoint-before-repairs)
+      cover conflicts before the first repair and replacement files with
+      matching prefixes. Both an interrupted Leica export and a torn
+      chunk resumed with 117 identical files and independent readback
+      of every native sample (QA.03).

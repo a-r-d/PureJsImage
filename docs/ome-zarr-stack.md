@@ -140,12 +140,17 @@ plan, output metadata, schema and writer version. This identifies the
 selected logical stack at the chosen tile size. It makes no assertion
 about other series or unrelated bytes in a source container.
 
-On resume the writer repeats that pass, compares the receipt exactly
-and checks completed chunks against the fresh hashes. It reads missing
-tiles again and checks every new tile against the first pass. It only
-appends to a short file when its entire prefix matches. A conflicting
-receipt, unexpected object or bad completed chunk stops the run. Use a
-fresh directory if the receipt itself is missing or incomplete.
+On resume the writer compares stored tile bytes with the original
+data during that first pass. It checks the exact receipt, metadata,
+complete files and even short prefixes before filling a gap. A
+conflict anywhere in that checkpoint stops the run before repairs.
+Use a fresh directory if the receipt is missing or incomplete.
+
+For each repair the writer reads the original tile again and checks
+its digest against the first pass. Node rechecks the file identity
+and the entire prefix on the open handle before appending. Files
+that were missing at inspection require exclusive creation. A change
+during writing can still leave a partial checkpoint.
 
 After all writes the writer rereads every chunk, checks metadata and
 publishes `.zgroup` last. Readers should open the group only after that
@@ -165,8 +170,8 @@ chunk count. The writer holds one tile (up to 4 MiB), up to 2 MiB
 of digest data for 65,536 chunks, at most 64 KiB of resume flags,
 bounded metadata and readback buffers. When writing the receipt or
 a metadata object, the writer gives the sink a separate copy of at
-most 1 MiB and keeps the original for readback. The Node adapter also tracks
-file and directory identities for cleanup. Allow for reader state,
+most 1 MiB and keeps the original for readback. The Node adapter tracks
+file and directory identities for both resume and cleanup. Allow for reader state,
 destination storage and filesystem overhead separately.
 
 A new conversion reads the source twice and the stored data once.

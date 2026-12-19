@@ -1457,6 +1457,39 @@ Both attribute documents passed the pinned schema separately. The
 writer entry measured 48,405 minified bytes within its 52,000-byte
 ceiling at this step.
 
+### Checking a checkpoint before repairs
+
+The [directory tests](../tests/ome-zarr-write.test.ts) reproduced
+an earlier missing chunk being filled before a later conflict was
+found. They also caught an append to a replacement file with the
+same three-byte prefix. Resume now compares stored bytes with each
+tile during the identification pass. It also checks the metadata
+and any temporary group prefix before the first repair. Node tracks
+existing file and directory identities, rechecks each short prefix
+on the append handle and creates missing paths exclusively. The
+[portable test](../browser-tests/ome-zarr-writer.pw.ts) left a
+conflicting checkpoint unchanged in all three browsers. Keep one
+writer per directory. See the [restart procedure](ome-zarr-stack.md).
+
+Stopping a Project007 export after 12 of 112 writes left no group
+marker. A separate process reused 12 tiles, wrote 100 and matched
+all 117 files of the fresh export. For a second case, copy a clean
+256 × 256 export without `.zgroup` or `0/0/0/0/0` and keep the
+first 53,211 bytes of `0/3/6/1/1`. Resume reused 110, filled one
+gap and repaired one prefix. Both results passed the pinned image
+schema and the Python check at corpus `7716d17`, each covering
+7,340,032 samples, 112 chunks and six rectangle reads.
+
+Five alternating pairs used the Project007 conversion worker with
+`mode: 'resume'` on fresh copies of the second case. Each process
+resumed one cold and one warm directory. All 20 directories matched
+the fresh output, with 114 source tile reads, 29,200 source calls
+and 8,191,309 requested bytes each. Against `ac1a68e8`, median
+open plus resume went from 1,745 to 1,736 ms cold and 1,724 to
+1,702 ms warm. Peak process RSS went from 112.81 to 112.15 MiB
+cold and 117.32 to 118.18 MiB warm. These differences are small.
+The writer entry grew 183 bytes to 48,588 minified.
+
 ## Additional checks
 
 Keep the same original baselines and record new evidence separately.
