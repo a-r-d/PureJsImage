@@ -1,0 +1,32 @@
+examples/verified-measurements/memory-zarr.ts
+  s_54f3aec499a630::t_7f97f716fab43a 1
+scripts/check-package-types.ts
+  s_54f3aec499a630::t_83ff742fc4d092 1302,1305-1317
+  s_54f3aec499a630::t_fb40e46ff72c6a 1318-1322
+examples/verified-measurements/index.ts
+  s_54f3aec499a630::t_7f97f716fab43a 1
+docs/verified-scientific-measurements.md
+  s_54f3aec499a630::t_90ad6082d45949 1324-1351
+  s_54f3aec499a630::t_5004d09521cc9c 1232,1235,1260-1277
+  s_54f3aec499a630::t_dd6c75abf77194 1278
+docs/architecture/application-platform.md
+  s_54f3aec499a630::t_90ad6082d45949 2710-2714
+  s_54f3aec499a630::t_405f2ec4fb3dfd 2709
+  s_54f3aec499a630::t_390f45c6cd5881 2705-2708
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f63042edccf2c551fc702a9a1731f5e009ccb219",
+  "prompts": {},
+  "sessions": {
+    "s_54f3aec499a630": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28cf2-b981-7850-ad6b-45e7a404712c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
