@@ -1,6 +1,6 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, truncatedInput } from '../../errors.ts'
-import type { EvidenceContext } from '../../evidence.ts'
+import type { EvidenceContext, EvidenceSession } from '../../evidence.ts'
 import { positiveInteger, recordValue } from '../../scientific/dataset.ts'
 import type { ScientificDatasetResourceIdentity } from '../../scientific/reader.ts'
 import { type ImageSource, readLength } from '../../source.ts'
@@ -127,12 +127,29 @@ export class ReadMeter {
     return Object.freeze({ reads: this.#reads, bytes: this.#bytes, largestRead: this.#largest })
   }
 
-  beginExecution(evidence: EvidenceContext) {
+  beginExecution(evidence?: EvidenceContext) {
+    // A preview session can issue a new request after a cancelled read. An
+    // earlier metadata failure must still prevent any execution.
+    if (this.#phase === 'execution') this.#failure = undefined
     this.#evidence = evidence
     this.#phase = 'execution'
     this.#reads = 0
     this.#bytes = 0
     this.#largest = 0
+  }
+
+  finishExecution(evidence: EvidenceSession) {
+    const { managedMemory, session, logicalReads } = evidence.finalize()
+    this.#evidence = undefined
+    const execution = this.snapshot()
+    if (logicalReads.count !== execution.reads || logicalReads.returnedBytes !== execution.bytes)
+      throw invalidInput('Measurement evidence does not match the source reads')
+    const kernel = Object.freeze({
+      peakManagedBytes: managedMemory.peakLiveBytes,
+      liveLeases: managedMemory.stillLiveLeases,
+      droppedAllocations: session.droppedAllocations,
+    })
+    return { execution, kernel }
   }
 
   measure(source: ImageSource): ImageSource {

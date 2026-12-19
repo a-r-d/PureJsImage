@@ -23,7 +23,7 @@ import {
   sentinelGrid,
   sentinelReader,
 } from './ndvi.ts'
-import { measurementJson, type MeasurementRequest } from './request.ts'
+import { type MeasurementRequest, measurementJson } from './request.ts'
 import { type MeasurementLimits, ReadMeter, resourceBytes } from './source.ts'
 
 function describe(id: string, ds: GeoRasterDataset): MeasurementDataset {
@@ -63,6 +63,7 @@ function prepareRegion(
   bands: ReadonlyMap<string, GeoRasterDataset>,
   inspection: MeasurementInspection,
   identityBytes: number,
+  scope: 'full' | 'preview',
   evidence?: EvidenceContext,
 ): PreparedMeasurement {
   if (request.operation !== 'ndvi')
@@ -88,7 +89,7 @@ function prepareRegion(
     [base.radiometry, other.radiometry],
     [tiles(red), tiles(nir), ...(quality ? [tiles(quality)] : [])],
   )
-  const specification = ndviSpecification(definition, identityBytes, inspection.limits)
+  const specification = ndviSpecification(definition, identityBytes, inspection.limits, scope)
   return {
     dataset: red.scientificDataset,
     specification,
@@ -129,6 +130,7 @@ export async function acquireSentinel(
   options: AbortOptions,
   verbose: boolean,
   primaryName = 'MTD_MSIL2A.xml',
+  scope: 'full' | 'preview' = 'full',
 ) {
   const primary = normalizeScientificRelativeName(primaryName)
   const prefix = primary.slice(0, primary.lastIndexOf('/') + 1)
@@ -245,6 +247,7 @@ export async function acquireSentinel(
           bands,
           inspection,
           resourceBytes(resources),
+          scope,
           evidence,
         )
         const identity: ScientificDatasetIdentity = {

@@ -3,6 +3,13 @@
 export type { MeasurementBundle, MeasurementFiles } from './bundle.ts'
 export { createMeasurementBundle } from './bundle.ts'
 export type {
+  MeasurementPointSpectrum,
+  MeasurementPreview,
+  MeasurementPreviewSession,
+} from './cost-preview.ts'
+export { openMeasurementPreview } from './cost-preview.ts'
+export { measurementCosts } from './costs.ts'
+export type {
   MeasurementAccess,
   MeasurementArrays,
   MeasurementAxis,

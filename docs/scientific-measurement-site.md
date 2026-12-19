@@ -58,8 +58,8 @@ The examples use W1 and W6. Saved results also depend on P1–P4. Cross-runtime 
 - [ ] **C3** Prepare manual and weekly checks of 29 inputs. Validate locally and separate missing inputs from incorrect results.
 - [ ] **C4** Confirm the dated 701 and 713 comparisons, 57 distinct regions and five optical windows across 21 datasets.
 - [ ] **L1** Separate source reads, identity, execution, memory, output and unknown transport in code and examples.
-- [ ] **L2** Retain full verification by default. Label and constrain cheaper, unverified previews with no archival claim.
-- [ ] **L3** Compare repeated range selections. Exercise changes, cancellation, companions and cache invalidation.
+- [x] **L2** Retain full verification by default. Label and constrain cheaper, unverified previews with no archival claim.
+- [x] **L3** Compare repeated range selections. Exercise changes, cancellation, companions and cache invalidation.
 - [ ] **E1** Following the three demos and P4, test a calibrated spectral reader with real and unitless controls, CLI and independent replay.
 - [ ] **E2** Stage isolated, fresh first attempts with identical tools and deadlines. Keep scoring outside participant directories.
 - [ ] **E3** Compare reviewed and revised builds and a tool-neutral control on six tasks. Record counts, refusals, accuracy, time, interventions and available usage.
@@ -85,3 +85,5 @@ reported two file access findings and one unmatched configuration. Both
 **W1 and R4.** `npm run docs:build` produced 219 pages on the reviewed head. None of ten inspected entry pages linked to a lab at 390 or 1440 pixels. Reading job files now checks the open handle. The BCF runner validates and measures the same source. `npm test -- tests/measurement-directory.test.ts tests/measurement-golden.test.ts tests/measurement-bundle.test.ts tests/ci-scope.test.ts` passed 43 tests. The 16 × 16 BCF reader benchmark matched both reference digests. Weekly CodeQL keeps its schedule and uses the CI caller so its analysis key matches the PR. The previous main configuration may still appear until the scheduled run is replaced.
 
 **A5 and W4.** An explicitly unitless WDF map now exposes its raw counts by index. Calibrated windows remain unavailable. The OME-Zarr viewer stays read-only and the separate stack writer has its own profile. `npm run capabilities:generate`, `npm run scientific:reader-catalog:generate` and `npm run capabilities:check` completed. The focused WDF and measurement suite passed 80 tests across seven files.
+
+**L1–L3.** [Read costs and trust limits](measurement-costs.md) describe the full two-pass default and an explicitly unverified, nonsavable preview for stable sources. Five fresh-process pairs via `node benchmark/scientific/run-measurement-costs.ts 5` gave identical products and masks for four requests. Preview medians were 65.93 ms and 119.38 MiB peak RSS, versus 2,949.70 ms and 181.39 MiB for full checks. HTTP response bodies totaled 3,407,873 and 274,765,153 bytes. The focused cost, session, NDVI and bundle suite passed 57 tests. The direct API check passed in all three browsers.

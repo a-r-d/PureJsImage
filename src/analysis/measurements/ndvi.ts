@@ -175,6 +175,7 @@ export function ndviSpecification(
   definition: NdviDefinition,
   identityBytesPerPass: number,
   limits: Required<MeasurementLimits>,
+  scope: 'full' | 'preview' = 'full',
 ): PreparedMeasurement['specification'] {
   const {
     request: {
@@ -189,7 +190,7 @@ export function ndviSpecification(
   // Two raw bands, their calibrated planes and optional raw and expanded SCL.
   // The per-plane coverage bitmap dies before the calibrated planes are allocated.
   const maxKernelBytes = 20 * pixels + classBytes + (quality ? pixels : 0)
-  if (identityBytesPerPass > limits.maxIdentityBytes)
+  if (scope === 'full' && identityBytesPerPass > limits.maxIdentityBytes)
     throw limitExceeded('Measurement exceeds maxIdentityBytes')
   if (maxKernelBytes > limits.maxWorkingBytes)
     throw limitExceeded('NDVI region exceeds maxWorkingBytes')

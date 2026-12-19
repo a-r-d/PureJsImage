@@ -95,6 +95,7 @@ function spectralBinding(
   identity: ScientificDatasetIdentity | undefined,
   dataset: ScientificDataset | undefined,
   document?: ScientificDocument,
+  scope: 'full' | 'preview' = 'full',
 ) {
   function prepare(request: MeasurementRequest, evidence?: EvidenceContext, usePlanes = false) {
     const operation = inspection.operations.find((o) => o.operation === request.operation)
@@ -106,7 +107,7 @@ function spectralBinding(
       ? { descriptor: dataset.descriptor, readPlane: dataset.readPlane.bind(dataset) }
       : dataset
     return {
-      prepared: prepareSpectralMeasurement(request, map, inspection, evidence),
+      prepared: prepareSpectralMeasurement(request, map, inspection, evidence, scope),
       identity,
       resources: [{ id: 'primary', source }],
       companions: undefined,
@@ -115,6 +116,7 @@ function spectralBinding(
   return {
     meter,
     inspection,
+    dataset,
     prepare,
     close: async () => {
       await document?.close?.()
@@ -125,12 +127,13 @@ function spectralBinding(
 async function acquire(
   { kind, source, companions, primaryName }: MeasurementInput,
   limits: Required<MeasurementLimits>,
-  phase: 'planning' | 'execution',
+  phase: 'planning' | 'execution' | 'preview',
   options: AbortOptions,
   verbose = false,
 ) {
+  const scope = phase === 'preview' ? 'preview' : 'full'
   if (kind === 'sentinel2')
-    return acquireSentinel(source, companions, limits, options, verbose, primaryName)
+    return acquireSentinel(source, companions, limits, options, verbose, primaryName, scope)
   const meter = new ReadMeter(limits)
   const document = await library.open({
     primary: { id: 'primary', source: meter.measure(source) },
@@ -159,7 +162,7 @@ async function acquire(
       return spectralBinding(source, meter, inspection, summary?.identity, metadata)
     }
     const dataset = summary ? await document.openDataset(summary.id, options) : undefined
-    return spectralBinding(source, meter, inspection, summary?.identity, dataset, document)
+    return spectralBinding(source, meter, inspection, summary?.identity, dataset, document, scope)
   } catch (error) {
     await document.close?.()
     throw error
@@ -168,7 +171,7 @@ async function acquire(
 
 // At most five resources, including the two SAFE metadata files. Keep a
 // single file handle per resource across the many small JP2 index reads.
-function withResourceSessions<T>(
+export function withResourceSessions<T>(
   resources: readonly { source: ImageSource }[],
   run: () => Promise<T>,
   index = 0,
@@ -179,11 +182,11 @@ function withResourceSessions<T>(
     : run()
 }
 
-/** Open a measured, explicitly selected reader. Only this step acquires planning metadata. */
-export async function openMeasurement(
+export async function acquireMeasurement(
   input: MeasurementInput,
-  options: OpenMeasurementOptions = {},
-): Promise<MeasurementSession> {
+  options: OpenMeasurementOptions,
+  phase: 'planning' | 'preview',
+) {
   const { kind, source, primaryName, companions: resolver } = input
   if (kind !== 'wdf' && kind !== 'bcf' && kind !== 'sentinel2')
     throw unsupportedOperation('Unsupported measurement input')
@@ -196,8 +199,18 @@ export async function openMeasurement(
   const opening = signalOnly(options)
   const verbose = options.verbose === true
   const initial = await withSourceSession(source, () =>
-    acquire(selected, limits, 'planning', opening, verbose),
+    acquire(selected, limits, phase, opening, verbose),
   )
+  return { primary, initial, limits }
+}
+
+/** Open a measured, explicitly selected reader. Only this step acquires planning metadata. */
+export async function openMeasurement(
+  input: MeasurementInput,
+  options: OpenMeasurementOptions = {},
+): Promise<MeasurementSession> {
+  const { primary, initial, limits } = await acquireMeasurement(input, options, 'planning')
+  const { kind } = primary
   let closed = false
   let busy = false
   function check() {
@@ -266,13 +279,7 @@ export async function openMeasurement(
               throw invalidInput('Measurement source changed after planning')
             live.meter.beginExecution(evidence.context)
             const { arrays, project } = await executeMeasurement(prepared, identity, embed, abort)
-            const { managedMemory, session, logicalReads } = evidence.finalize()
-            const execution = live.meter.snapshot()
-            if (
-              logicalReads.count !== execution.reads ||
-              logicalReads.returnedBytes !== execution.bytes
-            )
-              throw invalidInput('Measurement evidence does not match the source reads')
+            const { execution, kernel } = live.meter.finishExecution(evidence)
             const after = await identifyResources(resources, limits, abort)
             if (measurementJson(before.identities) !== measurementJson(after.identities))
               throw invalidInput('Measurement source changed during execution')
@@ -285,11 +292,7 @@ export async function openMeasurement(
                 identityBefore: before.observed,
                 revalidation: live.inspection.observedMetadata,
                 execution,
-                kernel: Object.freeze({
-                  peakManagedBytes: managedMemory.peakLiveBytes,
-                  liveLeases: managedMemory.stillLiveLeases,
-                  droppedAllocations: session.droppedAllocations,
-                }),
+                kernel,
                 identityAfter: after.observed,
               }),
             })

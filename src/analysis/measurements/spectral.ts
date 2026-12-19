@@ -180,6 +180,7 @@ export function prepareSpectralMeasurement(
   dataset: ScientificDataset,
   inspection: MeasurementInspection,
   evidence?: EvidenceContext,
+  scope: 'full' | 'preview' = 'full',
 ): PreparedMeasurement {
   const { reader, limits, sourceBytes } = inspection
   const { axes } = dataset.descriptor
@@ -231,7 +232,7 @@ export function prepareSpectralMeasurement(
         ? 'BCF decodes the packed events once per selected pixel during calculation.'
         : `BCF decodes the packed events at each selected pixel for each of ${selectedIndices.length} channels.`,
     )
-  if (sourceBytes > limits.maxIdentityBytes)
+  if (scope === 'full' && sourceBytes > limits.maxIdentityBytes)
     throw limitExceeded('Measurement exceeds maxIdentityBytes')
   if (
     (prediction.estimatedExecutionBytes ?? 0) > limits.maxExecutionBytes ||

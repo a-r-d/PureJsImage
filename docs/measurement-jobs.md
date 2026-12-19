@@ -5,6 +5,9 @@ the job as JSON and run it again on another machine. A separate Node adapter
 opens files and saves results. Both entry points are provisional. Nothing is
 registered by the root package.
 
+For repeated selections, [preview the region and count the reads](measurement-costs.md).
+Previews have no source identity. Use a full run to save a result.
+
 For calibrated multichannel image stacks, see
 [Write a calibrated OME-Zarr stack](ome-zarr-stack.md).
 
