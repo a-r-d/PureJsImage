@@ -690,7 +690,7 @@ substrate and C.09. Start with one interoperable profile.
 
 - [x] **M6.01** Identify the exact profile for regular multichannel CZYX
   stacks with bounded rectangle reads. First choice is NGFF 0.4 on Zarr v2.
-- [ ] **M6.02** Preflight retained, transformed, sidecar-only, dropped and
+- [x] **M6.02** Preflight retained, transformed, sidecar-only, dropped and
   unsupported fields with reasons. Cover dtype, byte order, axes, channels,
   origins, spacing, units, missing values, transforms and calibration evidence.
   Decline unrepresentable strict conversions and distinguish fill from masks.
@@ -735,6 +735,32 @@ channels, seven planes, 512 × 512 samples per plane and nonzero origins
 in metres. The local `channels.lif` fixture has descending Z. The Zeiss
 image in the collection has only index coordinates in its descriptor
 and provides a refusal case.
+
+### CZYX preflight
+
+[Preflight](../src/scientific/ome-zarr/plan.ts) checks the descriptor
+without opening a destination or reading samples. Strict mode refuses
+any dropped field or information that would require a sidecar. Use
+`fidelity: 'report'` only after reviewing those fields. Both modes
+decline irregular geometry, inconsistent level-zero coordinates, missing
+spatial units, unrepresentable sample types and non-rectangular access.
+The plan keeps channel labels, order and colors. It reserves annotations
+such as original channel IDs, units and calibration evidence for the
+sidecar. It omits arbitrary reader metadata. A scientific missing-value marker
+remains separate from storage fill. Software that reads only NGFF
+will see the underlying values without that marker.
+
+[Six focused tests](../tests/ome-zarr-preflight.test.ts) and the three
+existing virtual-store tests passed. The descending Leica fixture maps
+Z from 2 and −2 µm to −2 and 2 µm. Report mode planned 112 chunks
+of 256 × 256 bytes for `MemBlock_2642` in `Project007.lif` and preserved
+all three channel labels and colors for the [control](#calibrated-ome-zarr-control).
+Both modes refused the three uncalibrated spatial axes in
+`Plate1-Blue-A-02-Scene-1-P2-E1-01.czi`. The conversion limit is
+65,536 chunks, or 2 MiB of SHA-256 digests. The largest tile holds
+1,024 × 1,024 float32 values (4 MiB). These sizes exclude the reader,
+sink and metadata. Preflight bounds the plan to 512 KiB of canonical
+JSON with separate limits on value count and text length.
 
 ## C. Independent corpus checks
 

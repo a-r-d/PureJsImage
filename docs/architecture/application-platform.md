@@ -2561,6 +2561,8 @@ independent of this work. New APIs are provisional.
 - [ ] M6. Write, resume and independently reopen a calibrated multichannel OME-Zarr stack.
       The [selected profile](../verified-scientific-measurements.md#selected-ome-zarr-profile)
       is one calibrated CZYX image in NGFF 0.4 on Zarr v2 (M6.01).
+      [Preflight](../verified-scientific-measurements.md#czyx-preflight)
+      reports field losses, bounded storage and calibration refusals (M6.02).
 - [ ] C. Check the companion corpus, new measurements, rights and coverage deltas.
       [Base inventory](../verified-scientific-measurements.md#baseline-evidence)
       verified 989 distinct input blobs and 700 passes in 701 cases (C.01).

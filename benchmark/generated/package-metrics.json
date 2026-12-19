@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.27.0",
-    "unpackedPackageBytes": 14581373,
+    "unpackedPackageBytes": 14597168,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1590,13 +1590,13 @@
         "packageExports": ["purejsimage/scientific"],
         "sourceEntries": ["./src/index.ts", "./src/scientific/index.ts"]
       },
-      "gzipBytes": 87389,
+      "gzipBytes": 87385,
       "id": "scientific",
       "implementation": "package-core",
-      "minifiedJsBytes": 267415,
+      "minifiedJsBytes": 267419,
       "name": "Core + scientific platform",
       "recordedBaselineMinifiedBytes": 143546,
-      "brotliBytes": 74490
+      "brotliBytes": 74427
     },
     {
       "category": "purejsimage-entry",
