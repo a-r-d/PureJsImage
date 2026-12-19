@@ -18,7 +18,7 @@ Checks apply only to the profiles and inputs named here.
 - [ ] **W3** Publish distinct guides for measurements, windows, Raman, EDS, HDF5, stack conversion, verification, CLI, benchmarks and corpus. Test examples and expected values.
 - [ ] **W4** Reconcile the read-only OME-Zarr viewer with the narrower writer. Regenerate capability surfaces and date historical corpus results.
 - [ ] **W5** Verify HTML, Markdown, headings, search, indexes, sitemap, downloads and unreleased labels without changing published examples.
-- [ ] **W6** Ship only deterministic samples with hashes, provenance and rights. Build offline without a corpus checkout.
+- [x] **W6** Ship only deterministic samples with hashes, provenance and rights. Build offline without a corpus checkout.
 
 ## Live examples
 
@@ -93,3 +93,5 @@ reported two file access findings and one unmatched configuration. Both
 **T1–T3 and L1.** `npm run build`, `npm run typecheck` and `npm run package:types` passed. Clean consumers with spaces in their paths ran the [CLI](measurement-cli.md) on Node 22, 24 and 26, including all three verification modes, failed limits and a signal during output. The installed program reports phase costs. The browser test imported the packed root, browser, scientific, measurement and PNG entries in Chromium, Firefox and WebKit. It encoded a PNG and measured four ratios of 3 without touching Node globals. All eight isolated Node or CLI import regressions failed the pre-tree-shaking check as intended.
 
 **V2.** The API manifest has the preview and cost exports. `npm run analysis:api:check`, `npm run browser:check`, `npm run typecheck` and 150 focused cases passed with reader imports deferred to acquisition. The site loads WDF without the BCF or Sentinel-2 readers. The WebKit worker initially evaluated its entry twice, causing separate spectral registries. An independent worker entry fixed the mismatch. All 15 Raman and EDS page tests passed, including offline replacement and plan reuse.
+
+**W6.** The offline site publishes versioned examples and `/measurements/v1/manifest.json`. [Sultan et al.](https://doi.org/10.5281/zenodo.20675391) licensed the source under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). `node scripts/wood-raman-sample.ts` with the pinned 92,799,313-byte input produced a 2,218,796-byte derivative. An independent NumPy calculation matched all 537,600 binned counts. `npm test -- tests/measurement-archive.test.ts tests/measurement-site-samples.test.ts tests/measurement-evidence.test.ts` passed 11 tests, including the deliberately altered subset.
