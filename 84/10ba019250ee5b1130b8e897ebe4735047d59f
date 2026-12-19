@@ -1,0 +1,29 @@
+.github/workflows/ci.yml
+  s_54f3aec499a630::t_bff1717ee5b257 16-17,35,162-166
+benchmark/scientific/run-bcf-windows.ts
+  s_54f3aec499a630::t_bff1717ee5b257 173,175,193
+  s_54f3aec499a630::t_18f08d7cc47d7b 174,176,178
+src/analysis/measurements/directory.ts
+  s_54f3aec499a630::t_18f08d7cc47d7b 23-24,27-28,31-33,35
+  s_54f3aec499a630::t_6b80e075bfcf47 25-26,44-48
+tests/measurement-directory.test.ts
+  s_54f3aec499a630::t_6b80e075bfcf47 1-22
+docs/scientific-measurement-site.md
+  s_54f3aec499a630::t_2bb04d5a3c003a 16,84-85
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8410ba019250ee5b1130b8e897ebe4735047d59f",
+  "prompts": {},
+  "sessions": {
+    "s_54f3aec499a630": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28cf2-b981-7850-ad6b-45e7a404712c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
