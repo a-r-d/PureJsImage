@@ -1,0 +1,38 @@
+README.md
+  h_9f4a25732fa0c1 1682-1686
+benchmark/generated/package-metrics.json
+  h_9f4a25732fa0c1 179
+browser-tests/four-d-stem.pw.ts
+  h_9f4a25732fa0c1 120-166
+docs-astro/src/data/documentation-data.json
+  h_9f4a25732fa0c1 245
+docs-astro/src/data/package-metrics.json
+  h_9f4a25732fa0c1 179
+docs-astro/src/pages/4d-stem.astro
+  h_9f4a25732fa0c1 119-136,183-184
+docs-astro/src/scripts/four-d-stem-explorer.ts
+  h_9f4a25732fa0c1 96-99,140,161-173,217-220,233,247-256,277-298
+docs-astro/src/scripts/four-d-stem-parallax.ts
+  h_9f4a25732fa0c1 1-287
+docs-astro/src/scripts/four-d-stem-types.ts
+  h_9f4a25732fa0c1 1-2,58-63,135-148,220-233,320-334
+docs-astro/src/scripts/four-d-stem-worker.ts
+  h_9f4a25732fa0c1 12,155-172,174,626-678
+docs/four-d-stem-explorer.md
+  h_9f4a25732fa0c1 122-153
+tests/four-d-stem-parallax.test.ts
+  h_9f4a25732fa0c1 1-128
+tsconfig.browser.json
+  h_9f4a25732fa0c1 72-73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0d342c07c484c3723eae45dafc4e2fbd6d3e3e72",
+  "prompts": {},
+  "humans": {
+    "h_9f4a25732fa0c1": {
+      "author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
