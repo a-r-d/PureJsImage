@@ -2608,3 +2608,7 @@ independent of this work. New APIs are provisional.
       [Remote measurements](../verified-scientific-measurements.md#repeated-remote-measurements)
       matched independent values and masks on 600 queries. Client and
       server agreed on every request count and byte total (EX.04).
+      [Offline evaluation tasks](../verified-scientific-measurements.md#offline-evaluation-tasks)
+      include two required refusals. The independent scorer rejected
+      six damaged answers and accepted six corrected answers. Only
+      scripted practice trials ran (EX.05).

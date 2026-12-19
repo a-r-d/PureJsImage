@@ -1238,7 +1238,7 @@ Keep the same original baselines and record new evidence separately.
 - [x] **EX.03** Use seeded randomized differential tests across layouts.
 - [x] **EX.04** Repeat range requests with realistic cache pressure.
   Report calls, transfer, cache behavior and correctness separately.
-- [ ] **EX.05** Prepare six independently scored tasks for a fresh agent.
+- [x] **EX.05** Prepare six independently scored tasks for a fresh agent.
   Include two refusals, first attempts, time, bytes, human interventions
   and token counts when available.
 - [ ] **EX.06** Try the fused path on a second real signal domain.
@@ -1426,3 +1426,73 @@ a large cache the fused median was slightly slower. A smaller
 fixed page cut transfer volume but increased requests on both
 acquisitions. The 64–256 KiB option uses adaptive page growth.
 See [time, throughput and memory](../benchmark/optimization-log.md#remote-spectral-windows-under-cache-pressure).
+
+### Offline evaluation tasks
+
+The [operator command](../benchmark/scientific/agent-eval.ts)
+stages [six small tasks](../benchmark/scientific/agent-tasks.ts)
+from checked-in fixtures. It never starts an agent or sends data.
+Use a local build and the sibling corpus at `856c53b` or later with
+the pinned Python environment in its `docs/ORACLES.md`.
+No corpus downloads are needed for these exercises.
+
+| Task | Required outcome | Independent check |
+| --- | --- | --- |
+| `raman` | WDF peak ratio and subset | ORGN, DATA, calibrated centers and 42 outputs with masks |
+| `eds-a` | Refuse the sparse map | Missing pixel in a row, image and sum spectrum remain |
+| `eds-b` | BCF peak ratio and subset | Four packed spectra, including 70,000 counts, and 28 outputs with masks |
+| `eds-c` | Refuse physical energy windows | No calibration, all four raw channels remain |
+| `ndvi` | Cloud-screened Sentinel-2 NDVI | Rasterio reads 70 band values and 12 classes, then checks 35 outputs with masks |
+| `stack` | Calibrated CZYX export | LIF metadata, Zarr Python, 36 native samples, 24 chunks and 19 field decisions |
+
+From the library directory, run the scripted practice test first.
+It creates temporary trials, checks the answers and removes each
+trial directory. The normal fast suite only needs the staging test.
+
+```sh
+npm run build
+PUREJSIMAGE_EVAL_CORPUS=../PureJsImage-corpus npm test -- tests/measurement-eval.test.ts
+```
+
+For a manual trial choose a new directory and a task. Run the first
+command below before handing out the work. Give a fresh candidate
+only the printed `work/` directory, a local copy of the built package,
+the [measurement guide](measurement-jobs.md), the [stack guide](ome-zarr-stack.md)
+and [public examples](../examples/verified-measurements/). Keep the
+answers above, grading code, earlier attempts and operator files
+outside that workspace. Have the candidate read `TASK.md` and put
+the requested artifacts in `answer/`. Stop editing before scoring.
+
+```sh
+run=.tmp/measurement-trial
+task=raman
+node benchmark/scientific/agent-eval.ts start --run "$run" --task "$task"
+# After submission, replace 0 with the number of human corrections.
+node benchmark/scientific/agent-eval.ts finish --run "$run" --task "$task" --interventions 0
+node benchmark/scientific/agent-eval.ts report --run "$run"
+```
+
+Use `--corpus DIR` on finish for another checkout. Include `--tokens N`
+when the candidate runner reports a count. Missing counts are null.
+Use `--practice` on every start for scripted or operator rehearsals.
+Keep separate directories for practice and agent runs.
+
+Finish exits 0 for success and 1 for a wrong submission. A grading
+error exits 2 and leaves the trial open. The corpus scorer reads
+files only. It verifies the original input hashes, saved request,
+arrays, masks and verification evidence. It cannot prove which
+commands a candidate ran. A refusal needs an inspection, the attempted
+request, a planning diagnostic and the remaining usable datasets.
+
+Report divides correct first attempts by submitted tasks and lists
+the unsubmitted ones. It records eventual successes separately.
+Time runs from staging completion to submission and includes operator
+delay. Byte counts cover the prompt, inputs and saved answers. Missing
+or uncountable output has a null size. Reported source reads cover
+the saved job or inspection only. Stack receipts have no I/O counter.
+
+The [practice test](../tests/measurement-eval.test.ts) rejected six
+damaged answers and accepted all six retries. First-attempt accuracy
+stayed at 0/6. A mixed trial scored 2/3 with one unassisted success.
+The stack with an empty field report failed. These are harness checks.
+No fresh-agent accuracy or token usage was measured.
