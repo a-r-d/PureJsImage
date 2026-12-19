@@ -3,13 +3,13 @@ import type { ImageLimits } from '../limits.ts'
 import {
   be16,
   be32,
-  type SizeMarker,
   type CodingStyle,
-  type Quantization,
-  parseSizeMarker,
   parseCodingStyle,
   parseQuantization,
   parseRoiShift,
+  parseSizeMarker,
+  type Quantization,
+  type SizeMarker,
 } from './jpeg2000-metadata.ts'
 import type { Jpeg2000Subband } from './jpeg2000-tier1.ts'
 
@@ -663,6 +663,9 @@ class PacketBitReader {
   }
 
   align(): void {
+    // T.800 B.10.1 requires the zero stuffing bit even when 0xff
+    // finishes the header. Consume the padding via the checked reader.
+    if (this.#stuffed) this.read(this.#bits + 7)
     this.#buffer = 0
     this.#bits = 0
     this.#stuffed = false

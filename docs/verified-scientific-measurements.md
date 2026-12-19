@@ -1321,6 +1321,58 @@ sample file. Verification refused the missing receipt. A rerun refused
 to overwrite the partial directory. Reusing the path cleaned up by
 SIGTERM succeeded and passed all three verification modes.
 
+### Checking all Sentinel-2 inputs
+
+A full-height screened column at x = 641 failed at B08 tile 44 on
+`8b18ea14`. The JPEG 2000 packet length table gave 84,247 bytes.
+The decoder consumed 84,246. The last header bits ended exactly on FF
+and the decoder started the body on the following 00. The checked
+[packet reader](../src/codecs/jpeg2000-packets.ts) now consumes the
+required zero stuffing bit and aligns the next byte as specified in
+[T.800 B.10.1](https://www.itu.int/rec/dologin_pub.asp?id=T-REC-T.800-201906-S%21%21PDF-E&lang=f&type=items#page=79).
+The original plan then ran with 357 reads of 21,251,999 bytes, separate
+from the two 51,070,214-byte identity passes. The 236,070-byte kernel
+ceiling held. The 10,980 results included 454 valid values.
+
+The [471-byte grayscale fixture](../tests/fixtures/jpeg2000/terminal-ff.jp2)
+is a generated 17 × 16 image. Use the seeded samples in the
+[packet tests](../tests/jpeg2000-hardening.test.ts) with Pillow 13.0.0,
+OpenJPEG 2.5.4, mode L, one resolution and `plt=True`. Both streams with
+and without PLT decode exactly. Corrupt lengths, a set stuffing bit
+and a truncated header still fail. All 11 `npm run fixtures:jpeg2000`
+cases passed. Five alternating pairs of
+`node benchmark/jpeg2000/run-rss.ts --output <path>` against `8b18ea14`
+kept the pinned 29,301-byte JPEG identical. Median cold and warm resize
+times changed from 503.43 / 436.76 to 497.97 / 437.88 ms. Maximum RSS
+changed from 122.67 / 127.04 to 124.70 / 129.37 MiB. All stable codecs
+together grew by 30 minified bytes. No size limit changed.
+
+Corpus `eb20ab0` checks the same 323 native tiles independently. The
+[replay](../benchmark/scientific/verify-sentinel-tiles.ts) reads one
+tile at a time and pins the table digest. All 271,260,900 red,
+near-infrared and scene classification samples matched. Run from the
+library with the corpus environment and T10SEG product prepared.
+
+```sh
+corpus=../PureJsImage-corpus
+scene="$corpus/.cache/materialized/geo/sentinel2/t10seg-20240625/MTD_MSIL2A.xml"
+tmp=$(mktemp -d)
+"$corpus/.cache/oracles/bin/python" -B "$corpus/oracles/sentinel_tiles.py" "$scene" > "$tmp/expected.tsv"
+node benchmark/scientific/verify-sentinel-tiles.ts "$scene" > "$tmp/actual.tsv"
+cmp "$tmp/expected.tsv" "$tmp/actual.tsv"
+```
+
+Six additional jobs covered three 512 × 512 crops, the last pixel,
+the full column and a [water and cloud boundary](../examples/verified-measurements/t10seg-water.json)
+at (725, 4217). The NumPy original-source check matched 1,594,916 DNs,
+137,604 native class cells and all 797,458 NDVI values and masks,
+including 113,259 valid values. The first water pixel has DNs 2,242 and
+2,062, giving −180 / 2,304 after offsets. The 195-byte subset recovered
+all 25 water pixels and excluded 20 cloud pixels. This example also
+passed browser selection and byte-identical Node replay in all three
+engines with `PUREJSIMAGE_SENTINEL_SAFE="$scene"`. These checks leave
+the 32 raw regions and eight optical windows of case revision 3 intact.
+
 ## Additional checks
 
 Keep the same original baselines and record new evidence separately.

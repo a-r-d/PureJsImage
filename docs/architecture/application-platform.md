@@ -2631,3 +2631,7 @@ independent of this work. New APIs are provisional.
       captures the identity requirement and subset choice at entry (QA.03).
       SIGINT and SIGTERM cleaned up a partial CLI write. A directory
       left by SIGKILL failed verification and stayed untouched on retry.
+      A [full-height Sentinel-2 measurement](../verified-scientific-measurements.md#checking-all-sentinel-2-inputs)
+      exposed a JPEG 2000 packet header ending in FF. The saved plan now
+      succeeds. All 323 native input tiles match Rasterio and six
+      additional jobs match NumPy exactly (QA.03, corpus `eb20ab0`).

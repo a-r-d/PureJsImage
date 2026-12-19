@@ -13,7 +13,10 @@ const cases: { name: string; kind: 'wdf' | 'bcf' | 'sentinel2'; path: string }[]
   { name: 'ndvi', kind: 'sentinel2', path: 'tests/fixtures/optical/MTD_MSIL2A.xml' },
 ]
 const sentinel = process.env.PUREJSIMAGE_SENTINEL_SAFE
-if (sentinel) cases.push({ name: 't10seg', kind: 'sentinel2', path: sentinel })
+if (sentinel) {
+  cases.push({ name: 't10seg', kind: 'sentinel2', path: sentinel })
+  cases.push({ name: 't10seg-water', kind: 'sentinel2', path: sentinel })
+}
 const streamline = process.env.PUREJSIMAGE_STREAMLINE_WDF
 if (streamline) cases.push({ name: 'streamline', kind: 'wdf', path: streamline })
 const bruker = process.env.PUREJSIMAGE_BRUKER_BCF
@@ -102,6 +105,13 @@ for (const item of cases) {
     )
     expect(browser.job).not.toContain('private-acquisition')
     expect(browser.observed.kernel.liveLeases).toBe(0)
+    if (item.name === 't10seg-water') {
+      // T10SEG tile 44. Water passes the screen, medium-probability clouds fail.
+      expect(browser.summary).toMatchObject({
+        products: [{ name: 'ndvi', valid: 25, invalid: 20 }],
+        embeddedSampleBytes: 195,
+      })
+    }
     if (item.kind === 'bcf') {
       const plan: unknown = JSON.parse(browser.job)
       expect(plan).toMatchObject({

@@ -1863,11 +1863,11 @@ Generated from the repository manifests and recorded package metrics (package ve
 | --- | ---: | ---: | ---: |
 | Core API | 28.0 KiB | 10.6 KiB | 9.6 KiB |
 | Common web codecs | 935.7 KiB | 356.8 KiB | 294.0 KiB |
-| All stable codecs | 1767.3 KiB | 635.8 KiB | 510.6 KiB |
+| All stable codecs | 1767.3 KiB | 635.8 KiB | 510.8 KiB |
 | Scientific platform | 262.4 KiB | 85.9 KiB | 73.0 KiB |
 | All scientific readers | 1861.3 KiB | 587.1 KiB | 462.4 KiB |
 | Geo raster platform | 151.8 KiB | 42.8 KiB | 36.6 KiB |
-| All Geo readers | 959.6 KiB | 296.9 KiB | 239.8 KiB |
+| All Geo readers | 959.6 KiB | 297.0 KiB | 239.9 KiB |
 
 The extracted npm package is 14.0 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->
@@ -1882,7 +1882,7 @@ Generated for purejsimage 0.27.0. Use these imports to select an entry point; th
 | --- | --- | ---: | ---: | ---: |
 | Core API initial chunk | `purejsimage` | 28.0 KiB | 10.6 KiB | 9.6 KiB |
 | Core + common web codecs | `purejsimage/codecs/web` | 935.7 KiB | 356.8 KiB | 294.0 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1767.3 KiB | 635.8 KiB | 510.6 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1767.3 KiB | 635.8 KiB | 510.8 KiB |
 | Core + scientific platform | `purejsimage/scientific` | 262.4 KiB | 85.9 KiB | 73.0 KiB |
 | Scientific readers: all | `purejsimage/scientific/readers/all` | 1861.3 KiB | 587.1 KiB | 462.4 KiB |
 
