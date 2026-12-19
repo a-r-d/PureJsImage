@@ -40,6 +40,7 @@
     "src/scientific/writers/asdf.ts",
     "src/scientific/writers/xisf.ts",
     "src/scientific/writers/fits.ts",
+    "src/scientific/ome-zarr/index.ts",
     "src/scientific/astronomy/index.ts",
     "src/scientific/fits-tan.ts",
     "src/geo/index.ts",

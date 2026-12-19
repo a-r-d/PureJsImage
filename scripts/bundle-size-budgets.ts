@@ -105,6 +105,7 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // 2026-12-16: owner approved the shared AVIF grid decode and alpha worker adapters.
   // The shared pipeline can pass a compatible gain map to the selected encoder.
   scientific: { baselineMinifiedBytes: 143_546, maxMinifiedBytes: 300_000 },
+  'scientific-writer-ome-zarr': { baselineMinifiedBytes: 47_449, maxMinifiedBytes: 52_000 },
   geo: { baselineMinifiedBytes: 138_715, maxMinifiedBytes: 181_000 },
   // 2026-12-17: owner approved growth for new formats. The NetCDF-4 geo
   // adapter adds the shared HDF5 and dimension-scale readers to this entry.

@@ -5,6 +5,9 @@ the job as JSON and run it again on another machine. A separate Node adapter
 opens files and saves results. Both entry points are provisional. Nothing is
 registered by the root package.
 
+For calibrated multichannel image stacks, see
+[Write a calibrated OME-Zarr stack](ome-zarr-stack.md).
+
 ## Try the offline Raman example
 
 From this checkout, install the repository dependencies and run

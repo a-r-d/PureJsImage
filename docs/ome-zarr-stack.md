@@ -1,0 +1,160 @@
+# Write a calibrated OME-Zarr stack
+
+Use `purejsimage/scientific/writers/ome-zarr` for one regular
+multichannel image with calibrated X, Y and Z axes. A separate
+`purejsimage/scientific/writers/ome-zarr/node` adapter creates a local
+directory. These application APIs are provisional.
+
+## Try a small Leica file
+
+Use Node 26 in the library checkout. Install the repository dependencies
+and run `npm run build`. The [example](../examples/verified-measurements/export-stack.ts)
+opens the included LIF directly.
+
+```sh
+demo=$(mktemp -d)
+input=tests/fixtures/scientific-containers/channels.lif
+example=examples/verified-measurements/export-stack.ts
+node "$example" plan lif "$input" Scan
+```
+
+The first command that plans a conversion exits with status 2. Review
+`fields` in the JSON. This file contains channel voltages, calibration
+evidence and reader metadata that cannot all fit in standard fields.
+If the reported treatment is appropriate, run the same selection with
+`--report` and a new destination.
+
+```sh
+node "$example" plan lif "$input" Scan --report
+node "$example" create lif "$input" Scan "$demo/scan.zarr" --report
+```
+
+This writes six chunks and verifies each one. The three channels have
+two planes each. The source starts at 2 µm and steps down by 4 µm.
+The output starts at −2 µm and steps up to 2 µm. It reads the source
+planes in reverse order to keep samples at their measured coordinates.
+
+## Decide what to keep
+
+[Preflight](../src/scientific/ome-zarr/plan.ts) reads only the descriptor.
+It reports the decision and reason for each field. Strict mode refuses
+every dropped or sidecar-only field. Report mode accepts those decisions.
+Both modes require a supported grid and dtype. A refusal leaves the
+source available for native reads.
+
+| Input | Output |
+| --- | --- |
+| One scalar or intensity at each C, Z, Y, X position | One uncompressed C-order array at `0`, with X varying fastest |
+| uint8, uint16, int16, float32 | `\|u1`, `>u2`, `>i2`, `>f4` respectively, preserving the dataset's native bits |
+| Linear spatial axes | Positive scale followed by translation. X and Y must increase. Z can descend |
+| Spatial length units | Nanometres, micrometres, millimetres, centimetres, metres or angstroms, using NGFF names |
+| 2 to 1,024 indexed or labeled channels | Same order, labels and RGB colors. Missing labels use the index and missing colors use white |
+| Display windows | Full integer range or 0 to 1 for float32. Display hints never clip stored values |
+| Original axis and component annotations | Recorded in `purejsimage.json`, including calibration evidence when supplied |
+| Scientific missing-value marker | Recorded in the sidecar. Standard readers see the original samples without a mask |
+| Storage fill | Use zero for padding and write every chunk. Fill alone says nothing about missing measurements |
+| Other reader metadata | Omitted. Retain the original data for details such as acquisition settings |
+
+The profile uses [NGFF 0.4](https://ngff.openmicroscopy.org/0.4/) and
+[Zarr v2](https://zarr-specs.readthedocs.io/en/latest/v2/v2.0.html).
+It requires bounded XY rectangle reads. It refuses extra axes, separate
+spatial references, inconsistent level-zero calibration, uncalibrated
+or irregular grids, label images and pyramids. Check the receipt
+before sharing it. Source dataset identifiers and calibration locators
+can contain private information.
+
+## Write from an open dataset
+
+```ts
+import {
+  preflightOmeZarrStack,
+  writeOmeZarrStack,
+} from 'purejsimage/scientific/writers/ome-zarr'
+import { createOmeZarrDirectorySink } from 'purejsimage/scientific/writers/ome-zarr/node'
+
+const conversion = { tileWidth: 256, tileHeight: 128 }
+const check = preflightOmeZarrStack(dataset.descriptor, conversion)
+if (check.status === 'ready') {
+  const sink = createOmeZarrDirectorySink(outputDirectory)
+  const result = await writeOmeZarrStack(dataset, sink, { conversion, signal })
+  console.log(result.verifiedChunks, result.outputBytes)
+} else {
+  console.log(check.fields)
+}
+```
+
+Keep the source open and unchanged until the promise settles. The
+writer does its own preflight. It never accepts a saved plan in place
+of checking the current input.
+
+The [browser example](../examples/verified-measurements/memory-zarr.ts)
+accepts a File and an explicit sink. Its in-memory sink keeps a copy
+of the output, capped at 16 MiB of stored objects. A larger destination
+should implement [the sink interface](../src/scientific/ome-zarr/sink.ts)
+on storage. Consume or copy each borrowed tile before resolving
+`put`. The writer waits for each operation before reusing the tile.
+A sink must own its namespace exclusively, expose stored keys for
+verification and publish the group atomically.
+
+## Resume and verify
+
+For a long run, select `checkpoint` instead of `create` at the start.
+Use `--progress` to report chunks on stderr. For example, after
+materializing the companion corpus case, run the following from the
+library root with a fresh output name.
+
+```sh
+example=examples/verified-measurements/export-stack.ts
+input=../PureJsImage-corpus/.cache/materialized/scientific/lif/project007-lif/Project007.lif
+out=$(mktemp -d)/project.zarr
+node "$example" checkpoint lif "$input" MemBlock_2642 "$out" --report --progress
+```
+
+If the run stops after writing a complete receipt and before publishing
+`.zgroup`, run this command with the same arguments and output path.
+
+```sh
+node "$example" resume lif "$input" MemBlock_2642 "$out" --report --progress
+```
+
+The first pass computes a SHA-256 digest for every padded tile in
+CZYX order. The receipt binds the hash of that ordered digest table
+to the selected dataset, reader and version when available, conversion
+plan, output metadata, schema and writer version. This identifies the
+selected logical stack at the chosen tile size. It makes no assertion
+about other series or unrelated bytes in a source container.
+
+On resume the writer repeats that pass, compares the receipt exactly
+and checks completed chunks against the fresh hashes. It reads missing
+tiles again and checks every new tile against the first pass. It only
+appends to a short file when its entire prefix matches. A conflicting
+receipt, unexpected object or bad completed chunk stops the run. Use a
+fresh directory if the receipt itself is missing or incomplete.
+
+After all writes the writer rereads every chunk, checks metadata and
+publishes `.zgroup` last. Readers should open the group only after that
+marker appears. Node requires an existing parent directory and a local
+filesystem supporting hard links. Use one writer across processes.
+Do not modify the directory during conversion. The adapter rejects
+links inside the output tree, existing destinations on creation and
+already complete groups on resume. A normal failed `create` removes
+the files it created. An abrupt process termination can leave partial
+files. The publication marker does not promise recovery from disk failure.
+
+## Budget the work
+
+The default tile is at most 256 × 256. Each edge can be set from
+1 to 1,024 samples. Preflight reports the padded payload bytes and
+chunk count. The writer holds one tile (up to 4 MiB), up to 2 MiB
+of digest data for 65,536 chunks, at most 64 KiB of resume flags,
+bounded metadata and readback buffers. The Node adapter also tracks
+file and directory identities for cleanup. Allow for reader state,
+destination storage and filesystem overhead separately.
+
+A new conversion reads the source twice and the stored data once.
+A resume still reads the full logical source once, rechecks completed
+files and rereads the source regions it needs to write. The result
+reports source tile reads, written chunks including repairs, reused
+chunks and final object bytes. These are logical counts. Reader range
+requests, cache misses, filesystem allocation and process RSS are
+separate measurements.

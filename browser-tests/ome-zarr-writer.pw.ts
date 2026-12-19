@@ -1,0 +1,107 @@
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { expect, test } from '@playwright/test'
+import { build } from 'esbuild'
+import { createScientificPathContext } from '../src/scientific/node.ts'
+import { writeOmeZarrStack } from '../src/scientific/ome-zarr/index.ts'
+import { createOmeZarrDirectorySink } from '../src/scientific/ome-zarr/node.ts'
+import { lifReader } from '../src/scientific/readers/lif.ts'
+
+test('a resumed portable CZYX export reopens and matches a fresh Node directory byte for byte', async ({
+  page,
+}) => {
+  const file = 'tests/fixtures/scientific-containers/channels.lif'
+  const bundle = await build({
+    entryPoints: ['examples/verified-measurements/memory-zarr.ts'],
+    tsconfigRaw: {},
+    platform: 'browser',
+    format: 'esm',
+    bundle: true,
+    write: false,
+  })
+  const body = bundle.outputFiles[0]?.text
+  if (!body) throw Error('Missing browser bundle')
+  await page.route('/stack.html', (route) => route.fulfill({ contentType: 'text/html', body: '' }))
+  await page.route('/writer.js', (route) => route.fulfill({ contentType: 'text/javascript', body }))
+  await page.route('/channels.lif', (route) => route.fulfill({ path: file }))
+  await page.goto('/stack.html')
+  const browser = await page.evaluate(async (modulePath) => {
+    const {
+      exportLeicaStack,
+      openMemoryStack,
+      memoryZarrSink,
+    }: typeof import('../examples/verified-measurements/memory-zarr.ts') = await import(modulePath)
+    const input = new File([await (await fetch('/channels.lif')).blob()], 'private.lif')
+    const { sink, objects } = memoryZarrSink()
+    const conversion = { fidelity: 'report', tileWidth: 2, tileHeight: 2 } as const
+    const controller = new AbortController()
+    try {
+      await exportLeicaStack(input, 'Scan', sink, {
+        conversion,
+        mode: 'checkpoint',
+        signal: controller.signal,
+        onProgress({ phase, completed }) {
+          if (phase === 'write' && completed === 4) controller.abort()
+        },
+      })
+      throw Error('Expected interruption')
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) throw error
+    }
+    if (objects.has('.zgroup')) throw Error('Partial group exposed')
+    const partial = objects.size
+    const result = await exportLeicaStack(input, 'Scan', sink, { conversion, mode: 'resume' })
+    const doc = await openMemoryStack(objects)
+    try {
+      const dataset = await doc.openDataset('image')
+      const values: number[] = []
+      for await (const block of dataset.readPlane({
+        displayAxes: ['x', 'y'],
+        fixedIndices: [
+          { axisId: 'c', index: 0 },
+          { axisId: 'z', index: 0 },
+        ],
+      })) {
+        const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
+        for (let y = 0; y < block.height; y++)
+          for (let x = 0; x < block.width; x++)
+            values[(block.y + y) * 3 + block.x + x] = view.getFloat32(y * block.stride + x * 4)
+        block.release?.()
+      }
+      return {
+        partial,
+        values,
+        reused: result.reusedChunks,
+        verified: result.verifiedChunks,
+        items: [...objects].map(([key, data]) => ({ key, bytes: Array.from(data) })),
+      }
+    } finally {
+      await doc.close?.()
+    }
+  }, '/writer.js')
+  expect(browser).toMatchObject({
+    partial: 5,
+    reused: 4,
+    verified: 12,
+    values: [99.5, 100.5, 101.5, 109.5, 110.5, 111.5],
+  })
+  const root = await mkdtemp(join(tmpdir(), 'ome-browser-'))
+  const target = join(root, 'stack')
+  try {
+    const doc = await lifReader.open(await createScientificPathContext(file, { id: 'primary' }))
+    try {
+      const scan = await doc.openDataset('Scan')
+      await writeOmeZarrStack(scan, createOmeZarrDirectorySink(target), {
+        conversion: { fidelity: 'report', tileWidth: 2, tileHeight: 2 },
+      })
+    } finally {
+      await doc.close?.()
+    }
+    expect(browser.items).toHaveLength(17)
+    for (const { key, bytes } of browser.items)
+      expect(bytes, key).toEqual([...(await readFile(join(target, key)))])
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})

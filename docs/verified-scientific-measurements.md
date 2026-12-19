@@ -685,8 +685,9 @@ They do not establish a speed improvement.
 
 ## M6. Write calibrated OME-Zarr
 
-Use the [virtual store](../src/scientific/virtual-ome-zarr.ts), existing Zarr
-substrate and C.09. Start with one interoperable profile.
+Follow the [conversion guide](ome-zarr-stack.md) to try the writer. It
+uses the same native samples and unit mapping as the [virtual store](../src/scientific/virtual-ome-zarr.ts)
+and the calibrated reference data from C.09.
 
 - [x] **M6.01** Identify the exact profile for regular multichannel CZYX
   stacks with bounded rectangle reads. First choice is NGFF 0.4 on Zarr v2.
@@ -694,10 +695,10 @@ substrate and C.09. Start with one interoperable profile.
   unsupported fields with reasons. Cover dtype, byte order, axes, channels,
   origins, spacing, units, missing values, transforms and calibration evidence.
   Decline unrepresentable strict conversions and distinguish fill from masks.
-- [ ] **M6.03** Stream chunks with backpressure to an explicit portable sink
+- [x] **M6.03** Stream chunks with backpressure to an explicit portable sink
   and Node directory adapter. Check partial edges, memory, conflicts, interrupted
   writes, cancellation, cleanup and preservation of existing data.
-- [ ] **M6.04** Bind resume state to strong source identity, plan, schema and
+- [x] **M6.04** Bind resume state to strong source identity, plan, schema and
   writer semantics. Verify completed chunks, repair incomplete ones, refuse
   stale state and expose completion only after successful verification.
 - [ ] **M6.05** Reopen with Zarr Python and PureJsImage. Check corners,
@@ -727,8 +728,7 @@ Read only the contributing rectangle. Edge padding is zero and carries
 no missing-data meaning. Use scale followed by translation, OMERO labels
 and RGB colors. Keep calibration evidence separate from standard axes.
 Reject irregular spacing, a separate spatial reference, pyramids, time
-series and label images. M6.01 establishes the target and reference data.
-M6.02–05 cover implementation and interoperability.
+series and label images.
 
 The first dataset in `scientific/lif/project007-lif` has four named
 channels, seven planes, 512 × 512 samples per plane and nonzero origins
@@ -761,6 +761,36 @@ Both modes refused the three uncalibrated spatial axes in
 1,024 × 1,024 float32 values (4 MiB). These sizes exclude the reader,
 sink and metadata. Preflight bounds the plan to 512 KiB of canonical
 JSON with separate limits on value count and text length.
+
+### Chunk writes and recovery
+
+The [portable writer](../src/scientific/ome-zarr/write.ts) hashes the
+selected CZYX samples before writing. The [Node adapter](../src/scientific/ome-zarr/node.ts)
+checks each partial prefix before appending and publishes a verified
+`.zgroup` with an exclusive hard link. Use one writer per destination.
+The [failure tests](../tests/ome-zarr-write.test.ts) cover cancellation,
+source changes, conflicts, corruption, borrowed blocks, overlapping
+sessions, short writes, a stopped publication and deterministic repair.
+The four focused writer, preflight, reader and virtual-store suites passed
+115 tests. [Chromium, Firefox and WebKit](../browser-tests/ome-zarr-writer.pw.ts)
+reopened an interrupted export from the 16 MiB example sink. All 17 files
+matched a clean Node run.
+
+Twice, the [example](../examples/verified-measurements/export-stack.ts)
+was stopped with SIGKILL after 12 of 112 writes on the first series in
+`Project007.lif`. Neither partial group had a completion marker. A new
+process reused 12 chunks, wrote 100 and verified all 112. All 117 files
+matched the uninterrupted export (7,345,442 object bytes). The SHA-256
+of the ordered digest table was
+`20595208c3a1b6ef138b60898c5308ec3324eb4af42b7aac1a0608f44eeaf636`.
+This identifies the selected native samples at this tile size, independent
+of the bytes of other series.
+
+The explicit `purejsimage/scientific/writers/ome-zarr` entry measured
+47,449 bytes minified. Its dedicated 52,000-byte ceiling leaves about
+10% for changes. The writer and Node adapter stay out of default imports.
+The browser build, both benchmark typechecks, generated metadata checks
+and packed consumer (1,823 files) passed.
 
 ## C. Independent corpus checks
 

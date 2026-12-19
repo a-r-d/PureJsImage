@@ -318,6 +318,13 @@ const staticPureJsImageTargets = (): readonly BundleTarget[] => [
     sourceEntries: ['./src/index.ts', './src/scientific/index.ts'],
   }),
   sourceTarget({
+    id: 'scientific-writer-ome-zarr',
+    implementation: 'package-core',
+    name: 'Calibrated OME-Zarr stack writer',
+    packageExport: 'purejsimage/scientific/writers/ome-zarr',
+    sourceEntries: ['./src/scientific/ome-zarr/index.ts'],
+  }),
+  sourceTarget({
     id: 'geo',
     implementation: 'package-core',
     name: 'Geo raster platform',

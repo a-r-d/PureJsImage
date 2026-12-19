@@ -264,6 +264,16 @@
       "import": "./dist/scientific/writers/fits.js",
       "default": "./dist/scientific/writers/fits.js"
     },
+    "./scientific/writers/ome-zarr": {
+      "types": "./dist/scientific/ome-zarr/index.d.ts",
+      "import": "./dist/scientific/ome-zarr/index.js",
+      "default": "./dist/scientific/ome-zarr/index.js"
+    },
+    "./scientific/writers/ome-zarr/node": {
+      "types": "./dist/scientific/ome-zarr/node.d.ts",
+      "import": "./dist/scientific/ome-zarr/node.js",
+      "default": "./dist/scientific/ome-zarr/node.js"
+    },
     "./scientific/astronomy": {
       "types": "./dist/scientific/astronomy/index.d.ts",
       "import": "./dist/scientific/astronomy/index.js",

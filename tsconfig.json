@@ -226,6 +226,8 @@
       "purejsimage/scientific/writers/asdf": ["./src/scientific/writers/asdf.ts"],
       "purejsimage/scientific/writers/xisf": ["./src/scientific/writers/xisf.ts"],
       "purejsimage/scientific/writers/fits": ["./src/scientific/writers/fits.ts"],
+      "purejsimage/scientific/writers/ome-zarr": ["./src/scientific/ome-zarr/index.ts"],
+      "purejsimage/scientific/writers/ome-zarr/node": ["./src/scientific/ome-zarr/node.ts"],
       "purejsimage/scientific/astronomy": ["./src/scientific/astronomy/index.ts"],
       "purejsimage/scientific/fits-tan": ["./src/scientific/fits-tan.ts"],
       "purejsimage/scientific/readers/gsf": ["./src/scientific/readers/gsf.ts"],
