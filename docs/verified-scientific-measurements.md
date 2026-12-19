@@ -691,9 +691,9 @@ Original verification locates the changed 20 m cell.
 
 The focused suite passed 392 tests. `npm run package:types` installed
 the packed package in a clean consumer and ran all three workflows.
-The explicit measurement entry includes three readers, project support,
-the graph engine and artifact verification. The new size check records
-433,580 minified bytes and caps that entry at 465,000 bytes. The initial
+The first measurement entry included three readers, project support,
+the graph engine and artifact verification. The size check recorded
+433,580 minified bytes and capped that entry at 465,000 bytes. The initial
 core chunk stayed at 28,668 bytes. The full geo reader bundle grew by
 204 bytes to 982,473 bytes within its 985,000 byte ceiling.
 
@@ -1247,8 +1247,11 @@ The [package contract](../tests/project-contract.test.ts) checks both
 opt-in imports and both Node adapters. It also keeps the measurement and
 stack writer functions out of the root, scientific and analysis exports.
 The first full run after the ENVI fix exposed two missing expectations
-for these additions. The 47 package contract tests now pass, including
-the 465,000 and 52,000 byte ceilings on the separate browser entries.
+for these additions. The 47 package contract tests passed with
+465,000 and 52,000 byte ceilings on the separate browser entries.
+The [fourth measurement reader](scientific-measurement-site.md#evidence)
+later brought the measurement bundle to 477,562 bytes with a 480,000 byte
+ceiling. The writer and ordinary package limits stayed the same.
 
 After the additional checks, all 245 earlier package export mappings
 were unchanged. The four new entries resolved in the packed install.

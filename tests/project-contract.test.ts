@@ -261,7 +261,7 @@ describe('package contract', () => {
           maxMinifiedBytes,
         ]),
     ).toEqual([
-      ['analysis-measurements', 433_580, 465_000],
+      ['analysis-measurements', 433_580, 480_000],
       ['analysis-results', 55_713, 72_427],
       ['analysis-roi', 32_622, 42_409],
       ['analysis-runtime', 57_784, 75_120],
