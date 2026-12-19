@@ -2688,3 +2688,7 @@ independent of this work. New APIs are provisional.
       [replay selections](../verified-scientific-measurements.md#replaying-the-recorded-selection)
       separately from output pixels. The 29 focused cases and five
       exports passed. All 66 altered stack receipts failed (QA.03).
+      [Packed examples](../verified-scientific-measurements.md#packed-jobs-across-runtimes)
+      reproduced the same jobs on Node 22, 24 and 26. The browser
+      example uses the project serializer so a saved plan also
+      matches CLI output byte for byte (M4.05, M5.05, QA.03).

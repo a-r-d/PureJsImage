@@ -207,8 +207,11 @@ one directory picker. Preserve their relative paths for resolution.
 The example validates the request, opens an explicit reader, plans the job and runs it.
 It returns the JSON job and a map of files suitable for saving. The example
 opts into embedding to demonstrate subset verification. To share only the
-selection, save `jobJson` and pass that file to `run --plan`. The recipient
-supplies the source. The job contains no local locator.
+selection, save `jobJson` as UTF-8 and pass that file to `run --plan`.
+The example uses `canonicalJson` from `purejsimage/analysis/project`
+and appends one newline. For the same input, request and limits, the
+file matches the output of `plan` byte for byte. The recipient supplies
+the source. The job contains no local locator.
 
 In TypeScript, use `openMeasurement` with an explicit ImageSource, or
 `openMeasurementFile` from `purejsimage/analysis/measurements/node`.

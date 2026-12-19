@@ -5,6 +5,7 @@ import {
   parseMeasurementRequest,
   verifyMeasurement,
 } from 'purejsimage/analysis/measurements'
+import { canonicalJson } from 'purejsimage/analysis/project'
 import { BlobSource } from 'purejsimage/browser'
 import { createScientificFileContext } from 'purejsimage/scientific/browser'
 
@@ -60,7 +61,7 @@ async function measure(input: MeasurementInput, selection: unknown, signal?: Abo
     if (!verification.verified) throw new Error('Saved samples did not reproduce the result')
     return {
       inspection: session.inspection,
-      jobJson: JSON.stringify(job),
+      jobJson: `${canonicalJson(job)}\n`,
       files: bundle.files,
       summary: bundle.summary,
       observed: result.observed,

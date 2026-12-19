@@ -1190,6 +1190,26 @@ The first full run after the ENVI fix exposed two missing expectations
 for these additions. The 47 package contract tests now pass, including
 the 465,000 and 52,000 byte ceilings on the separate browser entries.
 
+### Packed jobs across runtimes
+
+With the code at `b4e3a6ad`, the local package installed alone in an
+empty directory. It contained 1,823 files and unpacked to 14,662,155
+bytes. Node 22.21.1, 24.22.1 and 26.15.0 produced matching bytes in
+63 files. The check covered all CLI modes for StreamLine, the 30 × 30
+Bruker map and T10SEG. Each runtime ran the Node 22 plans. The comparison
+also included a [Leica export](ome-zarr-stack.md#try-a-small-leica-file)
+and the three small examples. Corpus `d175ac8` matched 129 values and
+their masks against the original measurements and all 36 Leica samples.
+
+The [portable example](../examples/verified-measurements/index.ts)
+originally wrote the same job with a different property order. It now
+uses the public project serializer with the same final newline as the
+CLI. In a local dedicated worker in each of Chromium 159, Firefox 157
+and WebKit 27.2, the StreamLine and Bruker jobs, both result directories
+and the Leica export matched Node 22 in all 35 files. The
+[browser regression](../browser-tests/verified-measurements.pw.ts)
+compares the UTF-8 job with fresh CLI output before replay.
+
 ### First full comparison
 
 With library `766d72f2` and corpus `9281db2`, the 701 earlier verdicts

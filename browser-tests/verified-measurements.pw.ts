@@ -50,7 +50,8 @@ for (const item of cases) {
       }
       expect(companions.length).toBe(4)
     }
-    const request = await readFile(`examples/verified-measurements/${item.name}.json`, 'utf8')
+    const requestPath = `examples/verified-measurements/${item.name}.json`
+    const request = await readFile(requestPath, 'utf8')
     await page.route('/measurement.js', (route) =>
       route.fulfill({ contentType: 'text/javascript', body }),
     )
@@ -128,8 +129,13 @@ for (const item of cases) {
     // sets NO_COLOR so any actual CLI diagnostics still fail this check.
     const env = { ...process.env, FORCE_COLOR: undefined }
     try {
-      await writeFile(job, browser.job)
       const args = ['--reader', item.kind, '--input', item.path]
+      const plan = await run(process.execPath, [cli, 'plan', ...args, '--request', requestPath], {
+        env,
+      })
+      expect(plan.stderr).toBe('')
+      expect(browser.job).toBe(plan.stdout)
+      await writeFile(job, browser.job)
       const { stdout, stderr } = await run(
         process.execPath,
         [cli, 'run', ...args, '--plan', job, '--output', output, '--embed-subset'],
