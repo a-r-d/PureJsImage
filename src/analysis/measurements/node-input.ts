@@ -3,13 +3,15 @@ import { invalidInput } from '../../errors.ts'
 import { FileSource } from '../../node-source.ts'
 import { createScientificPathContext } from '../../scientific/node.ts'
 import { type MeasurementInput, type OpenMeasurementOptions, openMeasurement } from './session.ts'
+import { resolveMeasurementLimits } from './source.ts'
 
 export async function openMeasurementFile(
   kind: MeasurementInput['kind'],
   path: string,
-  options: OpenMeasurementOptions = {},
+  request: OpenMeasurementOptions = {},
 ) {
-  throwIfAborted(options.signal)
+  throwIfAborted(request.signal)
+  const options = { ...request, limits: resolveMeasurementLimits(request.limits) }
   if (kind === 'sentinel2') {
     const context = await createScientificPathContext(path, { id: 'primary' }).catch(() => {
       throwIfAborted(options.signal)

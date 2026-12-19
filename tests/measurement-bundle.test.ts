@@ -26,8 +26,9 @@ import {
   readMeasurementDirectory,
   writeMeasurementDirectory,
 } from '../src/analysis/measurements/node.ts'
+import { FileSource } from '../src/node-source.ts'
 import { recordValue } from '../src/scientific/dataset.ts'
-import { MemorySource } from '../src/source.ts'
+import { type ImageSource, MemorySource } from '../src/source.ts'
 
 const path = 'tests/fixtures/scientific-containers/raman.wdf'
 const selection: unknown = JSON.parse(
@@ -392,6 +393,47 @@ describe('measurement artifact verification', () => {
       })
     } finally {
       await source.close()
+    }
+  })
+
+  it('keeps the metadata budget in effect while resolving a path', async () => {
+    const limits = { maxMetadataReads: 1 }
+    const pending = openMeasurementFile('wdf', path, { limits })
+    limits.maxMetadataReads = 8192
+    await expect(pending).rejects.toMatchObject({ code: 'LIMIT_EXCEEDED' })
+  })
+
+  it('hashes and measures the same file even when the caller reuses the binding during open', async () => {
+    const bytes = await readFile(path)
+    const start = bytes.indexOf('DATA') + 16
+    const end = bytes.indexOf('YLST')
+    for (let i = start; i < end; i += 4) bytes.writeFloatLE(99, i)
+    const input: { kind: 'wdf'; source: ImageSource } = {
+      kind: 'wdf',
+      source: await FileSource.open(path),
+    }
+    const pending = openMeasurement(input)
+    input.source = new MemorySource(bytes)
+    const selected = await pending
+    const other = await openMeasurement(input)
+    try {
+      const result = await selected.run(await selected.plan(request), { embedSubset: true })
+      expect(result.values[0]).toBe(34)
+      const { files } = await createMeasurementBundle(result)
+      const original = await openMeasurementFile('wdf', path)
+      try {
+        await expect(
+          verifyMeasurement(files, { mode: 'original', source: original }),
+        ).resolves.toMatchObject({ verified: true })
+        await expect(verifyMeasurement(files, { mode: 'original', source: other })).rejects.toThrow(
+          'identity mismatch',
+        )
+      } finally {
+        await original.close()
+      }
+    } finally {
+      await selected.close()
+      await other.close()
     }
   })
 

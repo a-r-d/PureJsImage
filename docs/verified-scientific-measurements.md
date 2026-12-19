@@ -1299,6 +1299,28 @@ read counters. The X-fast and Y-fast overlap medians changed from 11.11
 to 11.20 ms and 11.46 to 11.64 ms respectively. Peak RSS changed from
 123.34 to 123.59 MiB and 123.59 to 122.16 MiB. The fix corrects accounting.
 
+### Reusing input objects
+
+The [file binding regression](../tests/measurement-bundle.test.ts)
+opens the WDF fixture, then immediately replaces the source in the
+caller's input object with a map of equal size filled with 99 counts.
+The old run read the first sum (34) from the file but stored the
+replacement's digest. The replacement's first sum was 198. The session
+now captures the source before opening can yield. Only the original
+file verifies. The same tests cover changing a one-read metadata budget
+during path resolution. The [session tests](../tests/measurement-session.test.ts)
+also check that editing an expected identity or turning on embedding
+after a run starts cannot change that run.
+
+In a separate Linux process check, a directory watcher sent a signal
+to the CLI on the first write to `samples.npy` for a generated
+256 × 128 × 64 WDF. Both SIGINT and SIGTERM gave exit 130, empty
+stdout and an `ABORTED` diagnostic. Both removed the new directory.
+A SIGKILL left six files, including 524,288 bytes of the incomplete
+sample file. Verification refused the missing receipt. A rerun refused
+to overwrite the partial directory. Reusing the path cleaned up by
+SIGTERM succeeded and passed all three verification modes.
+
 ## Additional checks
 
 Keep the same original baselines and record new evidence separately.

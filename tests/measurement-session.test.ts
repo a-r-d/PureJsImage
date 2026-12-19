@@ -384,6 +384,14 @@ describe('measured WDF jobs', () => {
       const expectedIdentity = first.project.sourceReferences[0]?.identity
       if (expectedIdentity?.kind !== 'scientific-dataset')
         throw new Error('Missing dataset identity')
+      const expected = { ...expectedIdentity, datasetId: 'other' }
+      const changing = session.run(job, { expectedIdentity: expected })
+      expected.datasetId = expectedIdentity.datasetId
+      await expect(changing).rejects.toThrow('Original source identity mismatch')
+      const options = { embedSubset: false }
+      const reference = session.run(job, options)
+      options.embedSubset = true
+      expect((await reference).samples).toBeUndefined()
       set(2, 1, 0, 300)
       calls.length = 0
       await expect(session.run(job, { expectedIdentity })).rejects.toThrow(

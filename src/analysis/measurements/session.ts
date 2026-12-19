@@ -4,9 +4,9 @@ import { createEvidenceSession, type EvidenceContext } from '../../evidence.ts'
 import { recordValue, type ScientificDataset } from '../../scientific/dataset.ts'
 import { createScientificLibrary } from '../../scientific/library.ts'
 import type {
+  ScientificCompanionResolver,
   ScientificDatasetIdentity,
   ScientificDocument,
-  ScientificCompanionResolver,
 } from '../../scientific/reader.ts'
 import { bcfReader } from '../../scientific/readers/bcf.ts'
 import { wdfReader } from '../../scientific/readers/wdf.ts'
@@ -23,6 +23,7 @@ import {
   measurementJson,
   parseMeasurementRequest,
 } from './request.ts'
+import { acquireSentinel } from './sentinel.ts'
 import {
   identifyResources,
   type MeasurementLimits,
@@ -31,7 +32,6 @@ import {
   resolveMeasurementLimits,
   resourceBytes,
 } from './source.ts'
-import { acquireSentinel } from './sentinel.ts'
 import { prepareSpectralMeasurement } from './spectral.ts'
 
 export interface MeasurementInput {
@@ -183,13 +183,19 @@ export async function openMeasurement(
   input: MeasurementInput,
   options: OpenMeasurementOptions = {},
 ): Promise<MeasurementSession> {
-  const { kind, source, primaryName } = input
+  const { kind, source, primaryName, companions: resolver } = input
   if (kind !== 'wdf' && kind !== 'bcf' && kind !== 'sentinel2')
     throw unsupportedOperation('Unsupported measurement input')
   resourceBytes([{ id: 'primary', source }])
   const limits = resolveMeasurementLimits(options.limits)
+  // A file session can yield before acquisition. Use the same primary for
+  // metadata, both identity passes and execution if the caller reuses input.
+  const primary = { kind, source, ...(primaryName === undefined ? {} : { primaryName }) }
+  const selected = resolver ? { ...primary, companions: resolver } : primary
+  const opening = signalOnly(options)
+  const verbose = options.verbose === true
   const initial = await withSourceSession(source, () =>
-    acquire(input, limits, 'planning', signalOnly(options), options.verbose === true),
+    acquire(selected, limits, 'planning', opening, verbose),
   )
   let closed = false
   let busy = false
@@ -212,6 +218,9 @@ export async function openMeasurement(
       if (raw.schemaVersion !== 1) throw invalidInput('Unsupported measurement job version')
       const request = parseMeasurementRequest(raw.request)
       const serialized = measurementJson(raw)
+      const embed = options.embedSubset === true
+      const expected = options.expectedIdentity
+      const expectedJson = expected === undefined ? undefined : measurementJson(expected)
       // Replay an explicitly planned BCF plane traversal with its original
       // working set. Both passes must still reproduce the complete saved job.
       const usePlanes =
@@ -224,7 +233,6 @@ export async function openMeasurement(
         throw invalidInput(
           'Measurement job differs from the source, recipe or active limits. Plan it again.',
         )
-      const embed = options.embedSubset === true
       if (embed && job.costs.selectedSampleBytes > maxSubsetBytes)
         throw limitExceeded('Numeric subset exceeds maxSubsetBytes')
       if (embed && !job.withSubset) throw limitExceeded('Numeric subset exceeds the active budget')
@@ -239,20 +247,12 @@ export async function openMeasurement(
             datasetId: request.datasetId,
             resources: before.identities,
           }
-          if (
-            options.expectedIdentity !== undefined &&
-            measurementJson(identity) !== measurementJson(options.expectedIdentity)
-          )
+          if (expectedJson !== undefined && measurementJson(identity) !== expectedJson)
             throw invalidInput('Original source identity mismatch')
           // The caller may have changed the source since inspection. Do not run
           // from cached reader state outside the two content checks.
           const live = await acquire(
-            {
-              kind,
-              source,
-              ...(primaryName ? { primaryName } : {}),
-              ...(companions ? { companions } : {}),
-            },
+            companions ? { ...primary, companions } : primary,
             limits,
             'execution',
             abort,

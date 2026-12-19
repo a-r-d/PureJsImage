@@ -2625,3 +2625,9 @@ independent of this work. New APIs are provisional.
       corrected fractional-sample estimates and alignment accounting.
       All 1,892 executions matched the estimated WDF reads. The verifier
       also rejects impossible cost receipts (QA.03).
+      [Source binding checks](../verified-scientific-measurements.md#reusing-input-objects)
+      confirmed that changing a caller's input object while opening
+      cannot mix the source digest and the measured values. The run
+      captures the identity requirement and subset choice at entry (QA.03).
+      SIGINT and SIGTERM cleaned up a partial CLI write. A directory
+      left by SIGKILL failed verification and stayed untouched on retry.
