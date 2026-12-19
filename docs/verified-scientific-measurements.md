@@ -688,7 +688,7 @@ They do not establish a speed improvement.
 Use the [virtual store](../src/scientific/virtual-ome-zarr.ts), existing Zarr
 substrate and C.09. Start with one interoperable profile.
 
-- [ ] **M6.01** Identify the exact profile for regular multichannel CZYX
+- [x] **M6.01** Identify the exact profile for regular multichannel CZYX
   stacks with bounded rectangle reads. First choice is NGFF 0.4 on Zarr v2.
 - [ ] **M6.02** Preflight retained, transformed, sidecar-only, dropped and
   unsupported fields with reasons. Cover dtype, byte order, axes, channels,
@@ -706,6 +706,36 @@ substrate and C.09. Start with one interoperable profile.
   virtual and persisted access for 1, 10 and 100 identical query sets including
   conversion time and storage.
 
+### Selected OME-Zarr profile
+
+Use one [NGFF 0.4 image](https://ngff.openmicroscopy.org/0.4/) on
+[Zarr v2](https://zarr-specs.readthedocs.io/en/latest/v2/v2.0.html).
+The [virtual store](../src/scientific/virtual-ome-zarr.ts) already reads
+rectangles for XY and XYZ, reverses descending Z and writes padded chunks.
+[Native plane copying](../src/scientific/native-plane.ts) checks each
+block, preserves big-endian sample bits and releases each borrow. The
+[object store](../src/zarr/core.ts) resolves a key to a bounded ImageSource.
+The [Node adapter](../src/zarr/node.ts) opens files for reading. Writing
+needs a distinct sink and a verifiable completion boundary.
+
+Target exactly three regular calibrated spatial axes and one channel
+axis with at least two channels. Preserve uint8, uint16, int16 and
+float32 precision, using big-endian order for multibyte samples. Write
+one resolution at `0` in CZYX order without compression or filters.
+Use slash-separated keys and one XY tile per channel and depth position.
+Read only the contributing rectangle. Edge padding is zero and carries
+no missing-data meaning. Use scale followed by translation, OMERO labels
+and RGB colors. Keep calibration evidence separate from standard axes.
+Reject irregular spacing, a separate spatial reference, pyramids, time
+series and label images. M6.01 establishes the target and reference data.
+M6.02–05 cover implementation and interoperability.
+
+The first dataset in `scientific/lif/project007-lif` has four named
+channels, seven planes, 512 × 512 samples per plane and nonzero origins
+in metres. The local `channels.lif` fixture has descending Z. The Zeiss
+image in the collection has only index coordinates in its descriptor
+and provides a refusal case.
+
 ## C. Independent corpus checks
 
 Each crop is a measurement on an existing case. Count logical acquisitions,
@@ -717,7 +747,7 @@ generated controls and refusals separately. Follow the companion repository's
 - [x] **C.02** Add a focused collection and small offline numerical subset.
   Use canonical records, independent recipes and the comparison runner.
   Test compatibility of any schema or runner changes against the base.
-- [ ] **C.03** Target 24 new independent checks on at least 12 logical
+- [x] **C.03** Target 24 new independent checks on at least 12 logical
   datasets. Seek six new datasets including two real acquisitions. Report
   the exact counts for each class and explain gaps.
 - [x] **C.04** Add six checks across the Renishaw map, map2 and StreamLine
@@ -736,7 +766,7 @@ generated controls and refusals separately. Follow the companion repository's
 - [x] **C.08** Add three Sentinel-2 checks using T10SEG on 2024-06-25 and
   the optical oracle. Check calibrated reflectance, mixed-validity NDVI and
   already-applied offsets offline.
-- [ ] **C.09** Add four OME-Zarr checks without losing int16-2x3 or scene06.
+- [x] **C.09** Add four OME-Zarr checks without losing int16-2x3 or scene06.
   Generate an odd-sized multichannel stack with distinct channels, nonzero
   origin and anisotropic spacing. Check samples, axis order, transforms and
   native edge chunks independently.
@@ -933,6 +963,50 @@ Both scenes passed on the base and the branch. Of 20 cases in
 The branch and independent replay passed all 20. The corpus checks passed
 84 TypeScript tests and 18 Python tests. The separate Landsat 9 comparison
 also passed after the shared oracle change.
+
+### Calibrated OME-Zarr control
+
+Corpus `656d46b` adds `scientific/ome-zarr/calibrated-czyx` and keeps
+`int16-2x3` and `scene06-ozx`. Its `oracles/ome_stack.py` uses Zarr 3.4.2
+and NumPy 2.5.5. Run `oracles/regions.py --collection verified-measurements`
+in the pinned environment. The recipe regenerates 40 objects totaling
+2,637 bytes. It checks all 693 signed samples, channel names and colors,
+nonzero origins, unequal spacing and all 36 padded chunk payloads. The
+catalog compares six exact selections. One crosses both chunk seams.
+The first XY sample at C1, Z1 is a valid zero. The last sample is 12,292.
+
+The [pinned image schema](https://github.com/ome/ngff-spec/blob/c38936e37020815c56e1f8dd520958f305f24be3/schemas/image.schema)
+passed in Ajv 8.20.0. Negative controls reject a substituted schema and
+an invalid image. This checks attribute structure separately from
+opening the array and interpreting its coordinates.
+
+### Independent selection count
+
+Compare the regions and optical windows of each case with corpus base
+`ed9956d`. All earlier selections remain. The 52 new region records
+include five repeated ENVI checks across layouts and one repeated HSpy
+ratio across storage variants. Counting each once gives **46 distinct
+regions and five optical windows**. Count the four ENVI files as one
+signal and the two HSpy layouts as one signal. Count the unitless ENVI
+raw read once. Its calibration refusal adds no extra numerical result.
+
+| Input | Logical datasets with new checks | Distinct regions | Optical windows |
+| --- | ---: | ---: | ---: |
+| WDF | 4 | 10 | 0 |
+| Velox EMD | 2 | 3 | 0 |
+| ENVI | 1 | 3 | 0 |
+| HDF5, HSpy and Delmic | 4 | 8 | 0 |
+| BCF | 4 | 13 | 0 |
+| Sentinel-2 and the STAC control | 2 | 3 | 5 |
+| OME-Zarr | 1 | 6 | 0 |
+
+Seven of the 18 logical datasets are new. The wood Raman file and two
+Velox acquisitions are external. ENVI, HSpy, STAC and CZYX are generated
+controls. The 26-case collection includes five unchanged comparison
+cases alongside 21 with additions. It passed all 26 on the branch and
+13 on the base, which reported 13 unsupported. There were no failed or
+unavailable inputs. All 26 replayed independently from 98 unique blobs.
+The offline subset passed all eight on the branch.
 
 ## QA. Integration and review
 

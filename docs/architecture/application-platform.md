@@ -2559,6 +2559,8 @@ independent of this work. New APIs are provisional.
       [Sentinel-2 verification](../verified-scientific-measurements.md#sentinel-2-execution-and-verification)
       reproduced all 135 NDVI values and masks from three crops (M5.01).
 - [ ] M6. Write, resume and independently reopen a calibrated multichannel OME-Zarr stack.
+      The [selected profile](../verified-scientific-measurements.md#selected-ome-zarr-profile)
+      is one calibrated CZYX image in NGFF 0.4 on Zarr v2 (M6.01).
 - [ ] C. Check the companion corpus, new measurements, rights and coverage deltas.
       [Base inventory](../verified-scientific-measurements.md#baseline-evidence)
       verified 989 distinct input blobs and 700 passes in 701 cases (C.01).
@@ -2569,4 +2571,7 @@ independent of this work. New APIs are provisional.
       file. Index reads remain available without energy calibration (C.07).
       [Sentinel-2 offsets and masks](../verified-scientific-measurements.md#sentinel-2-offsets-and-masks)
       cover calibrated scene edges and offline STAC replay (C.08).
+      The [CZYX control](../verified-scientific-measurements.md#calibrated-ome-zarr-control)
+      adds six checks (C.09). The [selection count](../verified-scientific-measurements.md#independent-selection-count)
+      reaches 46 distinct regions and five windows on 18 logical datasets (C.03).
 - [ ] QA. Verify the packed package, browsers, benchmarks and offline comparisons.
