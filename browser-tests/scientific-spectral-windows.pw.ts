@@ -2,12 +2,14 @@ import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { build } from 'esbuild'
 import { wdfMap } from '../benchmark/scientific/wdf-map.ts'
+import { uncalibratedBcf } from '../tests/helpers/bcf.ts'
 
 type Consumer = Pick<
   typeof import('purejsimage/scientific'),
   'ScientificReaderRegistry' | 'prepareSpectralWindows' | 'reduceSpectralRange'
 > &
   Pick<typeof import('purejsimage/scientific/readers/wdf'), 'wdfReader'> &
+  Pick<typeof import('purejsimage/scientific/readers/bcf'), 'bcfReader'> &
   Pick<typeof import('purejsimage/scientific/readers/envi'), 'enviReader'>
 
 test.beforeEach(async ({ page }) => {
@@ -17,6 +19,7 @@ test.beforeEach(async ({ page }) => {
       contents: `
       export { ScientificReaderRegistry, prepareSpectralWindows, reduceSpectralRange } from 'purejsimage/scientific'
       export { wdfReader } from 'purejsimage/scientific/readers/wdf'
+      export { bcfReader } from 'purejsimage/scientific/readers/bcf'
       export { enviReader } from 'purejsimage/scientific/readers/envi'
       export { delmicReader } from 'purejsimage/scientific/readers/delmic'
       export { createEvidenceSession } from 'purejsimage/evidence'
@@ -37,6 +40,56 @@ test.beforeEach(async ({ page }) => {
     route.fulfill({ contentType: 'text/html', body: '' }),
   )
   await page.goto('/windows.html')
+})
+
+test('reads raw BCF counts in a browser and declines a keV request', async ({ page }) => {
+  const data = uncalibratedBcf(await readFile('tests/fixtures/scientific-containers/bcf-map.bcf'))
+  await page.route('/map.bcf', (route) => route.fulfill({ body: Buffer.from(data) }))
+  const result = await page.evaluate(async (url) => {
+    const { bcfReader, ScientificReaderRegistry, prepareSpectralWindows }: Consumer = await import(
+      url
+    )
+    const bytes = new Uint8Array(await (await fetch('/map.bcf')).arrayBuffer())
+    const doc = await new ScientificReaderRegistry([bcfReader]).open({
+      primary: {
+        id: 'map',
+        source: {
+          size: bytes.length,
+          async read(offset, length) {
+            return bytes.subarray(offset, offset + length)
+          },
+        },
+      },
+      readerId: bcfReader.descriptor.id,
+    })
+    try {
+      const map = await doc.openDataset('map/0')
+      const counts: number[] = []
+      for await (const block of map.readPlane({
+        displayAxes: ['x', 'y'],
+        fixedIndices: [{ axisId: 'energy', index: 0 }],
+      })) {
+        const view = new DataView(block.data.buffer, block.data.byteOffset)
+        for (let i = 0; i < block.width * block.height; i++) counts.push(view.getUint32(4 * i))
+        block.release?.()
+      }
+      try {
+        prepareSpectralWindows(map, {
+          spectralAxis: 'energy',
+          unit: 'keV',
+          selection: { displayAxes: ['x', 'y'], fixedIndices: [] },
+          windows: [{ name: 'band', from: 0.25, to: 0.5, reduction: 'sum' }],
+        })
+      } catch (error) {
+        return { counts, message: String(error) }
+      }
+      throw new Error('Expected a missing calibration error')
+    } finally {
+      await doc.close?.()
+    }
+  }, '/windows.js')
+  expect(result.counts).toEqual([7, 8, 9, 1, 2, 3])
+  expect(result.message).toMatch(/energy lacks numeric spectral calibration.*raw indices/)
 })
 
 test('reuses the compressed Delmic chunk for two browser XY selections', async ({ page }) => {

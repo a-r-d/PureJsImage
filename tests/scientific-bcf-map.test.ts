@@ -3,12 +3,14 @@ import { deflateSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import {
   integrateSpectralRange,
+  prepareSpectralWindows,
   reduceSpectralRange,
   type ScientificDataset,
 } from '../src/scientific/index.ts'
 import { ScientificReaderRegistry } from '../src/scientific/reader.ts'
 import { bcfReader } from '../src/scientific/readers/bcf.ts'
 import { MemorySource } from '../src/source.ts'
+import { uncalibratedBcf } from './helpers/bcf.ts'
 
 const bytes = () =>
   Uint8Array.from(readFileSync('tests/fixtures/scientific-containers/bcf-map.bcf'))
@@ -67,6 +69,53 @@ const spectrum = async (
 }
 
 describe('Bruker BCF spatial EDS', () => {
+  it('reads uncalibrated channels by index without assigning energies', async () => {
+    const doc = await open(uncalibratedBcf(bytes()))
+    const aggregate = await doc.openDataset('SpectrumData0')
+    const map = await doc.openDataset('map/0')
+    for (const dataset of [aggregate, map]) {
+      const axis = dataset.descriptor.axes.find((a) => a.id === 'energy')
+      expect(axis).toMatchObject({ length: 4, coordinates: { type: 'index' } })
+      expect(axis?.unit).toBeUndefined()
+      expect(axis?.calibration).toBeUndefined()
+    }
+    if (!aggregate.readSeries) throw new Error('Missing raw counts')
+    const raw: number[] = []
+    for await (const block of aggregate.readSeries({
+      axisId: 'energy',
+      fixedIndices: [],
+      start: 1,
+      length: 3,
+    })) {
+      const view = new DataView(block.data.buffer, block.data.byteOffset)
+      for (let i = 0; i < block.length; i++) raw.push(view.getUint32(i * 4))
+      block.release?.()
+    }
+    expect(raw).toEqual([21, 210, 70000])
+    expect(await spectrum(map, 0, 0)).toEqual([7, 1, 10, 0])
+    expect(await plane(map, 0)).toEqual([7, 8, 9, 1, 2, 3])
+    expect(() =>
+      prepareSpectralWindows(map, {
+        spectralAxis: 'energy',
+        unit: 'keV',
+        selection: { displayAxes: ['x', 'y'], fixedIndices: [], x: 0, y: 0, width: 3, height: 2 },
+        windows: [{ name: 'peak', from: 0.25, to: 0.5, reduction: 'sum' }],
+      }),
+    ).toThrow(/energy lacks numeric spectral calibration.*raw indices/)
+    expect(() =>
+      reduceSpectralRange(map, {
+        spectralAxis: 'energy',
+        from: 0.25,
+        to: 0.5,
+        reduction: 'sum',
+      }),
+    ).toThrow(/no numeric calibration/)
+  })
+
+  it.each(['CalibAbs', 'CalibLin'] as const)('rejects an isolated missing %s', async (field) => {
+    await expect(open(uncalibratedBcf(bytes(), [field]))).rejects.toThrow(`Missing BCF ${field}`)
+  })
+
   it('reads an offset energy by X plane without decoding a frame per channel', async () => {
     const map = await (await open()).openDataset('map/0')
     const values: number[] = []

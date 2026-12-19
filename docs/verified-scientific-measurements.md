@@ -589,7 +589,7 @@ generated controls and refusals separately. Follow the companion repository's
 - [x] **C.06** Add four HDF5 checks. Inspect deflate.h5, HSpy example2 v3.1
   and other dialects with h5py. Test seams, partial final chunks, overlap and
   contiguous versus compressed storage.
-- [ ] **C.07** Add three BCF checks. Compare the 16 × 16 and 30 × 30 packed
+- [x] **C.07** Add three BCF checks. Compare the 16 × 16 and 30 × 30 packed
   acquisitions, disjoint energies and independent sums. Check the relation
   to the stored aggregate. Include a reproducible partial-support case.
 - [ ] **C.08** Add three Sentinel-2 checks using T10SEG on 2024-06-25 and
@@ -728,6 +728,44 @@ Keeping the original full-decode limits resolved it. All 14 focused cases
 passed with the built library and independent replay. The base passed four
 and reported ten unsupported measurements. The new file is the only
 addition to Git for this group.
+
+### Bruker count comparisons
+
+Corpus `f02a8f4` adds 13 selections on four existing external files.
+The original checks remain in place, including the 1.747–1.758 keV
+measurement on the 30 × 30 acquisition. Run the
+[collection commands](#new-instrument-acquisitions) to include the BCF
+cases. The built library passed all 18 cases. The base passed five and
+could not run the other 13. All 18 passed independent replay.
+
+The [reader](../src/scientific/readers/bcf.ts) reports both the pixel sum
+and the stored spectrum total. RosettaSciIO 0.16.0 and NumPy in the
+corpus script `oracles/bcf_measurements.py` check these separately.
+All three maps have a single index and matching image geometry. Sharing
+that index does not guarantee equal totals.
+
+| Bruker map | Pixel sum | Stored spectrum | Channels that differ |
+| --- | ---: | ---: | ---: |
+| 16 × 16 packed | 20,194 | 20,198 | 4 |
+| 30 × 30 compressed | 18,621,362 | 18,621,587 | 188 |
+| 50 × 50 v2 | 949,769 | 949,769 | 0 |
+
+Check all 2,048 stored channels. Sum the decoded maps separately at
+0.42–0.69 and 1.60–1.85 keV. At (1, 2) compare a 3 × 2 ratio using the
+same peaks with backgrounds at 0.80–1.00 and 1.90–2.00 keV. Preserve
+negative corrected results and valid zeros. The 64 × 64 `test_TEM.bcf`
+omits 13 positions in ten rows. Keep image 3 and the 26,005-count
+spectrum. A dense array filled with zeros cannot establish whether
+those positions were acquired.
+
+When neither energy coefficient is present, the [raw channel tests](../tests/scientific-bcf-map.test.ts)
+read the stored spectrum, an XY plane and a point series by index. Setting
+the unit to keV in a request cannot supply missing calibration. Removing
+only one coefficient remains an input error. The
+[browser check](../browser-tests/scientific-spectral-windows.pw.ts) uses
+the same [mutation](../tests/helpers/bcf.ts) on the 3 × 2 fixture. All 78
+focused tests and nine Playwright checks passed. The standalone BCF reader
+grew by 163 minified bytes. The core and scientific platform stayed the same.
 
 ## QA. Integration and review
 

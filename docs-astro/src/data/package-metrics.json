@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.27.0",
-    "unpackedPackageBytes": 14538313,
+    "unpackedPackageBytes": 14538775,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -3255,13 +3255,13 @@
         "packageExports": ["purejsimage/scientific/readers/bcf"],
         "sourceEntries": ["./src/scientific/readers/bcf.ts"]
       },
-      "gzipBytes": 18289,
+      "gzipBytes": 18333,
       "id": "scientific-reader-bcf",
       "implementation": "package-core",
-      "minifiedJsBytes": 54989,
+      "minifiedJsBytes": 55152,
       "name": "Scientific reader: Bruker BCF",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 15879
+      "brotliBytes": 15909
     },
     {
       "category": "purejsimage-entry",
@@ -3765,13 +3765,13 @@
         "packageExports": ["purejsimage/scientific/readers/all"],
         "sourceEntries": ["./src/scientific/readers/all.ts"]
       },
-      "gzipBytes": 600941,
+      "gzipBytes": 601002,
       "id": "scientific-readers-all",
       "implementation": "package-core",
-      "minifiedJsBytes": 1905333,
+      "minifiedJsBytes": 1905500,
       "name": "Scientific readers: all",
       "recordedBaselineMinifiedBytes": 844813,
-      "brotliBytes": 473359
+      "brotliBytes": 473312
     },
     {
       "category": "purejsimage-entry",

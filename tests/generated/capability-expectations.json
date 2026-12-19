@@ -2397,6 +2397,7 @@
       "evidence": [
         "tests/scientific-bcf.test.ts",
         "tests/scientific-bcf-map.test.ts",
+        "browser-tests/scientific-spectral-windows.pw.ts",
         "browser-tests/scientific.pw.ts"
       ],
       "fixtures": [

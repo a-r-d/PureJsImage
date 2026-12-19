@@ -2100,7 +2100,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "spectrum-image"
     ],
     "directRangeReads": false,
-    "boundary": "Read Bruker SFS 2.6 and 2.8 embedded uint16 images and summed uint32 EDS spectra. Complete single-detector SpectrumData0 grids also support spatial maps, energy by X planes and point spectra. Load each member into memory up to 16 MiB before and after decompression. AACS zlib blocks require DecompressionStream. Follow linked directory pages. Only fall back to vendor-flagged images with complete line counters when no valid plane exists. Preserve the flag. No EBSD pattern decoding."
+    "boundary": "Read Bruker SFS 2.6 and 2.8 embedded uint16 images and summed uint32 EDS spectra. Complete single-detector SpectrumData0 grids also support spatial maps, energy by X planes and point spectra. If both energy coefficients are absent, read by channel index only. Reject incomplete or invalid calibration. Load each member into memory up to 16 MiB before and after decompression. AACS zlib blocks require DecompressionStream. Follow linked directory pages. Only fall back to vendor-flagged images with complete line counters when no valid plane exists. Preserve the flag. No EBSD pattern decoding."
   },
   {
     "id": "purejsimage/npy",

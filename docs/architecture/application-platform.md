@@ -2555,4 +2555,7 @@ independent of this work. New APIs are provisional.
       verified 989 distinct input blobs and 700 passes in 701 cases (C.01).
       [Three instrument acquisitions](../verified-scientific-measurements.md#new-instrument-acquisitions)
       add five exact checks with zero added vendored bytes (C.10).
+      [Bruker count comparisons](../verified-scientific-measurements.md#bruker-count-comparisons)
+      cover four stored spectra, three mapped acquisitions and a sparse
+      file. Index reads remain available without energy calibration (C.07).
 - [ ] QA. Verify the packed package, browsers, benchmarks and offline comparisons.
