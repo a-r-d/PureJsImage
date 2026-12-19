@@ -7,6 +7,16 @@ import type {
 
 export type VerificationMode = MeasurementVerification['mode']
 
+export function isMemoryBundle(files: unknown): files is MeasurementFiles {
+  if (!(files instanceof Map) || files.size > 9) return false
+  let size = 0
+  for (const [name, bytes] of files) {
+    if (typeof name !== 'string' || !(bytes instanceof Uint8Array)) return false
+    size += bytes.byteLength
+  }
+  return size <= 64 * 1024 * 1024
+}
+
 export type BundleInput =
   | { kind: 'memory'; files: MeasurementFiles }
   | { kind: 'files'; files: readonly File[] }

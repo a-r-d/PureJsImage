@@ -10,6 +10,18 @@ import type {
 } from '../../../../src/analysis/measurements/index.ts'
 
 export type MapKind = 'wdf' | 'bcf'
+export const examplesByKind = {
+  wdf: [
+    ['wood.wdf', 'Wood · Raman map'],
+    ['raman.wdf', 'Four-channel control'],
+  ],
+  bcf: [
+    ['bcf-map.bcf', 'Complete EDS map'],
+    ['partial.bcf', 'Partial map'],
+    ['raw.bcf', 'Missing calibration'],
+  ],
+} as const
+export type ExampleName = (typeof examplesByKind)[MapKind][number][0]
 export type Point = { x: number; y: number }
 export type Trace = { at: Point; data: MeasurementPointSpectrum }
 export type MapGrid = { x: MeasurementAxis; y: MeasurementAxis }

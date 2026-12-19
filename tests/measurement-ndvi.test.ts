@@ -2,17 +2,17 @@ import { readFile } from 'node:fs/promises'
 import { describe, expect, it } from 'vitest'
 import {
   createMeasurementBundle,
+  type MeasurementInput,
+  type NdviRequest,
   openMeasurement,
   parseMeasurementRequest,
   verifyMeasurement,
-  type MeasurementInput,
-  type NdviRequest,
 } from '../src/analysis/measurements/index.ts'
 import { openMeasurementFile } from '../src/analysis/measurements/node.ts'
-import { analyzeSatelliteRegion } from '../src/geo/satellite.ts'
 import { sentinel2Reader } from '../src/geo/readers/sentinel2.ts'
+import { analyzeSatelliteRegion } from '../src/geo/satellite.ts'
 import { createScientificPathContext } from '../src/scientific/node.ts'
-import { MemorySource, type ImageSource } from '../src/source.ts'
+import { type ImageSource, MemorySource } from '../src/source.ts'
 
 const product = 'tests/fixtures/optical/MTD_MSIL2A.xml'
 const request: NdviRequest = {
@@ -159,9 +159,12 @@ describe('Sentinel-2 NDVI measurement', () => {
     const { input } = await scene('SCL_20m')
     const without = await openMeasurement(input)
     const xml = await readFile(product, 'utf8')
+    const edited = xml.replaceAll('\n', ' ')
+    expect(edited).toHaveLength(xml.length)
+    expect(edited).not.toBe(xml)
     const changed = await openMeasurement({
       ...input,
-      source: new MemorySource(new TextEncoder().encode(xml.replace('\n', ' '))),
+      source: new MemorySource(new TextEncoder().encode(edited)),
     })
     try {
       expect(without.inspection.missingCompanions).toEqual(['SCL_20m'])

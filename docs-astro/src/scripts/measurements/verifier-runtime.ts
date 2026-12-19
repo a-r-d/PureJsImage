@@ -23,8 +23,8 @@ import type {
   SourceFile,
   VerificationMode,
   VerifierReply,
-  VerifierRequest,
 } from './verifier-types.ts'
+import { verifierCommand } from './worker-commands.ts'
 
 type Saved = Awaited<ReturnType<typeof openMeasurementBundle>>
 let current: Saved | undefined
@@ -238,8 +238,10 @@ function failure(mode: VerificationMode, error: unknown): VerifierReply {
   return { action: 'error', mode, message, state }
 }
 
-export async function receive(request: VerifierRequest) {
+export async function receive(value: unknown) {
+  let mode: VerificationMode = 'integrity'
   try {
+    const request = verifierCommand(value)
     if (request.action === 'open') {
       current = undefined
       current = await openMeasurementBundle(await load(request.input), {})
@@ -251,12 +253,13 @@ export async function receive(request: VerifierRequest) {
       send({ action: 'pixel', pixel: pixel(current, request.x, request.y) })
       return
     }
+    mode = request.mode
     const report =
       request.mode === 'original'
         ? await verifyOriginal(current, request.originals)
-        : await verifyOpenedMeasurement(current, { mode: request.mode })
+        : await verifyOpenedMeasurement(current, { mode: 'subset' })
     send({ action: 'verified', report })
   } catch (error) {
-    send(failure(request.action === 'verify' ? request.mode : 'integrity', error))
+    send(failure(mode, error))
   }
 }

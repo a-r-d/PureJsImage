@@ -12,6 +12,7 @@ import {
 } from '../../../../src/scientific/ome-zarr/index.ts'
 import { lifReader } from '../../../../src/scientific/readers/lif.ts'
 import { readRasterSample, validateRasterBlock } from '../../../../src/scientific/samples.ts'
+import { isDedicatedWorkerMessage } from '../worker-message.ts'
 import { storeZip } from './archive.ts'
 import { folderDestination, isStackChunk } from './conversion-folder.ts'
 import {
@@ -24,6 +25,7 @@ import {
   type StackRequest,
   type StackSelection,
 } from './conversion-model.ts'
+import { stackCommand } from './worker-commands.ts'
 
 function send(reply: StackReply) {
   const transfer = reply.status === 'finished' && reply.archive ? [reply.archive.buffer] : []
@@ -326,8 +328,19 @@ async function processRequest(request: StackRequest, controller: AbortController
   }
 }
 
-globalThis.addEventListener('message', async (event: MessageEvent<StackRequest>) => {
-  const request = event.data
+globalThis.addEventListener('message', async (event: MessageEvent<unknown>) => {
+  if (!isDedicatedWorkerMessage(event)) return
+  let request: StackRequest
+  try {
+    request = stackCommand(event.data)
+  } catch (error) {
+    send({
+      status: 'stopped',
+      message: error instanceof Error ? error.message : 'Invalid conversion command.',
+      checkpoint: Boolean(checkpoint),
+    })
+    return
+  }
   if (request.action === 'cancel') {
     active?.abort()
     return

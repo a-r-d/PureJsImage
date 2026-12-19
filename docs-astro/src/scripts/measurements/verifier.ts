@@ -1,5 +1,11 @@
 import { isDedicatedWorkerMessage } from '../worker-message.ts'
-import type { BundleInput, BundleView, VerifierReply, VerifierRequest } from './verifier-types.ts'
+import {
+  type BundleInput,
+  type BundleView,
+  isMemoryBundle,
+  type VerifierReply,
+  type VerifierRequest,
+} from './verifier-types.ts'
 import {
   button,
   channelPageSize,
@@ -338,13 +344,7 @@ export function startVerifier() {
   document.addEventListener('measurement-bundle', (event) => {
     if (!(event instanceof CustomEvent)) return
     const files: unknown = event.detail
-    if (!(files instanceof Map) || files.size > 9) return
-    let size = 0
-    for (const [name, bytes] of files) {
-      if (typeof name !== 'string' || !(bytes instanceof Uint8Array)) return
-      size += bytes.byteLength
-    }
-    if (size > 64 * 1024 * 1024) return
+    if (!isMemoryBundle(files)) return
     root.hidden = false
     void open({ kind: 'memory', files })
     element('title').focus()

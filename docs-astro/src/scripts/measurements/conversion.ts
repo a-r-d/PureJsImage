@@ -1,3 +1,4 @@
+import { isDedicatedWorkerMessage } from '../worker-message.ts'
 import {
   chunkLimit,
   folderPayloadLimit,
@@ -309,10 +310,16 @@ export function startStackConversion() {
 
   function showFile(input: File, isSample: boolean) {
     worker?.terminate()
-    worker = new Worker(new URL('./conversion-worker.ts', import.meta.url), { type: 'module' })
-    worker.onmessage = (event: MessageEvent<StackReply>) => receive(event.data)
-    worker.onerror = () => {
-      worker?.terminate()
+    const handle = new Worker(new URL('./conversion-worker.ts', import.meta.url), {
+      type: 'module',
+    })
+    worker = handle
+    handle.onmessage = (event: MessageEvent<StackReply>) => {
+      if (worker === handle && isDedicatedWorkerMessage(event)) receive(event.data)
+    }
+    handle.onerror = () => {
+      if (worker !== handle) return
+      handle.terminate()
       worker = undefined
       view = undefined
       receive({

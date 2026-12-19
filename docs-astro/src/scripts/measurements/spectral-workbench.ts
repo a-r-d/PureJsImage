@@ -4,8 +4,11 @@ import type {
   MeasurementRoi,
   PeakRatioRequest,
 } from '../../../../src/analysis/measurements/index.ts'
+import { isDedicatedWorkerMessage } from '../worker-message.ts'
 import { linkMap, linkWindows, windowFields } from './spectral-controls.ts'
 import {
+  type ExampleName,
+  examplesByKind,
   inputIssue,
   intervals,
   type MapGrid,
@@ -45,14 +48,15 @@ import {
   roiName,
 } from './spectral-readout.ts'
 
-type Sample = { name: string; local?: File }
+type Sample = { name: ExampleName; local?: never } | { local: File; name?: never }
 
 export function startWorkbench() {
   const root = document.getElementById('workbench')
   if (!root) return
   const kind: MapKind = root.dataset.kind === 'bcf' ? 'bcf' : 'wdf'
   const raman = kind === 'wdf'
-  const defaultFile = raman ? 'wood.wdf' : 'bcf-map.bcf'
+  const options = examplesByKind[kind]
+  const defaultFile = options[0][0]
   const cursor = plot('cursor'),
     map = plot('map'),
     spectrum = plot('spectrum')
@@ -82,7 +86,7 @@ export function startWorkbench() {
     saving = false
   let frame = 0
 
-  function example(name: string) {
+  function example(name: ExampleName) {
     const cached = examples.get(name)
     if (cached) return cached
     const data = fetch(endpoint + name, { credentials: 'omit', referrerPolicy: 'no-referrer' })
@@ -474,7 +478,8 @@ export function startWorkbench() {
     menu.value = next.local ? 'local' : next.name
     const anchor = element('original')
     anchor.hidden = Boolean(next.local)
-    anchor.setAttribute('href', endpoint + next.name)
+    if (next.local) anchor.removeAttribute('href')
+    else anchor.setAttribute('href', endpoint + next.name)
     label('origin', next.local ? 'Opening local data…' : 'Reading example…')
     label('status', 'Inspecting acquisition…')
     control('stop').hidden = false
@@ -484,7 +489,7 @@ export function startWorkbench() {
       worker ?? new Worker(new URL('./spectral-worker.ts', import.meta.url), { type: 'module' })
     worker = handle
     handle.onmessage = (event: MessageEvent<SpectralReply>) => {
-      if (handle === worker) receive(event.data)
+      if (handle === worker && isDedicatedWorkerMessage(event)) receive(event.data)
     }
     handle.onerror = () => {
       if (handle !== worker) return
@@ -493,7 +498,7 @@ export function startWorkbench() {
       label('status', 'Unable to open map')
     }
     try {
-      const file = next.local ?? (await example(next.name))
+      const file = next.local ? next.local : await example(next.name)
       if (handle === worker && mark === counter) submit({ action: 'open', kind, file })
     } catch (error) {
       if (handle !== worker || mark !== counter) return
@@ -579,13 +584,14 @@ export function startWorkbench() {
   }
   product.onchange = drawMap
   menu.onchange = () => {
-    if (menu.value !== 'local') void load({ name: menu.value })
+    const selected = options.find(([name]) => name === menu.value)
+    if (selected) void load({ name: selected[0] })
   }
   control('file-open').onclick = () => field('file').click()
   field('file').onchange = () => {
     const file = field('file').files?.[0]
     field('file').value = ''
-    if (file) void load({ name: `input.${kind}`, local: file })
+    if (file) void load({ local: file })
   }
   control('restore').onclick = () => void load({ name: defaultFile })
   control('retry').onclick = () => void load(source)
@@ -689,7 +695,5 @@ export function startWorkbench() {
     if (e.persisted) location.reload()
   })
   void load(source)
-  for (const opt of menu.options) {
-    if (opt.value !== 'local') void example(opt.value).catch(() => undefined)
-  }
+  for (const [name] of options) void example(name).catch(() => undefined)
 }

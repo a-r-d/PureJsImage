@@ -15,13 +15,8 @@ import {
 import { measurementJson } from '../../../../src/analysis/measurements/request.ts'
 import { BlobSource } from '../../../../src/source.ts'
 import { storeZip } from './archive.ts'
-import {
-  extent,
-  type MapGrid,
-  type SpectralCommand,
-  type SpectralReply,
-  type Task,
-} from './spectral-model.ts'
+import { extent, type MapGrid, type SpectralReply, type Task } from './spectral-model.ts'
+import { spectralCommand } from './worker-commands.ts'
 
 type Work = (Task | { action: 'close' }) & { id: number }
 const waiting = new Map<Work['action'], Work>()
@@ -135,7 +130,7 @@ async function execute(task: Work, signal: AbortSignal) {
       result.values.buffer,
       result.mask.buffer,
     ])
-  } else {
+  } else if (task.action === 'save') {
     const full = await openMeasurement(input, { signal })
     try {
       const plan = await full.plan(task.request, { signal })
@@ -192,7 +187,8 @@ async function pump() {
   }
 }
 
-export function receive(task: SpectralCommand) {
+export function receive(value: unknown) {
+  const task = spectralCommand(value)
   if (task.action === 'close') {
     running?.abort.abort()
     waiting.clear()

@@ -223,8 +223,16 @@ test('stay offline while switching samples, inspecting local grids and recoverin
     if (r.url().startsWith('http')) requests.push(r.url())
   })
   await context.setOffline(true)
+  await control(page, 'example').evaluate((select) => {
+    if (!(select instanceof HTMLSelectElement)) throw new Error('Missing example selector')
+    select.add(new Option('Wrong instrument', 'bcf-map.bcf'))
+    select.value = 'bcf-map.bcf'
+    select.dispatchEvent(new Event('change'))
+  })
+  await expect(control(page, 'original')).toHaveAttribute('href', '/measurements/v1/wood.wdf')
   await control(page, 'example').selectOption('raman.wdf')
   await ready(page)
+  await expect(control(page, 'original')).toHaveAttribute('href', '/measurements/v1/raman.wdf')
   const upload = async (bytes: Uint8Array) => {
     await control(page, 'file').setInputFiles({
       name: 'private experiment.wdf',
@@ -243,6 +251,7 @@ test('stay offline while switching samples, inspecting local grids and recoverin
   await ready(page)
   await expect(control(page, 'embed')).not.toBeChecked()
   await expect(control(page, 'original')).toBeHidden()
+  expect(await control(page, 'original').getAttribute('href')).toBeNull()
   await control(page, 'run').click()
   await expect(control(page, 'verified')).toHaveText('Integrity passed · reference only')
   expect(readZip(await download(page, 'zip')).has('samples.npy')).toBe(false)

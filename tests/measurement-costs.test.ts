@@ -300,7 +300,8 @@ describe('measurement costs and unverified previews', () => {
             return file
           const content = await file.source.read(0, file.source.size)
           const xml = new TextDecoder().decode(content)
-          const replacement = new TextEncoder().encode(xml.replace('\n', ' '))
+          const replacement = new TextEncoder().encode(xml.replaceAll('\n', ' '))
+          expect(replacement.byteLength).toBe(content.byteLength)
           expect(replacement).not.toEqual(content)
           return { ...file, source: new MemorySource(replacement) }
         },
