@@ -1,0 +1,60 @@
+docs-astro/src/scripts/measurements/conversion.ts
+  s_54f3aec499a630::t_478773f5160ff9 313-315
+  s_54f3aec499a630::t_4eeb4c189f288f 1,316-322
+docs/scientific-measurement-site.md
+  s_54f3aec499a630::t_4b41a05ddb8364 183-186
+tests/measurement-worker-commands.test.ts
+  s_54f3aec499a630::t_478773f5160ff9 3-7,9-11,28-31,34-36,49-50,57-60,63,67-68,72-73,80-82,88-89,95,97-98
+  s_54f3aec499a630::t_97c370d6a99bc1 1-2,8,12-27,32-33,37-48,51-56,61-62,64-66,69-71,74-79,83-87,90-94,96,99-100
+browser-tests/site/measurement-raman.spec.ts
+  s_54f3aec499a630::t_3eba5e296511dc 226-232,235,254
+docs-astro/src/scripts/measurements/spectral-runtime.ts
+  s_54f3aec499a630::t_7a74a2dbee22bf 19,133,190-191
+  s_54f3aec499a630::t_478773f5160ff9 18
+tests/measurement-ndvi.test.ts
+  s_54f3aec499a630::t_4eeb4c189f288f 162-164,167
+  s_54f3aec499a630::t_478773f5160ff9 5-6,13,15
+docs-astro/src/scripts/measurements/conversion-worker.ts
+  s_54f3aec499a630::t_4eeb4c189f288f 332
+  s_54f3aec499a630::t_7a74a2dbee22bf 28,331,333-343
+  s_54f3aec499a630::t_ac25b1ce37372d 15
+tests/measurement-costs.test.ts
+  s_54f3aec499a630::t_4eeb4c189f288f 303-304
+docs-astro/src/scripts/measurements/verifier-runtime.ts
+  s_54f3aec499a630::t_7a74a2dbee22bf 27,241-242,244,256,260,263
+docs-astro/src/scripts/measurements/worker-commands.ts
+  s_54f3aec499a630::t_478773f5160ff9 3-8,97-99,116-118,124-127
+  s_54f3aec499a630::t_72dd88c5408912 1-2,9-96,100-115,119-123,128-132
+docs-astro/src/scripts/measurements/verifier.ts
+  s_54f3aec499a630::t_ac25b1ce37372d 347
+  s_54f3aec499a630::t_478773f5160ff9 3-8
+  s_54f3aec499a630::t_e7806754b761e0 2
+docs-astro/src/scripts/measurements/spectral-workbench.ts
+  s_54f3aec499a630::t_4eeb4c189f288f 7,10-11,51,58-59,89,481-482,492,501,587-588,594,698
+docs-astro/src/components/SpectralWorkbench.astro
+  s_54f3aec499a630::t_4eeb4c189f288f 3,16
+docs-astro/src/scripts/measurements/verifier-worker.ts
+  s_54f3aec499a630::t_11badc610c4412 1,3
+docs-astro/src/scripts/measurements/spectral-model.ts
+  s_54f3aec499a630::t_4eeb4c189f288f 13-24
+docs-astro/src/scripts/measurements/verifier-types.ts
+  s_54f3aec499a630::t_ac25b1ce37372d 10-19
+docs-astro/src/scripts/measurements/spectral-worker.ts
+  s_54f3aec499a630::t_18a8c8384f6bea 1,3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "578ded9b97688d1414ea386591c2cef07e2b0fde",
+  "prompts": {},
+  "sessions": {
+    "s_54f3aec499a630": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28cf2-b981-7850-ad6b-45e7a404712c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
