@@ -1,0 +1,36 @@
+tests/envi.test.ts
+  s_54f3aec499a630::t_3f63332aaea942 166-192
+docs/verified-scientific-measurements.md
+  s_54f3aec499a630::t_62b02e5295069f 320-333
+src/scientific/formats/envi.ts
+  s_54f3aec499a630::t_8d9a5d6b96ebfc 690-691,694
+browser-tests/scientific-spectral-windows.pw.ts
+  s_54f3aec499a630::t_93e695eeb4c601 160-163,165-218
+  s_54f3aec499a630::t_2ee431a45d02c4 164
+docs/architecture/application-platform.md
+  s_54f3aec499a630::t_62b02e5295069f 2535-2536
+README.md
+  s_54f3aec499a630::t_073d2c8939d869 1868,1870,1887
+benchmark/generated/package-metrics.json
+  s_54f3aec499a630::t_ba5561a6a6f0f3 179,1638,1641,1644,1848,1851,1854,3798,3801,3804
+docs-astro/src/data/documentation-data.json
+  s_54f3aec499a630::t_43106ce27685ad 215-217,220-222,245
+docs-astro/src/data/package-metrics.json
+  s_54f3aec499a630::t_75027f2b7b5c9e 179,1638,1641,1644,1848,1851,1854,3798,3801,3804
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5429772552e353e2781ece73c55f928bac6f5d51",
+  "prompts": {},
+  "sessions": {
+    "s_54f3aec499a630": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28cf2-b981-7850-ad6b-45e7a404712c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
