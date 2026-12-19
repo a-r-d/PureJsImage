@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { describe, it, expect } from 'vitest'
-import { MemorySource } from '../src/source.ts'
+import { describe, expect, it } from 'vitest'
 import {
   createVirtualOmeZarrStore,
   normalizeScientificDatasetDescriptor,
@@ -9,6 +8,7 @@ import {
 import { cziReader } from '../src/scientific/readers/czi.ts'
 import { nd2Reader } from '../src/scientific/readers/nd2.ts'
 import { omeZarrReader } from '../src/scientific/readers/ome-zarr.ts'
+import { MemorySource } from '../src/source.ts'
 
 const file = (name: string) => ({
   name,
@@ -103,6 +103,13 @@ describe('read-only virtual OME-Zarr', () => {
     const summary = doc.datasets[0]
     if (!summary) throw new Error('missing NGFF dataset')
     const reopened = await doc.openDataset(summary.id)
+    const again = createVirtualOmeZarrStore(reopened, {
+      fixedIndices: [],
+      includeZ: true,
+      tileSize: 2,
+    })
+    expect(decode(await again.get('.zattrs'))).toEqual(decode(await store.get('.zattrs')))
+    expect(await again.get('0/1.0.1')).toEqual(await store.get('0/1.0.1'))
     for (const [z, expected] of [
       [0, [301, 302, 304, 305]],
       [1, [201, 202, 204, 205]],

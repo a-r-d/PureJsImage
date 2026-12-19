@@ -797,6 +797,34 @@ in calibration evidence. Using relative object IDs allows the new process
 to verify and reuse five complete chunks and regenerate the missing sixth
 with the same receipt.
 
+### Independent stack verification
+
+Corpus commit `12e5057` adds `oracles/verify_ome_export.py` and the
+commands in `docs/ORACLES.md`. It reads the pinned Leica files using
+the XML dimension strides and channel offsets. The generated control
+uses the original formula. The verifier checks all stored samples
+and padded bits before reading the receipt.
+
+| Source | Samples | Chunks | Extra regions | Exact dtype |
+| --- | ---: | ---: | ---: | --- |
+| Project007 first series | 7,340,032 | 112 | 6 | uint8 |
+| Descending Scan | 36 | 12 | 4 | Big-endian float32 |
+| Calibrated control | 693 | 36 | 6 | Big-endian int16 |
+
+All three passed Zarr Python 3.4.2 and NumPy 2.5.5. The [pinned NGFF
+schema](#calibrated-ome-zarr-control) checks the image attributes. A
+separate profile check interprets channel labels and colors, axes, units,
+scale and translation against the sources. It covers these inputs and
+does not establish general viewer compatibility.
+
+The first virtual replay refused `micrometer` on a calibrated Z axis.
+The [shared length mapping](../src/scientific/ngff-units.ts) now accepts
+the NGFF spellings that both stores emit, as well as their existing
+abbreviations. The [virtual test](../tests/scientific-virtual-ome-zarr.test.ts)
+reads back a Nikon stack, projects it again and checks the same calibrated
+metadata and bytes. The new comparison stays open until the repeated
+access benchmarks are recorded.
+
 ## C. Independent corpus checks
 
 Each crop is a measurement on an existing case. Count logical acquisitions,

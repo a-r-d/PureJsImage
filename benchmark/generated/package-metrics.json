@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.27.0",
-    "unpackedPackageBytes": 14630785,
+    "unpackedPackageBytes": 14630935,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1590,13 +1590,13 @@
         "packageExports": ["purejsimage/scientific"],
         "sourceEntries": ["./src/index.ts", "./src/scientific/index.ts"]
       },
-      "gzipBytes": 87385,
+      "gzipBytes": 87444,
       "id": "scientific",
       "implementation": "package-core",
-      "minifiedJsBytes": 267419,
+      "minifiedJsBytes": 267477,
       "name": "Core + scientific platform",
       "recordedBaselineMinifiedBytes": 143546,
-      "brotliBytes": 74427
+      "brotliBytes": 74507
     },
     {
       "category": "purejsimage-entry",
@@ -1605,13 +1605,13 @@
         "packageExports": ["purejsimage/scientific/writers/ome-zarr"],
         "sourceEntries": ["./src/scientific/ome-zarr/index.ts"]
       },
-      "gzipBytes": 16292,
+      "gzipBytes": 16304,
       "id": "scientific-writer-ome-zarr",
       "implementation": "package-core",
       "minifiedJsBytes": 47449,
       "name": "Calibrated OME-Zarr stack writer",
       "recordedBaselineMinifiedBytes": 47449,
-      "brotliBytes": 14270
+      "brotliBytes": 14298
     },
     {
       "category": "purejsimage-entry",

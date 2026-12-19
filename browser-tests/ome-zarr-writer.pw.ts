@@ -13,7 +13,14 @@ test('a resumed portable CZYX export reopens and matches a fresh Node directory 
 }) => {
   const file = 'tests/fixtures/scientific-containers/channels.lif'
   const bundle = await build({
-    entryPoints: ['examples/verified-measurements/memory-zarr.ts'],
+    stdin: {
+      contents: `
+        export * from './examples/verified-measurements/memory-zarr.ts'
+        export { createVirtualOmeZarrStore } from 'purejsimage/scientific'
+      `,
+      loader: 'ts',
+      resolveDir: process.cwd(),
+    },
     tsconfigRaw: {},
     platform: 'browser',
     format: 'esm',
@@ -31,7 +38,11 @@ test('a resumed portable CZYX export reopens and matches a fresh Node directory 
       exportLeicaStack,
       openMemoryStack,
       memoryZarrSink,
-    }: typeof import('../examples/verified-measurements/memory-zarr.ts') = await import(modulePath)
+      createVirtualOmeZarrStore,
+    }: typeof import('../examples/verified-measurements/memory-zarr.ts') &
+      Pick<typeof import('purejsimage/scientific'), 'createVirtualOmeZarrStore'> = await import(
+      modulePath
+    )
     const input = new File([await (await fetch('/channels.lif')).blob()], 'private.lif')
     const { sink, objects } = memoryZarrSink()
     const conversion = { fidelity: 'report', tileWidth: 2, tileHeight: 2 } as const
@@ -55,6 +66,20 @@ test('a resumed portable CZYX export reopens and matches a fresh Node directory 
     const doc = await openMemoryStack(objects)
     try {
       const dataset = await doc.openDataset('image')
+      const volume = createVirtualOmeZarrStore(dataset, {
+        fixedIndices: [{ axisId: 'c', index: 0 }],
+        includeZ: true,
+        tileSize: 2,
+      })
+      const tile = await volume.get('0/0.0.0')
+      const original = objects.get('0/0/0/0/0')
+      if (
+        !tile ||
+        !original ||
+        tile.length !== original.length ||
+        !tile.every((v, i) => v === original[i])
+      )
+        throw new Error('Reopened virtual chunk differs')
       const values: number[] = []
       for await (const block of dataset.readPlane({
         displayAxes: ['x', 'y'],

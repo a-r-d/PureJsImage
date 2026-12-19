@@ -2567,6 +2567,9 @@ independent of this work. New APIs are provisional.
       passed on Node and three browsers. Two interrupted Leica exports
       resumed with byte-identical results. The packed example also resumed
       after moving the source directory (M6.03–04).
+      [Independent stack verification](../verified-scientific-measurements.md#independent-stack-verification)
+      checked all 7,340,761 native samples in three exports. Repeated
+      virtual and persisted access comparisons remain open (M6.05).
 - [ ] C. Check the companion corpus, new measurements, rights and coverage deltas.
       [Base inventory](../verified-scientific-measurements.md#baseline-evidence)
       verified 989 distinct input blobs and 700 passes in 701 cases (C.01).

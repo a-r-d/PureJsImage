@@ -13,7 +13,7 @@ import {
   validateScientificDatasetDescriptor,
 } from '../dataset.ts'
 import { numpyDtypes } from '../native-plane.ts'
-import { ngffLengthUnits } from '../ngff-units.ts'
+import { ngffLengthUnit } from '../ngff-units.ts'
 
 export interface OmeZarrStackOptions {
   /** Strict (default) requires all scientific fields to fit in standard metadata. */
@@ -71,8 +71,6 @@ const tileEdge = (value: number | undefined, length: number): number => {
 
 type ReportField = (field: string, disposition: OmeZarrField['disposition'], reason: string) => void
 
-const lengthNames = new Set(ngffLengthUnits.values())
-
 const spatialAxis = (
   axis: ScientificAxisDescriptor | undefined,
   id: 'x' | 'y' | 'z',
@@ -86,9 +84,7 @@ const spatialAxis = (
     )
     return
   }
-  const unit =
-    axis.unit &&
-    (ngffLengthUnits.get(axis.unit) ?? (lengthNames.has(axis.unit) ? axis.unit : undefined))
+  const unit = axis.unit && ngffLengthUnit(axis.unit)
   if (!unit) {
     report(`${id}.unit`, 'unsupported', 'A supported physical length unit is required.')
     return
