@@ -1,0 +1,50 @@
+src/analysis/measurements/recorded-cost.ts
+  s_54f3aec499a630::t_252048fd5a1459 7
+tests/measurement-cli.test.ts
+  s_54f3aec499a630::t_252048fd5a1459 199-218
+browser-tests/scientific-spectral-windows.pw.ts
+  s_54f3aec499a630::t_252048fd5a1459 411,440-441,449-450,452-459
+  s_54f3aec499a630::t_cb9dde5a2b146c 442-448,451,466
+docs/verified-scientific-measurements.md
+  s_54f3aec499a630::t_1f87adf01eed60 1469-1506
+docs-astro/src/data/documentation-data.json
+  s_54f3aec499a630::t_6bc713a67f2d38 245
+src/analysis/measurements/cli.ts
+  s_54f3aec499a630::t_252048fd5a1459 92-96
+src/analysis/measurements/graph.ts
+  s_54f3aec499a630::t_07916046399c0f 1,35,318,324-325
+tests/measurement-bundle.test.ts
+  s_54f3aec499a630::t_252048fd5a1459 423,533-536
+src/analysis/measurements/session.ts
+  s_54f3aec499a630::t_252048fd5a1459 47-48
+tests/measurement-session.test.ts
+  s_54f3aec499a630::t_372a587e0f1922 463-484
+  s_54f3aec499a630::t_252048fd5a1459 13,550-603,651-679
+  s_54f3aec499a630::t_8607efd2303b7e 680
+src/analysis/measurements/source.ts
+  s_54f3aec499a630::t_252048fd5a1459 8,48-63,65-67,81-86,89
+docs/architecture/application-platform.md
+  s_54f3aec499a630::t_1f87adf01eed60 2715-2719
+benchmark/generated/package-metrics.json
+  s_54f3aec499a630::t_6ba18046d6abee 179,1683,1686,1689
+docs-astro/src/data/package-metrics.json
+  s_54f3aec499a630::t_a963d235eba4bd 179,1683,1686,1689
+docs/measurement-jobs.md
+  s_54f3aec499a630::t_b63d4bcb641d1b 226-233,341-347
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3a1f7676a4b061fa7e93e156246790685924bcf9",
+  "prompts": {},
+  "sessions": {
+    "s_54f3aec499a630": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28cf2-b981-7850-ad6b-45e7a404712c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
