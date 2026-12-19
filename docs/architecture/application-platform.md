@@ -2596,3 +2596,5 @@ independent of this work. New APIs are provisional.
 - [ ] [Additional checks](../verified-scientific-measurements.md#additional-checks)
       cover real acquisitions, another HDF5 layout, differential tests,
       remote access, independent scoring and a second signal domain.
+      Two [ENVI acquisitions](../verified-scientific-measurements.md#envi-acquisitions)
+      add a natural unit refusal and a calibrated dark line (EX.01).

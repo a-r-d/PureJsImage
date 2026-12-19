@@ -1230,7 +1230,7 @@ npm run report:purejsimage -- --library ../PureJsImage --offline --jobs 2 --outp
 
 Keep the same original baselines and record new evidence separately.
 
-- [ ] **EX.01** Check real spectral data with and without units. Isolate
+- [x] **EX.01** Check real spectral data with and without units. Isolate
   disagreements before adding comparisons to the corpus.
 - [ ] **EX.02** Measure a second chunked HDF5 dialect with a contrasting
   layout and an independent numerical reference.
@@ -1242,3 +1242,31 @@ Keep the same original baselines and record new evidence separately.
   and token counts when available.
 - [ ] **EX.06** Try the fused path on a second real signal domain.
   Compare correctness and cost against the generic traversal.
+
+### ENVI acquisitions
+
+The first ENVI comparisons used generated controls. Corpus `f476d05`
+adds two extensionless binaries with their original headers. Sync
+`scientific/envi/apple-skin-flesh` and `scientific/envi/headwall-dark`
+or use the updated `verified-measurements` collection. Both pairs passed
+replay from an empty cache. Rasterio and NumPy agreed on all 2,056,320
+native samples. The base reported a missing window API in each case.
+The branch matched all seven new selections exactly.
+
+* The [apple scan](https://doi.org/10.5281/zenodo.20719557) contains
+  120 irregularly spaced coordinates. The record gives nm. The header
+  omits the unit. A 500 to 550 nm selection failed with the expected
+  calibration error. Band zero retained −0.0005483059212565422 at
+  (51, 19) and the last native block was readable.
+* The [Headwall dark reference](https://github.com/danforthcenter/plantcv/blob/76b9ecd4c8062b16e2e0ced253ec613bb22ed210/tests/testdata/darkReference.hdr)
+  spans 978 wavelengths on a single detector line. At column 1446 the
+  corrected denominator was `84 − 6 × 14 = 0`. Only the ratio was
+  invalid. The last three positions summed to 13,901, 15,345 and
+  14,368 across all channels. This is a sensor baseline.
+
+Two other candidate headers omitted [required byte order](https://www.nv5geospatialsoftware.com/docs/enviheaderfiles.html).
+They were excluded. No reader default or input validation changed.
+The four new files add 5,106,087 external bytes and zero vendored
+bytes. The 28 focused cases replayed independently against 102 unique
+inputs. See `oracles/measurements.py`, `docs/ORACLES.md` and
+`test/spectral-measurements.test.ts` in the companion checkout.
