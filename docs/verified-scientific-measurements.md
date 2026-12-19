@@ -413,7 +413,7 @@ generated controls and refusals separately. Follow the companion repository's
 - [ ] **C.03** Target 24 new independent checks on at least 12 logical
   datasets. Seek six new datasets including two real acquisitions. Report
   the exact counts for each class and explain gaps.
-- [ ] **C.04** Add six checks across the Renishaw map, map2 and StreamLine
+- [x] **C.04** Add six checks across the Renishaw map, map2 and StreamLine
   inputs. Use asymmetric positions, off-center crops, channel sums and a
   corrected ratio. Verify native order against ORGN and reserve map2 for
   a blind check of the first implementation.
@@ -479,6 +479,36 @@ npm run corpus -- sync --collection verified-measurements
 .cache/oracles/bin/python -B oracles/regions.py --collection verified-measurements
 npm run report:purejsimage -- --library ../PureJsImage --offline --collection verified-measurements --output .cache/measurements/report
 ```
+
+### Independent Raman measurements
+
+With corpus `7bf0738`, run the collection commands above. The
+`oracles/measurements.py` recipe adds eight regions to four WDF acquisitions.
+Seven are on the three Renishaw maps. They cover an asymmetric spectrum and
+a seven-product crop per map plus all 2,205 StreamLine sums. The eighth
+is a wood ratio. NumPy places spectra by measured ORGN coordinates, checks
+WMAP traversal and converts stored wavelengths on map and map2 using the
+incident wavenumber. StreamLine keeps column-major order. Its full 64-channel
+sum digest is `1c5dee6114c2384a8c73e6e87571ec5a2e56d4d8d8416f43d83577f510fc1b77`.
+
+The four intervals start at the integer parts of N/8, N/4, N/2 and 3N/4,
+where N is the channel count. The intervals contain 5, 3, 7 and 4 channels.
+These choices exercise arithmetic without identifying any compound.
+The same rule applied to map2 after the library implementation was committed
+at `b0f691db`. The first comparison passed without adjustment.
+
+| Input | Crop x, y | Size | First ratio |
+| --- | --- | --- | ---: |
+| map | 1, 0 | 2 × 2 | 2.637988060084078 |
+| map2 | 6, 4 | 3 × 2 | 1.0115661794922204 |
+| StreamLine | 15, 9 | 3 × 2 | 1.2346272274741779 |
+| wood | 50, 30 | 3 × 2 | 0.014376747745392108 |
+
+All 154 values and mask entries matched exactly. All were valid. The
+independent Python test also covers missing data and division by zero.
+With the new expectations the base passed both Velox cases and reported
+four unsupported window jobs. The branch passed all six cases and the
+independent replay. No new input bytes were required.
 
 ## QA. Integration and review
 

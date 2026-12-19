@@ -2527,8 +2527,9 @@ independent of this work. New APIs are provisional.
 - [ ] M2. Resolve named physical windows once and measure them together on WDF
       and ENVI. Compare raw and corrected results with independent calculations.
       [Named windows and layout trials](../verified-scientific-measurements.md#named-window-calculation)
-      passed generated controls in all five layouts (M2.01–05). Independent
-      corpus comparisons C.04 and C.05 are pending.
+      passed generated controls in all five layouts (M2.01–05).
+      [Four Raman map comparisons](../verified-scientific-measurements.md#independent-raman-measurements)
+      passed, including the blind map2 check (C.04). C.05 is pending.
 - [ ] M3. Verify compressed HDF5 chunk reuse, eviction, cleanup and measured costs.
 - [ ] M4. Inspect real inputs and plan measurements without reading during a dry run.
 - [ ] M5. Execute the plan, save a project and independently verify results and masks.
