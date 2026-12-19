@@ -1,10 +1,16 @@
 import { invalidInput } from '../../errors.ts'
-import { arrayValue, onlyKeys, positiveInteger, recordValue } from '../../scientific/dataset.ts'
+import { arrayValue, positiveInteger, recordValue } from '../../scientific/dataset.ts'
 import type { ScientificDatasetIdentity } from '../../scientific/reader.ts'
 import { bcfReaderDescriptor } from '../../scientific/readers/bcf.ts'
 import type { MeasurementDefinition } from './model.ts'
 import { ndviSpecification } from './ndvi.ts'
-import { maxChannels, maxPixels, maxSubsetBytes, measurementJson } from './request.ts'
+import {
+  maxChannels,
+  maxPixels,
+  maxSubsetBytes,
+  measurementJson,
+  measurementKeys,
+} from './request.ts'
 import { identityChunkBytes, savedLimits } from './source.ts'
 
 function count(n: unknown, max = Number.MAX_SAFE_INTEGER) {
@@ -15,7 +21,7 @@ function count(n: unknown, max = Number.MAX_SAFE_INTEGER) {
 
 function checkReads(value: unknown, maxReads: number, maxBytes: number) {
   const input = recordValue(value, 'Measured reads')
-  onlyKeys(input, ['reads', 'bytes', 'largestRead'], 'Measured reads')
+  measurementKeys(input, ['reads', 'bytes', 'largestRead'], 'measured reads')
   const reads = count(input.reads, maxReads)
   const bytes = count(input.bytes, maxBytes)
   const largest = count(input.largestRead, bytes)
@@ -36,10 +42,10 @@ export function checkRecordedCost(
   const job = recordValue(raw, 'Measurement job')
   const limits = savedLimits(job)
   const bounds = recordValue(job.limits, 'Measurement limits')
-  onlyKeys(
+  measurementKeys(
     bounds,
     [...Object.keys(limits), 'maxPixels', 'maxSelectedChannels', 'maxSubsetBytes'],
-    'Measurement limits',
+    'measurement limits',
   )
   if (
     bounds.maxPixels !== maxPixels ||
@@ -72,7 +78,7 @@ export function checkRecordedCost(
     region?.costs.selectedSampleBytes ?? width * height * selection.selectedIndices.length * 4
   const output = region?.costs.outputBytesWithMask ?? width * height * selection.outputs.length * 9
   const costs = recordValue(job.costs, 'Measurement costs')
-  onlyKeys(
+  measurementKeys(
     costs,
     [
       'identityPasses',
@@ -84,7 +90,7 @@ export function checkRecordedCost(
       'estimatedExecutionReads',
       'estimatedExecutionBytes',
     ],
-    'Measurement costs',
+    'measurement costs',
   )
   if (
     costs.identityPasses !== 2 ||
@@ -114,7 +120,7 @@ export function checkRecordedCost(
       const access = recordValue(job[key], 'Measurement access')
       const optional =
         key === 'withSubset' ? ['estimatedExecutionBytes', 'estimatedExecutionReads'] : []
-      onlyKeys(
+      measurementKeys(
         access,
         [
           'strategy',
@@ -125,7 +131,7 @@ export function checkRecordedCost(
           'maxInFlight',
           ...optional,
         ],
-        'Measurement access',
+        'measurement access',
       )
       if (key === 'withSubset') prediction(access)
       if (
@@ -147,10 +153,10 @@ export function checkRecordedCost(
   if (warnings.length > 32 || warnings.some((w) => typeof w !== 'string' || w.length > 1024))
     throw invalidInput('Invalid measurement warnings')
   const phases = recordValue(observed, 'Observed costs')
-  onlyKeys(
+  measurementKeys(
     phases,
     ['metadata', 'revalidation', 'identityBefore', 'identityAfter', 'execution', 'kernel'],
-    'Observed costs',
+    'observed costs',
   )
   for (const step of [phases.metadata, phases.revalidation])
     checkReads(step, limits.maxMetadataReads, limits.maxMetadataBytes)
@@ -186,7 +192,11 @@ export function checkRecordedCost(
       throw invalidInput('Recorded identity pass differs from source size or chunking')
   }
   const kernel = recordValue(phases.kernel, 'Kernel evidence')
-  onlyKeys(kernel, ['peakManagedBytes', 'liveLeases', 'droppedAllocations'], 'Kernel evidence')
+  measurementKeys(
+    kernel,
+    ['peakManagedBytes', 'liveLeases', 'droppedAllocations'],
+    'kernel evidence',
+  )
   count(kernel.peakManagedBytes, positiveInteger(access.maxKernelBytes, 'Kernel bytes'))
   count(kernel.liveLeases, 0)
   count(kernel.droppedAllocations)

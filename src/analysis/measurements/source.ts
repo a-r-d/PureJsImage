@@ -1,10 +1,11 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, truncatedInput } from '../../errors.ts'
 import type { EvidenceContext } from '../../evidence.ts'
-import { onlyKeys, positiveInteger, recordValue } from '../../scientific/dataset.ts'
+import { positiveInteger, recordValue } from '../../scientific/dataset.ts'
 import type { ScientificDatasetResourceIdentity } from '../../scientific/reader.ts'
 import { type ImageSource, readLength } from '../../source.ts'
 import { hashImageSource } from '../../source-identity.ts'
+import { measurementKeys } from './request.ts'
 
 export interface MeasurementLimits {
   /** Across all resources in a single metadata pass. */
@@ -46,7 +47,7 @@ const ceilings: Required<MeasurementLimits> = {
 
 export function resolveMeasurementLimits(value: unknown): Required<MeasurementLimits> {
   const input = recordValue(value === undefined ? {} : value, 'Measurement limits')
-  onlyKeys(input, Object.keys(defaults), 'Measurement limits')
+  measurementKeys(input, Object.keys(defaults), 'measurement limits')
   function read(key: keyof MeasurementLimits) {
     const n = input[key] === undefined ? defaults[key] : positiveInteger(input[key], key)
     if (n > ceilings[key]) throw limitExceeded(`${key} exceeds ${ceilings[key]}`)

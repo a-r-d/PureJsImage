@@ -2635,3 +2635,7 @@ independent of this work. New APIs are provisional.
       exposed a JPEG 2000 packet header ending in FF. The saved plan now
       succeeds. All 323 native input tiles match Rasterio and six
       additional jobs match NumPy exactly (QA.03, corpus `eb20ab0`).
+      [Diagnostic checks](../verified-scientific-measurements.md#private-input-in-diagnostics)
+      cover private field names, units and ROI references in CLI errors
+      and altered bundles. The original unit and field requirements
+      still apply (QA.03).

@@ -349,7 +349,7 @@ test('measures native WDF and ENVI spectra with bounded reads from browser Blobs
           const dataset = await doc.openDataset(i === 0 ? 'image' : 'raster')
           const spectralAxis = i === 0 ? 'shift' : 'channel'
           lengths.length = 0
-          const measurement = prepareSpectralWindows(dataset, {
+          const request = {
             selection,
             spectralAxis,
             unit: i === 0 ? 'cm⁻¹' : 'nm',
@@ -360,7 +360,17 @@ test('measures native WDF and ENVI spectra with bounded reads from browser Blobs
             corrections: [{ name: 'net', peak: 'peak', background: 'mean' }],
             ratios: [{ name: 'ratio', numerator: 'net', denominator: 'mean' }],
             retainSamples: true,
-          })
+          } as const
+          let diagnostic = ''
+          try {
+            prepareSpectralWindows(dataset, {
+              ...request,
+              unit: 'https://private.invalid?signature=example',
+            })
+          } catch (error) {
+            if (error instanceof Error) diagnostic = error.message
+          }
+          const measurement = prepareSpectralWindows(dataset, request)
           const planCalls = lengths.length
           const measured: number[] = []
           for await (const tile of measurement.read()) {
@@ -395,7 +405,7 @@ test('measures native WDF and ENVI spectra with bounded reads from browser Blobs
               block.release?.()
             }
           }
-          results.push({ planCalls, requests, measured, sums, single: lengths.slice() })
+          results.push({ diagnostic, planCalls, requests, measured, sums, single: lengths.slice() })
         } finally {
           await doc.close?.()
         }
@@ -413,7 +423,21 @@ test('measures native WDF and ENVI spectra with bounded reads from browser Blobs
     ...v.map((p) => -6 / (p + 4.5)),
   ]
   expect(result).toEqual([
-    { planCalls: 0, requests: [52, 52, 52], single: [40, 40, 40], sums, measured },
-    { planCalls: 0, requests: [84, 84], single: [72, 72], sums, measured },
+    {
+      diagnostic: 'Axis shift uses cm⁻¹. Specify windows in that unit.',
+      planCalls: 0,
+      requests: [52, 52, 52],
+      single: [40, 40, 40],
+      sums,
+      measured,
+    },
+    {
+      diagnostic: 'Axis channel uses nm. Specify windows in that unit.',
+      planCalls: 0,
+      requests: [84, 84],
+      single: [72, 72],
+      sums,
+      measured,
+    },
   ])
 })

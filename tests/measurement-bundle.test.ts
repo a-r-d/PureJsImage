@@ -27,7 +27,7 @@ import {
   writeMeasurementDirectory,
 } from '../src/analysis/measurements/node.ts'
 import { FileSource } from '../src/node-source.ts'
-import { recordValue } from '../src/scientific/dataset.ts'
+import { arrayValue, recordValue } from '../src/scientific/dataset.ts'
 import { type ImageSource, MemorySource } from '../src/source.ts'
 
 const path = 'tests/fixtures/scientific-containers/raman.wdf'
@@ -464,6 +464,39 @@ describe('measurement artifact verification', () => {
       }
     } finally {
       await source.close()
+    }
+  })
+
+  it('reports untrusted field names and project references without echoing their contents', async () => {
+    const result = await measure()
+    const { files } = await createMeasurementBundle(result)
+    const marker = '/private-acquisition?token=do-not-log'
+    const badJob = repack(files, (m) => {
+      m.job = { ...result.job, [marker]: 0 }
+    })
+    const badGrid = repack(files, (m) => {
+      const [x, y] = result.job.spatialAxes
+      m.job = { ...result.job, spatialAxes: [{ ...x, [marker]: 0 }, y] }
+    })
+    const badCost = repack(files, (m) => {
+      m.observed = { ...result.observed, [marker]: 0 }
+    })
+    const badProject = repack(files, (_, map) => {
+      const project = decode(file(map, 'project.json'))
+      const bindings = arrayValue(project.bindings, 'bindings')
+      const changed = bindings.map((item) => {
+        const binding = recordValue(item, 'binding')
+        return binding.input === 'selection'
+          ? { ...binding, value: { kind: 'roi', roiId: marker } }
+          : binding
+      })
+      map.set('project.json', json({ ...project, bindings: changed }))
+    })
+    for (const changed of [badJob, badCost, badGrid, badProject]) {
+      await expect(verifyMeasurement(changed, { mode: 'integrity' })).rejects.toMatchObject({
+        code: 'INVALID_INPUT',
+        message: expect.not.stringContaining(marker),
+      })
     }
   })
 

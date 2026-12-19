@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.27.0",
-    "unpackedPackageBytes": 14640263,
+    "unpackedPackageBytes": 14641469,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1590,13 +1590,13 @@
         "packageExports": ["purejsimage/scientific"],
         "sourceEntries": ["./src/index.ts", "./src/scientific/index.ts"]
       },
-      "gzipBytes": 87924,
+      "gzipBytes": 87932,
       "id": "scientific",
       "implementation": "package-core",
-      "minifiedJsBytes": 268734,
+      "minifiedJsBytes": 268749,
       "name": "Core + scientific platform",
       "recordedBaselineMinifiedBytes": 143546,
-      "brotliBytes": 74774
+      "brotliBytes": 74844
     },
     {
       "category": "purejsimage-entry",
@@ -1680,13 +1680,13 @@
         "packageExports": ["purejsimage/analysis/measurements"],
         "sourceEntries": ["./src/analysis/measurements/index.ts"]
       },
-      "gzipBytes": 128981,
+      "gzipBytes": 129142,
       "id": "analysis-measurements",
       "implementation": "package-core",
-      "minifiedJsBytes": 436406,
+      "minifiedJsBytes": 436766,
       "name": "Verified scientific measurements",
       "recordedBaselineMinifiedBytes": 433580,
-      "brotliBytes": 107846
+      "brotliBytes": 107934
     },
     {
       "category": "purejsimage-entry",

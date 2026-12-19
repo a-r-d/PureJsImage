@@ -92,6 +92,35 @@ describe('measurement command line', () => {
     }
   }, 30000)
 
+  it('names the affected field without printing a private property or supplied unit', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'measurement-errors-'))
+    const key = 'https://private.invalid/acquisition?signature=do-not-log'
+    try {
+      const file = join(directory, 'request.json')
+      const recipe = recordValue(
+        JSON.parse(await readFile('examples/verified-measurements/raman.json', 'utf8')),
+        'recipe',
+      )
+      await writeFile(file, JSON.stringify({ ...recipe, peakA: { [key]: 0 } }))
+      expect(failure('plan', ...input, '--request', file)).toEqual({
+        code: 'INVALID_INPUT',
+        message: 'Unknown property in peakA',
+      })
+      await writeFile(file, JSON.stringify({ [key]: 1 }))
+      expect(failure('inspect', ...input, '--limits', file)).toEqual({
+        code: 'INVALID_INPUT',
+        message: 'Unknown property in measurement limits',
+      })
+      await writeFile(file, JSON.stringify({ ...recipe, unit: key }))
+      expect(failure('plan', ...input, '--request', file)).toEqual({
+        code: 'INVALID_INPUT',
+        message: 'Axis shift uses cm⁻¹. Specify windows in that unit.',
+      })
+    } finally {
+      await rm(directory, { recursive: true, force: true })
+    }
+  })
+
   it('limits metadata and sends deterministic machine-readable diagnostics to stderr', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'measurement-cli-'))
     try {

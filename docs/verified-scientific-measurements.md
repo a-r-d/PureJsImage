@@ -1373,6 +1373,20 @@ passed browser selection and byte-identical Node replay in all three
 engines with `PUREJSIMAGE_SENTINEL_SAFE="$scene"`. These checks leave
 the 32 raw regions and eight optical windows of case revision 3 intact.
 
+### Private input in diagnostics
+
+Six of 11 malformed command lines on `80ec1819` echoed a synthetic signed
+URL on stderr. It appeared in an unknown request, rectangle, window or
+limit property, or in the unit for a new or saved request. Each command
+now exits 1 with empty stdout, an error code and a diagnostic that omits
+the supplied text. The [CLI checks](../tests/measurement-cli.test.ts)
+keep the field or the calibrated unit visible. The
+[bundle tests](../tests/measurement-bundle.test.ts) replace a job field,
+a read receipt field, an axis field or a project ROI reference and
+recompute the outer digests. The verifier refuses each without printing
+the private identifier. These messages do not remove measurement values
+from successful output or mismatch reports. Treat those as sensitive.
+
 ## Additional checks
 
 Keep the same original baselines and record new evidence separately.

@@ -1,7 +1,6 @@
 import { invalidInput, limitExceeded } from '../../errors.ts'
 import {
   finiteNumber,
-  onlyKeys,
   positiveInteger,
   recordValue,
   requiredString,
@@ -52,6 +51,18 @@ export const maxChannels = 4096
 export const measurementJson = (value: unknown) =>
   canonicalJson(value, { maxBytes: maxJobBytes, maxValues: 65_536, maxDepth: 32 })
 
+// Property names are supplied by the caller too. Identify the enclosing
+// field without echoing a private path or URL in a shared diagnostic.
+export function measurementKeys(
+  value: Readonly<Record<string, unknown>>,
+  allowed: readonly string[],
+  label: string,
+) {
+  for (const key of Object.keys(value)) {
+    if (!allowed.includes(key)) throw invalidInput(`Unknown property in ${label}`)
+  }
+}
+
 function text(value: unknown, field: string) {
   const string = requiredString(value, field)
   if (string.length > 128 || /\p{Cc}/u.test(string)) throw invalidInput(`Invalid ${field}`)
@@ -67,7 +78,7 @@ function position(value: unknown, field: string) {
 
 function rectangle(value: unknown): MeasurementRoi {
   const r = recordValue(value, 'roi')
-  onlyKeys(r, ['x', 'y', 'width', 'height'], 'roi')
+  measurementKeys(r, ['x', 'y', 'width', 'height'], 'roi')
   const x = position(r.x, 'roi.x')
   const y = position(r.y, 'roi.y')
   const width = positiveInteger(r.width, 'roi.width')
@@ -80,7 +91,7 @@ function rectangle(value: unknown): MeasurementRoi {
 
 function window(value: unknown, field: string): MeasurementWindow {
   const bounds = recordValue(value, field)
-  onlyKeys(bounds, ['from', 'to'], field)
+  measurementKeys(bounds, ['from', 'to'], field)
   return Object.freeze({
     from: finiteNumber(bounds.from, `${field}.from`),
     to: finiteNumber(bounds.to, `${field}.to`),
@@ -91,10 +102,10 @@ export function parseMeasurementRequest(value: unknown): MeasurementRequest {
   const r = recordValue(value, 'Measurement request')
   if (r.schemaVersion !== 1) throw invalidInput('Unsupported measurement request version')
   if (r.operation === 'ndvi') {
-    onlyKeys(
+    measurementKeys(
       r,
       ['schemaVersion', 'operation', 'datasetId', 'roi', 'maskClouds'],
-      'Measurement request',
+      'measurement request',
     )
     if (r.datasetId !== 'B04') throw invalidInput('NDVI requires the B04 reference grid')
     if (typeof r.maskClouds !== 'boolean') throw invalidInput('Specify maskClouds as a boolean')
@@ -107,7 +118,7 @@ export function parseMeasurementRequest(value: unknown): MeasurementRequest {
     })
   }
   if (r.operation !== 'peak-ratio') throw invalidInput('Unknown measurement operation')
-  onlyKeys(
+  measurementKeys(
     r,
     [
       'schemaVersion',
@@ -121,7 +132,7 @@ export function parseMeasurementRequest(value: unknown): MeasurementRequest {
       'peakB',
       'backgroundB',
     ],
-    'Measurement request',
+    'measurement request',
   )
   return Object.freeze({
     schemaVersion: 1,

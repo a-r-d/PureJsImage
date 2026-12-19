@@ -139,7 +139,7 @@ export function resolveSpectralWindows(
       `Axis ${spectralAxis} has no calibrated unit. Read raw indices with readPlane().`,
     )
   if (axis.unit !== unit)
-    throw invalidInput(`Axis ${spectralAxis} uses ${axis.unit}, requested ${unit}`)
+    throw invalidInput(`Axis ${spectralAxis} uses ${axis.unit}. Specify windows in that unit.`)
   if (axis.length > 1_000_000)
     throw limitExceeded('Spectral calibration exceeds 1,000,000 channels')
   if (input.retainSamples !== undefined && typeof input.retainSamples !== 'boolean')

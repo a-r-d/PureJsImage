@@ -45,6 +45,11 @@ difference returns a JSON comparison with `verified: false` and exit code 1.
 The first difference includes the product or channel, source pixel and both
 values or mask entries.
 
+An unknown property names the enclosing field in the diagnostic. For example,
+`Unknown property in peakA` means that only `from` and `to` belong there.
+A wrong unit reports the calibrated unit to use. These errors omit the
+supplied property name and unit because either can contain private text.
+
 ## Measure a Bruker BCF map
 
 The [small EDS request](../examples/verified-measurements/eds.json) uses

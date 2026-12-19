@@ -1,10 +1,9 @@
 import type { AbortOptions } from '../../abort.ts'
-import { invalidInput, limitExceeded } from '../../errors.ts'
+import { ImageError, invalidInput, limitExceeded } from '../../errors.ts'
 import {
   arrayValue,
   finiteNumber,
   normalizeScientificDatasetDescriptor,
-  onlyKeys,
   positiveInteger,
   recordValue,
 } from '../../scientific/dataset.ts'
@@ -12,7 +11,7 @@ import { bcfReaderDescriptor } from '../../scientific/readers/bcf.ts'
 import { wdfReaderDescriptor } from '../../scientific/readers/wdf.ts'
 import { resolveSpectralWindows } from '../../scientific/spectral-window-plan.ts'
 import { reduceSelectedSpectra } from '../../scientific/spectral-windows.ts'
-import { normalizeAnalysisProjectV1 } from '../project.ts'
+import { validateAnalysisProjectV1 } from '../project.ts'
 import { createMeasurementProject, measurementGraph } from './graph.ts'
 import { describeAxis } from './inspect.ts'
 import type { MeasurementArrays, MeasurementDefinition } from './model.ts'
@@ -21,6 +20,7 @@ import { measurementShape } from './payload.ts'
 import {
   maxChannels,
   measurementJson,
+  measurementKeys,
   type PeakRatioRequest,
   parseMeasurementRequest,
 } from './request.ts'
@@ -72,6 +72,18 @@ function lookupExtent(
   return coordinates
 }
 
+// The general descriptor and project validators can include user-provided
+// field names and identifiers in errors. Keep those inside the input boundary.
+function measurementDescriptor(value: unknown) {
+  try {
+    return normalizeScientificDatasetDescriptor(value)
+  } catch (error) {
+    if (error instanceof ImageError && error.code === 'INVALID_INPUT')
+      throw invalidInput('Invalid measurement axes or calibration')
+    throw error
+  }
+}
+
 function restoreSpectral(job: Record<string, unknown>, request: PeakRatioRequest) {
   const source = recordValue(job.selection, 'Measurement selection')
   const axis = recordValue(source.axis, 'Spectral axis')
@@ -108,7 +120,7 @@ function restoreSpectral(job: Record<string, unknown>, request: PeakRatioRequest
   const sampleType = bcf ? 'uint32' : 'float32'
   const spatial = arrayValue(job.spatialAxes, 'Spatial axes')
   if (spatial.length !== 2) throw invalidInput('Expected two spatial axes')
-  const descriptor = normalizeScientificDatasetDescriptor({
+  const descriptor = measurementDescriptor({
     schemaVersion: 1,
     sampleType,
     components: [{ id: 'intensity', kind: 'intensity', unit: 'counts' }],
@@ -198,7 +210,7 @@ function restoreSpectral(job: Record<string, unknown>, request: PeakRatioRequest
 
 export async function restoreMeasurement(rawJob: unknown, rawProject: unknown) {
   const job = recordValue(rawJob, 'Measurement job')
-  onlyKeys(
+  measurementKeys(
     job,
     [
       'schemaVersion',
@@ -215,7 +227,7 @@ export async function restoreMeasurement(rawJob: unknown, rawProject: unknown) {
       'limits',
       'warnings',
     ],
-    'Measurement job',
+    'measurement job',
   )
   if (job.schemaVersion !== 1) throw invalidInput('Unsupported measurement job version')
   const request = parseMeasurementRequest(job.request)
@@ -242,7 +254,9 @@ export async function restoreMeasurement(rawJob: unknown, rawProject: unknown) {
     'Measurement output type, shape or tolerance changed',
   )
   const recipe = await measurementGraph(definition)
-  const project = await normalizeAnalysisProjectV1(rawProject, recipe.context)
+  const { project } = await validateAnalysisProjectV1(rawProject, recipe.context)
+  if (!project)
+    throw invalidInput('Invalid measurement project. Check bindings, recipe and hashes.')
   const identity = project.sourceReferences[0]?.identity
   const expected =
     request.operation === 'ndvi'
