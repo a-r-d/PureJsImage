@@ -1,0 +1,45 @@
+tests/wasm-resize.test.ts
+  s_54f3aec499a630::t_845f94e3c785e8 59-86,88,90-92,94,98-102
+  s_54f3aec499a630::t_6954a8de6c3fba 103-130
+  s_54f3aec499a630::t_b9d2dc71ef3111 87,89,93,95-97
+docs/scientific-measurement-site.md
+  s_54f3aec499a630::t_546ef806a5335d 223-224
+  s_54f3aec499a630::t_e8da0d20ec4fc6 206-212
+  s_54f3aec499a630::t_cee17e1163b310 31,204-205
+  s_54f3aec499a630::t_893c021d965961 9-25
+  s_54f3aec499a630::t_2e6e28c6746364 213-222
+src/accelerators/wasm/resize.ts
+  s_54f3aec499a630::t_2da5252e3f7c37 13-14,19,228,250-256
+  s_54f3aec499a630::t_4d3665ecc03e10 11,16-18,20-21,222-223,225-227,244,248-249,275,340
+  s_54f3aec499a630::t_897ece80e1240b 12,15,224
+browser-tests/compatibility-harness.ts
+  s_54f3aec499a630::t_4215b710de6ebf 1633,1676-1678
+browser-tests/compatibility.pw.ts
+  s_54f3aec499a630::t_2f41ec56c82e9e 232
+wasm/resize/src/lib.rs
+  s_54f3aec499a630::t_a9d52432fb3449 157-159,892-893
+docs-astro/src/data/package-metrics.json
+  s_54f3aec499a630::t_c9ba93c5933b9f 179,4749-4750,4753,4757-4758,4761
+benchmark/generated/package-metrics.json
+  s_54f3aec499a630::t_c9ba93c5933b9f 179,4749-4750,4753,4757-4758,4761
+README.md
+  s_54f3aec499a630::t_a7c2675974d7a9 1896
+docs-astro/src/data/documentation-data.json
+  s_54f3aec499a630::t_957e2c14e057c5 245
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "17868cd2b264cbfdc0750861cb04997a60233208",
+  "prompts": {},
+  "sessions": {
+    "s_54f3aec499a630": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28cf2-b981-7850-ad6b-45e7a404712c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
