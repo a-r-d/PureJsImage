@@ -2602,3 +2602,6 @@ independent of this work. New APIs are provisional.
       shares one opt-in budget across numbered files. All 108 passes
       matched the reference. With both frames cached, repeats needed
       no LZ4 decoding or source reads (EX.02).
+      [Seeded comparisons](../verified-scientific-measurements.md#seeded-layout-comparisons)
+      matched an independent scalar calculation over 1,024 generated
+      cubes in five layouts and three fallback executions (EX.03).

@@ -1235,7 +1235,7 @@ Keep the same original baselines and record new evidence separately.
   disagreements before adding comparisons to the corpus.
 - [x] **EX.02** Measure a second chunked HDF5 dialect with a contrasting
   layout and an independent numerical reference.
-- [ ] **EX.03** Use seeded randomized differential tests across layouts.
+- [x] **EX.03** Use seeded randomized differential tests across layouts.
 - [ ] **EX.04** Repeat range requests with realistic cache pressure.
   Report calls, transfer, cache behavior and correctness separately.
 - [ ] **EX.05** Prepare six independently scored tasks for a fresh agent.
@@ -1334,3 +1334,30 @@ checks both local frame zeros, two hits and zero retained bytes after
 close in Chromium, Firefox and WebKit. This option adds 1,809 minified
 bytes to the separate EIGER entry and 320 to all scientific readers.
 The root and browser entries do not import it.
+
+### Seeded layout comparisons
+
+The [differential test](../tests/scientific-spectral-layouts.test.ts)
+builds a logical cube before writing WDF in both fast-axis orders and
+ENVI in BIP, BIL and BSQ order. It disables direct spectrum access in
+three more runs. Each reader must match a separate scalar calculation.
+The test checks contributing indices and centers, unmodified samples
+when requested, product values, masks, rectangle coverage, non-overlap
+and read limits. A native interval read or a BSQ or BIL query must read
+exactly the selected input bytes. A batched interleaved run may include
+gaps up to the size of one scan of the selected pixels.
+
+The fast suite runs 24 consecutive seeds from `0x57df00`. This command
+replays 1,024 seeds. Filter by the decimal seed in a test name to
+reproduce a failure.
+
+```sh
+PUREJSIMAGE_SPECTRAL_EXHAUSTIVE=1 npm test -- tests/scientific-spectral-layouts.test.ts
+```
+
+All 8,192 executions passed. Per layout the checks covered 8,539 pixels
+and 65,079 products, including 5,434 invalid outputs. There were 512
+reversed calibrations, 256 four-byte read limits and 93 unions with a
+gap. Both endian orders, unaligned data, NaN, infinity and zero
+denominators were included. These generated cases check execution
+paths. They add no instrument or catalog evidence.
