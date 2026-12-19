@@ -1,0 +1,51 @@
+docs/architecture/application-platform.md
+  s_54f3aec499a630::t_50956f6da60b06 2656-2660
+src/scientific/scalar-strips.ts
+  s_54f3aec499a630::t_6639bbb000dce0 14,25-39
+  s_54f3aec499a630::t_2243113ad550de 40-41
+src/scientific/numeric-tile.ts
+  s_54f3aec499a630::t_b165d4a5630b12 819-827,980-985
+  s_54f3aec499a630::t_6bb144ff818d2f 986-989
+docs/verified-scientific-measurements.md
+  s_54f3aec499a630::t_50956f6da60b06 1493-1508,1510,1518
+  s_54f3aec499a630::t_d0ef9ae88cbeb5 1509,1511-1517
+tests/scientific-spectral-windows.test.ts
+  s_54f3aec499a630::t_f8fd7c909a677c 6,187-188,190-191,194-195,197-200,218-225,227,235-237,239,241-250,259,274-275,282,286-288
+  s_54f3aec499a630::t_f1770f02e49d3c 9,189,192-193,196,201-217,226,228-234,238,240,251-258,260-273,276-281,283-285
+  s_54f3aec499a630::t_ee6c561775fbc1 289
+browser-tests/scientific-spectral-windows.pw.ts
+  s_54f3aec499a630::t_082d66b34d4b6b 292-293,410-412,414-422,424-441
+  s_54f3aec499a630::t_1c5ff45191e9e9 413,423
+README.md
+  s_54f3aec499a630::t_2a448e84913704 1867-1870,1886-1887
+benchmark/generated/package-metrics.json
+  s_54f3aec499a630::t_92ee3e7d4b14d4 179,1593,1596,1599,1623,1626,1629,1638,1641,1644,1668,1671,1674,1683,1686,1689,1698,1701,1704,2463,2466,2469,3798,3801,3804
+docs-astro/src/data/documentation-data.json
+  s_54f3aec499a630::t_887ae35ad07357 215-217,220-222,240-242,245,250-252
+docs-astro/src/data/package-metrics.json
+  s_54f3aec499a630::t_ba5a92a8d02918 179,1593,1596,1599,1623,1626,1629,1638,1641,1644,1668,1671,1674,1683,1686,1689,1698,1701,1704,2463,2466,2469,3798,3801,3804
+src/scientific/spectral-windows.ts
+  s_54f3aec499a630::t_5105b29360aa8c 10-15,17,218,261-263,279,396-402,423,510,561
+src/scientific/spectral.ts
+  s_54f3aec499a630::t_78e9610d2ca377 25-29,38-39,636-637,781
+tests/scientific-numeric-tile.test.ts
+  s_54f3aec499a630::t_c85f003b866e0f 450-479
+benchmark/optimization-log.md
+  s_54f3aec499a630::t_5cd9318f3032b7 19634,19813-19869
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "74540dea41571db194531c73688e61418cd03b43",
+  "prompts": {},
+  "sessions": {
+    "s_54f3aec499a630": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28cf2-b981-7850-ad6b-45e7a404712c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
