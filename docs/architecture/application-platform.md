@@ -2719,3 +2719,16 @@ independent of this work. New APIs are provisional.
       profile. Planning and replay preserve cancellation. All 350 files
       from held and reopened sessions matched after six cancellations
       (M4.05, M5.01, M5.04, QA.03).
+
+### Scientific measurement workbench
+
+Use the [follow-up checklist](../scientific-measurement-site.md) for
+the acceptance tests, revision pairs and evidence. The web tools
+use the same public scientific APIs as the local examples.
+
+- [x] R1–R3. Preserve the reviewed heads, contracts and earlier results.
+- [ ] W1–W6. Link the unreleased guides and publish rights-cleared examples.
+- [ ] A, B, D and V. Verify the three tools in Chromium, Firefox and WebKit.
+- [ ] P and T. Read earlier results and run the installed CLI independently.
+- [ ] C, L and E. Check companion data, resource costs and fresh evaluations.
+- [ ] R4, R5 and Q. Verify the cumulative changes and both review branches.

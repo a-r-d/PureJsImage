@@ -1,0 +1,81 @@
+# Scientific measurement workbench
+
+Track the unreleased examples for [the library](https://github.com/PureJsImage/PureJsImage/pull/106)
+and [the corpus](https://github.com/PureJsImage/PureJsImage-corpus/pull/3).
+The [engineering record](verified-scientific-measurements.md) covers the earlier implementation.
+The published 0.27.0 documentation remains separate. These examples use the development build.
+Checks apply only to the profiles and inputs named here.
+
+## Review and site structure
+
+- [x] **R1** Confirm the open branches, heads, worktrees, reviews and checks before editing. Repeat before pushing in Q3.
+- [x] **R2** Reconcile both repository rules, [architecture](architecture/application-platform.md), [job](measurement-jobs.md) and [stack](ome-zarr-stack.md) guides, [identity](contracts/reproducibility.md), [project](contracts/analysis-project-v1.md) and corpus oracle contracts.
+- [x] **R3** Preserve earlier records and maintain this checklist and its supporting evidence.
+- [ ] **R4** Separate the CodeQL analysis job from its result. Address both file checks, compare the baseline configuration and verify the new result.
+- [ ] **R5** Review scoped changes and compare portable imports and sizes with the reviewed head. Keep ordinary paths and runtime dependencies unchanged.
+- [ ] **W1** Build the baseline site and inspect existing tools, navigation, search, mobile layouts and examples.
+- [ ] **W2** Link the new workflows from the homepage, related formats, guides, API and READMEs. Reach a demo within two clicks.
+- [ ] **W3** Publish distinct guides for measurements, windows, Raman, EDS, HDF5, stack conversion, verification, CLI, benchmarks and corpus. Test examples and expected values.
+- [ ] **W4** Reconcile the read-only OME-Zarr viewer with the narrower writer. Regenerate capability surfaces and date historical corpus results.
+- [ ] **W5** Verify HTML, Markdown, headings, search, indexes, sitemap, downloads and unreleased labels without changing published examples.
+- [ ] **W6** Ship only deterministic samples with hashes, provenance and rights. Build offline without a corpus checkout.
+
+## Live examples
+
+The examples use W1 and W6. Saved results also depend on P1–P4. Cross-runtime checks use T3.
+
+- [ ] **A1** Open an attributed map in a worker. Retain the small exact WDF control and support local files.
+- [ ] **A2** Link a scaled map, selected and comparison spectra, calibrated axes and a rectangular selection.
+- [ ] **A3** Drag or type four inclusive windows. Check counts, corrections, masks, switching products, reversed and irregular axes.
+- [ ] **A4** Coalesce input, cancel stale work and measure bounded previews separately from verified runs.
+- [ ] **A5** Recover from invalid inputs, keep raw access, download the request, plan, arrays, PNG and bundle and open it in the verifier.
+- [ ] **A6** Exercise both scan orders, borders, edits, missing calibration, nonfinite data and overlapping windows. Check the tiny 30 / 10 control and independent map positions.
+- [ ] **B1** Show the real Leica Scan dataset and accept compatible local stacks with selectable channels and depth.
+- [ ] **B2** Display preflight field decisions, strict refusal, explicit report consent, chunks, padding and budgets.
+- [ ] **B3** Track identify, write and verify. Pause after a real chunk, resume, cancel and cap memory.
+- [ ] **B4** Export all files by archive or supported folder. Reopen and compare with the library and Python.
+- [ ] **B5** Check six chunks, reversed physical Z, three channels, edges and conflicts with changed inputs or plans.
+- [ ] **D1** Open a direct result, a ZIP or a CLI directory and offer embedded, reference and changed examples.
+- [ ] **D2** Explain arrays, ROI, units, costs, versions and manifest. Track integrity, subset and original status independently.
+- [ ] **D3** Show discrepancy details and run a NumPy-only check. Cover lost masks and changed source or calibration.
+- [ ] **D4** Replay browser downloads in the installed CLI and import CLI and other browsers' files, with and without samples.
+- [ ] **V1** Verify legible plots, keyboard and touch controls, focus and error handling on narrow and wide screens.
+- [ ] **V2** Check loading, local file privacy, network isolation, cancellation and cleanup on replacement.
+- [ ] **V3** Drive the built pages in Chromium, Firefox and WebKit. Assert visible results, downloads and recovery.
+- [ ] **V4** Inspect loaded, edited, error and dark views at 1440, 1024 and 390 CSS pixels. Correct visual defects.
+
+## Files, distribution and comparisons
+
+- [ ] **P1** Freeze the original six WDF, BCF and NDVI bundles with source, rights and test evidence before changes.
+- [ ] **P2** Reproduce a package-version-only incompatibility in isolation.
+- [ ] **P3** Record truthful reproducible producer and verifier builds independently of artifact and operation versions.
+- [ ] **P4** Check the compatibility matrix, structure, selection, identity and pinned replay in TypeScript and Python.
+- [ ] **T1** Pack the executable with a shebang and executable permissions. Keep checkout commands working.
+- [ ] **T2** Test help, examples, structured results, diagnostics, budgets, exit codes, cancellation and explicit reader selection.
+- [ ] **T3** Run the guide from a clean install with spaces on Node 22, 24 and 26. Verify all modes and refusals.
+- [ ] **C1** Require the eight offline cases, Python regressions and three sibling-corpus tests. Retain the published 0.17 comparison.
+- [ ] **C2** Pin one tested companion revision after the library push and check actual browser exports with read-only jobs.
+- [ ] **C3** Prepare manual and weekly checks of 29 inputs. Validate locally and separate missing inputs from incorrect results.
+- [ ] **C4** Confirm the dated 701 and 713 comparisons, 57 distinct regions and five optical windows across 21 datasets.
+- [ ] **L1** Separate source reads, identity, execution, memory, output and unknown transport in code and examples.
+- [ ] **L2** Retain full verification by default. Label and constrain cheaper, unverified previews with no archival claim.
+- [ ] **L3** Compare repeated range selections. Exercise changes, cancellation, companions and cache invalidation.
+- [ ] **E1** Following the three demos and P4, test a calibrated spectral reader with real and unitless controls, CLI and independent replay.
+- [ ] **E2** Stage isolated, fresh first attempts with identical tools and deadlines. Keep scoring outside participant directories.
+- [ ] **E3** Compare reviewed and revised builds and a tool-neutral control on six tasks. Record counts, refusals, accuracy, time, interventions and available usage.
+
+## Final verification
+
+- [ ] **Q1** Run both repository gates, scientific benchmarks, packed checks, development examples and the three browser engines.
+- [ ] **Q2** Review both diffs and walk through the public site, local inputs, refusals, recovery, terminal replay and independent stack reopening.
+- [ ] **Q3** Recheck remote heads, update only the existing branches and preserve both PR descriptions and review context.
+- [ ] **Q4** Inspect the actual new checks, resolve actionable failures and distinguish scheduled from executed work.
+- [ ] **Q5** Supply revisions, previews, screenshots, runnable instructions, measured results and limits.
+
+## Evidence
+
+The starting heads were `7568de05` and `d175ac8`. Both branches matched the open drafts.
+The [analysis workflow](https://github.com/PureJsImage/PureJsImage/actions/runs/50513660780)
+passed. The separate [CodeQL check](https://github.com/PureJsImage/PureJsImage/runs/155865112377)
+reported two file access findings and one unmatched configuration. Both
+[corpus jobs](https://github.com/PureJsImage/PureJsImage-corpus/actions/runs/50513432163) passed.
