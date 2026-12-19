@@ -1299,10 +1299,27 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
     JSON.stringify({
       extends: './tsconfig.json',
       compilerOptions: { lib: ['ES2024', 'WebWorker'] },
-      include: ['browser.ts', 'worker.ts'],
+      include: ['browser.ts', 'worker.ts', 'measurement/index.ts', 'measurement/memory-zarr.ts'],
     }),
   )
-  for (const project of ['tsconfig.json', 'tsconfig.worker.json']) {
+  // Node supplies File and Blob. A shared example must not need canvas types.
+  await writeFile(
+    join(consumerDirectory, 'tsconfig.measurement-node.json'),
+    JSON.stringify({
+      extends: './tsconfig.json',
+      compilerOptions: {
+        lib: ['ES2024'],
+        types: ['node'],
+        typeRoots: [join(repositoryRoot, 'node_modules/@types')],
+      },
+      include: ['measurement/*.ts'],
+    }),
+  )
+  for (const project of [
+    'tsconfig.json',
+    'tsconfig.worker.json',
+    'tsconfig.measurement-node.json',
+  ]) {
     run(
       process.execPath,
       [resolve(repositoryRoot, 'node_modules/typescript/bin/tsc'), '--project', project],

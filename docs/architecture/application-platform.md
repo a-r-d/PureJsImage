@@ -2702,3 +2702,13 @@ independent of this work. New APIs are provisional.
       and without the original source. Across 6,048 test budgets, all
       1,222 previously accepted jobs kept the same plans and 598 more
       fit (M4.03, M5.01, QA.03).
+- [x] Typecheck the [portable examples](../verified-scientific-measurements.md#packed-jobs-across-runtimes)
+      in a packed install with browser, worker and Node declarations
+      separately. The same package reproduced 89 files across three
+      Node versions and 53 files in each browser worker (M4.05, M5.05,
+      M6.03, QA.01).
+- [x] [Compare both builds on both corpus revisions](../verified-scientific-measurements.md#comparing-both-corpus-revisions).
+      The original 701 case records matched except for time and peak
+      RSS. On corpus `d175ac8`, 15 named-window cases moved from
+      unsupported to passing. The pre-existing GSC case remains
+      unsupported (QA.02, QA.03).

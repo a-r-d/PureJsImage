@@ -1,3 +1,4 @@
+import { BlobSource } from 'purejsimage'
 import {
   createMeasurementBundle,
   type MeasurementInput,
@@ -6,7 +7,6 @@ import {
   verifyMeasurement,
 } from 'purejsimage/analysis/measurements'
 import { canonicalJson } from 'purejsimage/analysis/project'
-import { BlobSource } from 'purejsimage/browser'
 import { createScientificFileContext } from 'purejsimage/scientific/browser'
 
 /**

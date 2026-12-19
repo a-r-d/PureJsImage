@@ -1,4 +1,4 @@
-import { MemorySource } from 'purejsimage/browser'
+import { MemorySource } from 'purejsimage'
 import { createScientificFileContext } from 'purejsimage/scientific/browser'
 import { lifReader } from 'purejsimage/scientific/readers/lif'
 import { omeZarrReader } from 'purejsimage/scientific/readers/ome-zarr'

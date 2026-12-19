@@ -1229,10 +1229,10 @@ the 465,000 and 52,000 byte ceilings on the separate browser entries.
 After the additional checks, all 245 earlier package export mappings
 were unchanged. The four new entries resolved in the packed install.
 The [package metrics](../benchmark/generated/package-metrics.json)
-report 439,416 minified bytes for measurements and 48,592 for the
+at `dbdb1724` report 440,317 minified bytes for measurements and 48,592 for the
 writer. The Node core entry grew by 162 bytes, its execution chunk
 by 24 and the image worker by four. The scientific entry grew by
-18,016 to 271,779. No existing ceiling changed. A separate browser
+18,048 to 271,811. No existing ceiling changed. A separate browser
 build of the installed ESM with esbuild targeting ES2022 kept the
 root at 125,248 bytes, JPEG at 117,084 and PNG at 98,670. None of
 these three imports included either opt-in workflow.
@@ -1256,6 +1256,25 @@ and WebKit 27.2, the StreamLine and Bruker jobs, both result directories
 and the Leica export matched Node 22 in all 35 files. The
 [browser regression](../browser-tests/verified-measurements.pw.ts)
 compares the UTF-8 job with fresh CLI output before replay.
+
+After [fitting the WDF reads](#fitting-wdf-reads-to-a-byte-limit), an
+offline install at `dbdb1724` unpacked to 14,664,998 bytes in 1,823
+files. It had no runtime dependencies. All 63 files from the earlier
+run still matched. Adding the exact 456-byte job and a 3 × 5 crop with
+six reads brought the comparison to 89 files across all three Node
+versions and 53 files per browser worker. The independent verifier
+checked 276 values and flags over the five jobs, including repeated
+points, and all 36 samples of the small Leica export.
+
+Importing the source adapters from `purejsimage/browser` in these
+examples used to require canvas declarations even when the caller
+only needed a File. Use `BlobSource` and `MemorySource` from
+`purejsimage` in the shared examples. The package selects its browser
+entry when bundling for the browser. The
+[packed consumer](../scripts/check-package-types.ts) now typechecks
+the examples against the DOM, WebWorker and Node environments
+individually, including Node without DOM declarations. The worker
+bundle stayed at 582,375 minified bytes in this comparison.
 
 ### First full comparison
 
@@ -1301,6 +1320,34 @@ do
 done
 npm run report:purejsimage -- --library ../PureJsImage --offline --jobs 2 --output "$dest/full"
 ```
+
+### Comparing both corpus revisions
+
+Run the same offline command with both library builds and both corpus
+checkouts. Each pair of reports for a given build had the same digest
+of the compiled files. These are wall times for test runs with two
+workers. They include setup and process startup.
+
+| Corpus | Library | Passed / total | Unsupported | Seconds |
+| --- | --- | ---: | ---: | ---: |
+| `ed9956d` | `0f238025` | 700 / 701 | 1 | 181.72 |
+| `ed9956d` | `dbdb1724` | 700 / 701 | 1 | 220.18 |
+| `d175ac8` | `0f238025` | 697 / 713 | 16 | 185.29 |
+| `d175ac8` | `dbdb1724` | 712 / 713 | 1 | 184.12 |
+
+No run had a failure, crash, timeout or unavailable input. The original
+corpus produced identical records for all 701 cases after excluding
+elapsed time and peak RSS. That comparison included 362 output hashes.
+The GSC case `geo/gsc/gsc-fakegsc-gsc` remains unsupported.
+
+On the expanded corpus the original library lacked the named spectral
+window API for 15 cases. Seven existing cases added window checks
+(three WDF, three BCF and one Delmic). Eight new cases exercised it
+(six ENVI, one HSpy and one WDF). All 15 passed on `dbdb1724`. All 698
+other records matched, excluding time and peak RSS. The same build
+passed 58 of 58 numeric smoke cases, eight of eight measurement smoke
+cases and 29 of 29 focused cases. See the
+[evidence and storage changes](#corpus-after-the-additional-checks).
 
 ### Storage and bundle review
 
