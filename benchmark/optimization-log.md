@@ -20030,3 +20030,34 @@ Its cold median fell from 436.65 to 386.49 ms and the repeat from
 461.35 to 372.58 ms. The point requested 128 sample bytes, yet the
 two cold HTTP pages transferred 524,288 bytes. No ranges were
 needed for its repeat.
+
+### HDF5 file replacement
+
+**HDF5-004, December 19, 2026.** A decoded hit on a replaced path
+could return stale bytes at `7424a174`. Keep a metadata check on
+each block. A caller can remove the file while paused at the first
+yield. Checking once per selection would miss this.
+
+Use [the three HDF5 commands](../docs/verified-scientific-measurements.md#hdf5-reuse-measurements)
+and [EIGER](../docs/verified-scientific-measurements.md#eiger-frame-reuse).
+Nine paired runs alternated versions and budget order. Each file
+worker used a new process, two logical CPUs and the usual open,
+first and repeat phases. Leave the OS page cache warm. Each pair
+below shows the previous and current median for a cache large enough
+for all allocated chunks. Peak RSS is the maximum through the repeat.
+
+| Input | Bytes retained | First ms | Repeat ms | Repeat samples/s | Peak RSS MiB | Repeat with cache off, current ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Delmic | 16,384 | 17.98 / 19.25 | 3.05 / 4.89 | 64,983 / 40,493 | 108.84 / 109.57 | 10.68 |
+| HSpy | 1,056 | 25.39 / 27.39 | 3.89 / 6.09 | 33,945 / 21,693 | 109.78 / 109.41 | 17.60 |
+| Patches | 32 | 22.02 / 22.79 | 0.96 / 2.31 | 31,322 / 12,978 | 109.25 / 109.06 | 9.25 |
+| EIGER | 40,666,360 | 190.67 / 198.17 | 0.97 / 2.21 | 89,805 / 39,461 | 186.26 / 174.64 | 391.58 |
+
+All 324 pairs of phase records matched for result digests, logical
+reads and bytes, cache use, inflations and LZ4 decodes. This includes
+the disabled and pressure budgets. With space for all chunks there
+were 22, 40, 18 and five repeat hits respectively. The current
+version also passed three trials per budget on both file and HTTP.
+The corresponding median HTTP repeats with a full cache took 3.24,
+3.89, 1.05 and 0.91 ms with zero new transfers. The Node stat check
+never runs on the HTTP sources.

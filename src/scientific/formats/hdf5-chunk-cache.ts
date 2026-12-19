@@ -119,7 +119,7 @@ export class Hdf5ChunkCache {
     const entry = this.#entries.get(key)
     if (entry) {
       // A hit bypasses both the chunk index and readRaw. Check the same identity.
-      await file.metadataCache.assertSourceIdentity(options)
+      await file.metadataCache.assertChunkSource(options)
       throwIfAborted(options.signal)
       this.#entries.delete(key)
       this.#entries.set(key, entry)
@@ -129,7 +129,7 @@ export class Hdf5ChunkCache {
     this.#evidence?.cache({ action: 'miss' })
     const { decoded } = await readHdf5DecodedChunk(file, object.metadata, plan, options)
     // The identity may have changed while a source or filter was suspended.
-    await file.metadataCache.assertSourceIdentity(options)
+    await file.metadataCache.assertChunkSource(options)
     throwIfAborted(options.signal)
     if (!decoded || decoded.byteLength > this.#limit) return decoded
     while (this.#resident > this.#limit - decoded.byteLength || this.#entries.size >= maxEntries) {

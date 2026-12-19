@@ -46,6 +46,13 @@ export interface SessionSourceIdentity {
 
 export const imageSourceIdentity = Symbol('purejsimage.imageSourceIdentity')
 
+// The Node adapter registers its own immutable identity. Wrappers can pass
+// that object through. A path in caller-supplied metadata grants no file access.
+export const localFileChecks = /* @__PURE__ */ new WeakMap<
+  LocalFileSourceIdentity,
+  () => Promise<void>
+>()
+
 export interface IdentifiedImageSource extends ImageSource {
   [imageSourceIdentity](): SourceIdentity | Promise<SourceIdentity>
 }

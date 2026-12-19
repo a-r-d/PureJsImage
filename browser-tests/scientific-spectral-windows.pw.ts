@@ -6,7 +6,10 @@ import { uncalibratedBcf } from '../tests/helpers/bcf.ts'
 
 type Consumer = Pick<
   typeof import('purejsimage/scientific'),
-  'ScientificReaderRegistry' | 'prepareSpectralWindows' | 'reduceSpectralRange'
+  | 'ScientificReaderRegistry'
+  | 'prepareSpectralWindows'
+  | 'reduceSpectralRange'
+  | 'imageSourceIdentity'
 > &
   Pick<typeof import('purejsimage/scientific/readers/wdf'), 'wdfReader'> &
   Pick<typeof import('purejsimage/scientific/readers/bcf'), 'bcfReader'> &
@@ -17,7 +20,7 @@ test.beforeEach(async ({ page }) => {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-      export { ScientificReaderRegistry, prepareSpectralWindows, reduceSpectralRange } from 'purejsimage/scientific'
+      export { ScientificReaderRegistry, prepareSpectralWindows, reduceSpectralRange,imageSourceIdentity } from 'purejsimage/scientific'
       export { wdfReader } from 'purejsimage/scientific/readers/wdf'
       export { bcfReader } from 'purejsimage/scientific/readers/bcf'
       export { enviReader } from 'purejsimage/scientific/readers/envi'
@@ -93,7 +96,7 @@ test('reads raw BCF counts in a browser and declines a keV request', async ({ pa
   expect(result.message).toMatch(/energy lacks numeric spectral calibration.*raw indices/)
 })
 
-test('reuses the compressed Delmic chunk for two browser XY selections', async ({ page }) => {
+test('reuses a Delmic chunk until the browser source identity changes', async ({ page }) => {
   type Hdf5Consumer = Consumer &
     Pick<typeof import('purejsimage/scientific/readers/delmic'), 'delmicReader'> &
     Pick<typeof import('purejsimage/evidence'), 'createEvidenceSession'>
@@ -107,14 +110,25 @@ test('reuses the compressed Delmic chunk for two browser XY selections', async (
       ScientificReaderRegistry,
       prepareSpectralWindows,
       createEvidenceSession,
+      imageSourceIdentity,
     }: Hdf5Consumer = await import(url)
     const input = await (await fetch('/input.h5')).blob()
     const session = createEvidenceSession()
+    let revision = 1
+    let rejected = false
     const doc = await new ScientificReaderRegistry([delmicReader]).open({
       primary: {
         id: 'recording',
         source: {
           size: input.size,
+          [imageSourceIdentity]: () => ({
+            kind: 'local-file',
+            strength: 'weak',
+            stability: 'metadata',
+            size: input.size,
+            nameOrPath: 'virtual.h5',
+            lastModified: revision,
+          }),
           async read(offset, length) {
             return new Uint8Array(await input.slice(offset, offset + length).arrayBuffer())
           },
@@ -135,8 +149,20 @@ test('reuses the compressed Delmic chunk for two browser XY selections', async (
           windows: [{ name: 'band', from: 5e-7, to: 7.5e-7, reduction: 'sum' }],
         })
         for await (const tile of job.read()) {
-          sums.push(...tile.data)
-          tile.release()
+          try {
+            sums.push(...tile.data)
+          } finally {
+            tile.release()
+          }
+        }
+        if (time === 2) {
+          revision++
+          try {
+            for await (const tile of job.read()) tile.release()
+          } catch (error) {
+            if (!(error instanceof Error) || !/identity changed/.test(error.message)) throw error
+            rejected = true
+          }
         }
       }
     } finally {
@@ -145,6 +171,7 @@ test('reuses the compressed Delmic chunk for two browser XY selections', async (
     const report = session.finalize()
     return {
       sums,
+      rejected,
       inflations: report.operations.find((e) => e.operationId === 'hdf5-inflate')?.count,
       hits: report.physicalTransfers.cacheHits,
       retained: report.managedMemory.retainedCacheBytes,
@@ -152,6 +179,7 @@ test('reuses the compressed Delmic chunk for two browser XY selections', async (
   }, '/windows.js')
   expect(result).toEqual({
     sums: [72, 75, 78, 81, 96, 99, 102, 105],
+    rejected: true,
     inflations: 1,
     hits: 5,
     retained: 0,

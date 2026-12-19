@@ -378,7 +378,9 @@ before finalizing the evidence session.
 The [cache](../src/scientific/formats/hdf5-chunk-cache.ts) uses the file,
 object address and native chunk coordinates. One EIGER document shares
 the byte and entry limits across all selected companions. It checks source
-identity on hits and after decoding. It retains at most the byte limit and
+identity on hits and after decoding. For Node files, this includes a
+[filesystem check](#replacing-an-open-hdf5-file) per block.
+It retains at most the byte limit and
 4,096 entries, using the least recently used entry for eviction. A larger
 chunk still obeys the decoder limits and passes through without retention.
 Allow space separately for the HDF5 index and metadata pages, one active
@@ -1584,6 +1586,33 @@ transferred the whole file in 12 ranges. See the
 for timings, memory, local page costs, crossovers and WDF controls.
 The core plus scientific entry now measures 271,411 minified bytes
 against 300,000. No ceiling changed.
+
+### Replacing an open HDF5 file
+
+A cached chunk could outlive a file replaced at the same path. A new
+read from the file failed while a cache hit still returned old data.
+The [regression tests](../tests/hdf5-chunk-cache.test.ts) replace a
+file with one of the same size and timestamp, remove it between two
+blocks, and change its timestamp while reading. They also cover
+buffered and instrumented sources. The [Delmic browser test](../browser-tests/scientific-spectral-windows.pw.ts)
+changes the source identity after two selections.
+
+For a Node `FileSource`, the decoded cache now checks device, inode,
+size and nanosecond modification time before accepting a hit or a
+newly decoded block. This costs one asynchronous stat per block.
+Wrappers must forward the original identity object for this check to
+apply. Other sources remain responsible for reporting identity changes.
+A path supplied as metadata alone never causes a filesystem lookup.
+These checks cannot detect changes that preserve all four values.
+
+On nine paired file runs, the extra check increased the median repeat
+from 3.05 to 4.89 ms on Delmic and 3.89 to 6.09 ms on HSpy with room
+for all chunks. The same reads took 10.68 and 17.60 ms with caching
+off. All four inputs still needed zero repeat inflations or LZ4 decodes
+with a sufficient budget. See [file and range results](../benchmark/optimization-log.md#hdf5-file-replacement).
+The Node core entry grew by 162 minified bytes to 28,830. The browser
+entry stayed at 125,635 bytes when bundled directly with esbuild.
+No ceiling changed.
 
 ## Additional checks
 

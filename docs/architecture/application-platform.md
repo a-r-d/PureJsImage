@@ -2668,3 +2668,8 @@ independent of this work. New APIs are provisional.
       Native readers release their file session before returning a
       tile. File replacement, cancellation and byte limits have
       focused coverage (QA.03).
+      [HDF5 file replacement](../verified-scientific-measurements.md#replacing-an-open-hdf5-file)
+      now invalidates decoded reads even on a cache hit. File and
+      HTTP checks on four workloads retained the same sample bytes
+      and decode counts. A filesystem check adds time on local
+      cache hits (QA.03).

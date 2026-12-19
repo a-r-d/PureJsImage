@@ -1,13 +1,21 @@
 import { readFileSync } from 'node:fs'
+import { mkdtemp, rename, rm, utimes, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { createEvidenceSession, type ExecutionEvidenceReport } from '../src/evidence.ts'
+import {
+  createEvidenceSession,
+  type ExecutionEvidenceReport,
+  instrumentImageSource,
+} from '../src/evidence.ts'
+import { FileSource } from '../src/node-source.ts'
 import { normalizeScientificDatasetDescriptor } from '../src/scientific/dataset.ts'
 import { recordSpectralChunkGrid } from '../src/scientific/formats/hdf5-chunk-cache.ts'
 import { Hdf5ScientificDataset } from '../src/scientific/formats/hdf5-raster.ts'
 import { prepareSpectralWindows, ScientificReaderRegistry } from '../src/scientific/index.ts'
 import { delmicReader } from '../src/scientific/readers/delmic.ts'
 import { type Hdf5File, openHdf5File } from '../src/scientific/readers/hdf5.ts'
-import { type ImageSource, MemorySource } from '../src/source.ts'
+import { BufferedSource, type ImageSource, MemorySource } from '../src/source.ts'
 import { imageSourceIdentity } from '../src/source-identity.ts'
 
 // Independently written 2 × 3 × 4 uint16 ramp in four 1 × 3 × 2 gzip chunks.
@@ -190,6 +198,142 @@ describe('per-file HDF5 decoded chunk reuse', () => {
     a.close()
     b.close()
     expect(inflations(session.finalize())).toBe(2)
+  })
+
+  it.each(['file', 'buffered', 'instrumented'] as const)(
+    'validates a cached %s selection against the opened file, even at the same size and timestamp',
+    async (wrapper) => {
+      const dir = await mkdtemp(join(tmpdir(), 'pji-hdf-'))
+      try {
+        const filename = join(dir, 'signal.nxs')
+        const next = join(dir, 'next')
+        for (const name of [filename, next]) {
+          await writeFile(name, bytes)
+          await utimes(name, 1000000, 1000000)
+        }
+        const evidence = createEvidenceSession({ mode: 'trace' })
+        const raw = await FileSource.open(filename)
+        let reads = 0
+        const read = raw.read.bind(raw)
+        raw.read = (at, n, options) => {
+          reads++
+          return read(at, n, options)
+        }
+        const input =
+          wrapper === 'file'
+            ? raw
+            : wrapper === 'buffered'
+              ? new BufferedSource(raw)
+              : instrumentImageSource(raw, evidence.context)
+        const file = await openHdf5File(input, {
+          decodedChunkCacheBytes: 48,
+          evidence: evidence.context,
+        })
+        try {
+          expect(await sample(file, 0, 1)).toBe(9)
+          const before = reads
+          expect(await sample(file, 0, 0)).toBe(8)
+          expect(reads).toBe(before)
+          await rename(next, filename)
+          await expect(sample(file, 0, 1)).rejects.toThrow(/file changed/)
+          expect(reads).toBe(before)
+          await expect(sample(file, 0, 3)).rejects.toThrow(/file changed/)
+        } finally {
+          file.close()
+        }
+        const report = evidence.finalize()
+        expect(report.physicalTransfers.cacheHits).toBe(1)
+        expect(report.managedMemory.stillLiveLeases).toBe(0)
+      } finally {
+        await rm(dir, { recursive: true, force: true })
+      }
+    },
+  )
+
+  it('does not serve a second cached block after a file disappears between yields', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'pji-hdf-'))
+    try {
+      const filename = join(dir, 'signal.nxs')
+      await writeFile(filename, bytes)
+      const file = await openHdf5File(await FileSource.open(filename), {
+        decodedChunkCacheBytes: 24,
+      })
+      try {
+        expect(await sample(file, 0, 1)).toBe(9)
+        expect(await sample(file, 0, 3)).toBe(11)
+        const blocks = file
+          .readDataset(path, { start: [0, 2, 0], shape: [1, 1, 4] })
+          [Symbol.asyncIterator]()
+        expect(await blocks.next()).toMatchObject({ done: false, value: { shape: [1, 1, 2] } })
+        await rm(filename)
+        await expect(blocks.next()).rejects.toThrow('Cannot verify the opened image file')
+      } finally {
+        file.close()
+      }
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('checks a local file again after a suspended chunk read, before caching bytes', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'pji-hdf-'))
+    try {
+      const filename = join(dir, 'signal.nxs')
+      await writeFile(filename, bytes)
+      const raw = await FileSource.open(filename)
+      const session = createEvidenceSession()
+      const file = await openHdf5File(raw, {
+        decodedChunkCacheBytes: 48,
+        evidence: session.context,
+      })
+      try {
+        await file.get(path)
+        const read = raw.read.bind(raw)
+        let changed = false
+        raw.read = async (at, n, options) => {
+          const block = await read(at, n, options)
+          // The first Deflate chunk starts here, after the chunk index.
+          if (at === 6728 && n === 20) {
+            changed = true
+            await utimes(filename, 1000000, 1000000)
+          }
+          return block
+        }
+        await expect(sample(file, 0, 1)).rejects.toThrow(/file changed/)
+        expect(changed).toBe(true)
+      } finally {
+        file.close()
+      }
+      const report = session.finalize()
+      expect(report.physicalTransfers.cacheHits).toBe(0)
+      expect(report.managedMemory.peakLiveBytes).toBe(0)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('never opens a path claimed only in caller-supplied identity metadata', async () => {
+    const input: ImageSource = {
+      size: bytes.length,
+      [imageSourceIdentity]: () => ({
+        kind: 'local-file',
+        strength: 'weak',
+        stability: 'metadata',
+        nameOrPath: 'virtual.nxs',
+        lastModified: 123,
+        size: bytes.length,
+      }),
+      async read(offset, length) {
+        return bytes.subarray(offset, offset + length)
+      },
+    }
+    const file = await openHdf5File(input, { decodedChunkCacheBytes: 48 })
+    try {
+      expect(await sample(file, 0, 1)).toBe(9)
+      expect(await sample(file, 0, 1)).toBe(9)
+    } finally {
+      file.close()
+    }
   })
 
   it('does not cache bytes from an input replaced during the read', async () => {
