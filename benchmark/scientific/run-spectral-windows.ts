@@ -1,17 +1,15 @@
 // node --expose-gc benchmark/scientific/run-spectral-windows.ts [x|y|bip|bil|bsq] [repeats]
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import type { ScientificDataset } from '../../src/scientific/dataset.ts'
 import { toScientificDataset } from '../../src/scientific/dataset-adapters.ts'
 import { type EnviInterleave, openEnvi } from '../../src/scientific/formats/envi.ts'
 import { ScientificReaderRegistry } from '../../src/scientific/reader.ts'
 import { wdfReader } from '../../src/scientific/readers/wdf.ts'
-import { reduceSpectralRange } from '../../src/scientific/spectral.ts'
 import type { SpectralWindowRequest } from '../../src/scientific/spectral-window-plan.ts'
-import { prepareSpectralWindows } from '../../src/scientific/spectral-windows.ts'
 import { type ImageSource, MemorySource } from '../../src/source.ts'
 import { CountingImageSource } from '../scientific-readers/sources.ts'
 import { wdfMap } from './wdf-map.ts'
+import { fused, separate } from './window-comparison.ts'
 
 const width = 128
 const height = 64
@@ -103,71 +101,6 @@ function task(input: Layout, mode: Scenario) {
 
 type Task = ReturnType<typeof task>
 
-async function separate(
-  dataset: ScientificDataset,
-  request: Task,
-  values: Float64Array,
-  valid: Uint8Array,
-) {
-  const { selection, windows, spectralAxis } = request
-  const pixels = selection.width * selection.height
-  for (const [plane, w] of windows.entries()) {
-    const derived = reduceSpectralRange(dataset, {
-      spectralAxis,
-      from: w.from,
-      to: w.to,
-      reduction: w.reduction,
-    })
-    let target = plane * pixels
-    for await (const block of derived.readPlane(selection)) {
-      try {
-        const view = new DataView(block.data.buffer, block.data.byteOffset, block.data.byteLength)
-        for (let y = 0; y < block.height; y++)
-          for (let x = 0; x < block.width; x++)
-            values[target++] = view.getFloat64(y * block.stride + x * 8)
-      } finally {
-        block.release?.()
-      }
-    }
-    assert.equal(target, (plane + 1) * pixels)
-  }
-  if (windows.length === 4) {
-    const countA = windows[0].to - windows[0].from + 1
-    const countB = windows[2].to - windows[2].from + 1
-    for (let p = 0; p < pixels; p++) {
-      const a = (values[p] ?? 0) - countA * (values[p + pixels] ?? 0)
-      const b = (values[p + 2 * pixels] ?? 0) - countB * (values[p + 3 * pixels] ?? 0)
-      values[p + 4 * pixels] = a
-      values[p + 5 * pixels] = b
-      values[p + 6 * pixels] = b === 0 ? Number.NaN : a / b
-    }
-  }
-  for (let i = 0; i < values.length; i++) valid[i] = Number(Number.isFinite(values[i]))
-  return undefined
-}
-
-async function fused(
-  dataset: ScientificDataset,
-  request: Task,
-  values: Float64Array,
-  valid: Uint8Array,
-) {
-  const prepared = prepareSpectralWindows(dataset, request)
-  const { selection } = request
-  for await (const tile of prepared.read()) {
-    try {
-      assert.equal(tile.width, selection.width)
-      assert.equal(tile.height, selection.height)
-      values.set(tile.data)
-      valid.set(tile.valid)
-    } finally {
-      tile.release()
-    }
-  }
-  const { access, maximumReadBytes, maximumWorkingBytes, selectedIndices } = prepared.plan
-  return { access, maximumReadBytes, maximumWorkingBytes, channels: selectedIndices.length }
-}
-
 function verify(mode: Scenario, request: Task, values: Float64Array, valid: Uint8Array) {
   const { selection } = request
   const pixels = selection.width * selection.height
@@ -212,6 +145,13 @@ async function run(input: Layout) {
       if (scenario && scenario !== mode) continue
       const request = task(input, mode)
       const pixels = request.selection.width * request.selection.height
+      const counts =
+        request.windows.length === 1
+          ? undefined
+          : ([
+              request.windows[0].to - request.windows[0].from + 1,
+              request.windows[2].to - request.windows[2].from + 1,
+            ] as const)
       let expectedHash = ''
       for (let pair = 0; pair < repeats; pair++) {
         for (const strategy of pair % 2 ? [fused, separate] : [separate, fused]) {
@@ -224,7 +164,7 @@ async function run(input: Layout) {
           const start = performance.now()
           let plan: Awaited<ReturnType<typeof fused>> | undefined
           for (let i = 0; i < iterations; i++)
-            plan = await strategy(dataset, request, values, valid)
+            plan = await strategy(dataset, request, values, valid, counts)
           const ms = (performance.now() - start) / iterations
           const memory = process.memoryUsage()
           const peakRssKiB = process.resourceUsage().maxRSS

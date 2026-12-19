@@ -1236,7 +1236,7 @@ Keep the same original baselines and record new evidence separately.
 - [x] **EX.02** Measure a second chunked HDF5 dialect with a contrasting
   layout and an independent numerical reference.
 - [x] **EX.03** Use seeded randomized differential tests across layouts.
-- [ ] **EX.04** Repeat range requests with realistic cache pressure.
+- [x] **EX.04** Repeat range requests with realistic cache pressure.
   Report calls, transfer, cache behavior and correctness separately.
 - [ ] **EX.05** Prepare six independently scored tasks for a fresh agent.
   Include two refusals, first attempts, time, bytes, human interventions
@@ -1361,3 +1361,68 @@ reversed calibrations, 256 four-byte read limits and 93 unions with a
 gap. Both endian orders, unaligned data, NaN, infinity and zero
 denominators were included. These generated cases check execution
 paths. They add no instrument or catalog evidence.
+
+### Repeated remote measurements
+
+Use the [range benchmark](../benchmark/scientific/run-remote-windows.ts)
+after syncing the two WDF files in the corpus collection. The last
+arguments set trial count and milliseconds of delay per HTTP response.
+Use 1 and 0 for a quick check. In the corpus, the independent script
+`oracles/remote_windows.py` in `3b67512` recomputes the expected digests
+from the stage coordinates and original spectra.
+
+```sh
+wdf=../PureJsImage-corpus/.cache/materialized/scientific/wdf
+node benchmark/scientific/run-remote-windows.ts streamline "$wdf/renishaw-renishaw-test-streamline-wdf/renishaw_test_streamline.wdf" 5 25
+node benchmark/scientific/run-remote-windows.ts wood "$wdf/wood-delignified-se-acetylated/Delignified_SE-acetylated_map.wdf" 5 25
+```
+
+Keep the document open for six queries. Start at (2, 3) with a
+16 × 19 crop. Repeat it, move to (11, 12), jump to the bottom right,
+sample the point (4, 5) and revisit the first crop. The [comparison](../benchmark/scientific/window-comparison.ts)
+uses the same two sum windows, two background means, two corrected
+peaks and ratio in both implementations. The peak windows contain five
+and seven channels. The backgrounds contain three and four. Both
+implementations read exactly 76 sample bytes at the isolated point.
+
+StreamLine requested 9,083,916 logical bytes in 324 calls for separate
+operations and 2,349,516 in 84 calls for fused operations. On wood the
+same comparison was 23,149,296 bytes and 384 calls against 6,028,396
+bytes and 99 calls. These counts exclude open. Each session returns
+1,521 pixels with seven values and masks per pixel.
+
+Use the following medians to distinguish the cost of network requests
+from the number of logical reads. The HTTP totals include open and the
+one-byte range probe. Query times sum the six measurements after open.
+Each pair shows separate then fused. The server waits 25 ms before each
+response on loopback. There is no bandwidth limit or external service.
+
+| Input | Page KiB | Cache MiB | Requests | Transfer bytes | Query ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| StreamLine | 256 | 1 | 116 / 29 | 29,904,274 / 7,097,746 | 3239.8 / 761.6 |
+| StreamLine | 256 | 4 | 16 / 16 | 3,689,874 / 3,689,874 | 389.3 / 348.3 |
+| StreamLine | 256 | 16 | 16 / 16 | 3,689,874 / 3,689,874 | 376.7 / 402.1 |
+| StreamLine | 64 | 1 | 382 / 94 | 24,923,538 / 6,049,170 | 10547.2 / 2527.7 |
+| StreamLine | 64–256 | 1 | 121 / 34 | 30,297,490 / 7,490,962 | 3279.9 / 816.7 |
+| Wood | 256 | 1 | 493 / 130 | 128,974,849 / 33,816,577 | 13567.6 / 3441.9 |
+| Wood | 256 | 4 | 480 / 117 | 125,566,977 / 30,408,705 | 13566.6 / 3249.7 |
+| Wood | 256 | 16 | 66 / 66 | 17,039,361 / 17,039,361 | 1776.0 / 1760.7 |
+| Wood | 64 | 1 | 744 / 201 | 48,693,249 / 13,107,201 | 20439.7 / 5295.1 |
+| Wood | 64–256 | 1 | 499 / 136 | 128,909,313 / 33,751,041 | 13767.7 / 3552.6 |
+
+All 600 queries matched the independent output digests, including
+validity bytes. Request counts and transfer bytes matched the range
+server in all 100 sessions. At 1 MiB with 256 KiB pages, the six
+wood queries used 100, 100, 95, 90, 1 and 99 requests separately.
+Fusing the windows lowered those counts to 25, 25, 24, 23, 1 and
+24. Opening took eight requests in both cases. The fused client
+still transferred 33,816,577 bytes for 17,039,360 unique source
+bytes. A point can cost one whole page even for 76 logical bytes.
+
+At 16 MiB both clients repeated and revisited the same wood crop
+without a request. Both made 25, 0, 12, 22, 0 and 0 requests after
+opening. Metadata pages can still be evicted. With StreamLine and
+a large cache the fused median was slightly slower. A smaller
+fixed page cut transfer volume but increased requests on both
+acquisitions. The 64–256 KiB option uses adaptive page growth.
+See [time, throughput and memory](../benchmark/optimization-log.md#remote-spectral-windows-under-cache-pressure).

@@ -4,9 +4,14 @@ import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { pipeline } from 'node:stream/promises'
+import { setTimeout as delay } from 'node:timers/promises'
 
 /** Private single-object fixture server. Only strict closed byte ranges are accepted. */
-export async function serveFixture(path: string, expectedSha256: string) {
+export async function serveFixture(path: string, expectedSha256: string, latencyMs = 0) {
+  if (!Number.isSafeInteger(latencyMs) || latencyMs < 0 || latencyMs > 250)
+    throw new Error('Expected a simulated delay from 0 to 250 ms')
+  let requests = 0
+  let transferBytes = 0
   const { size } = await stat(path)
   const hash = createHash('sha256')
   await pipeline(createReadStream(path), hash)
@@ -26,6 +31,9 @@ export async function serveFixture(path: string, expectedSha256: string) {
       response.writeHead(416).end()
       return
     }
+    if (latencyMs) await delay(latencyMs)
+    requests++
+    transferBytes += end - start + 1
     response.writeHead(206, {
       'Accept-Ranges': 'bytes',
       'Content-Range': `bytes ${start}-${end}/${size}`,
@@ -47,6 +55,9 @@ export async function serveFixture(path: string, expectedSha256: string) {
   }
   return {
     url: `http://127.0.0.1:${address.port}/input`,
+    get stats() {
+      return { requests, transferBytes }
+    },
     async close() {
       server.close()
       await once(server, 'close')

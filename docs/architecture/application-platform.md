@@ -2605,3 +2605,6 @@ independent of this work. New APIs are provisional.
       [Seeded comparisons](../verified-scientific-measurements.md#seeded-layout-comparisons)
       matched an independent scalar calculation over 1,024 generated
       cubes in five layouts and three fallback executions (EX.03).
+      [Remote measurements](../verified-scientific-measurements.md#repeated-remote-measurements)
+      matched independent values and masks on 600 queries. Client and
+      server agreed on every request count and byte total (EX.04).

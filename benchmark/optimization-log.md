@@ -19628,3 +19628,50 @@ observed process peak was 250.50 MiB without retention on file input.
 The HTTP first-pass peak increased under retention. Do not treat fewer
 decodes as a general memory reduction. The default path retains no
 decoded frames.
+
+### Remote spectral windows under cache pressure
+
+**WDF-003, December 19, 2026.** On the window kernels at `63fc9914`,
+compare four reductions to one fused traversal. The [commands and I/O
+totals](../docs/verified-scientific-measurements.md#repeated-remote-measurements)
+pin the two inputs and the eight independent digests in corpus `3b67512`.
+Each client process holds the document open through six queries. Each
+query creates a new plan. Both paths write the same seven output planes
+and masks into caller buffers allocated before timing. Check digests,
+snapshot counters and compare the client transfer totals to the server
+outside timed sections. Include the first-byte probe and metadata in
+the open cost. Count HTTP response bodies only.
+
+Use Node 26.15.0, Linux x64, Core i7-10700. One worker at a time.
+Five paired trials per configuration. Alternate execution order by
+trial and rotate the cache settings. Each HTTP response waits 25 ms.
+Range pages are fixed unless the table gives an interval. Adaptive
+pages start at 64 KiB with a 256 KiB cap. Times are medians with
+median absolute deviations in parentheses. Show separate and fused
+side by side. Throughput uses 1,521 requested pixels per session,
+including repeats. Peak RSS includes client startup, open and earlier
+queries. The separate server process is excluded.
+
+| Input | Page KiB | Cache MiB | Open ms | Six queries ms | Pixels/s | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| StreamLine | 256 | 1 | 132.1 (3.6) / 130.5 (0.4) | 3239.8 (45.8) / 761.6 (25.1) | 469.5 (6.7) / 1997.0 (63.7) | 111.8 (2.3) / 114.9 (2.3) |
+| StreamLine | 256 | 4 | 130.0 (1.5) / 129.3 (0.4) | 389.3 (20.2) / 348.3 (17.4) | 3907.2 (204.6) / 4366.5 (230.0) | 111.2 (0.7) / 109.6 (0.9) |
+| StreamLine | 256 | 16 | 129.0 (0.3) / 128.8 (0.3) | 376.7 (22.9) / 402.1 (9.4) | 4037.3 (261.0) / 3782.6 (86.3) | 110.8 (2.5) / 108.9 (1.2) |
+| StreamLine | 64 | 1 | 196.8 (1.7) / 185.9 (1.2) | 10547.2 (53.0) / 2527.7 (11.9) | 144.2 (0.7) / 601.7 (2.8) | 115.6 (1.4) / 114.1 (1.1) |
+| StreamLine | 64–256 | 1 | 246.6 (3.3) / 249.6 (13.6) | 3279.9 (37.7) / 816.7 (4.3) | 463.7 (5.3) / 1862.3 (9.7) | 112.1 (1.0) / 111.2 (0.3) |
+| Wood | 256 | 1 | 246.9 (6.3) / 242.1 (3.6) | 13567.6 (170.4) / 3441.9 (90.4) | 112.1 (1.4) / 441.9 (11.3) | 122.4 (3.2) / 118.4 (2.7) |
+| Wood | 256 | 4 | 234.2 (6.9) / 229.1 (10.6) | 13566.6 (36.7) / 3249.7 (13.3) | 112.1 (0.3) / 468.0 (1.9) | 121.7 (0.9) / 118.0 (1.9) |
+| Wood | 256 | 16 | 236.4 (10.1) / 235.9 (5.8) | 1776.0 (15.5) / 1760.7 (25.0) | 856.4 (7.4) / 863.9 (12.1) | 127.4 (0.4) / 125.4 (1.1) |
+| Wood | 64 | 1 | 470.6 (9.2) / 466.3 (8.9) | 20439.7 (47.6) / 5295.1 (11.5) | 74.4 (0.2) / 287.2 (0.6) | 120.9 (4.0) / 115.3 (0.1) |
+| Wood | 64–256 | 1 | 446.4 (8.2) / 425.0 (20.9) | 13767.7 (242.3) / 3552.6 (76.8) | 110.5 (2.0) / 428.1 (9.1) | 128.1 (1.0) / 114.6 (0.7) |
+
+Keep the default source settings. With fixed 256 KiB pages and a
+1 MiB cache the fused session made 29 requests on StreamLine and 130
+on wood. The four separate reductions made 116 and 493 respectively.
+On wood there were only four page hits in either query sequence.
+At 16 MiB the separate wood client served 430 page hits and the fused
+client 67. Each made 66 HTTP requests including open. Throughput then
+converged within the variation across trials. At 16 MiB the median
+fused query sequence on StreamLine took 25.4 ms longer despite
+fewer logical reads. These are simulated response delays. Actual
+network performance depends on latency and bandwidth.
