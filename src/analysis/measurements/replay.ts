@@ -1,5 +1,6 @@
 import type { AbortOptions } from '../../abort.ts'
 import { ImageError, invalidInput, limitExceeded } from '../../errors.ts'
+import { defaultImageLimits } from '../../limits.ts'
 import {
   arrayValue,
   finiteNumber,
@@ -8,12 +9,13 @@ import {
   recordValue,
 } from '../../scientific/dataset.ts'
 import { bcfReaderDescriptor } from '../../scientific/readers/bcf-descriptor.ts'
+import { enviReaderDescriptor } from '../../scientific/readers/envi-descriptor.ts'
 import { wdfReaderDescriptor } from '../../scientific/readers/wdf-descriptor.ts'
 import { resolveSpectralWindows } from '../../scientific/spectral-window-plan.ts'
 import { reduceSelectedSpectra } from '../../scientific/spectral-windows.ts'
 import { type AnalysisProjectV1, validateAnalysisProjectV1 } from '../project.ts'
 import { createMeasurementProject, measurementGraph, measurementImplementation } from './graph.ts'
-import { describeAxis } from './inspect.ts'
+import { describeAxis, validEnviMarker } from './inspect.ts'
 import type { MeasurementArrays, MeasurementDefinition } from './model.ts'
 import { restoreNdvi } from './ndvi.ts'
 import { measurementShape } from './payload.ts'
@@ -44,7 +46,7 @@ function selectedChannels(selected: unknown, length: number) {
   })
 }
 
-// A WDF subset cannot establish the presence or calibration of omitted
+// A WDF or ENVI subset cannot establish the presence or calibration of omitted
 // channels. Check its compact lookup against the recorded axis extent.
 function lookupExtent(
   raw: unknown,
@@ -84,15 +86,57 @@ function measurementDescriptor(value: unknown) {
   }
 }
 
+function enviSamples(selection: Record<string, unknown>) {
+  const { sampleType } = selection
+  if (sampleType !== 'int16' && sampleType !== 'uint16')
+    throw invalidInput('Invalid ENVI sample type')
+  const markers = arrayValue(selection.missingSamples, 'ENVI data ignore values')
+  const missingSamples: number[] = []
+  if (markers.length) {
+    const marker = finiteNumber(markers[0], 'ENVI data ignore value')
+    if (markers.length !== 1 || !validEnviMarker(sampleType, marker))
+      throw invalidInput('Invalid ENVI data ignore value')
+    missingSamples.push(marker)
+  }
+  return { sampleType, missingSamples } as const
+}
+
 function restoreSpectral(job: Record<string, unknown>, request: PeakRatioRequest) {
   const source = recordValue(job.selection, 'Measurement selection')
   const axis = recordValue(source.axis, 'Spectral axis')
   const length = positiveInteger(axis.length, 'Axis length')
-  const bcf = recordValue(job.reader, 'Measurement reader').id === bcfReaderDescriptor.id
-  const { id, version } = bcf ? bcfReaderDescriptor : wdfReaderDescriptor
+  const readerId = recordValue(job.reader, 'Measurement reader').id
+  const bcf = readerId === bcfReaderDescriptor.id
+  const envi = readerId === enviReaderDescriptor.id
+  const { id, version } = bcf
+    ? bcfReaderDescriptor
+    : envi
+      ? enviReaderDescriptor
+      : wdfReaderDescriptor
   const reader = { id, version }
   requireEqual(job.reader, reader, 'Unknown measurement reader version')
-  if (bcf) {
+  const enviData = envi ? enviSamples(source) : undefined
+  const sampleType = enviData?.sampleType ?? (bcf ? 'uint32' : 'float32')
+  const missingSamples = enviData?.missingSamples ?? []
+  if (envi) {
+    if (
+      request.datasetId !== 'raster' ||
+      request.spectralAxis !== 'channel' ||
+      request.unit !== 'nm' ||
+      length < 2 ||
+      length > defaultImageLimits.maxFrames
+    )
+      throw invalidInput('Incompatible ENVI measurement definition')
+    requireEqual(
+      axis.calibration,
+      {
+        kind: 'sidecar',
+        resourceId: 'header',
+        locator: 'wavelength, wavelength units',
+      },
+      'Missing ENVI wavelength calibration evidence',
+    )
+  } else if (bcf) {
     if (
       request.datasetId !== 'map/0' ||
       request.spectralAxis !== 'energy' ||
@@ -117,13 +161,14 @@ function restoreSpectral(job: Record<string, unknown>, request: PeakRatioRequest
   )
     throw invalidInput('Incompatible WDF measurement definition')
   const selectedIndices = selectedChannels(source.selectedIndices, length)
-  const sampleType = bcf ? 'uint32' : 'float32'
   const spatial = arrayValue(job.spatialAxes, 'Spatial axes')
   if (spatial.length !== 2) throw invalidInput('Expected two spatial axes')
   const descriptor = measurementDescriptor({
     schemaVersion: 1,
     sampleType,
-    components: [{ id: 'intensity', kind: 'intensity', unit: 'counts' }],
+    components: envi
+      ? [{ id: 'value', kind: 'scalar' }]
+      : [{ id: 'intensity', kind: 'intensity', unit: 'counts' }],
     axes: [
       ...spatial,
       {
@@ -142,6 +187,8 @@ function restoreSpectral(job: Record<string, unknown>, request: PeakRatioRequest
     },
   })
   const [x, y, spectral] = descriptor.axes
+  const supportedGrid = (type: string) =>
+    type === 'index' ? bcf || envi : type === 'linear' && !envi
   if (
     !x ||
     !y ||
@@ -150,8 +197,8 @@ function restoreSpectral(job: Record<string, unknown>, request: PeakRatioRequest
     y.id !== 'y' ||
     x.kind !== 'space' ||
     y.kind !== 'space' ||
-    (x.coordinates.type !== 'linear' && !(bcf && x.coordinates.type === 'index')) ||
-    (y.coordinates.type !== 'linear' && !(bcf && y.coordinates.type === 'index'))
+    !supportedGrid(x.coordinates.type) ||
+    !supportedGrid(y.coordinates.type)
   )
     throw invalidInput('Invalid measurement spatial grid')
   if (bcf && (spectral.coordinates.type !== 'linear' || spectral.coordinates.step <= 0))
@@ -189,19 +236,18 @@ function restoreSpectral(job: Record<string, unknown>, request: PeakRatioRequest
       centers: plan.centers,
       sampleType,
       sampleUnit: plan.sampleUnit,
-      missingSamples: [],
+      missingSamples,
       inclusion: plan.inclusion,
       invalid: plan.invalid,
       outputs,
     },
   }
   function replay({ samples }: MeasurementArrays, options: AbortOptions) {
-    if (!samples || samples instanceof Uint16Array)
-      throw invalidInput('Invalid spectral subset type')
+    if (!samples) throw invalidInput('Missing spectral subset')
     return reduceSelectedSpectra(
       plan,
       samples,
-      { sample: Number.NaN, spatial: Number.NaN },
+      { sample: missingSamples[0] ?? Number.NaN, spatial: Number.NaN },
       options.signal,
     )
   }
@@ -321,7 +367,9 @@ export async function restoreMeasurement(
   const expected =
     request.operation === 'ndvi'
       ? ['B04', 'B08', ...(request.maskClouds ? ['SCL_20m'] : []), 'primary', 'tile']
-      : ['primary']
+      : definition.reader.id === enviReaderDescriptor.id
+        ? ['data', 'header']
+        : ['primary']
   if (
     identity?.kind !== 'scientific-dataset' ||
     identity.datasetId !== request.datasetId ||

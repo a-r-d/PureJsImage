@@ -4,14 +4,18 @@ import { invalidInput, limitExceeded } from '../../errors.ts'
 import { rasterSampleBytes } from '../../raster.ts'
 import { littleEndian, swapSampleBytes } from '../../sample-bytes.ts'
 import { allocateNpy } from '../../scientific/npy-export.ts'
-import { nativeView } from '../../scientific/numeric-tile.ts'
+import { arraySampleType, nativeView } from '../../scientific/numeric-tile.ts'
 import type { ImageSink } from '../../sink.ts'
 import type { AnalysisProjectHashes } from '../project.ts'
-import type { MeasurementArrays, MeasurementDefinition } from './model.ts'
+import {
+  isMeasurementSamples,
+  type MeasurementArrays,
+  type MeasurementDefinition,
+} from './model.ts'
 import { maxPixels, maxSubsetBytes } from './request.ts'
 
-type SampleType = 'float64' | 'uint8' | 'float32' | 'uint32' | 'uint16'
-type Samples = Float64Array | Uint8Array | Float32Array | Uint32Array | Uint16Array
+type SampleType = 'float64' | 'uint8' | 'float32' | 'uint32' | 'uint16' | 'int16'
+type Samples = Float64Array | Uint8Array | Float32Array | Uint32Array | Uint16Array | Int16Array
 
 function changeOrder(data: Uint8Array, size: number) {
   if (!littleEndian) return
@@ -48,16 +52,7 @@ export function classShape(definition: MeasurementDefinition): readonly [number,
 }
 
 export function encodeArray(data: Samples, shape: readonly number[]) {
-  const type =
-    data instanceof Float64Array
-      ? 'float64'
-      : data instanceof Float32Array
-        ? 'float32'
-        : data instanceof Uint32Array
-          ? 'uint32'
-          : data instanceof Uint16Array
-            ? 'uint16'
-            : 'uint8'
+  const type = arraySampleType(data)
   if (data.length !== shape.reduce((n, v) => n * v, 1))
     throw invalidInput('Numeric payload length differs from the job')
   const { npy, offset } = allocateNpy(type, shape, data.byteLength)
@@ -120,8 +115,7 @@ export function decodeArrays(
     return { values, mask, samples, classes }
   }
   if (classFile) throw invalidInput('Unexpected scene classification subset')
-  if (!(samples instanceof Float32Array || samples instanceof Uint32Array))
-    throw invalidInput('Unsupported subset dtype')
+  if (!isMeasurementSamples(samples)) throw invalidInput('Unsupported subset dtype')
   return { values, mask, samples }
 }
 
@@ -174,11 +168,7 @@ export function summarizeMeasurement(
     samples &&
     (embeddedSampleBytes > maxSubsetBytes ||
       samples.length !== pixels * selection.selectedIndices.length ||
-      !(selection.sampleType === 'uint16'
-        ? samples instanceof Uint16Array
-        : selection.sampleType === 'float32'
-          ? samples instanceof Float32Array
-          : samples instanceof Uint32Array))
+      arraySampleType(samples) !== selection.sampleType)
   )
     throw invalidInput('Numeric subset type or length differs from the job')
   const quality = selection.kind === 'ndvi' && samples ? selection.quality?.roi : undefined

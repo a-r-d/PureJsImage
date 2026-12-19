@@ -371,7 +371,7 @@ function finish(plan: Resolved, data: Float64Array, valid: Uint8Array, pixels: n
  * consume pixel-major samples in selectedIndices order without a reader. */
 export function reduceSelectedSpectra(
   plan: Resolved,
-  samples: Float32Array | Uint32Array,
+  samples: Float32Array | Uint32Array | Int16Array | Uint16Array,
   missing: ScalarNoData,
   signal?: AbortSignal,
 ) {

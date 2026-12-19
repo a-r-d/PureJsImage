@@ -15,7 +15,7 @@ import { measurementJson } from './request.ts'
 import { resolveMeasurementLimits, savedLimits } from './source.ts'
 import { verifyOpenedMeasurement } from './verify.ts'
 
-const sourceFlags = '--reader wdf|bcf|sentinel2 --input FILE [--limits LIMITS.json]'
+const sourceFlags = '--reader wdf|bcf|envi|sentinel2 --input FILE [--limits LIMITS.json]'
 const exampleInput = '--reader wdf --input raman.wdf'
 const usage = {
   inspect: {
@@ -56,7 +56,7 @@ function help(action?: keyof typeof usage) {
     examples: entries.flatMap((entry) => entry.examples),
     result: action ? usage[action].result : 'Use purejsimage COMMAND --help for details.',
     readers:
-      'Select the reader explicitly. For Sentinel-2 open MTD_MSIL2A.xml with its SAFE companions.',
+      'Select the reader explicitly. Open an ENVI .hdr beside its data file or Sentinel-2 MTD_MSIL2A.xml with its SAFE companions.',
     limits:
       'Use --limits for a JSON object of positive integers. Run and original replay restore the saved limits. To change them, plan again.',
     defaults: resolveMeasurementLimits(undefined),
@@ -129,8 +129,13 @@ async function command(args: string[], signal: AbortSignal) {
       : undefined
   if (files && (mode === 'integrity' || mode === 'subset'))
     return verifyMeasurement(files, { mode, signal })
-  if (values.reader !== 'wdf' && values.reader !== 'bcf' && values.reader !== 'sentinel2')
-    throw invalidInput('Choose --reader wdf, bcf or sentinel2')
+  if (
+    values.reader !== 'wdf' &&
+    values.reader !== 'bcf' &&
+    values.reader !== 'envi' &&
+    values.reader !== 'sentinel2'
+  )
+    throw invalidInput('Choose --reader wdf, bcf, envi or sentinel2')
   const path = required(values.input, 'input')
   const plan =
     action === 'run' ? await readJobJson(required(values.plan, 'plan'), { signal }) : undefined

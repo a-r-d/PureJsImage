@@ -15,6 +15,7 @@ This document is the capability contract for PureJsImage's first-party paired-fi
 - [x] Band names, wavelengths, wavelength units, FWHM, nodata, default bands, sensor type, and unknown metadata
 - [x] Spectral metadata on generic raster channels with nearest-wavelength selection
 - [x] Named wavelength windows with explicit units, background corrections and ratios
+- [x] Saved peak ratios and replay for uncompressed ENVI Standard int16 and uint16 cubes with wavelengths in `nm`. Open the header and one matching binary. See the [measurement guide](../measurement-workflow.md#envi).
 - [x] Gzip with file compression 1 and a bounded decoded size
 - [x] Multi-band native RasterBlock output
 - [x] Calculated spatial and band ROI reads without full-cube materialization

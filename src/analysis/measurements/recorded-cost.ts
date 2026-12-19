@@ -1,7 +1,9 @@
 import { invalidInput } from '../../errors.ts'
+import { rasterSampleBytes } from '../../raster.ts'
 import { arrayValue, positiveInteger, recordValue } from '../../scientific/dataset.ts'
 import type { ScientificDatasetIdentity } from '../../scientific/reader.ts'
 import { bcfReaderDescriptor } from '../../scientific/readers/bcf-descriptor.ts'
+import { enviReaderDescriptor } from '../../scientific/readers/envi-descriptor.ts'
 import type { MeasurementDefinition } from './model.ts'
 import { ndviSpecification } from './ndvi.ts'
 import { maxSubsetBytes, measurementJson, measurementKeys } from './request.ts'
@@ -55,8 +57,10 @@ export function checkRecordedCost(
     if (measurementJson(specification) !== measurementJson(region))
       throw invalidInput('Recorded NDVI plan differs from the scene and selection')
   }
+  const sampleBytes = rasterSampleBytes(selection.sampleType)
   const selected =
-    region?.costs.selectedSampleBytes ?? width * height * selection.selectedIndices.length * 4
+    region?.costs.selectedSampleBytes ??
+    width * height * selection.selectedIndices.length * sampleBytes
   const output = region?.costs.outputBytesWithMask ?? width * height * selection.outputs.length * 9
   const costs = recordValue(job.costs, 'Measurement costs')
   measurementKeys(
@@ -86,6 +90,14 @@ export function checkRecordedCost(
   if (job.withSubset === null ? embedded : selected > maxSubsetBytes)
     throw invalidInput('Embedded samples exceed the recorded limits')
   const bcf = definition.reader.id === bcfReaderDescriptor.id
+  const envi = definition.reader.id === enviReaderDescriptor.id
+  if (envi && selection.kind === 'spectral') {
+    const [x, y] = definition.spatialAxes
+    const payload = x.length * y.length * selection.axis.length * sampleBytes
+    const data = identity.resources.find(({ id }) => id === 'data')
+    if (!data || !Number.isSafeInteger(payload) || data.identity.size < payload)
+      throw invalidInput('Recorded ENVI data cannot contain the declared cube')
+  }
   function prediction(estimate: Record<string, unknown>) {
     if (bcf && (estimate.estimatedExecutionReads !== 0 || estimate.estimatedExecutionBytes !== 0))
       throw invalidInput('BCF measurement reads are part of the member scan')
@@ -121,7 +133,9 @@ export function checkRecordedCost(
         !(
           bcf
             ? ['packed-spectra', 'selected-planes']
-            : ['interleaved-spectra', 'selected-intervals']
+            : envi
+              ? ['interleaved-spectra', 'selected-intervals', 'selected-planes']
+              : ['interleaved-spectra', 'selected-intervals']
         ).includes(access.strategy) ||
         positiveInteger(access.maxTileWidth, 'Tile width') > width ||
         positiveInteger(access.maxTileHeight, 'Tile height') > height ||
@@ -153,13 +167,13 @@ export function checkRecordedCost(
     if (execution.bytes !== 0) throw invalidInput('Unexpected BCF reads after the member scan')
   } else if (
     execution.bytes < selected ||
-    execution.bytes % 4 !== 0 ||
-    execution.largestRead % 4 !== 0 ||
-    execution.reads > selected / 4
+    execution.bytes % sampleBytes !== 0 ||
+    execution.largestRead % sampleBytes !== 0 ||
+    execution.reads > selected / sampleBytes ||
+    (envi && access.strategy !== 'interleaved-spectra' && execution.bytes !== selected)
   ) {
-    // Every WDF read supplies at least one new float32 channel. It can
-    // also span gaps, so the selected samples give only a lower bound.
-    throw invalidInput('Recorded WDF reads disagree with the selected samples')
+    // Interleaved reads can span gaps. Every call supplies at least one new sample.
+    throw invalidInput(`Recorded ${envi ? 'ENVI' : 'WDF'} reads disagree with the selected samples`)
   }
   if (execution.largestRead > positiveInteger(access.maxReadBytes, 'Read bytes'))
     throw invalidInput('Recorded read exceeds the active measurement plan')

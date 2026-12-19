@@ -202,7 +202,7 @@ const entries: readonly ScientificBrowserReaderCatalogEntry[] =
       "spectrum-image"
     ],
     "directRangeReads": true,
-    "boundary": "ENVI headers also resolve an unambiguous .raw, .img, .dat or .bin sibling. Read BSQ, BIL or BIP scalar cubes by range. Named windows require wavelengths and units. They share BIP spectra or read selected BSQ and BIL planes. Gzip input expands into bounded memory before selection."
+    "boundary": "Read BSQ, BIL or BIP from a header and one matching binary. Named windows require wavelengths and units. Saved peak ratios require uncompressed ENVI Standard int16 or uint16 samples and explicit nm calibration. Raw band reads remain available without units. Gzip input expands into bounded memory before selection."
   },
   {
     "id": "purejsimage/fits",

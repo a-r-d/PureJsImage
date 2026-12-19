@@ -1,7 +1,9 @@
 import { type AbortOptions, throwIfAborted } from '../../abort.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import type { EvidenceContext } from '../../evidence.ts'
+import { rasterSampleBytes } from '../../raster.ts'
 import type { ScientificDataset } from '../../scientific/dataset.ts'
+import { enviReaderDescriptor } from '../../scientific/readers/envi-descriptor.ts'
 import {
   resolveSpectralWindows,
   type SpectralWindowRequest,
@@ -45,10 +47,10 @@ export function spectralRequest(
   }
 }
 
-function wdfScan(dataset: ScientificDataset, plan: SpectralWindowPlan) {
+function interleavedScan(dataset: ScientificDataset, plan: SpectralWindowPlan) {
   const { spectralAxis, selection, selectedIndices, maximumReadBytes } = plan
   const runs = planSpectrumRuns(dataset, spectralAxis, selection, selectedIndices, maximumReadBytes)
-  if (!runs) throw invalidInput('Missing WDF spectrum layout')
+  if (!runs) throw invalidInput('Missing interleaved spectrum layout')
   const fastY = runs.layout.fastAxis === 'y'
   return {
     length: fastY ? selection.height : selection.width,
@@ -70,21 +72,27 @@ function estimate(dataset: ScientificDataset, plan: SpectralWindowPlan) {
   // its events takes CPU time but requires no additional ImageSource reads.
   if (dataset.descriptor.metadata?.bcf)
     return { estimatedExecutionBytes: 0, estimatedExecutionReads: 0 }
-  if (plan.access === 'selected-intervals') {
+  if (plan.access === 'selected-intervals' || plan.access === 'selected-planes') {
     const { selectedIndices: indices } = plan
     const { width, height } = plan.selection
+    const bytes = rasterSampleBytes(plan.sampleType)
+    const estimatedExecutionBytes = width * height * indices.length * bytes
+    // BIL and BSQ can coalesce adjacent lines or whole bands. The total
+    // sample bytes stay exact. The read meter enforces the call budget.
+    if (plan.access === 'selected-planes')
+      return { estimatedExecutionBytes, estimatedExecutionReads: null }
     let intervals = 0
     for (let start = 0; start < indices.length; intervals++) {
-      start += spectrumIntervalLength(indices, start, 4, plan.maximumReadBytes)
+      start += spectrumIntervalLength(indices, start, bytes, plan.maximumReadBytes)
     }
     return {
-      estimatedExecutionBytes: width * height * indices.length * 4,
+      estimatedExecutionBytes,
       estimatedExecutionReads: width * height * intervals,
     }
   }
   if (plan.access !== 'interleaved-spectra')
     return { estimatedExecutionBytes: null, estimatedExecutionReads: null }
-  const { length, lines, tile, stride, span, batch } = wdfScan(dataset, plan)
+  const { length, lines, tile, stride, span, batch } = interleavedScan(dataset, plan)
   const calls = scanLineReads(length, tile, batch)
   return {
     estimatedExecutionBytes: lines * ((length - calls) * stride + calls * span),
@@ -93,8 +101,8 @@ function estimate(dataset: ScientificDataset, plan: SpectralWindowPlan) {
 }
 
 /** Called only when the default interleaved reads would exceed the byte budget. */
-function tighterWdfReadLimit(dataset: ScientificDataset, plan: SpectralWindowPlan, budget: number) {
-  const { length, lines, tile, stride, span, selected } = wdfScan(dataset, plan)
+function tighterReadLimit(dataset: ScientificDataset, plan: SpectralWindowPlan, budget: number) {
+  const { length, lines, tile, stride, span, selected } = interleavedScan(dataset, plan)
   const pixels = length * lines
   // If even one span per point overreads, use contiguous selected intervals.
   if (pixels * span > budget) return selected
@@ -117,6 +125,14 @@ function tighterWdfReadLimit(dataset: ScientificDataset, plan: SpectralWindowPla
   return span + (batch - 1) * stride
 }
 
+function spectralSamples(type: SpectralWindowPlan['sampleType'], length: number) {
+  if (type === 'float32') return new Float32Array(length)
+  if (type === 'uint32') return new Uint32Array(length)
+  if (type === 'int16') return new Int16Array(length)
+  if (type === 'uint16') return new Uint16Array(length)
+  throw unsupportedOperation('Unsupported measurement sample type')
+}
+
 export async function collectSpectral(
   prepared: PreparedSpectralWindows,
   options: AbortOptions & { readonly evidence?: EvidenceContext },
@@ -126,15 +142,11 @@ export async function collectSpectral(
   const { width, height } = selection
   const pixels = width * height
   const channels = selectedIndices.length
-  if (retainSamples && pixels * channels * 4 > maxSubsetBytes)
+  if (retainSamples && pixels * channels * rasterSampleBytes(sampleType) > maxSubsetBytes)
     throw limitExceeded('Numeric subset exceeds maxSubsetBytes')
   const values = new Float64Array(pixels * outputs.length)
   const mask = new Uint8Array(values.length)
-  const samples = retainSamples
-    ? sampleType === 'float32'
-      ? new Float32Array(pixels * channels)
-      : new Uint32Array(pixels * channels)
-    : undefined
+  const samples = retainSamples ? spectralSamples(sampleType, pixels * channels) : undefined
   let received = 0
   for await (const tile of prepared.read(options)) {
     try {
@@ -197,7 +209,8 @@ export function prepareSpectralMeasurement(
   let prediction = estimate(dataset, prepared.plan)
   const { width, height } = request.roi
   const pixels = width * height
-  const selectedSampleBytes = pixels * resolved.selectedIndices.length * 4
+  const selectedSampleBytes =
+    pixels * resolved.selectedIndices.length * rasterSampleBytes(resolved.sampleType)
   const warnings = [
     ...inspection.warnings,
     'Strong identity requires two complete source passes. Reader memory and wall time are unknown.',
@@ -207,11 +220,13 @@ export function prepareSpectralMeasurement(
     (prediction.estimatedExecutionBytes ?? 0) > limits.maxExecutionBytes &&
     selectedSampleBytes <= limits.maxExecutionBytes
   ) {
-    const maxReadBytes = tighterWdfReadLimit(dataset, prepared.plan, limits.maxExecutionBytes)
+    const maxReadBytes = tighterReadLimit(dataset, prepared.plan, limits.maxExecutionBytes)
     resolved = { ...resolved, limits: Object.freeze({ ...resolved.limits, maxReadBytes }) }
     prepared = prepareResolvedSpectralWindows(dataset, resolved)
     prediction = estimate(dataset, prepared.plan)
-    warnings.push('The WDF byte limit requires shorter reads during execution.')
+    warnings.push(
+      `The ${reader.id === enviReaderDescriptor.id ? 'ENVI' : 'WDF'} byte limit requires shorter reads during execution.`,
+    )
   }
   const { plan } = prepared
   const {
@@ -224,7 +239,12 @@ export function prepareSpectralMeasurement(
     inclusion,
     invalid,
   } = plan
-  if (sampleType !== 'float32' && sampleType !== 'uint32')
+  if (
+    sampleType !== 'float32' &&
+    sampleType !== 'uint32' &&
+    sampleType !== 'int16' &&
+    sampleType !== 'uint16'
+  )
     throw unsupportedOperation('Unsupported measurement sample type')
   if (inspection.bcfCounts)
     warnings.push(

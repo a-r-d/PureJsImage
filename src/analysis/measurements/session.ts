@@ -25,6 +25,7 @@ import {
   identifyResources,
   type MeasurementLimits,
   type MeasurementReads,
+  type MeasurementResource,
   ReadMeter,
   resolveMeasurementLimits,
   resourceBytes,
@@ -32,11 +33,11 @@ import {
 import { prepareSpectralMeasurement } from './spectral.ts'
 
 export interface MeasurementInput {
-  readonly kind: 'wdf' | 'bcf' | 'sentinel2'
+  readonly kind: 'wdf' | 'bcf' | 'envi' | 'sentinel2'
   readonly source: ImageSource
-  /** Preserve a directory picker prefix when resolving SAFE companions. */
+  /** Pass the ENVI .hdr name or SAFE product name, including any picker prefix. */
   readonly primaryName?: string
-  /** Resolve relative names below the SAFE product directory. */
+  /** Resolve ENVI binary data or the relative files in a SAFE product. */
   readonly companions?: ScientificCompanionResolver
 }
 
@@ -84,13 +85,14 @@ function signalOnly({ signal }: AbortOptions): AbortOptions {
 }
 
 function spectralBinding(
-  source: ImageSource,
+  resources: readonly MeasurementResource[],
   meter: ReadMeter,
   inspection: MeasurementInspection,
   identity: ScientificDatasetIdentity | undefined,
   dataset: ScientificDataset | undefined,
   document?: ScientificDocument,
   scope: 'full' | 'preview' = 'full',
+  companions?: ScientificCompanionResolver,
 ) {
   function prepare(request: MeasurementRequest, evidence?: EvidenceContext, usePlanes = false) {
     const operation = inspection.operations.find((o) => o.operation === request.operation)
@@ -104,8 +106,8 @@ function spectralBinding(
     return {
       prepared: prepareSpectralMeasurement(request, map, inspection, evidence, scope),
       identity,
-      resources: [{ id: 'primary', source }],
-      companions: undefined,
+      resources,
+      companions,
     }
   }
   return {
@@ -119,31 +121,47 @@ function spectralBinding(
   }
 }
 
+async function openSpectralInput(input: MeasurementInput, meter: ReadMeter, options: AbortOptions) {
+  const { source, kind, primaryName, companions } = input
+  if (kind === 'envi') {
+    const { openEnviMeasurement } = await import('./envi.ts')
+    return openEnviMeasurement(source, primaryName, companions, meter, options)
+  }
+  const reader =
+    kind === 'wdf'
+      ? (await import('../../scientific/readers/wdf.ts')).wdfReader
+      : (await import('../../scientific/readers/bcf.ts')).bcfReader
+  const document = await createScientificLibrary({ readers: [reader] }).open({
+    primary: { id: 'primary', source: meter.measure(source) },
+    readerId: reader.descriptor.id,
+    ...options,
+  })
+  return { document, resources: [{ id: 'primary', source }], companions: undefined }
+}
+
 async function acquire(
-  { kind, source, companions, primaryName }: MeasurementInput,
+  input: MeasurementInput,
   limits: Required<MeasurementLimits>,
   phase: 'planning' | 'execution' | 'preview',
   options: AbortOptions,
   verbose = false,
 ) {
   const scope = phase === 'preview' ? 'preview' : 'full'
+  const { kind, source, companions, primaryName } = input
   if (kind === 'sentinel2') {
     const { acquireSentinel } = await import('./sentinel.ts')
     return acquireSentinel(source, companions, limits, options, verbose, primaryName, scope)
   }
-  const reader =
-    kind === 'wdf'
-      ? (await import('../../scientific/readers/wdf.ts')).wdfReader
-      : (await import('../../scientific/readers/bcf.ts')).bcfReader
-  const library = createScientificLibrary({ readers: [reader] })
   const meter = new ReadMeter(limits)
-  const document = await library.open({
-    primary: { id: 'primary', source: meter.measure(source) },
-    readerId: reader.descriptor.id,
-    ...options,
-  })
+  const { document, resources, companions: pinned } = await openSpectralInput(input, meter, options)
   try {
-    const inspection = inspectDocument(document, source.size, limits, meter.snapshot(), verbose)
+    const inspection = inspectDocument(
+      document,
+      resourceBytes(resources),
+      limits,
+      meter.snapshot(),
+      verbose,
+    )
     const target = inspection.operations.find((o) => o.operation === 'peak-ratio')
     const summary = document.datasets.find((d) => d.id === target?.datasetId)
     // BCF keeps the entire packed member, images and pixel offsets. Planning
@@ -161,10 +179,19 @@ async function acquire(
       // original dataset would retain the entire packed member.
       if (metadata)
         packedSpectra.set(metadata, { axisId: 'energy', readCounts: metadata.readPlane })
-      return spectralBinding(source, meter, inspection, summary?.identity, metadata)
+      return spectralBinding(resources, meter, inspection, summary?.identity, metadata)
     }
     const dataset = summary ? await document.openDataset(summary.id, options) : undefined
-    return spectralBinding(source, meter, inspection, summary?.identity, dataset, document, scope)
+    return spectralBinding(
+      resources,
+      meter,
+      inspection,
+      summary?.identity,
+      dataset,
+      document,
+      scope,
+      pinned,
+    )
   } catch (error) {
     await document.close?.()
     throw error
@@ -190,7 +217,7 @@ export async function acquireMeasurement(
   phase: 'planning' | 'preview',
 ) {
   const { kind, source, primaryName, companions: resolver } = input
-  if (kind !== 'wdf' && kind !== 'bcf' && kind !== 'sentinel2')
+  if (kind !== 'wdf' && kind !== 'bcf' && kind !== 'envi' && kind !== 'sentinel2')
     throw unsupportedOperation('Unsupported measurement input')
   resourceBytes([{ id: 'primary', source }])
   const limits = resolveMeasurementLimits(options.limits)

@@ -212,14 +212,14 @@
   },
   "sizes": {
     "allGeoReaders": {
-      "brotliBytes": 245863,
-      "gzipBytes": 304351,
-      "minifiedBytes": 983368
+      "brotliBytes": 245827,
+      "gzipBytes": 304336,
+      "minifiedBytes": 983376
     },
     "allReaders": {
-      "brotliBytes": 474741,
-      "gzipBytes": 602457,
-      "minifiedBytes": 1909111
+      "brotliBytes": 474543,
+      "gzipBytes": 602502,
+      "minifiedBytes": 1909277
     },
     "allStableCodecs": {
       "brotliBytes": 523013,
@@ -242,7 +242,7 @@
       "minifiedBytes": 155625
     },
     "installedPackage": {
-      "bytes": 14665475,
+      "bytes": 14702596,
       "productionPackageCount": 1
     },
     "packageVersion": "0.27.0",
@@ -710,7 +710,7 @@
       "oracle": "Header and binary resolve as one dataset with a readable band plane.",
       "packageExport": "purejsimage/scientific/readers/envi",
       "resourceModel": "companion-pair",
-      "supportBoundary": "ENVI headers also resolve an unambiguous .raw, .img, .dat or .bin sibling. Read BSQ, BIL or BIP scalar cubes by range. Named windows require wavelengths and units. They share BIP spectra or read selected BSQ and BIL planes. Gzip input expands into bounded memory before selection."
+      "supportBoundary": "Read BSQ, BIL or BIP from a header and one matching binary. Named windows require wavelengths and units. Saved peak ratios require uncompressed ENVI Standard int16 or uint16 samples and explicit nm calibration. Raw band reads remain available without units. Gzip input expands into bounded memory before selection."
     },
     {
       "benchmarkCoverage": {
@@ -976,7 +976,7 @@
       "oracle": "The image dataset exposes calibrated x/y axes and a readable 2x2 plane.",
       "packageExport": "purejsimage/scientific/readers/ome-zarr",
       "resourceModel": "directory-like",
-      "supportBoundary": "OME-NGFF 0.6 on Zarr v3 supports images, labels, scenes and additional named coordinate systems. Array levels use identity, scale or scale followed by translation. Named transforms support equal-rank 2D to 5D identity, scale, translation, rotation, affine, mapAxis and sequences. Coordinates are exposed without resampling. No deformation fields, dimension changes or 0.6 plates and wells. OME-NGFF 0.4 and 0.5 image multiscales, required 0.5 OMERO channel windows/colors and plate layout/version metadata, image-label colors/properties/source with 0.5 associated-pyramid parity, path-backed scale/translation, preserved pyramid-generation metadata, and rich plates/wells/acquisitions on Zarr v2 and v3 directory stores, range-first bounded public HTTP contexts with v2/v3 root discovery, or a ZIP archive with root-level or a single nested zarr.json/.zgroup (including *.zarr / *.ome.zarr names and ignored __MACOSX/ sidecars), plus explicit OME.series and consecutive bioformats2raw.layout fallback roots. Integer arrays include exact signed/unsigned 64-bit canonical bytes and BigInt access. Regular and sharding_indexed chunk grids; bytes, gzip, zlib, zstd, crc32c, transpose, shuffle, and Blosc 1 with byte shuffle or 8-element-aligned bitshuffle and LZ4/zlib/zstd or memcpy; missing chunks become fill values; selected planes fetch only intersecting chunks. BloscLZ, Snappy, malformed bitshuffle blocks, complex/boolean/structured dtypes, tables, storage_transformers, non-regular chunk grids, RFC-9 zip-comment/jsonFirst requirements, multi-root ZIPs, and writers are rejected."
+      "supportBoundary": "OME-NGFF 0.6 on Zarr v3 supports images, labels, scenes and additional named coordinate systems. Array levels use identity, scale or scale followed by translation. Named transforms support equal-rank 2D to 5D identity, scale, translation, rotation, affine, mapAxis and sequences. Coordinates are exposed without resampling. No deformation fields, dimension changes or 0.6 plates and wells. OME-NGFF 0.4 and 0.5 image multiscales, required 0.5 OMERO channel windows/colors and plate layout/version metadata, image-label colors/properties/source with 0.5 associated-pyramid parity, path-backed scale/translation, preserved pyramid-generation metadata, and rich plates/wells/acquisitions on Zarr v2 and v3 directory stores, range-first bounded public HTTP contexts with v2/v3 root discovery, or a ZIP archive with root-level or a single nested zarr.json/.zgroup (including *.zarr / *.ome.zarr names and ignored __MACOSX/ sidecars), plus explicit OME.series and consecutive bioformats2raw.layout fallback roots. Integer arrays include exact signed/unsigned 64-bit canonical bytes and BigInt access. Regular and sharding_indexed chunk grids; bytes, gzip, zlib, zstd, crc32c, transpose, shuffle, and Blosc 1 with byte shuffle or 8-element-aligned bitshuffle and LZ4/zlib/zstd or memcpy; missing chunks become fill values; selected planes fetch only intersecting chunks. BloscLZ, Snappy, malformed bitshuffle blocks, complex/boolean/structured dtypes, tables, storage_transformers, non-regular chunk grids, RFC-9 zip-comment/jsonFirst requirements and multi-root ZIPs are rejected. This reader is read-only. The separate opt-in writer in the development build exports one regular, calibrated multichannel CZYX image as uncompressed NGFF 0.4 on Zarr v2."
     },
     {
       "benchmarkCoverage": {
@@ -2488,7 +2488,7 @@
       "oracle": "",
       "packageExport": "purejsimage/scientific/readers/wdf",
       "resourceModel": "single",
-      "supportBoundary": "Read Raman maps with X-fast or Y-fast scans, point spectra, time and Z series, FocusTrack and straight line scans. Preserve counts and pair each value with its shift or wavelength. Calibrated XY map windows share bounded runs of spectra. No interrupted scans, irregular maps or white-light registration."
+      "supportBoundary": "Read Raman maps with X-fast or Y-fast scans, point spectra, time and Z series, FocusTrack and straight line scans. Calibrated XY map windows share bounded runs of spectra. An explicitly unitless XLST map exposes counts by channel index only. No interrupted scans, irregular maps or white-light registration."
     },
     {
       "benchmarkCoverage": {

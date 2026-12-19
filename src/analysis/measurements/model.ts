@@ -85,7 +85,7 @@ export interface SpectralMeasurementSelection {
   readonly axis: MeasurementAxis
   readonly selectedIndices: readonly number[]
   readonly centers: readonly number[]
-  readonly sampleType: 'float32' | 'uint32'
+  readonly sampleType: 'float32' | 'uint32' | 'int16' | 'uint16'
   readonly sampleUnit: string | null
   readonly missingSamples: readonly number[]
   readonly inclusion: 'inclusive-centers'
@@ -176,9 +176,20 @@ export interface MeasurementPlan extends MeasurementDefinition {
 export interface MeasurementArrays {
   readonly values: Float64Array | Float32Array
   readonly mask: Uint8Array
-  readonly samples?: Float32Array | Uint32Array | Uint16Array
+  readonly samples?: Float32Array | Uint32Array | Int16Array | Uint16Array
   /** Unique 20 m classification cells for a screened NDVI region. */
   readonly classes?: Uint8Array
+}
+
+export function isMeasurementSamples(
+  value: unknown,
+): value is NonNullable<MeasurementArrays['samples']> {
+  return (
+    value instanceof Float32Array ||
+    value instanceof Uint32Array ||
+    value instanceof Int16Array ||
+    value instanceof Uint16Array
+  )
 }
 
 export interface PreparedMeasurement {

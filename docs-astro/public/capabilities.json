@@ -6067,6 +6067,10 @@
         },
         {
           "status": "supported",
+          "text": "Saved peak ratios and replay for uncompressed ENVI Standard int16 and uint16 cubes with wavelengths in `nm`. Open the header and one matching binary. See the [measurement guide](../measurement-workflow.md#envi)."
+        },
+        {
+          "status": "supported",
           "text": "Gzip with file compression 1 and a bounded decoded size"
         },
         {
@@ -8138,9 +8142,10 @@
       "resourceModel": "companion-pair",
       "datasetKinds": ["image", "volume", "spectrum-image"],
       "directRangeReads": true,
-      "boundary": "ENVI headers also resolve an unambiguous .raw, .img, .dat or .bin sibling. Read BSQ, BIL or BIP scalar cubes by range. Named windows require wavelengths and units. They share BIP spectra or read selected BSQ and BIL planes. Gzip input expands into bounded memory before selection.",
+      "boundary": "Read BSQ, BIL or BIP from a header and one matching binary. Named windows require wavelengths and units. Saved peak ratios require uncompressed ENVI Standard int16 or uint16 samples and explicit nm calibration. Raw band reads remain available without units. Gzip input expands into bounded memory before selection.",
       "evidence": [
         "tests/envi.test.ts",
+        "tests/measurement-envi.test.ts",
         "tests/scientific-interchange-formats.test.ts",
         "browser-tests/scientific-spectral-windows.pw.ts"
       ],

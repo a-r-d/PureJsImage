@@ -763,6 +763,7 @@
       "directRangeReads": true,
       "evidence": [
         "tests/envi.test.ts",
+        "tests/measurement-envi.test.ts",
         "tests/scientific-interchange-formats.test.ts",
         "browser-tests/scientific-spectral-windows.pw.ts"
       ],

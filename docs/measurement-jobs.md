@@ -53,6 +53,40 @@ An unknown property names the enclosing field in the diagnostic. For example,
 A wrong unit reports the calibrated unit to use. These errors omit the
 supplied property name and unit because either can contain private text.
 
+## Measure wavelengths from a paired ENVI cube
+
+The [ENVI walkthrough](measurement-workflow.md#envi) uses a 7 × 5
+image with 11 bands. Run this example from the checkout after building.
+
+```sh
+demo=$(mktemp -d)
+cli=dist/analysis/measurements/cli.js
+cube=tests/fixtures/measurement-envi/signal.hdr
+node "$cli" plan --reader envi --input "$cube" --request examples/verified-measurements/envi.json > "$demo/plan.json"
+node "$cli" run --reader envi --input "$cube" --plan "$demo/plan.json" --output "$demo/envi" --embed-subset
+node "$cli" verify --bundle "$demo/envi" --mode original --reader envi --input "$cube"
+```
+
+Expect 33 valid ratios, two invalid ratios and a successful comparison.
+To repeat the calculation independently, set `corpus` to the checkout of
+[PureJsImage-corpus](https://github.com/PureJsImage/PureJsImage-corpus)
+with its Python oracle environment installed.
+
+```sh
+corpus=../PureJsImage-corpus
+"$corpus/.cache/oracles/bin/python" -B "$corpus/oracles/verify_measurement.py" "$demo/envi" --source "$cube"
+```
+
+This checks 280 native samples, 245 values and their masks. The Python
+original check accepts a header up to 1 MiB and a binary up to 128 MiB.
+The JavaScript reader allows a 4 MiB header. Job read budgets apply to
+the pair. In a browser, use `createScientificFileContext(header,
+{ companions: [binary] })` from `purejsimage/scientific/browser`. Pass
+the context's `primary.source`, `primary.name` and `companions` as
+`source`, `primaryName` and `companions` with `kind: 'envi'`.
+The resolver selects one binary. Replay binds its bytes and the header
+separately and keeps both filenames out of the result.
+
 ## Measure a Bruker BCF map
 
 The [small EDS request](../examples/verified-measurements/eds.json) uses

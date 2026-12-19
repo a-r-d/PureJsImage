@@ -81,6 +81,67 @@ describe('measurement command line', () => {
       await rm(dir, { recursive: true, force: true })
     }
   })
+
+  it('reopens the ENVI header and the single binary sibling in fresh processes', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'private ENVI '))
+    try {
+      const base = join(dir, 'private cube')
+      const args = ['--reader', 'envi', '--input', `${base}.hdr`]
+      await writeFile(
+        `${base}.hdr`,
+        `ENVI
+samples = 1
+lines = 1
+bands = 4
+file type = ENVI Standard
+data type = 12
+byte order = 1
+interleave = bil
+wavelength = {400,410,470,490}
+wavelength units = nm
+`,
+      )
+      const data = Uint8Array.of(0, 2, 0, 8, 0, 7, 0, 9)
+      const recipe = join(dir, 'request.json')
+      const job = join(dir, 'plan.json')
+      const output = join(dir, 'results')
+      await writeFile(
+        recipe,
+        JSON.stringify({
+          schemaVersion: 1,
+          operation: 'peak-ratio',
+          datasetId: 'raster',
+          spectralAxis: 'channel',
+          unit: 'nm',
+          roi: { x: 0, y: 0, width: 1, height: 1 },
+          peakA: { from: 410, to: 410 },
+          backgroundA: { from: 400, to: 400 },
+          peakB: { from: 490, to: 490 },
+          backgroundB: { from: 470, to: 470 },
+        }),
+      )
+      await writeFile(`${base}.bin.bin`, data)
+      expect(failure('inspect', ...args).message).toMatch(/companion/u)
+      await writeFile(`${base}.bin`, data)
+      expect(success('inspect', ...args)).toMatchObject({
+        operations: [{ available: true, datasetId: 'raster' }],
+      })
+      const plan = success('plan', ...args, '--request', recipe)
+      expect(JSON.stringify(plan)).not.toContain('private')
+      await writeFile(job, JSON.stringify(plan))
+      success('run', ...args, '--plan', job, '--output', output, '--embed-subset')
+      const saved = ['verify', '--bundle', output, '--mode']
+      expect(success(...saved, 'subset')).toMatchObject({ verified: true })
+      expect(success(...saved, 'original', ...args)).toMatchObject({ verified: true })
+      await writeFile(base, data)
+      const ambiguous = failure('inspect', ...args)
+      expect(ambiguous.message).toMatch(/unique ENVI/u)
+      expect(JSON.stringify(ambiguous)).not.toContain('private')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  }, 30_000)
+
   it('explains sparse maps and missing calibration without rejecting the BCF document', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'measurement-cli-'))
     try {

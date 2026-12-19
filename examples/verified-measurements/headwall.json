@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "operation": "peak-ratio",
+  "datasetId": "raster",
+  "spectralAxis": "channel",
+  "unit": "nm",
+  "roi": {
+    "x": 0,
+    "y": 0,
+    "width": 7,
+    "height": 1
+  },
+  "peakA": {
+    "from": 410,
+    "to": 419
+  },
+  "backgroundA": {
+    "from": 399,
+    "to": 401
+  },
+  "peakB": {
+    "from": 488,
+    "to": 505
+  },
+  "backgroundB": {
+    "from": 469,
+    "to": 471
+  }
+}

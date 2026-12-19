@@ -33,6 +33,7 @@ import type {
   MeasurementPlan,
   PreparedMeasurement,
 } from './model.ts'
+import { isMeasurementSamples } from './model.ts'
 import { type MeasurementRequest, measurementJson } from './request.ts'
 
 export { measurementBuild }
@@ -345,10 +346,7 @@ function outputArrays(value: unknown): value is MeasurementArrays {
     (value.values instanceof Float64Array || value.values instanceof Float32Array) &&
     'mask' in value &&
     value.mask instanceof Uint8Array &&
-    (!('samples' in value) ||
-      value.samples instanceof Float32Array ||
-      value.samples instanceof Uint32Array ||
-      value.samples instanceof Uint16Array) &&
+    (!('samples' in value) || isMeasurementSamples(value.samples)) &&
     (!('classes' in value) || value.classes instanceof Uint8Array)
   )
 }

@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.27.0",
-    "unpackedPackageBytes": 14665475,
+    "unpackedPackageBytes": 14702596,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1635,13 +1635,13 @@
         "packageExports": ["purejsimage/geo/readers/all"],
         "sourceEntries": ["./src/geo/readers/all.ts"]
       },
-      "gzipBytes": 304351,
+      "gzipBytes": 304336,
       "id": "geo-readers-all",
       "implementation": "package-core",
-      "minifiedJsBytes": 983368,
+      "minifiedJsBytes": 983376,
       "name": "Geo readers: all",
       "recordedBaselineMinifiedBytes": 626956,
-      "brotliBytes": 245863
+      "brotliBytes": 245827
     },
     {
       "category": "purejsimage-entry",
@@ -1675,18 +1675,18 @@
     },
     {
       "category": "purejsimage-entry",
-      "configuredCeilingMinifiedBytes": 465000,
+      "configuredCeilingMinifiedBytes": 480000,
       "entry": {
         "packageExports": ["purejsimage/analysis/measurements"],
         "sourceEntries": ["./src/analysis/measurements/index.ts"]
       },
-      "gzipBytes": 130523,
+      "gzipBytes": 143496,
       "id": "analysis-measurements",
       "implementation": "package-core",
-      "minifiedJsBytes": 440358,
+      "minifiedJsBytes": 477562,
       "name": "Verified scientific measurements",
       "recordedBaselineMinifiedBytes": 433580,
-      "brotliBytes": 109170
+      "brotliBytes": 119356
     },
     {
       "category": "purejsimage-entry",
@@ -1845,13 +1845,13 @@
         "packageExports": ["purejsimage/scientific/readers/envi"],
         "sourceEntries": ["./src/scientific/readers/envi.ts"]
       },
-      "gzipBytes": 20941,
+      "gzipBytes": 20954,
       "id": "scientific-reader-envi",
       "implementation": "package-core",
-      "minifiedJsBytes": 68890,
+      "minifiedJsBytes": 68898,
       "name": "Scientific reader: ENVI",
       "recordedBaselineMinifiedBytes": 56958,
-      "brotliBytes": 18410
+      "brotliBytes": 18408
     },
     {
       "category": "purejsimage-entry",
@@ -3240,13 +3240,13 @@
         "packageExports": ["purejsimage/scientific/readers/wdf"],
         "sourceEntries": ["./src/scientific/readers/wdf.ts"]
       },
-      "gzipBytes": 15352,
+      "gzipBytes": 15386,
       "id": "scientific-reader-wdf",
       "implementation": "package-core",
-      "minifiedJsBytes": 47358,
+      "minifiedJsBytes": 47512,
       "name": "Scientific reader: Renishaw WiRE WDF",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 13405
+      "brotliBytes": 13417
     },
     {
       "category": "purejsimage-entry",
@@ -3285,13 +3285,13 @@
         "packageExports": ["purejsimage/scientific/readers/bcf"],
         "sourceEntries": ["./src/scientific/readers/bcf.ts"]
       },
-      "gzipBytes": 18378,
+      "gzipBytes": 18379,
       "id": "scientific-reader-bcf",
       "implementation": "package-core",
-      "minifiedJsBytes": 55258,
+      "minifiedJsBytes": 55262,
       "name": "Scientific reader: Bruker BCF",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 15988
+      "brotliBytes": 15950
     },
     {
       "category": "purejsimage-entry",
@@ -3795,13 +3795,13 @@
         "packageExports": ["purejsimage/scientific/readers/all"],
         "sourceEntries": ["./src/scientific/readers/all.ts"]
       },
-      "gzipBytes": 602457,
+      "gzipBytes": 602502,
       "id": "scientific-readers-all",
       "implementation": "package-core",
-      "minifiedJsBytes": 1909111,
+      "minifiedJsBytes": 1909277,
       "name": "Scientific readers: all",
       "recordedBaselineMinifiedBytes": 844813,
-      "brotliBytes": 474741
+      "brotliBytes": 474543
     },
     {
       "category": "purejsimage-entry",
