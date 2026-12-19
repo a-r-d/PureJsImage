@@ -1,0 +1,26 @@
+tests/project-contract.test.ts
+  s_54f3aec499a630::t_0acc0758f2a9ce 222-224
+  s_54f3aec499a630::t_3c507d7ecbf533 30,46,225-229,264,1341-1342,1521-1522,1562-1569
+docs/architecture/application-platform.md
+  s_54f3aec499a630::t_6b86004cee2266 2576,2589-2590,2592-2593
+docs/verified-scientific-measurements.md
+  s_54f3aec499a630::t_d433771e2576e7 900
+  s_54f3aec499a630::t_7d6db02b187ef3 1157-1158
+  s_54f3aec499a630::t_6b86004cee2266 1135-1156,1159,1174-1182
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "766d72f284f52fee36391321d790f2d86e866516",
+  "prompts": {},
+  "sessions": {
+    "s_54f3aec499a630": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28cf2-b981-7850-ad6b-45e7a404712c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
