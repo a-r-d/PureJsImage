@@ -19631,7 +19631,7 @@ decoded frames.
 
 ### Remote spectral windows under cache pressure
 
-**WDF-003, December 19, 2026.** On the window kernels at `63fc9914`,
+**WDF-004, December 19, 2026.** On the window kernels at `63fc9914`,
 compare four reductions to one fused traversal. The [commands and I/O
 totals](../docs/verified-scientific-measurements.md#repeated-remote-measurements)
 pin the two inputs and the eight independent digests in corpus `3b67512`.
@@ -19810,3 +19810,60 @@ member was not retained between opens. The 50 × 50 cold full-map run
 needed 0.8 MiB more peak RSS with the new strategy. There is no
 consistent process-memory benefit. Keep the bounded reader for its
 measured reduction in repeated event decoding.
+
+## Single spectral window on planar ENVI data
+
+**WDF-005, December 19, 2026.** Revision `ea10e6fe`, Node 26.15.0
+on Linux x64, Core i7-10700. Keep the type check, reader binding and
+signed-zero fix from [the review](../docs/verified-scientific-measurements.md#preserving-spectral-precision).
+The first version left both accumulation loops inside asynchronous
+readers. Across five layouts, five workloads, two strategies and
+seven pairs of seven repetitions, all 4,900 observations matched the
+expected values, masks, input and output hashes and logical I/O.
+But the BIL single-window median rose from 24.12 to 28.46 ms.
+
+Run these commands for each revision. Alternate which revision runs
+first across nine pairs of fresh processes per layout. The harness
+alternates which strategy runs first inside each pair of queries.
+
+```sh
+for layout in bil bsq
+do
+  taskset --cpu-list 4,5 node --expose-gc benchmark/scientific/run-spectral-windows.ts "$layout" 18 single
+done
+```
+
+Keep the first query pair separate. In the first version the median
+of the nine paired changes in warm time for the window API was +8.85%
+on BIL and +14.47% on BSQ. Running it immediately after the separate
+reducer was particularly expensive. With `--trace-opt --trace-deopt`
+on 24 BSQ pairs, V8 repeatedly left optimized code in `readPlanes`
+and `#reduce` on both revisions. CPU samples also showed substantial
+time in those loops, scalar validity checks and endian conversion.
+
+**WDF-005a.** Retain one shared synchronous strip accumulator. It
+adds in the same channel order without intermediate planes. Five
+initial pairs and the nine-pair repeat below used the same base.
+The values are pooled warm medians in ms per 128 × 64 map, paired
+median changes in time across processes, pooled warm million pixels
+per second and maximum process RSS in MiB. The first timed pair
+includes setup in an already open reader. The two strategies share
+each process, including its memory high-water mark.
+
+| Storage and strategy | First pair ms | Warm ms | Paired | MP/s | Max RSS MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| BIL, separate | 43.73 → 34.58 | 26.55 → 24.45 | −6.52% | 0.309 → 0.335 | 127.73 → 126.63 |
+| BIL, window API | 32.57 → 27.40 | 22.06 → 20.44 | −7.58% | 0.371 → 0.401 | 127.73 → 126.63 |
+| BSQ, separate | 32.92 → 29.63 | 22.82 → 20.74 | −8.49% | 0.359 → 0.395 | 127.09 → 127.56 |
+| BSQ, window API | 35.63 → 34.15 | 21.06 → 16.52 | −25.14% | 0.389 → 0.496 | 127.09 → 127.56 |
+
+All 1,296 results in the repeat matched. Each strategy used 2 MiB
+of input, 4,096 calls for BIL or 256 for BSQ. For the window API,
+maximum live ArrayBuffer bytes after a query went from 33.04 to
+33.36 MiB on BIL and from 35.08 to 34.17 MiB on BSQ. There is no
+clear memory change. Excluding the first two pairs to balance both
+orders, the median paired changes were −6.0% and −7.6% for BIL
+and −8.8% and −33.2% for BSQ when the window API ran first and
+second respectively. A fresh 24-pair BSQ trace had no deoptimizations
+in either reader loop or in `accumulateScalarStrip`. Apply these
+timings only to this workload.

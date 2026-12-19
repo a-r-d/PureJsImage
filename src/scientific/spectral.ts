@@ -22,7 +22,11 @@ import type {
   RasterPlaneRequest,
 } from './legacy-dataset.ts'
 import type { NumericArray, NumericTile } from './numeric-tile.ts'
-import { rasterBlockToNumericTile, validateNumericTile } from './numeric-tile.ts'
+import {
+  bindNumericPlaneReader,
+  rasterBlockToNumericTile,
+  validateNumericTile,
+} from './numeric-tile.ts'
 import {
   type LegacyScientificPlaneRenderOptions,
   type LegacyScientificRenderedPlane,
@@ -31,7 +35,8 @@ import {
   type ScientificRenderedPlane,
 } from './render.ts'
 import { type ScalarNoData, scalarNoData, usableScalar } from './scalar-no-data.ts'
-import { readScalarStrips, type ScalarStrip } from './scalar-strips.ts'
+import { accumulateScalarStrip, readScalarStrips, type ScalarStrip } from './scalar-strips.ts'
+import { inheritInterleavedSpectra } from './spectra-source.ts'
 import { planSpectrumRuns, readSpectrumRuns } from './spectrum-runs.ts'
 
 type NumberNumericArray = Exclude<NumericArray, BigUint64Array | BigInt64Array>
@@ -628,7 +633,8 @@ class DerivedScientificSpectralDataset implements SpectralDerivedDataset {
             axisCoordinates: level.axisCoordinates.filter((entry) => entry.axisId !== spectralAxis),
           }),
     }))
-    this.#source = source
+    this.#source = bindNumericPlaneReader(source)
+    inheritInterleavedSpectra(source, this.#source)
     this.#operation = operation
     this.spectralAxis = spectralAxis
     this.sourceIndices = Object.freeze([...sourceIndices])
@@ -772,17 +778,7 @@ class DerivedScientificSpectralDataset implements SpectralDerivedDataset {
             fixedIndices: [...request.fixedIndices, { axisId: this.spectralAxis, index }],
           })
           for await (const tile of readScalarStrips(this.#source, plane)) {
-            let target = (tile.y - y) * width
-            for (let row = 0; row < tile.height; row++) {
-              let source = row * tile.rowStrideElements
-              for (let x = 0; x < width; x++) {
-                const value = tile.data[source++] ?? Number.NaN
-                sums[target] = usableScalar(value, missing)
-                  ? (sums[target] ?? 0) + value
-                  : Number.NaN
-                target++
-              }
-            }
+            accumulateScalarStrip(tile, missing, sums, (tile.y - y) * width)
           }
         }
       }

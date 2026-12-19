@@ -7,9 +7,14 @@ import {
   normalizeScientificPlaneReadRequest,
   type ScientificDataset,
 } from './dataset.ts'
-import { type NumericArray, type NumericTile, nativeView } from './numeric-tile.ts'
+import {
+  bindNumericPlaneReader,
+  type NumericArray,
+  type NumericTile,
+  nativeView,
+} from './numeric-tile.ts'
 import { type ScalarNoData, scalarNoData, usableScalar } from './scalar-no-data.ts'
-import { readScalarStrips } from './scalar-strips.ts'
+import { accumulateScalarStrip, readScalarStrips } from './scalar-strips.ts'
 import { packedSpectra, spectralChunkGrids } from './spectra-source.ts'
 import { resolveSpectralWindows, type SpectralWindowRequest } from './spectral-window-plan.ts'
 import { planSpectrumRuns, readSpectrumRuns, spectrumIntervalLength } from './spectrum-runs.ts'
@@ -210,6 +215,7 @@ function storage(dataset: ScientificDataset, resolved: Resolved) {
 }
 
 interface Kernel {
+  readonly initial: number
   readonly offsets: Int32Array
   readonly deltas?: Float64Array
   readonly divisor: number
@@ -252,6 +258,9 @@ function kernels(plan: Resolved & Pick<SpectralWindowPlan, 'access'>) {
       }
     }
     raw.push({
+      // An integral over one center returns its sample, including -0.
+      // Adding -0 preserves both signs. Sums and means still start at +0.
+      initial: output.reduction === 'integral' && indices.length === 1 ? -0 : 0,
       offsets,
       ...(deltas ? { deltas } : {}),
       divisor: output.reduction === 'mean' ? indices.length : 1,
@@ -267,7 +276,7 @@ function reduceWindow(
   missing: ScalarNoData,
 ): number {
   const { offsets, deltas, divisor } = kernel
-  let sum = 0
+  let sum = kernel.initial
   let previous = 0
   for (let i = 0; i < offsets.length; i++) {
     const value = samples[start + (offsets[i] ?? 0)] ?? Number.NaN
@@ -384,6 +393,13 @@ async function readPlanes(
   const { selectedIndices, spectralAxis } = plan
   const { width, height, signal } = region
   const pixels = width * height
+  if (!samples) {
+    let start = 0
+    for (const kernel of kernels) {
+      if (Object.is(kernel.initial, -0)) data.fill(-0, start, start + pixels)
+      start += pixels
+    }
+  }
   for (let i = 0; i < selectedIndices.length; i++) {
     throwIfAborted(signal)
     const request = normalizeScientificPlaneReadRequest(dataset.descriptor, {
@@ -404,16 +420,7 @@ async function readPlanes(
         let dst = start
         for (const kernel of kernels) {
           if (positionOf(kernel.offsets, i) >= 0) {
-            let target = dst
-            for (let row = 0; row < tile.height; row++) {
-              let src = row * tile.rowStrideElements
-              for (let x = 0; x < width; x++, target++) {
-                const value = tile.data[src++] ?? Number.NaN
-                data[target] = usableScalar(value, missing)
-                  ? (data[target] ?? 0) + value
-                  : Number.NaN
-              }
-            }
+            accumulateScalarStrip(tile, missing, data, dst)
           }
           dst += pixels
         }
@@ -500,6 +507,7 @@ export function prepareSpectralWindows(
 ): PreparedSpectralWindows {
   const s = storage(dataset, resolveSpectralWindows(dataset.descriptor, request))
   const { plan } = s
+  const source = s.native || s.packed ? dataset : bindNumericPlaneReader(dataset)
   const { selection: region, outputs, tileWidth, tileHeight } = plan
   let active = false
   let held = false
@@ -550,7 +558,7 @@ export function prepareSpectralWindows(
               if (samples instanceof BigUint64Array || samples instanceof BigInt64Array)
                 throw invalidInput('Expected real spectral samples')
               const block = { ...region, x, y, width, height, ...(signal ? { signal } : {}) }
-              await measure(dataset, block, s, raw, data, bins, samples, evidence)
+              await measure(source, block, s, raw, data, bins, samples, evidence)
               throwIfAborted(signal)
               finish(plan, data, valid, pixels)
               held = true

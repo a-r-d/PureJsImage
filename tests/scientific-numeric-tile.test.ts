@@ -447,6 +447,36 @@ describe('NumericTileSource bridge and direct capability', () => {
     tile.release()
   })
 
+  it.each(['float64', 'two components'])(
+    'releases a source with undeclared %s before conversion',
+    async (variant) => {
+      let releases = 0
+      const dataset: ScientificDataset = {
+        descriptor: descriptorFor('float32'),
+        async *readPlane() {
+          const components = variant === 'float64' ? 1 : 2
+          yield {
+            ...blockFor(
+              components === 1 ? 'float64' : 'float32',
+              Array.from({ length: components * 4 }, () => 16_777_217),
+              {
+                width: 2,
+                height: 2,
+                components,
+                release() {
+                  releases++
+                },
+              },
+            ),
+            x: 1,
+            y: 1,
+          }
+        },
+      }
+      await expect(firstTile(resolveNumericTileSource(dataset))).rejects.toThrow(/descriptor/)
+      expect(releases).toBe(1)
+    },
+  )
   it('propagates cancellation without reading source pixels', async () => {
     const dataset = new SyntheticDataset()
     const controller = new AbortController()

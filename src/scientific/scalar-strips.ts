@@ -11,6 +11,7 @@ import {
   resolveNumericTileSource,
   validateNumericTile,
 } from './numeric-tile.ts'
+import { type ScalarNoData, usableScalar } from './scalar-no-data.ts'
 import { TileBand } from './tile-band.ts'
 
 type Region = Pick<NormalizedScientificPlaneReadRequest, 'x' | 'y' | 'width' | 'height'>
@@ -19,6 +20,23 @@ type Region = Pick<NormalizedScientificPlaneReadRequest, 'x' | 'y' | 'width' | '
 export interface ScalarStrip extends Region {
   readonly data: Exclude<NumericArray, BigInt64Array | BigUint64Array>
   readonly rowStrideElements: number
+}
+
+/** Keep the arithmetic shared by both plane reducers in one synchronous loop. */
+export function accumulateScalarStrip(
+  strip: ScalarStrip,
+  missing: ScalarNoData,
+  sums: Float64Array,
+  offset: number,
+) {
+  const { width, height, rowStrideElements, data } = strip
+  for (let row = 0; row < height; row++) {
+    let index = row * rowStrideElements
+    for (let x = 0; x < width; x++, offset++) {
+      const value = data[index++] ?? Number.NaN
+      sums[offset] = usableScalar(value, missing) ? (sums[offset] ?? 0) + value : Number.NaN
+    }
+  }
 }
 
 const numericValues = (data: NumericArray) => {

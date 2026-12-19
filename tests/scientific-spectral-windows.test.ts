@@ -3,8 +3,10 @@ import { wdfMap } from '../benchmark/scientific/wdf-map.ts'
 import { createEvidenceSession } from '../src/evidence.ts'
 import {
   integrateSpectralRange,
+  type NumericTileSource,
   type PreparedSpectralWindows,
   prepareSpectralWindows,
+  reduceSpectralRange,
   type ScientificDataset,
   ScientificReaderRegistry,
   type SpectralWindowRequest,
@@ -180,6 +182,109 @@ describe('named spectral windows', () => {
         [46, 13, 30, 12, 20, -6, -10 / 3],
       ])
     }
+  })
+
+  it('keeps the sign of a single-center integral on every access path', async () => {
+    const { source, set } = makeMap('x')
+    set(0, 0, 1, -0)
+    const map = await open(source)
+    const options = { spectralAxis: 'shift', from: 30, to: 30 }
+    const selection = { ...xy, width: 1, height: 1 }
+    const integral = integrateSpectralRange(map, options)
+    for await (const block of integral.readPlane(selection)) {
+      try {
+        expect(new DataView(block.data.buffer, block.data.byteOffset).getFloat64(0)).toBe(-0)
+      } finally {
+        block.release?.()
+      }
+    }
+    const point = { name: 'point', from: 30, to: 30, reduction: 'integral' } as const
+    const sum = { ...point, name: 'sum', reduction: 'sum' } as const
+    const other = { ...point, name: 'other', from: 21, to: 21 }
+    for (const dataset of [map, fallback(map)]) {
+      for (const retainSamples of [false, true]) {
+        for (const windows of [
+          [point, sum],
+          [point, sum, other],
+        ]) {
+          const measured = prepareSpectralWindows(dataset, {
+            selection,
+            spectralAxis: 'shift',
+            unit: 'cm⁻¹',
+            windows,
+            retainSamples,
+          })
+          expect(await collect(measured)).toEqual(windows.length === 2 ? [[-0, 0]] : [[-0, 0, 6]])
+        }
+      }
+    }
+  })
+
+  it('keeps the original plane method when a reader is reused after planning', async () => {
+    const first = makeMap('x')
+    const second = makeMap('y')
+    second.set(0, 0, 1, 1000)
+    const dataset = fallback(await open(first.source))
+    const product = prepareSpectralWindows(dataset, request)
+    const sum = reduceSpectralRange(dataset, {
+      spectralAxis: 'shift',
+      from: 27,
+      to: 30,
+      reduction: 'sum',
+    })
+    const replacement = await open(second.source)
+    dataset.readPlane = replacement.readPlane.bind(replacement)
+    expect((await collect(product))[0]?.[0]).toBe(30)
+    for await (const block of sum.readPlane({ ...xy, width: 1, height: 1 })) {
+      try {
+        expect(new DataView(block.data.buffer, block.data.byteOffset).getFloat64(0)).toBe(30)
+      } finally {
+        block.release?.()
+      }
+    }
+  })
+
+  it('captures a direct numeric reader without bypassing its releases', async () => {
+    const map = await open(makeMap('x').source)
+    let released = 0
+    const direct: NumericTileSource = {
+      descriptor: map.descriptor,
+      directSemantics: {
+        sourceSampleType: 'float32',
+        nativeSampleType: 'float32',
+        componentCount: 1,
+        layout: 'interleaved',
+        supportedTargetSampleTypes: ['float32'],
+      },
+      async *readNumericTiles() {
+        yield {
+          x: 0,
+          y: 0,
+          width: 1,
+          height: 1,
+          componentCount: 1,
+          layout: 'interleaved',
+          rowStrideElements: 1,
+          sampleType: 'float32',
+          data: Float32Array.of(7),
+          release() {
+            released++
+          },
+        }
+      },
+    }
+    const dataset = { ...fallback(map), numericTileSource: direct }
+    const product = prepareSpectralWindows(dataset, {
+      spectralAxis: 'shift',
+      unit: 'cm⁻¹',
+      selection: { ...xy, width: 1, height: 1 },
+      windows: [windows[0]],
+    })
+    direct.readNumericTiles = () => {
+      throw Error('Used a replacement reader')
+    }
+    expect(await collect(product)).toEqual([[14]])
+    expect(released).toBe(2)
   })
 
   it('collects only the exact disjoint samples at a point, in native index order', async () => {

@@ -289,7 +289,8 @@ test('buffers neighboring rows of a single-band ENVI Blob', async ({ page }) => 
 test('measures native WDF and ENVI spectra with bounded reads from browser Blobs', async ({
   page,
 }) => {
-  const { bytes } = wdfMap(4, 3, 8, 'y')
+  const { bytes, dataOffset } = wdfMap(4, 3, 8, 'y')
+  new DataView(bytes.buffer).setFloat32(dataOffset, -0, true)
   const result = await page.evaluate(
     async ({ url, map }) => {
       const {
@@ -406,6 +407,38 @@ test('measures native WDF and ENVI spectra with bounded reads from browser Blobs
             }
           }
           results.push({ diagnostic, planCalls, requests, measured, sums, single: lengths.slice() })
+          if (i === 0) {
+            const original = {
+              descriptor: dataset.descriptor,
+              readPlane: dataset.readPlane.bind(dataset),
+            }
+            const point = {
+              spectralAxis,
+              unit: 'cm⁻¹',
+              selection: { ...selection, x: 0, y: 0, width: 1, height: 1 },
+              windows: [{ name: 'one', from: 500, to: 500, reduction: 'integral' }],
+            } as const
+            const plans = [
+              prepareSpectralWindows(dataset, point),
+              prepareSpectralWindows(original, point),
+            ]
+            original.readPlane = () => {
+              throw Error('Switched plane reader')
+            }
+            for (const prepared of plans) {
+              let count = 0
+              for await (const tile of prepared.read()) {
+                try {
+                  if (!Object.is(tile.data[0], -0) || tile.valid[0] !== 1)
+                    throw Error('Lost the sign of a single stored sample')
+                  count++
+                } finally {
+                  tile.release()
+                }
+              }
+              if (count !== 1) throw Error('Expected one sample')
+            }
+          }
         } finally {
           await doc.close?.()
         }

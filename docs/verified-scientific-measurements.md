@@ -1490,6 +1490,32 @@ open plus resume went from 1,745 to 1,736 ms cold and 1,724 to
 cold and 117.32 to 118.18 MiB warm. These differences are small.
 The writer entry grew 183 bytes to 48,588 minified.
 
+### Preserving spectral precision
+
+The [spectral window cases](../tests/scientific-spectral-windows.test.ts)
+now include a single negative zero. An integral at that center keeps
+the sign, just like the original integration API. Sums and means start
+from positive zero as before. The same tests replace the plane method
+and the direct numeric method after planning. A prepared operation
+now uses the methods it selected at the start. The caller must keep
+the underlying data stable during execution.
+
+One synthetic reader advertised float32 but supplied the float64
+value 16,777,217. Retaining the samples changed the result by one.
+The [numeric adapter](../tests/scientific-numeric-tile.test.ts)
+now rejects a conflicting sample type or component count and releases
+the block before conversion. The wider run passed 2,493 tests with
+one skip, including the 1,024 layout seeds. All 15 browser cases
+passed. This step added 441 minified bytes to the scientific entry
+and 210 to the Geo entry. Root and default browser sizes held steady.
+
+The first version slowed down planar ENVI sums. Moving the two
+accumulators into one synchronous loop fixed that regression. In
+[nine paired runs](../benchmark/optimization-log.md#single-spectral-window-on-planar-envi-data)
+against `ea10e6fe`, the window API used 7.58% less time for a
+64-channel BIL sum and 25.14% less time for BSQ by median paired
+change. All 1,296 measurements matched on values, masks and I/O.
+
 ## Additional checks
 
 Keep the same original baselines and record new evidence separately.

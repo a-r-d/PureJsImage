@@ -2653,3 +2653,8 @@ independent of this work. New APIs are provisional.
       matching prefixes. Both an interrupted Leica export and a torn
       chunk resumed with 117 identical files and independent readback
       of every native sample (QA.03).
+      [Spectral precision](../verified-scientific-measurements.md#preserving-spectral-precision)
+      now covers negative zero in a one-channel integral and validates
+      the declared plane format before conversion. Prepared operations
+      keep their original reader methods. All 1,024 layout seeds and
+      15 browser cases passed (QA.03).
