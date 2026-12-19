@@ -1,0 +1,29 @@
+docs/verified-scientific-measurements.md
+  s_54f3aec499a630::t_386f96565b4b91 1238
+  s_54f3aec499a630::t_de1685ba66739c 1337-1363
+docs/architecture/application-platform.md
+  s_54f3aec499a630::t_7196f4755d193d 2605-2607
+tests/scientific-spectral-layouts.test.ts
+  s_54f3aec499a630::t_ab0706445cbee6 27-31,33-34,44-47,51-52,54-55,71-74,76-89,99-101,104-115,127-129,146-153,163-164,167-169,176-177,182,187,199-206,211-215,220,252-259,261-263,265-268,291-298
+  s_54f3aec499a630::t_cc8d0dbb124b51 21-22,230-231,272-276,281-282
+  s_54f3aec499a630::t_a3b11e4e4c79c1 1-20,23-26,32,35-43,48-50,53,56,63-70,75,90-98,102-103,116-126,130-145,154-162,165-166,170-175,178-181,183-186,188-198,207-210,216-219,221-226,228-229,232-235,238-251,260,264,269-271,277-280,283-290,299-305
+  s_54f3aec499a630::t_173a3d2de2f55c 57-62
+  s_54f3aec499a630::t_ecc3f476e5673e 227,236-237
+  s_54f3aec499a630::t_a203c8d214dc1b 306-308
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "63fc99149875e11a4d459cdfc4a61ed5de4e809a",
+  "prompts": {},
+  "sessions": {
+    "s_54f3aec499a630": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28cf2-b981-7850-ad6b-45e7a404712c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
