@@ -2673,3 +2673,9 @@ independent of this work. New APIs are provisional.
       HTTP checks on four workloads retained the same sample bytes
       and decode counts. A filesystem check adds time on local
       cache hits (QA.03).
+      [Whole spatial chunks](../verified-scientific-measurements.md#fitting-spatial-chunks-into-a-result-tile)
+      now fit within a 24-byte plane limit for the HSpy control.
+      The two-chunk cache needed 11 inflations instead of 28.
+      File and HTTP runs matched 245 values and validity flags.
+      Tests cover disjoint channels and transposed selections
+      (QA.03).

@@ -1,4 +1,4 @@
-// node benchmark/scientific/run-hdf5-windows.ts delmic|hspy|patch|eiger <file> [trials] [HTTP page bytes] [HTTP cache bytes]
+// node benchmark/scientific/run-hdf5-windows.ts delmic|hspy|hspy-tiled|patch|eiger <file> [trials] [HTTP page bytes] [HTTP cache bytes]
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -102,11 +102,28 @@ const fixtures = {
   },
 } as const
 
+// Read the control through all four spatial chunks. The read limit can
+// fit one whole 4 × 3 plane but only one row at full image width.
+const tiledHspy = {
+  ...fixtures.hspy,
+  output: 'dc57d902441ece8a5899d5e7867834b2bd433a748841a127ca342d2078bc35a8',
+  uncached: 5 * 2 * 11 - 2 * 4, // Two rows intersect an unallocated four-channel chunk.
+  samples: 5 * 7 * 11,
+  measurement: {
+    ...fixtures.hspy.measurement,
+    selection: { ...fixtures.hspy.measurement.selection, x: 0, y: 0, width: 7, height: 5 },
+    limits: { maxReadBytes: 24 },
+  },
+} as const
+
 const [id, input, repetitions = '5', page = '4096', capacity = '8192', worker, bytes, extra] =
   process.argv.slice(2)
-if ((id !== 'delmic' && id !== 'hspy' && id !== 'patch' && id !== 'eiger') || !input)
-  throw new Error('Expected delmic|hspy|patch|eiger and a path')
-const job = fixtures[id]
+if (
+  (id !== 'delmic' && id !== 'hspy' && id !== 'hspy-tiled' && id !== 'patch' && id !== 'eiger') ||
+  !input
+)
+  throw new Error('Expected delmic|hspy|hspy-tiled|patch|eiger and a path')
+const job = id === 'hspy-tiled' ? tiledHspy : fixtures[id]
 const blockBytes = Number(page)
 const maxCacheBytes = Number(capacity)
 const trial = Number(repetitions)
@@ -171,6 +188,7 @@ async function measure(dataset: ScientificDataset) {
     ],
     ratios: [{ name: 'ratio', numerator: 'netA', denominator: 'netB' }],
   })
+  if (id === 'hspy-tiled') assert.ok(prepared.plan.maximumReadBytes <= 24)
   const { selection, selectedIndices } = prepared.plan
   const pixels = selection.width * selection.height
   assert.equal(pixels * selectedIndices.length, job.samples)

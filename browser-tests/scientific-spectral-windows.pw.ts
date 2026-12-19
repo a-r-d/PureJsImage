@@ -20,11 +20,12 @@ test.beforeEach(async ({ page }) => {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-      export { ScientificReaderRegistry, prepareSpectralWindows, reduceSpectralRange,imageSourceIdentity } from 'purejsimage/scientific'
+      export { ScientificReaderRegistry, prepareSpectralWindows, reduceSpectralRange, imageSourceIdentity } from 'purejsimage/scientific'
       export { wdfReader } from 'purejsimage/scientific/readers/wdf'
       export { bcfReader } from 'purejsimage/scientific/readers/bcf'
       export { enviReader } from 'purejsimage/scientific/readers/envi'
       export { eigerReader } from 'purejsimage/scientific/readers/eiger'
+      export { hspyReader } from 'purejsimage/scientific/readers/hspy'
       export { delmicReader } from 'purejsimage/scientific/readers/delmic'
       export { createEvidenceSession } from 'purejsimage/evidence'
     `,
@@ -185,6 +186,97 @@ test('reuses a Delmic chunk until the browser source identity changes', async ({
     retained: 0,
   })
 })
+
+const hspy = process.env.PUREJSIMAGE_HSPY_CONTROL
+if (hspy) {
+  test('fits one HSpy spatial chunk under a 24-byte plane limit in either orientation', async ({
+    page,
+  }) => {
+    type HspyConsumer = Consumer &
+      Pick<typeof import('purejsimage/scientific/readers/hspy'), 'hspyReader'> &
+      Pick<typeof import('purejsimage/evidence'), 'createEvidenceSession'>
+    const body = await readFile(hspy)
+    await page.route('/signal.hspy', (route) =>
+      route.fulfill({ body, contentType: 'application/x-hdf5' }),
+    )
+    for (const transpose of [false, true]) {
+      const result = await page.evaluate(async (swap) => {
+        const url = '/windows.js'
+        const {
+          ScientificReaderRegistry,
+          hspyReader,
+          createEvidenceSession,
+          prepareSpectralWindows,
+        }: HspyConsumer = await import(url)
+        const input = await (await fetch('/signal.hspy')).blob()
+        const session = createEvidenceSession()
+        const doc = await new ScientificReaderRegistry([hspyReader]).open({
+          primary: {
+            id: 'signal',
+            source: {
+              size: input.size,
+              async read(offset, length) {
+                return new Uint8Array(await input.slice(offset, offset + length).arrayBuffer())
+              },
+            },
+          },
+          readerId: hspyReader.descriptor.id,
+          hdf5ChunkCacheBytes: 192,
+          evidence: session.context,
+        })
+        const sums = new Array<number>(35)
+        try {
+          const job = prepareSpectralWindows(await doc.openDataset('compressed'), {
+            spectralAxis: 'axis2',
+            unit: 'eV',
+            selection: {
+              displayAxes: swap ? ['axis0', 'axis1'] : ['axis1', 'axis0'],
+              fixedIndices: [],
+            },
+            windows: [{ name: 'sum', from: 10, to: 12.5, reduction: 'sum' }],
+            limits: { maxReadBytes: 24 },
+          })
+          for await (const tile of job.read()) {
+            try {
+              for (let row = 0; row < tile.height; row++) {
+                for (let col = 0; col < tile.width; col++) {
+                  const x = swap ? tile.y + row : tile.x + col
+                  const y = swap ? tile.x + col : tile.y + row
+                  const p = row * tile.width + col
+                  if (!tile.valid[p] || sums[y * 7 + x] !== undefined)
+                    throw new Error('Invalid or repeated HSpy pixel')
+                  sums[y * 7 + x] = tile.data[p] ?? NaN
+                }
+              }
+            } finally {
+              tile.release()
+            }
+          }
+        } finally {
+          await doc.close?.()
+        }
+        const report = session.finalize()
+        return {
+          sums,
+          inflations: report.operations.find((e) => e.operationId === 'hdf5-inflate')?.count,
+          peak: report.managedMemory.peakLiveBytes,
+          retained: report.managedMemory.retainedCacheBytes,
+        }
+      }, transpose)
+      // Independent h5py sums over the eleven channels, including -23 storage fill.
+      expect(result).toEqual({
+        sums: [
+          308, 803, 1298, 1793, 2288, 2783, 3278, 1463, 1958, 2453, 2948, 3443, 3938, 4433, 2618,
+          3113, 3608, 4103, 4598, 5093, 5588, 3773, 4268, 4763, 5258, 3633, 3962, 4291, 4928, 5423,
+          5918, 6413, 4366, 4695, 5024,
+        ],
+        inflations: 11,
+        peak: 192,
+        retained: 0,
+      })
+    }
+  })
+}
 
 test('keeps EIGER frame caches separate within one browser document budget', async ({ page }) => {
   type DetectorConsumer = Consumer &

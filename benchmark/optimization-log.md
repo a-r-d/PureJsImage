@@ -20061,3 +20061,46 @@ version also passed three trials per budget on both file and HTTP.
 The corresponding median HTTP repeats with a full cache took 3.24,
 3.89, 1.05 and 0.91 ms with zero new transfers. The Node stat check
 never runs on the HTTP sources.
+
+### HDF5 spatial chunk boundaries
+
+**HDF5-005, December 19, 2026.** Use the
+[tiled HSpy workload](../docs/verified-scientific-measurements.md#fitting-spatial-chunks-into-a-result-tile).
+The same control and four windows as HDF5-002 now cover the full
+7 × 5 area. Compute the expected digest with `measurements.digest`
+on `peak_ratio` from corpus `7716d17`, using the full compressed
+dataset, its energy scale and the bounds in `hdf5_windows.control`.
+The decoded cache is separate from the 24-byte plane limit.
+
+Compare against `5c2c2d2c` using the same workload and the previous
+pressure count of 28. Use nine fresh file workers per budget and
+version, alternating order, two logical CPUs and an unchanged OS
+page cache. Entries show previous / current medians after open.
+Peak RSS is the maximum through the repeat. All digests matched.
+
+| Cache bytes | First ms | Repeat ms | Repeat samples/s | Peak RSS MiB | Repeat inflations | Repeat requested bytes |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Off | 62.81 / 64.25 | 42.75 / 43.47 | 9,007 / 8,857 | 110.89 / 110.29 | 102 / 102 | 7,156 / 7,156 |
+| 192 | 44.19 / 29.83 | 26.75 / 13.88 | 14,392 / 27,748 | 110.05 / 110.47 | 28 / 11 | 1,974 / 759 |
+| 1,056 | 36.82 / 29.23 | 15.50 / 9.56 | 24,838 / 40,260 | 109.25 / 109.46 | 0 / 0 | 0 / 0 |
+
+With all chunks resident, the repeat needed 40 hits instead of 102.
+Keep the aligned groups when the cache is enabled. Check the original
+crop and the full area on both file and HTTP for seven further runs
+per budget. Both needed a single 105-byte transfer for the first
+measurement and none for the repeat. The metadata reads had already
+brought the other bytes into the HTTP page cache. For the full area,
+the median HTTP times were 56.08 and 36.04 ms with caching off, 25.80
+and 10.29 ms at 192 decoded bytes and 25.39 and 5.80 ms at 1,056.
+
+A separate development check used seven seeded, gzip-compressed
+HSpy controls with signed 16-bit samples, storage fill, partial edge
+chunks and spatial dimensions up to 131 × 81. Check all 700
+selections with one channel per spectral chunk against h5py. Over
+seven alternating pairs of processes reading from memory, median
+compute and comparison time per 700 dropped from 5,645 to 4,255 ms.
+The 2,253,158 samples and masks matched. The planner emitted 1,888
+tiles instead of 1,370 and inflated 12,709 chunks instead of 17,737.
+Maximum process RSS grew from 216.53 to 220.86 MiB. These runs
+opened a fresh document for each crop and included the checking
+arrays. Cache leases returned to zero on every close.

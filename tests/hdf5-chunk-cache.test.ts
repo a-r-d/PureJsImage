@@ -33,6 +33,35 @@ async function sample(file: Hdf5File, k: number, column: number, signal?: AbortS
   throw new Error('Empty HDF5 selection')
 }
 
+async function rampDataset(file: Hdf5File, budget: number) {
+  const object = await file.get(path)
+  if (object?.kind !== 'dataset') throw new Error('Expected a ramp dataset')
+  // Apply a synthetic energy calibration to the last dimension of the ramp.
+  const descriptor = normalizeScientificDatasetDescriptor({
+    schemaVersion: 1,
+    sampleType: 'uint16',
+    components: [{ id: 'value', kind: 'scalar' }],
+    axes: [
+      { id: 'y', kind: 'space', length: 2, coordinates: { type: 'index' } },
+      { id: 'x', kind: 'space', length: 3, coordinates: { type: 'index' } },
+      {
+        id: 'energy',
+        kind: 'spectral',
+        length: 4,
+        unit: 'eV',
+        coordinates: { type: 'linear', origin: 20, step: 0.5 },
+      },
+    ],
+    capabilities: {
+      regionReads: true,
+      resolutionLevels: false,
+      planeReads: { kind: 'any-axis-pair' },
+    },
+  })
+  recordSpectralChunkGrid(descriptor, object, budget)
+  return new Hdf5ScientificDataset(file, [path], object.metadata.datatype, descriptor, 1024)
+}
+
 function inflations(report: ExecutionEvidenceReport) {
   return report.operations
     .filter((op) => op.operationId === 'hdf5-inflate' && op.phase === 'complete')
@@ -80,76 +109,94 @@ describe('per-file HDF5 decoded chunk reuse', () => {
     },
   )
 
-  it.each([false, true])(
-    'finishes each spatial group with room for just one chunk, transposed %s',
-    async (transpose) => {
+  it.each([
+    { transpose: false, budget: 12, limits: {} },
+    { transpose: true, budget: 12, limits: {} },
+    { transpose: true, budget: 24, limits: { maxReadBytes: 6 } },
+    { transpose: true, budget: 24, limits: { maxWorkingBytes: 91 } },
+  ])(
+    'finishes spatial chunks within the read and output limits, transposed $transpose, cache $budget, limits $limits',
+    async ({ transpose, budget, limits }) => {
       const session = createEvidenceSession()
       const file = await openHdf5File(new MemorySource(bytes), {
-        decodedChunkCacheBytes: 12,
+        decodedChunkCacheBytes: budget,
         evidence: session.context,
       })
-      const object = await file.get(path)
-      if (object?.kind !== 'dataset') throw new Error('Expected a ramp dataset')
-      // Apply a synthetic energy calibration to the last dimension of the ramp.
-      const descriptor = normalizeScientificDatasetDescriptor({
-        schemaVersion: 1,
-        sampleType: 'uint16',
-        components: [{ id: 'value', kind: 'scalar' }],
-        axes: [
-          { id: 'y', kind: 'space', length: 2, coordinates: { type: 'index' } },
-          { id: 'x', kind: 'space', length: 3, coordinates: { type: 'index' } },
-          {
-            id: 'energy',
-            kind: 'spectral',
-            length: 4,
-            unit: 'eV',
-            coordinates: { type: 'linear', origin: 20, step: 0.5 },
-          },
-        ],
-        capabilities: {
-          regionReads: true,
-          resolutionLevels: false,
-          planeReads: { kind: 'any-axis-pair' },
-        },
-      })
-      recordSpectralChunkGrid(descriptor, object, 12)
-      const dataset = new Hdf5ScientificDataset(
-        file,
-        [path],
-        object.metadata.datatype,
-        descriptor,
-        1024,
-      )
-      const job = prepareSpectralWindows(dataset, {
-        spectralAxis: 'energy',
-        unit: 'eV',
-        retainSamples: true,
-        selection: {
-          displayAxes: transpose ? ['y', 'x'] : ['x', 'y'],
-          x: transpose ? 0 : 1,
-          y: transpose ? 1 : 0,
-          width: 2,
-          height: 2,
-          fixedIndices: [],
-        },
-        windows: [{ name: 'sum', from: 20, to: 21.5, reduction: 'sum' }],
-      })
-      expect(job.plan.access).toBe('chunk-aligned-planes')
       const values: number[] = []
-      for await (const tile of job.read()) {
-        expect([tile.width, tile.height]).toEqual(transpose ? [1, 2] : [2, 1])
-        const base = 12 * (transpose ? tile.x : tile.y) + 4
-        expect(tile.samples).toEqual(Uint16Array.from({ length: 8 }, (_, i) => base + i))
-        values.push(...tile.data)
-        tile.release()
+      try {
+        const job = prepareSpectralWindows(await rampDataset(file, budget), {
+          spectralAxis: 'energy',
+          unit: 'eV',
+          retainSamples: true,
+          limits,
+          selection: {
+            displayAxes: transpose ? ['y', 'x'] : ['x', 'y'],
+            x: transpose ? 0 : 1,
+            y: transpose ? 1 : 0,
+            width: 2,
+            height: 2,
+            fixedIndices: [],
+          },
+          windows: [{ name: 'sum', from: 20, to: 21.5, reduction: 'sum' }],
+        })
+        expect(job.plan.maximumReadBytes).toBeLessThanOrEqual(limits.maxReadBytes ?? 1024)
+        expect(job.plan.maximumWorkingBytes).toBeLessThanOrEqual(limits.maxWorkingBytes ?? 1024)
+        expect(job.plan.access).toBe('chunk-aligned-planes')
+        for await (const tile of job.read()) {
+          try {
+            expect([tile.width, tile.height]).toEqual(transpose ? [1, 2] : [2, 1])
+            const base = 12 * (transpose ? tile.x : tile.y) + 4
+            expect(tile.samples).toEqual(Uint16Array.from({ length: 8 }, (_, i) => base + i))
+            values.push(...tile.data)
+          } finally {
+            tile.release()
+          }
+        }
+      } finally {
+        file.close()
       }
-      file.close()
       expect(values).toEqual([22, 38, 70, 86])
       const report = session.finalize()
       expect(inflations(report)).toBe(4)
       expect(report.physicalTransfers.cacheHits).toBe(4)
     },
   )
+
+  it('does not split a spatial chunk between disjoint single-channel windows', async () => {
+    const session = createEvidenceSession()
+    const file = await openHdf5File(new MemorySource(bytes), {
+      decodedChunkCacheBytes: 24,
+      evidence: session.context,
+    })
+    const counts: number[] = []
+    try {
+      const job = prepareSpectralWindows(await rampDataset(file, 24), {
+        spectralAxis: 'energy',
+        unit: 'eV',
+        limits: { maxReadBytes: 6 },
+        selection: { displayAxes: ['y', 'x'], fixedIndices: [] },
+        windows: [
+          { name: 'a', from: 20, to: 20, reduction: 'sum' },
+          { name: 'b', from: 21, to: 21, reduction: 'sum' },
+        ],
+      })
+      for await (const tile of job.read()) {
+        try {
+          expect([tile.width, tile.height]).toEqual([1, 3])
+          counts.push(...tile.data)
+        } finally {
+          tile.release()
+        }
+      }
+    } finally {
+      file.close()
+    }
+    expect(counts).toEqual([0, 4, 8, 2, 6, 10, 12, 16, 20, 14, 18, 22])
+    const report = session.finalize()
+    expect(inflations(report)).toBe(4)
+    expect(report.physicalTransfers.cacheHits).toBe(0)
+    expect(report.managedMemory.stillLiveLeases).toBe(0)
+  })
 
   it('honors limits even when every requested chunk is resident', async () => {
     const file = await openHdf5File(new MemorySource(bytes), {

@@ -79,25 +79,40 @@ function sampleTypeOf(type: Resolved['sampleType']) {
 function planeGroup(
   dataset: ScientificDataset,
   { selection, spectralAxis, selectedIndices }: Resolved,
+  pixels: number,
 ) {
   const grid = spectralChunkGrids.get(dataset.descriptor)
   if (!grid) return
   const x = grid.lengths.get(selection.displayAxes[0])
   const y = grid.lengths.get(selection.displayAxes[1])
   const k = grid.lengths.get(spectralAxis)
-  if (!x || !y || !k || k === 1) return
+  if (!x || !y || !k) return
   const across = Math.ceil(((selection.x % x) + selection.width) / x)
   const down = Math.ceil(((selection.y % y) + selection.height) / y)
-  if (across * down <= grid.capacity) return
-  if (
-    !selectedIndices.some(
+  const shared =
+    k > 1 &&
+    selectedIndices.some(
       (value, i) => Math.floor(value / k) === Math.floor((selectedIndices[i - 1] ?? -1) / k),
     )
+  // Disjoint planes only need to respect the tile boundaries. Nothing
+  // needs to stay resident between their channel reads.
+  const chunks = shared ? grid.capacity : across * down
+  if (
+    across * down <= chunks &&
+    selection.height <= spectralTileRows &&
+    selection.width * selection.height <= pixels
   )
     return
-  return across > grid.capacity
-    ? { width: grid.capacity * x, height: y }
-    : { width: undefined, height: Math.floor(grid.capacity / across) * y }
+  // A tile spanning the whole row can leave too little room for even one
+  // chunk in Y. Reserve that height first, then take whole chunks in X.
+  const rows = Math.min(y, selection.height, spectralTileRows)
+  if (across > chunks || selection.width * rows > pixels) {
+    const columns = Math.min(chunks, Math.max(1, Math.floor(pixels / (x * rows))))
+    return { width: columns * x, height: y }
+  }
+  const lines = Math.min(spectralTileRows, Math.floor(pixels / selection.width))
+  const bands = Math.max(1, Math.floor(lines / y))
+  return { width: undefined, height: Math.min(Math.floor(chunks / across), bands) * y }
 }
 
 function packedInterval(
@@ -163,16 +178,6 @@ function storage(dataset: ScientificDataset, resolved: Resolved) {
       : planSpectralPlanes(dataset, spectralAxis, selection, selectedIndices, readLimit)
   const planar = planes && bytesPerPixel + 2 * planes.maximum <= remaining ? planes : undefined
   const direct = native || packed || planar
-  const group = direct ? undefined : planeGroup(dataset, resolved)
-  const access = packed
-    ? 'packed-spectra'
-    : intervals
-      ? 'selected-intervals'
-      : runs
-        ? 'interleaved-spectra'
-        : group
-          ? 'chunk-aligned-planes'
-          : 'selected-planes'
   const maxSpan =
     runs && !intervals
       ? ((Math.min(fastLength, runs.batch) - 1) * runs.layout.bands + runs.span) * size
@@ -190,6 +195,16 @@ function storage(dataset: ScientificDataset, resolved: Resolved) {
   )
   if (capacity < 1)
     throw limitExceeded('Spectral maxWorkingBytes cannot fit a pixel and its products')
+  const group = direct ? undefined : planeGroup(dataset, resolved, capacity)
+  const access = packed
+    ? 'packed-spectra'
+    : intervals
+      ? 'selected-intervals'
+      : runs
+        ? 'interleaved-spectra'
+        : group
+          ? 'chunk-aligned-planes'
+          : 'selected-planes'
   const tileWidth = Math.min(selection.width, capacity, group?.width ?? selection.width)
   const tileHeight = Math.min(
     spectralTileRows,

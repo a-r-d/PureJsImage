@@ -394,9 +394,12 @@ For Delmic and HSpy, the named window planner detects consecutive selected
 channels in a common chunk. When one plane spans more chunks than the
 cache holds, `chunk-aligned-planes` finishes channels for a group of spatial
 chunks before advancing. A partial starting chunk ends at its native
-boundary. The measurement's own byte and tile limits still apply. Small
-output tiles that split a chunk, other simultaneous requests and
-undersized caches can cause additional reads.
+boundary. If the result or the selected plane needs several tiles,
+the planner [fits whole spatial chunks](#fitting-spatial-chunks-into-a-result-tile)
+where possible. This also works when the requested channels lie in
+separate chunks. A chunk taller than 64 rows, a tile limit too small
+for one chunk, concurrent requests and cache pressure can still
+cause extra reads.
 
 ### HDF5 reuse measurements
 
@@ -1613,6 +1616,40 @@ with a sufficient budget. See [file and range results](../benchmark/optimization
 The Node core entry grew by 162 minified bytes to 28,830. The browser
 entry stayed at 125,635 bytes when bundled directly with esbuild.
 No ceiling changed.
+
+### Fitting spatial chunks into a result tile
+
+The HSpy control has five rows, seven columns and eleven channels.
+Each compressed chunk holds up to three rows by four columns by
+four channels. A 24-byte plane limit fits one spatial chunk at
+two bytes per sample. A full row leaves room for only three more
+columns. Taking just one row per tile caused repeated inflations
+when the decoded cache held two chunks.
+
+The [planner](../src/scientific/spectral-windows.ts) now leaves room
+for a chunk's height before deciding how many columns to read.
+The [tests](../tests/hdf5-chunk-cache.test.ts) cover transposed
+selections, disjoint channels and both working and read limits.
+There may be more result tiles. The byte limits stay in effect.
+The decoded chunk and filter workspace have separate budgets.
+
+Run this after building the package and syncing the collection.
+
+```sh
+control=../PureJsImage-corpus/.cache/materialized/scientific/hspy/signal/signal.hspy
+node benchmark/scientific/run-hdf5-windows.ts hspy-tiled "$control" 7
+PUREJSIMAGE_HSPY_CONTROL="$control" node_modules/.bin/playwright test browser-tests/scientific-spectral-windows.pw.ts
+```
+
+The benchmark checks 245 results and masks against the h5py and
+NumPy digest for the full control. With a 192-byte cache the file
+reader went from 28 inflations to 11 and requested 759 bytes
+instead of 1,974. One of twelve chunks is unallocated. The browser test
+checks 35 sums in both orientations, including the storage fill of
+−23. See [HDF5-005](../benchmark/optimization-log.md#hdf5-spatial-chunk-boundaries)
+for the time and memory tradeoff. The core plus scientific entry
+grew by 197 minified bytes to 271,779. The core entry stayed at
+28,830 bytes. No ceiling changed.
 
 ## Additional checks
 

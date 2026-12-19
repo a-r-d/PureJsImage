@@ -242,14 +242,14 @@
       "minifiedBytes": 155625
     },
     "installedPackage": {
-      "bytes": 14661361,
+      "bytes": 14662155,
       "productionPackageCount": 1
     },
     "packageVersion": "0.27.0",
     "scientificPlatform": {
-      "brotliBytes": 75739,
-      "gzipBytes": 89024,
-      "minifiedBytes": 271582
+      "brotliBytes": 75797,
+      "gzipBytes": 89116,
+      "minifiedBytes": 271779
     }
   },
   "ordinary": {
