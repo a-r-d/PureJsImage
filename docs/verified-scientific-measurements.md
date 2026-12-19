@@ -652,7 +652,7 @@ generated controls and refusals separately. Follow the companion repository's
 - [x] **C.07** Add three BCF checks. Compare the 16 × 16 and 30 × 30 packed
   acquisitions, disjoint energies and independent sums. Check the relation
   to the stored aggregate. Include a reproducible partial-support case.
-- [ ] **C.08** Add three Sentinel-2 checks using T10SEG on 2024-06-25 and
+- [x] **C.08** Add three Sentinel-2 checks using T10SEG on 2024-06-25 and
   the optical oracle. Check calibrated reflectance, mixed-validity NDVI and
   already-applied offsets offline.
 - [ ] **C.09** Add four OME-Zarr checks without losing int16-2x3 or scene06.
@@ -826,6 +826,32 @@ only one coefficient remains an input error. The
 the same [mutation](../tests/helpers/bcf.ts) on the 3 × 2 fixture. All 78
 focused tests and nine Playwright checks passed. The standalone BCF reader
 grew by 163 minified bytes. The core and scientific platform stayed the same.
+
+### Sentinel-2 offsets and masks
+
+Corpus revision `414bd0f` adds three 9 × 5 windows on
+`geo/sentinel2/t10seg-20240625` and a generated, 6,436-byte
+`geo/sentinel2/stac-offset-applied` control. Rasterio 1.5.2 and NumPy
+2.5.5 in `oracles/optical_analysis.py` and `oracles/stac_control.py`
+independently derive the native values, map coordinates, NDVI and masks.
+The collection uses only local assets, including STAC search and byte ranges.
+
+| Selection | Finite NDVI without screening | Finite NDVI with screening |
+| --- | ---: | ---: |
+| T10SEG at (2061, 233) | 45 | 9 |
+| T10SEG at (2499, 5117) across row 5120 | 25 | Unscreened check only |
+| STAC at (13, 13), 5 × 5 | 23 | 11 |
+
+The first T10SEG pixel has red and near-infrared values 2,096 and 1,857.
+Subtract 1,000 once and divide by 10,000 to obtain 0.1096 and 0.0857.
+The ratio is −239 / 1,953 before float32 rounding. The STAC page retains
+the −0.1 offset and records that the producer already applied it. The
+[reader](../src/geo/readers/sentinel2.ts) uses the scale alone in that case.
+Both scenes passed on the base and the branch. Of 20 cases in
+`verified-measurements`, the base passed seven and reported 13 unsupported.
+The branch and independent replay passed all 20. The corpus checks passed
+84 TypeScript tests and 18 Python tests. The separate Landsat 9 comparison
+also passed after the shared oracle change.
 
 ## QA. Integration and review
 

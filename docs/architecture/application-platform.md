@@ -2562,4 +2562,6 @@ independent of this work. New APIs are provisional.
       [Bruker count comparisons](../verified-scientific-measurements.md#bruker-count-comparisons)
       cover four stored spectra, three mapped acquisitions and a sparse
       file. Index reads remain available without energy calibration (C.07).
+      [Sentinel-2 offsets and masks](../verified-scientific-measurements.md#sentinel-2-offsets-and-masks)
+      cover calibrated scene edges and offline STAC replay (C.08).
 - [ ] QA. Verify the packed package, browsers, benchmarks and offline comparisons.
