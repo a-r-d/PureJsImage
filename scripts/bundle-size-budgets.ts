@@ -105,6 +105,7 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   // 2026-12-16: owner approved the shared AVIF grid decode and alpha worker adapters.
   // The shared pipeline can pass a compatible gain map to the selected encoder.
   scientific: { baselineMinifiedBytes: 143_546, maxMinifiedBytes: 300_000 },
+  'scientific-writer-ome-zarr': { baselineMinifiedBytes: 47_449, maxMinifiedBytes: 52_000 },
   geo: { baselineMinifiedBytes: 138_715, maxMinifiedBytes: 181_000 },
   // 2026-12-17: owner approved growth for new formats. The NetCDF-4 geo
   // adapter adds the shared HDF5 and dimension-scale readers to this entry.
@@ -204,6 +205,9 @@ export const bundleSizeBudgets: Readonly<Record<string, BundleSizeBudget>> = {
   'scientific-readers-all': { baselineMinifiedBytes: 844_813, maxMinifiedBytes: 2_300_000 },
   operations: { baselineMinifiedBytes: 44_252, maxMinifiedBytes: 58_000 },
   analysis: { baselineMinifiedBytes: 270_789, maxMinifiedBytes: 353_000 },
+  // The single-file measurement build includes the lazy ENVI reader, pair
+  // resolution and replay. Measured 477,562 bytes with this fourth reader.
+  'analysis-measurements': { baselineMinifiedBytes: 433_580, maxMinifiedBytes: 480_000 },
   'analysis-results': { baselineMinifiedBytes: 55_713, maxMinifiedBytes: 72_427 },
   'analysis-roi': { baselineMinifiedBytes: 32_622, maxMinifiedBytes: 42_409 },
   'analysis-runtime': { baselineMinifiedBytes: 57_784, maxMinifiedBytes: 75_120 },

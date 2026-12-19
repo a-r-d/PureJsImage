@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { createEvidenceSession } from '../src/evidence.ts'
 import type { ScientificDataset } from '../src/scientific/dataset.ts'
 import { type ScientificOpenContext, ScientificReaderRegistry } from '../src/scientific/reader.ts'
 import { createEigerReader, eigerReader } from '../src/scientific/readers/eiger.ts'
 import { hdf5Reader, openHdf5File } from '../src/scientific/readers/hdf5.ts'
 import { nexusReader } from '../src/scientific/readers/nexus.ts'
 import { type ImageSource, MemorySource } from '../src/source.ts'
+import { imageSourceIdentity } from '../src/source-identity.ts'
 import { HostileSource } from './hostile-source.ts'
 
 // libhdf5 master with reverse-order links. Companions have one 4 x 5 chunk
@@ -41,9 +43,10 @@ const uint16 = (data: Uint8Array) => {
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength)
   return Array.from({ length: data.length / 2 }, (_, i) => view.getUint16(i * 2))
 }
-const crop = async (ds: ScientificDataset, frame: number) => {
+const crop = async (ds: ScientificDataset, frame: number, signal?: AbortSignal) => {
   const samples: number[] = []
   for await (const block of ds.readPlane({
+    ...(signal ? { signal } : {}),
     displayAxes: ['x', 'y'],
     fixedIndices: [{ axisId: 'frame', index: frame }],
     x: 1,
@@ -117,6 +120,118 @@ describe('EIGER NXmx master and numbered files', () => {
     await expect(crop(ds, 4)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
     await doc.close?.()
     await expect(crop(ds, 1)).rejects.toThrow('closed')
+  })
+
+  it.each([
+    { budget: undefined, hits: 0, decodes: 5, evictions: 0, peak: 0 },
+    { budget: 39, hits: 0, decodes: 5, evictions: 0, peak: 0 },
+    { budget: 40, hits: 2, decodes: 3, evictions: 2, peak: 40 },
+    { budget: 80, hits: 3, decodes: 2, evictions: 0, peak: 80 },
+  ])(
+    'shares $budget bytes across companions without aliasing local frame zero',
+    async ({ budget, hits, decodes, evictions, peak }) => {
+      const session = createEvidenceSession({ mode: 'trace' })
+      const doc = await registry.open({
+        ...input().context,
+        evidence: session.context,
+        ...(budget === undefined ? {} : { hdf5ChunkCacheBytes: budget }),
+      })
+      const ds = await doc.openDataset('frames')
+      try {
+        for (const frame of [0, 0, 2, 2, 0]) {
+          expect(await crop(ds, frame)).toEqual([11, 12, 21, 22].map((v) => v + 100 * frame))
+        }
+      } finally {
+        await doc.close?.()
+      }
+      await expect(crop(ds, 0)).rejects.toThrow('closed')
+      const report = session.finalize()
+      expect(
+        report.operations.find((op) => op.operationId === 'hdf5-lz4' && op.phase === 'complete')
+          ?.count,
+      ).toBe(decodes)
+      expect(report.physicalTransfers).toMatchObject({
+        cacheHits: hits,
+        cacheMisses: budget ? decodes : 0,
+      })
+      expect(report.events?.filter((e) => e.type === 'cache' && e.action === 'evict')).toHaveLength(
+        evictions,
+      )
+      expect(report.managedMemory.peakLiveBytes).toBe(peak)
+      expect(report.managedMemory.retainedCacheBytes).toBe(0)
+    },
+  )
+
+  it('discards a cancelled frame and isolates concurrent retries across segments', async () => {
+    const session = createEvidenceSession({ mode: 'trace' })
+    const doc = await registry.open({
+      ...input().context,
+      hdf5ChunkCacheBytes: 80,
+      evidence: session.context,
+    })
+    const ds = await doc.openDataset('frames')
+    const controller = new AbortController()
+    session.subscribe((event) => {
+      if (
+        event.type === 'operation' &&
+        event.operationId === 'hdf5-lz4' &&
+        !controller.signal.aborted
+      ) {
+        controller.abort(new Error('Stop this frame'))
+      }
+    })
+    try {
+      await expect(crop(ds, 0, controller.signal)).rejects.toThrow('Stop this frame')
+      expect(await Promise.all([crop(ds, 2), crop(ds, 0), crop(ds, 2)])).toEqual([
+        [211, 212, 221, 222],
+        [11, 12, 21, 22],
+        [211, 212, 221, 222],
+      ])
+    } finally {
+      await doc.close?.()
+    }
+    const report = session.finalize()
+    expect(report.physicalTransfers).toMatchObject({ cacheHits: 1, cacheMisses: 3 })
+    expect(report.managedMemory).toMatchObject({ peakLiveBytes: 80, retainedCacheBytes: 0 })
+  })
+
+  it('validates the companion identity on a hit and does not retain chunks across opens', async () => {
+    let id = 'original'
+    const a: ImageSource = {
+      size: first.length,
+      [imageSourceIdentity]: () => ({
+        kind: 'session',
+        strength: 'session',
+        stability: 'instance',
+        size: first.length,
+        id,
+      }),
+      async read(offset, length) {
+        return first.subarray(offset, offset + length)
+      },
+    }
+    const session = createEvidenceSession()
+    const context = {
+      ...input(master, a).context,
+      hdf5ChunkCacheBytes: 80,
+      evidence: session.context,
+    }
+    const doc = await registry.open(context)
+    const ds = await doc.openDataset('frames')
+    expect(await crop(ds, 0)).toEqual([11, 12, 21, 22])
+    id = 'replacement'
+    await expect(crop(ds, 0)).rejects.toThrow('identity changed')
+    expect(await crop(ds, 2)).toEqual([211, 212, 221, 222])
+    await doc.close?.()
+    const reopened = await registry.open(context)
+    expect(await crop(await reopened.openDataset('frames'), 0)).toEqual([11, 12, 21, 22])
+    await reopened.close?.()
+    const report = session.finalize()
+    expect(report.physicalTransfers.cacheMisses).toBe(3)
+    expect(report.managedMemory.retainedCacheBytes).toBe(0)
+    await expect(registry.open({ ...input().context, hdf5ChunkCacheBytes: 0 })).rejects.toThrow(
+      'positive safe integer',
+    )
   })
 
   it('splits a selected series and a frame-axis plane across the seam, retaining raw saturation', async () => {

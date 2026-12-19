@@ -1620,6 +1620,13 @@ reads and file ranges. Use it to see which parts of a large source an operation 
 
 ## Scientific datasets
 
+**Scientific measurements (unreleased).** [Measure a Raman ratio](https://purejsimage.com/scientific/raman/),
+[verify the saved result](https://purejsimage.com/scientific/reproducibility/) or
+[convert a Leica LIF stack to OME-Zarr](https://purejsimage.com/scientific/ome-zarr-writing/).
+The [measurement guide](https://purejsimage.com/scientific/measurements/) and
+[offline examples](docs/measurement-jobs.md) use the [CLI from a local tarball](https://purejsimage.com/cli/).
+These APIs are unavailable in npm 0.27.0.
+
 **Astronomy processing.** [Stack seven TESS exposures](docs/astronomy-stack.md#stack-seven-tess-exposures),
 [measure a star](docs/astronomy.md#measure-a-star) or [open your own FITS cube](https://purejsimage.com/astronomy/cube/).
 Install `purejsimage` and import `purejsimage/scientific/astronomy` to
@@ -1861,15 +1868,15 @@ Generated from the repository manifests and recorded package metrics (package ve
 
 | Bundle | Minified JS | gzip | Brotli |
 | --- | ---: | ---: | ---: |
-| Core API | 28.0 KiB | 10.6 KiB | 9.6 KiB |
-| Common web codecs | 935.7 KiB | 356.8 KiB | 294.0 KiB |
-| All stable codecs | 1767.3 KiB | 635.8 KiB | 510.6 KiB |
-| Scientific platform | 247.8 KiB | 80.6 KiB | 68.6 KiB |
-| All scientific readers | 1855.6 KiB | 584.9 KiB | 460.5 KiB |
-| Geo raster platform | 151.6 KiB | 42.8 KiB | 36.6 KiB |
-| All Geo readers | 958.9 KiB | 296.8 KiB | 239.7 KiB |
+| Core API | 28.2 KiB | 10.6 KiB | 9.7 KiB |
+| Common web codecs | 935.9 KiB | 356.9 KiB | 294.2 KiB |
+| All stable codecs | 1767.5 KiB | 635.9 KiB | 510.8 KiB |
+| Scientific platform | 265.4 KiB | 87.0 KiB | 74.0 KiB |
+| All scientific readers | 1864.5 KiB | 588.4 KiB | 463.4 KiB |
+| Geo raster platform | 152.0 KiB | 42.9 KiB | 36.7 KiB |
+| All Geo readers | 960.3 KiB | 297.2 KiB | 240.1 KiB |
 
-The extracted npm package is 13.7 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
+The extracted npm package is 14.0 MiB with 1 production package, including PureJsImage itself. This is unpacked size, not the compressed npm tarball.
 <!-- documentation:summary:end -->
 
 <!-- package-metrics:bundle:start -->
@@ -1880,13 +1887,13 @@ Generated for purejsimage 0.27.0. Use these imports to select an entry point; th
 
 | Bundle | Import | Minified JS | gzip | Brotli |
 | --- | --- | ---: | ---: | ---: |
-| Core API initial chunk | `purejsimage` | 28.0 KiB | 10.6 KiB | 9.6 KiB |
-| Core + common web codecs | `purejsimage/codecs/web` | 935.7 KiB | 356.8 KiB | 294.0 KiB |
-| Core + all stable codecs | `purejsimage/codecs/all` | 1767.3 KiB | 635.8 KiB | 510.6 KiB |
-| Core + scientific platform | `purejsimage/scientific` | 247.8 KiB | 80.6 KiB | 68.6 KiB |
-| Scientific readers: all | `purejsimage/scientific/readers/all` | 1855.6 KiB | 584.9 KiB | 460.5 KiB |
+| Core API initial chunk | `purejsimage` | 28.2 KiB | 10.6 KiB | 9.7 KiB |
+| Core + common web codecs | `purejsimage/codecs/web` | 935.9 KiB | 356.9 KiB | 294.2 KiB |
+| Core + all stable codecs | `purejsimage/codecs/all` | 1767.5 KiB | 635.9 KiB | 510.8 KiB |
+| Core + scientific platform | `purejsimage/scientific` | 265.4 KiB | 87.0 KiB | 74.0 KiB |
+| Scientific readers: all | `purejsimage/scientific/readers/all` | 1864.5 KiB | 588.4 KiB | 463.4 KiB |
 
-The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1032.5 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
+The 12 optional AVIF, JPEG, PNG, WebP, and resize accelerator assets total 1033.3 KiB raw WASM and are loaded only through explicit accelerator imports. See the unpacked package total above; these assets are separate from the JavaScript transfer sizes.
 
 [Complete size and footprint tables →](https://purejsimage.com/performance/#package-footprint) · [Machine-readable package metrics](benchmark/generated/package-metrics.json)
 <!-- package-metrics:bundle:end -->

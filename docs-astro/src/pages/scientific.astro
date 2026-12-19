@@ -31,7 +31,7 @@ const families = documentation.support.scientificReaderFamilies.map((family) => 
         <div>
           <p class="eyebrow">Scientific image viewer</p>
           <h1>Explore scientific images in your browser</h1>
-          <p class="scientific-lede">Open a local file or try a sample. Choose a band or slice and save the view as a PNG. To work with the original measurements, <a href="./fits/">read a region of a FITS image in code</a>.</p>
+          <p class="scientific-lede">Open a local file or try a sample. Save the view as a PNG or <a href="./fits/">read a FITS region in code</a>. In the development build, <a href="/scientific/raman/">compare Raman peaks</a> and <a href="/scientific/measurements/">save the measurement</a>.</p>
         </div>
         <div class="scientific-local-card"><strong>Your files stay in this tab</strong><span>Use <em>AFM / surface</em> for a GSF height map. If your format has no tab, choose <em>All package readers</em> and select the main file and any companion files together.</span><a href="../scientific-formats/">Check supported file types</a></div>
       </div>
@@ -427,6 +427,10 @@ const families = documentation.support.scientificReaderFamilies.map((family) => 
           </figcaption>
         </figure>
         <nav class="scientific-explain-links" aria-label="Scientific guides">
+          <a href="/scientific/eds/">Bruker EDS maps</a>
+          <a href="/scientific/spectral-windows/">Spectral windows</a>
+          <a href="/scientific/ome-zarr-writing/">OME-Zarr conversion</a>
+          <a href="/scientific/reproducibility/">Verify a bundle</a>
           <a href="./platform/">Application platform</a>
           <a href="./benchmarks/">Reader benchmarks</a>
           <a href="./envi/">ENVI guide</a>

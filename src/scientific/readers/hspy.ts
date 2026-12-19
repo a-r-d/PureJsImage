@@ -8,6 +8,7 @@ import {
   hdf5IntegerAttributeValue,
   hdf5StringAttributeValue,
 } from '../formats/hdf5-attributes.ts'
+import { recordSpectralChunkGrid } from '../formats/hdf5-chunk-cache.ts'
 import { openHdf5File } from '../formats/hdf5-file.ts'
 import { Hdf5ScientificDataset, hdf5SampleType, packedHdf5Samples } from '../formats/hdf5-raster.ts'
 import { attributeMap, openHdf5Document } from '../formats/hdf5-reader.ts'
@@ -160,6 +161,7 @@ export const hspyReader: ScientificReader = Object.freeze({
           context.primary.id,
           packed?.components,
         )
+        recordSpectralChunkGrid(descriptor, data, context.hdf5ChunkCacheBytes)
         entries.push({
           id: experiment.name,
           name: experiment.name,

@@ -13,8 +13,16 @@
     "skipLibCheck": false,
     "strict": true,
     "types": [],
+    "paths": {
+      "purejsimage": ["./src/browser.ts"],
+      "purejsimage/scientific/browser": ["./src/scientific/browser.ts"],
+      "purejsimage/scientific/readers/lif": ["./src/scientific/readers/lif.ts"],
+      "purejsimage/scientific/readers/ome-zarr": ["./src/scientific/readers/ome-zarr.ts"],
+      "purejsimage/scientific/writers/ome-zarr": ["./src/scientific/ome-zarr/index.ts"]
+    },
     "verbatimModuleSyntax": true
   },
+  "include": ["docs-astro/src/scripts/measurements/**/*.ts"],
   "files": [
     "src/browser.ts",
     "src/worker.ts",
@@ -40,6 +48,7 @@
     "src/scientific/writers/asdf.ts",
     "src/scientific/writers/xisf.ts",
     "src/scientific/writers/fits.ts",
+    "src/scientific/ome-zarr/index.ts",
     "src/scientific/astronomy/index.ts",
     "src/scientific/fits-tan.ts",
     "src/geo/index.ts",
@@ -57,6 +66,7 @@
     "src/operations/index.ts",
     "src/analysis/index.ts",
     "src/analysis/project-entry.ts",
+    "src/analysis/measurements/index.ts",
     "src/analysis/results.ts",
     "src/analysis/roi-entry.ts",
     "src/analysis/runtime.ts",

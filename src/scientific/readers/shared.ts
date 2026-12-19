@@ -18,6 +18,7 @@ import type {
   ScientificResource,
 } from '../reader.ts'
 import { createScientificDatasetIdentity, identifyScientificDataset } from '../reader.ts'
+import { inheritSpectralStorage, packedSpectra } from '../spectra-source.ts'
 
 /** Catalog selection and subsequent probes must interpret the same name and MIME hints. */
 export const scientificResourceHints = (
@@ -57,7 +58,7 @@ export const descriptorWithFormatMetadata = (
     ...dataset.descriptor,
     metadata,
   })
-  return Object.freeze({
+  const wrapped = Object.freeze({
     descriptor,
     readPlane(request: Readonly<ScientificPlaneReadRequest>) {
       return dataset.readPlane(request)
@@ -70,6 +71,10 @@ export const descriptorWithFormatMetadata = (
           },
         }),
   })
+  inheritSpectralStorage(dataset, wrapped)
+  const packed = packedSpectra.get(dataset)
+  if (packed) packedSpectra.set(wrapped, packed)
+  return wrapped
 }
 
 interface SingleDatasetDocumentOptions {

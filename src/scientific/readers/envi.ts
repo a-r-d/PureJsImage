@@ -10,24 +10,13 @@ export {
   renderEnviClassification,
 } from '../classification.ts'
 
-import type {
-  ScientificDocument,
-  ScientificOpenContext,
-  ScientificReader,
-  ScientificReaderDescriptor,
-} from '../reader.ts'
+import type { ScientificDocument, ScientificOpenContext, ScientificReader } from '../reader.ts'
+import { enviReaderDescriptor } from './envi-descriptor.ts'
 import { descriptorWithFormatMetadata, resourceHasHint, singleDatasetDocument } from './shared.ts'
 
 const enviProbeBytes = 1_024
 
-export const enviReaderDescriptor: ScientificReaderDescriptor = Object.freeze({
-  id: 'purejsimage/envi',
-  version: '1.0.0',
-  format: 'ENVI',
-  extensions: Object.freeze(['hdr', 'img', 'dat', 'raw']),
-  mediaTypes: Object.freeze(['application/x-envi']),
-  capabilities: Object.freeze({ resources: 'header-data-pair', datasets: 'single', axes: 'xyc' }),
-})
+export { enviReaderDescriptor }
 
 const isEnviHeader = (bytes: Uint8Array): boolean => {
   let text: string
@@ -182,7 +171,18 @@ export const enviReader: ScientificReader = Object.freeze({
       fields: legacy.metadata,
     })
     const dataset = descriptorWithFormatMetadata(
-      toScientificDataset(legacy, { semanticSingletonAxes: ['channel'] }),
+      toScientificDataset(legacy, {
+        semanticSingletonAxes: ['channel'],
+        calibrationEvidence: {
+          channel: {
+            kind: 'sidecar',
+            resourceId: pair.header.id,
+            locator: legacy.channels[0]?.spectral?.unit
+              ? 'wavelength, wavelength units'
+              : 'wavelength',
+          },
+        },
+      }),
       'purejsimage:envi',
       formatMetadata,
     )

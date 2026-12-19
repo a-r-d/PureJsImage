@@ -1,12 +1,17 @@
 import { spawnSync } from 'node:child_process'
-import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { builtinModules } from 'node:module'
+import { copyFile, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 import packageJson from '../package.json' with { type: 'json' }
 import { checkJpegXlPackageBoundary } from './check-jpegxl-package-boundary.ts'
+import { checkMeasurementCli } from './check-measurement-cli.ts'
+import {
+  assertPortableInputs,
+  buildPackedBrowser,
+  checkBrowserExports,
+} from './check-packed-browser.ts'
 
 const repositoryRoot = dirname(dirname(fileURLToPath(import.meta.url)))
 const fixtureRoot = join(repositoryRoot, 'test-fixtures/packed-package-consumer')
@@ -87,15 +92,8 @@ const assertPortableBundle = async (
     platform: 'browser',
     write: false,
   })
-  const builtins = new Set(builtinModules.flatMap((name) => [name, `node:${name}`]))
+  assertPortableInputs(result.metafile)
   const inputs = Object.keys(result.metafile.inputs)
-  for (const [input, metadata] of Object.entries(result.metafile.inputs)) {
-    for (const imported of metadata.imports) {
-      if (builtins.has(imported.path) || imported.path.startsWith('node:')) {
-        throw new Error(`Packed browser input ${input} contains Node built-in ${imported.path}`)
-      }
-    }
-  }
   const output = result.outputFiles[0]?.text
   if (output === undefined) throw new Error(`Browser bundle ${entryPoint} produced no output`)
   if (/\bnode:[a-z0-9_/-]+/iu.test(output)) {
@@ -136,6 +134,10 @@ const packedFiles = (output: string): readonly string[] => {
     }
     const path: unknown = entry.path
     if (typeof path !== 'string') throw new Error('npm pack file path must be a string')
+    if (path === packageJson.bin.purejsimage && process.platform !== 'win32') {
+      if (!('mode' in entry) || entry.mode !== 0o755)
+        throw new Error('Packed measurement CLI must be executable (0755)')
+    }
     return path
   })
 }
@@ -256,6 +258,8 @@ try {
     'dist/scientific/writers/asdf.js',
     'dist/scientific/writers/xisf.js',
     'dist/scientific/writers/fits.js',
+    'dist/scientific/ome-zarr/index.js',
+    'dist/scientific/ome-zarr/node.js',
     'dist/scientific/astronomy/index.js',
     'dist/scientific/fits-tan.js',
     'dist/scientific/readers/gsf.js',
@@ -395,6 +399,9 @@ try {
     'dist/operations/index.js',
     'dist/analysis/index.js',
     'dist/analysis/four-d-stem.js',
+    'dist/analysis/measurements/index.js',
+    'dist/analysis/measurements/node.js',
+    'dist/analysis/measurements/cli.js',
     'dist/analysis/project-entry.js',
     'dist/analysis/results.js',
     'dist/analysis/roi-entry.js',
@@ -417,6 +424,8 @@ try {
     throw new Error('Packed package must not include JPEG XL decision replay files')
   }
   for (const entry of [
+    './analysis/measurements',
+    './analysis/measurements/node',
     './hdr',
     './worker',
     './apng',
@@ -473,6 +482,7 @@ try {
   }
 
   const tarball = join(temporaryDirectory, `purejsimage-${packageJson.version}.tgz`)
+  await checkMeasurementCli(tarball)
   const consumerDirectory = join(temporaryDirectory, 'consumer')
   await mkdir(consumerDirectory)
   await writeFile(
@@ -496,6 +506,8 @@ try {
         include: [
           'index.ts',
           'runtime.ts',
+          'measurement/index.ts',
+          'measurement/memory-zarr.ts',
           'browser.ts',
           'hdr.ts',
           'text.ts',
@@ -725,6 +737,8 @@ export { astroZarrReader } from 'purejsimage/scientific/readers/astro-zarr'
 export { encodeAsdf } from 'purejsimage/scientific/writers/asdf'
 export { encodeXisf } from 'purejsimage/scientific/writers/xisf'
 export { encodeFits, writeFits } from 'purejsimage/scientific/writers/fits'
+export { preflightOmeZarrStack, writeOmeZarrStack, type OmeZarrSink } from 'purejsimage/scientific/writers/ome-zarr'
+export { createOmeZarrDirectorySink } from 'purejsimage/scientific/writers/ome-zarr/node'
 export { fitsTileDecoders, openXradioImage, astroPlane, asAstroSource, createCelestialWcs, reprojectSky, mosaicSky, registerStars, stackFrames, aperturePhotometry, fitsSpectralCube, spectralMoments, luptonRgb, openSer, projectHips } from 'purejsimage/scientific/astronomy'
 export { createFitsTanProjection } from 'purejsimage/scientific/fits-tan'
 export { mrcReader } from 'purejsimage/scientific/readers/mrc'
@@ -746,6 +760,9 @@ import { analysisGaussianBlurOperationId, createAnalysisController, createBuiltI
 import type { AnalysisGraph, AnalysisProjectV1, NumericRasterGrid, RasterCoordinateTransformDescriptor, Roi } from 'purejsimage/analysis'
 export { createFourDStemAnalysisBundle, fourDStemOperationParameters, scanDiffractionReductionOperationId, virtualDetectorMapOperationId } from 'purejsimage/analysis/4d-stem'
 export type { DetectorRoi, FourDStemAxisRoles, NavigationRoi } from 'purejsimage/analysis/4d-stem'
+export { createMeasurementBundle, openMeasurement, parseMeasurementRequest, verifyMeasurement } from 'purejsimage/analysis/measurements'
+export type { MeasurementPlan, MeasurementRequest, MeasurementSession } from 'purejsimage/analysis/measurements'
+export { openMeasurementFile, readMeasurementDirectory, writeMeasurementDirectory } from 'purejsimage/analysis/measurements/node'
 import { canonicalTileKey, createTileRuntime } from 'purejsimage/analysis/runtime'
 import type { TileRequest, TileSource } from 'purejsimage/analysis/runtime'
 import { createAnalysisResultValueTypeRegistry, validateScalarResult } from 'purejsimage/analysis/results'
@@ -1254,6 +1271,28 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
     `import { runGeoConsumerProof } from './geo-showcase.js'\nconsole.log(JSON.stringify(await runGeoConsumerProof((step) => console.error(step))))\n`,
   )
 
+  const demo = join(repositoryRoot, 'examples/verified-measurements')
+  await mkdir(join(consumerDirectory, 'measurement'))
+  for (const file of [
+    'index.ts',
+    'check.ts',
+    'memory-zarr.ts',
+    'export-stack.ts',
+    'spectral-windows.ts',
+    'hdf5-cache.ts',
+    'raman.json',
+    'eds.json',
+    'ndvi.json',
+  ])
+    await copyFile(join(demo, file), join(consumerDirectory, 'measurement', file))
+  await cp(join(repositoryRoot, 'tests/fixtures/optical'), join(consumerDirectory, 'optical'), {
+    recursive: true,
+  })
+  for (const file of ['raman.wdf', 'bcf-map.bcf', 'channels.lif', 'signal.nxs'])
+    await copyFile(
+      join(repositoryRoot, 'tests/fixtures/scientific-containers', file),
+      join(consumerDirectory, file),
+    )
   run(
     'npm',
     ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--no-package-lock', tarball],
@@ -1261,16 +1300,35 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
     environment,
   )
   await checkJpegXlPackageBoundary(join(consumerDirectory, 'node_modules/purejsimage/dist/codecs'))
+  await buildPackedBrowser(consumerDirectory)
+  await checkBrowserExports(consumerDirectory, Object.keys(packageJson.exports))
   // A dedicated worker has OffscreenCanvas but no document or HTML elements.
   await writeFile(
     join(consumerDirectory, 'tsconfig.worker.json'),
     JSON.stringify({
       extends: './tsconfig.json',
       compilerOptions: { lib: ['ES2024', 'WebWorker'] },
-      include: ['browser.ts', 'worker.ts'],
+      include: ['browser.ts', 'worker.ts', 'measurement/index.ts', 'measurement/memory-zarr.ts'],
     }),
   )
-  for (const project of ['tsconfig.json', 'tsconfig.worker.json']) {
+  // Node supplies File and Blob. A shared example must not need canvas types.
+  await writeFile(
+    join(consumerDirectory, 'tsconfig.measurement-node.json'),
+    JSON.stringify({
+      extends: './tsconfig.json',
+      compilerOptions: {
+        lib: ['ES2024'],
+        types: ['node'],
+        typeRoots: [join(repositoryRoot, 'node_modules/@types')],
+      },
+      include: ['measurement/*.ts'],
+    }),
+  )
+  for (const project of [
+    'tsconfig.json',
+    'tsconfig.worker.json',
+    'tsconfig.measurement-node.json',
+  ]) {
     run(
       process.execPath,
       [resolve(repositoryRoot, 'node_modules/typescript/bin/tsc'), '--project', project],
@@ -1329,6 +1387,55 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
     /not exported|could not resolve/iu,
   )
   await expectBuildFailure('browser-node-import.ts', consumerDirectory, /node:|built into node/iu)
+
+  await assertPortableBundle('measurement/index.ts', consumerDirectory)
+  await assertPortableBundle('measurement/memory-zarr.ts', consumerDirectory)
+  const exportStack = (...args: string[]) =>
+    run(
+      process.execPath,
+      ['measurement/export-stack.ts', ...args, '--report'],
+      consumerDirectory,
+      environment,
+    )
+  exportStack('create', 'lif', 'channels.lif', 'Scan', 'source.zarr')
+  exportStack('create', 'ome-zarr', 'source.zarr/.zgroup', 'image', 'complete.zarr')
+  // Stop the local copy one chunk short. Rebind using another path in a fresh process.
+  const original = join(consumerDirectory, 'complete.zarr')
+  const partial = join(consumerDirectory, 'partial.zarr')
+  await cp(original, partial, { recursive: true })
+  const corner = '0/2/1/0/0'
+  await rm(join(partial, '.zgroup'))
+  await rm(join(partial, corner))
+  await cp(join(consumerDirectory, 'source.zarr'), join(consumerDirectory, 'moved.zarr'), {
+    recursive: true,
+  })
+  const resumed: unknown = JSON.parse(
+    exportStack('resume', 'ome-zarr', 'moved.zarr/.zgroup', 'image', 'partial.zarr'),
+  )
+  if (
+    !resumed ||
+    typeof resumed !== 'object' ||
+    !('reusedChunks' in resumed) ||
+    resumed.reusedChunks !== 5
+  )
+    throw new Error('The packed writer did not reuse five verified chunks after moving the input')
+  for (const key of ['.zgroup', 'purejsimage.json', corner]) {
+    if (!(await readFile(join(original, key))).equals(await readFile(join(partial, key))))
+      throw new Error(`The packed writer changed ${key} after resuming`)
+  }
+  run(
+    process.execPath,
+    ['measurement/check.ts', 'raman.wdf', 'bcf-map.bcf', 'optical'],
+    consumerDirectory,
+    environment,
+  )
+  run(
+    process.execPath,
+    ['measurement/spectral-windows.ts', 'raman.wdf'],
+    consumerDirectory,
+    environment,
+  )
+  run(process.execPath, ['measurement/hdf5-cache.ts', 'signal.nxs'], consumerDirectory, environment)
 
   const runtimeBundle = join(consumerDirectory, 'runtime.mjs')
   await build({

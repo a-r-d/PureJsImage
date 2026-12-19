@@ -24,7 +24,6 @@ import {
   spiralArm,
 } from './astronomy-types.ts'
 import { fitsHeaderFor, readSkyGrid } from './sky-grid.ts'
-import { isDedicatedWorkerMessage } from './worker-message.ts'
 
 const readers = new ScientificReaderRegistry([
   createFitsReader({
@@ -334,9 +333,8 @@ function validRequest(value: unknown): value is SkyRequest {
   )
 }
 
-self.addEventListener('message', async (event: MessageEvent<unknown>) => {
-  if (!isDedicatedWorkerMessage(event) || !validRequest(event.data)) return
-  const request = event.data
+export async function receive(request: unknown) {
+  if (!validRequest(request)) return
   try {
     if (request instanceof File) await open(request)
     else if (request.type === 'render') {
@@ -374,4 +372,4 @@ self.addEventListener('message', async (event: MessageEvent<unknown>) => {
       message: cause instanceof Error ? cause.message : 'Could not process this file.',
     })
   }
-})
+}

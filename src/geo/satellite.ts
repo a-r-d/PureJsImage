@@ -100,7 +100,11 @@ export function satelliteRoles(products: readonly SatelliteProduct[], maskClouds
   return roles
 }
 
-function validateGrid(base: GeoRasterDescriptor, other: GeoRasterDescriptor, factor: number) {
+export function validateGrid(
+  base: GeoRasterDescriptor,
+  other: GeoRasterDescriptor,
+  factor: number,
+) {
   const a = base.grid,
     b = other.grid
   const [dx, rx, x, ry, dy, y] = a.pixelToWorld
@@ -117,7 +121,7 @@ function validateGrid(base: GeoRasterDescriptor, other: GeoRasterDescriptor, fac
 }
 
 // Read each requested plane once. Tile shapes and row strides can differ across files.
-async function readPlane(
+export async function readPlane(
   dataset: GeoRasterDataset,
   region: GeoPixelRegion,
   byte: boolean,
@@ -168,7 +172,7 @@ async function readPlane(
   return samples
 }
 
-function qualityWindow(r: GeoPixelRegion) {
+export function qualityWindow(r: GeoPixelRegion) {
   const x = Math.floor(r.x / 2),
     y = Math.floor(r.y / 2)
   return {
@@ -189,8 +193,8 @@ async function cloudMask(
   const band = ds.descriptor.bands[0]
   if (!band?.categorical || band.scale !== undefined || band.offset !== undefined)
     throw invalidInput('Expected raw satellite quality codes')
-  const mask = new Uint8Array(region.width * region.height)
   if (!s2) {
+    const mask = new Uint8Array(region.width * region.height)
     const words = await readPlane(ds, region, false, signal)
     for (let i = 0; i < words.length; i++) {
       const word = words[i] ?? 0
@@ -201,6 +205,14 @@ async function cloudMask(
   }
   const scl = qualityWindow(region)
   const values = await readPlane(ds, scl, true, signal)
+  return sentinelCloudMask(region, values)
+}
+
+export function sentinelCloudMask(region: GeoPixelRegion, values: Uint8Array | Uint16Array) {
+  const scl = qualityWindow(region)
+  if (values.length !== scl.width * scl.height)
+    throw invalidInput('Invalid Sentinel-2 classification window')
+  const mask = new Uint8Array(region.width * region.height)
   for (let y = 0; y < region.height; y++) {
     const row = Math.floor((region.y + y) / 2 - scl.y) * scl.width
     for (let x = 0; x < region.width; x++) {
@@ -212,7 +224,21 @@ async function cloudMask(
   return mask
 }
 
-function difference(left: Float64Array, right: Float64Array) {
+export function calibratedPlane(
+  raw: Uint8Array | Uint16Array,
+  scale: number,
+  offset: number,
+  mask?: Uint8Array,
+) {
+  const data = new Float64Array(raw.length)
+  for (let i = 0; i < raw.length; i++) {
+    const dn = raw[i] ?? 0
+    data[i] = dn === 0 || (mask && mask[i] !== 0) ? NaN : dn * scale + offset
+  }
+  return data
+}
+
+export function difference(left: Float64Array, right: Float64Array) {
   const result = new Float32Array(left.length)
   for (let i = 0; i < left.length; i++) {
     const a = left[i] ?? NaN,
@@ -312,13 +338,7 @@ export async function analyzeSatelliteRegion(
     )
       throw invalidInput('Missing satellite calibration')
     const raw = await readPlane(ds, region, false, signal)
-    const data = new Float64Array(raw.length)
-    const { scale, offset } = band
-    for (let i = 0; i < raw.length; i++) {
-      const dn = raw[i] ?? 0
-      data[i] = dn === 0 || (maskClouds && mask?.[i] !== 0) ? NaN : dn * scale + offset
-    }
-    planes.set(role, data)
+    planes.set(role, calibratedPlane(raw, band.scale, band.offset, maskClouds ? mask : undefined))
   }
   function plane(role: Role) {
     const data = planes.get(role)

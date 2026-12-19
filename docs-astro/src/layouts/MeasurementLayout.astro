@@ -1,0 +1,92 @@
+---
+import type { MarkdownInstance } from 'astro'
+import SiteLayout from './SiteLayout.astro'
+import { measurementGuides } from '../data/measurement-guides.ts'
+import { measurementDocument } from '../data/measurement-pages.ts'
+
+const guide = measurementGuides.find((item) => item.href === Astro.url.pathname)
+if (!guide) throw new Error(`Missing guide metadata at ${Astro.url.pathname}`)
+const sources = import.meta.glob<MarkdownInstance<Record<string, unknown>>>(
+  '../../../docs/measurement-*.md',
+  { eager: true },
+)
+const doc = sources[measurementDocument(guide.href)]
+if (!doc) throw new Error(`Missing source for ${guide.href}`)
+const html = await doc.compiledContent()
+const introduction = html
+  .replace(/^[\s\S]*?<\/h1>/u, '')
+  .replace(/^\s*<h2[^>]*>Quick Answer<\/h2>/u, '')
+const start = introduction.indexOf('<h2')
+const sections = doc
+  .getHeadings()
+  .filter(({ depth, slug }) => depth === 2 && slug !== 'quick-answer')
+const labs = [
+  '/scientific/raman/',
+  '/scientific/eds/',
+  '/scientific/ome-zarr-writing/',
+  '/scientific/reproducibility/',
+]
+const related = measurementGuides.filter(
+  ({ href }) =>
+    href !== guide.href && [...labs, '/scientific/measurements/', '/cli/'].includes(href),
+)
+---
+<SiteLayout title={`${guide.title} | PureJsImage`} description={guide.description}
+  canonical={`https://purejsimage.com${guide.href}`} markdownPath={guide.markdown} analytics={false} noReferrer>
+  <main id="main" class="container measurement-guide">
+    <header class="guide-heading">
+      <nav aria-label="Guide navigation">
+        <a href="/scientific/">Scientific</a>
+        <span aria-hidden="true">/</span>
+        <a href="/scientific/measurements/">Measurements</a>
+        <span class="development">Unreleased</span>
+        <a class="plain" href={guide.markdown}>Markdown</a>
+      </nav>
+      <h1>{guide.title}</h1>
+      <div class="answer" id="quick-answer" set:html={introduction.slice(0,start)} />
+    </header>
+    <slot />
+    <div class="docs-layout">
+      <nav class="side-nav" aria-label="Guide sections">
+        <div class="nav-group">
+          <strong>On this page</strong>
+          {sections.map(({slug,text})=><a href={`#${slug}`}>{text}</a>)}
+        </div>
+        <div class="nav-group">
+          <strong>Related guides</strong>
+          {related.map(({href,title})=><a href={href}>{title}</a>)}
+          <a href="/measurements/v1/manifest.json">Example files and checksums</a>
+        </div>
+      </nav>
+      <article class="content" set:html={introduction.slice(start)} />
+    </div>
+  </main>
+</SiteLayout>
+
+<style>
+  .measurement-guide { padding-block: 24px 56px; }
+  .guide-heading {margin-bottom: 1.3rem;}
+  nav {font-size:.88rem;line-height:1.5}
+  .guide-heading nav {display:flex; align-items:center; flex-wrap:wrap; gap:.65rem; font-weight:600}
+  .plain {margin-left:auto;}
+  .development {font-size:.78rem;color:var(--brand-strong);background:var(--brand-soft);border-radius:6px;padding:2px 7px;}
+  h1 {font-size:clamp(1.8rem,3.5vw,2.55rem);letter-spacing:-.04em;line-height:1.12;margin:.9rem 0 .55rem;}
+  .answer {max-width:95ch; font-size:1rem; color:var(--text-soft); line-height:1.5}
+  .answer :global(p) {margin: .35rem 0;}
+  .content :global(h2), .content :global(h3){scroll-margin-top: 6rem}
+  .content :global(h2:first-child){margin-top:0}
+  .content :global(h2:not(:first-child)) {margin-top:2.2rem}
+  .content :global(pre) {max-width:100%; overflow:auto; padding:1rem; border-radius:var(--radius-sm); font: .88rem/1.65 var(--font-mono)}
+  .content :global(table) {display:block; overflow:auto; text-align:left; border-collapse:collapse}
+  .content :global(td), .content :global(th) {border-bottom:1px solid var(--line);padding:.6rem .45rem;vertical-align:top;min-width:5rem}
+  .content :global(th) {background:var(--surface-soft)}
+  .content :global(a), .answer :global(a) { text-decoration:underline;text-underline-offset:.16em; }
+  .content {overflow-wrap:anywhere}
+  .docs-layout {margin-top:2rem; padding-top:0}
+  @media (max-width:600px) {
+    .measurement-guide {padding-top:1rem}
+    .guide-heading {margin-bottom:.9rem}
+    .guide-heading nav {font-size:.81rem; gap:.45rem;}
+    .answer {font-size:.93rem}
+  }
+</style>

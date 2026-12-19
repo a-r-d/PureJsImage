@@ -67,6 +67,13 @@ The read-only HDF5 import exposes two ways to read numeric arrays. Register `hdf
 to open each array as a scientific dataset. Its ID is the absolute path. The axes follow
 storage order, so a Z/Y/X array uses `axis2` for X and `axis1` for Y.
 
+For repeated reads, the development build offers a
+[decoded chunk cache](https://purejsimage.com/scientific/hdf5/). Set
+`hdf5ChunkCacheBytes` on the open context for HDF5, Delmic, HSpy or EIGER,
+or pass `decodedChunkCacheBytes` directly to `openHdf5File`. Use a positive
+integer. Omit the option to leave caching off. Budget filter scratch space
+and output separately.
+
 Use `openHdf5File` to inspect a group or read a rectangular selection in file byte order.
 This example reads two counts from a chunked array in the checkout.
 
@@ -155,6 +162,10 @@ It expands only the requested chunks.
 | LIF | Channels with the same sample type follow XML order, even when stored out of order. For mixed types, select `<memory-id>/channel/<index>`. | Byte-aligned uint8, uint16, uint32, float32 and float64. Planar and interleaved storage may include padding. No bit packing or tile stitching. |
 | NDPI | Select a focus plane and level, then request an XY region. The reader follows 64-bit offsets and reads the intersecting strips or indexed JPEG restart intervals. | Images must use top-left orientation and decrease in size within each focus plane. Separate JPEG strips need valid 16-bit JPEG dimensions. Oversized images need a baseline 4:4:4 restart index aligned to MCU rows. Indexed headers are limited to 1 MiB and spans to 16 MiB. JPEG limits apply per strip or span. |
 
+The [Leica LIF example](https://purejsimage.com/scientific/ome-zarr-writing/)
+uses the unreleased stack writer. It checks channel types, spatial calibration
+and metadata before creating an OME-Zarr store.
+
 ### Delmic Odemis HDF5
 
 Register `delmicReader` from `purejsimage/scientific/readers/delmic` alongside the
@@ -220,6 +231,10 @@ Open [raman.wdf](../tests/fixtures/scientific-containers/raman.wdf), choose
 **Sum channels**, enter 520 and 580 cm⁻¹, and use the full dataset range.
 The 525 and 575 cm⁻¹ channels give counts from 32 to 42. Choosing **Mean of channels**
 gives 16 to 21. The same controls work with the calibrated ENVI demo and Bruker EDS maps.
+
+The development examples use [calibrated spectral windows](https://purejsimage.com/scientific/spectral-windows/)
+to compare ENVI layouts, measure a [WDF Raman ratio](https://purejsimage.com/scientific/raman/)
+or compare a [Bruker BCF map with its EDS spectrum](https://purejsimage.com/scientific/eds/).
 
 The following example runs from this checkout after `npm run build` on Node.js 24.
 
@@ -634,8 +649,12 @@ For versions 0.4 and 0.5, the following mappings also apply.
 Sibling `labels/` groups, plate/well fields, and `bioformats2raw.layout` series become additional
 datasets. The reader fetches only intersecting chunks, including Blosc 1 LZ4/zlib/zstd payloads
 with byte shuffle or 8-element-aligned bitshuffle, and rejects BloscLZ, Snappy, malformed bitshuffle,
-tables, multi-root ZIPs, and writers. The exact
-codec and store boundary is documented in [`scientific-ome-zarr.md`](scientific-ome-zarr.md).
+tables and multi-root ZIPs. See [supported codecs and stores](scientific-ome-zarr.md).
+
+This reader and the [virtual store](#use-a-regular-grid-in-a-zarr-viewer) are read-only.
+For persistent output, the separate [unreleased writer](ome-zarr-stack.md)
+exports one regular, calibrated multichannel CZYX image as uncompressed
+NGFF 0.4 on Zarr v2. It cannot export pyramids, labels, plates or Zarr v3.
 
 ## Detection and budgets
 

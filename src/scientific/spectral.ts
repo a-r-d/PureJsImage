@@ -22,7 +22,11 @@ import type {
   RasterPlaneRequest,
 } from './legacy-dataset.ts'
 import type { NumericArray, NumericTile } from './numeric-tile.ts'
-import { rasterBlockToNumericTile, validateNumericTile } from './numeric-tile.ts'
+import {
+  bindNumericPlaneReader,
+  rasterBlockToNumericTile,
+  validateNumericTile,
+} from './numeric-tile.ts'
 import {
   type LegacyScientificPlaneRenderOptions,
   type LegacyScientificRenderedPlane,
@@ -30,8 +34,19 @@ import {
   type ScientificPlaneRenderOptions,
   type ScientificRenderedPlane,
 } from './render.ts'
-import { readScalarStrips, type ScalarStrip } from './scalar-strips.ts'
 import { type ScalarNoData, scalarNoData, usableScalar } from './scalar-no-data.ts'
+import { accumulateScalarStrip, readScalarStrips, type ScalarStrip } from './scalar-strips.ts'
+import { inheritSpectralStorage } from './spectra-source.ts'
+import {
+  accumulateSpectrumRun,
+  planSpectralPlanes,
+  readSpectralPlanes,
+  readSpectrumRuns,
+  selectSpectrumRuns,
+  spectralTileRows,
+  spectrumInterval,
+  withSpectralSession,
+} from './spectrum-runs.ts'
 
 type NumberNumericArray = Exclude<NumericArray, BigUint64Array | BigInt64Array>
 
@@ -627,7 +642,8 @@ class DerivedScientificSpectralDataset implements SpectralDerivedDataset {
             axisCoordinates: level.axisCoordinates.filter((entry) => entry.axisId !== spectralAxis),
           }),
     }))
-    this.#source = source
+    this.#source = bindNumericPlaneReader(source)
+    inheritSpectralStorage(source, this.#source)
     this.#operation = operation
     this.spectralAxis = spectralAxis
     this.sourceIndices = Object.freeze([...sourceIndices])
@@ -734,33 +750,52 @@ class DerivedScientificSpectralDataset implements SpectralDerivedDataset {
   ): AsyncGenerator<RasterBlock> {
     // Reuse one accumulator regardless of the number of selected channels.
     const { width, signal } = request
-    const rows = Math.min(64, request.height, Math.floor(1_048_576 / width))
+    const rows = Math.min(spectralTileRows, request.height, Math.floor(1_048_576 / width))
     if (rows < 1) throw limitExceeded('Spectral reduction exceeds 1,048,576 samples per row')
     const sums = new Float64Array(width * rows)
     const missing = scalarNoData(this.#source.descriptor, request.resolutionLevel)
+    const indices = this.sourceIndices
+    const planar = planSpectralPlanes(this.#source, this.spectralAxis, request, indices)
+    const { native, intervals } = selectSpectrumRuns(
+      this.#source,
+      this.spectralAxis,
+      request,
+      indices,
+    )
     for (let y = request.y; y < request.y + request.height; y += rows) {
       const height = Math.min(rows, request.y + request.height - y)
-      sums.fill(0, 0, width * height)
-      for (const index of this.sourceIndices) {
-        throwIfAborted(signal)
-        const plane = normalizeScientificPlaneReadRequest(this.#source.descriptor, {
-          ...request,
-          y,
-          height,
-          fixedIndices: [...request.fixedIndices, { axisId: this.spectralAxis, index }],
-        })
-        for await (const tile of readScalarStrips(this.#source, plane)) {
-          let target = (tile.y - y) * width
-          for (let row = 0; row < tile.height; row++) {
-            let source = row * tile.rowStrideElements
-            for (let x = 0; x < width; x++) {
-              const value = tile.data[source++] ?? Number.NaN
-              sums[target] = usableScalar(value, missing) ? (sums[target] ?? 0) + value : Number.NaN
-              target++
+      await withSpectralSession(native ?? planar, async () => {
+        if (native) {
+          const region = { ...request, y, height }
+          for (let left = 0; left < indices.length; ) {
+            const plan = intervals ? spectrumInterval(native, indices, left) : native
+            const end = intervals ? left + plan.span : indices.length
+            for await (const run of readSpectrumRuns(plan, region)) {
+              accumulateSpectrumRun(run, plan, indices, left, end, missing, sums)
+            }
+            left = end
+          }
+        } else if (planar) {
+          sums.fill(0, 0, width * height)
+          for await (const tile of readSpectralPlanes(planar, { ...request, y, height }, indices)) {
+            accumulateScalarStrip(tile, missing, sums, (tile.y - y) * width)
+          }
+        } else {
+          sums.fill(0, 0, width * height)
+          for (const index of this.sourceIndices) {
+            throwIfAborted(signal)
+            const plane = normalizeScientificPlaneReadRequest(this.#source.descriptor, {
+              ...request,
+              y,
+              height,
+              fixedIndices: [...request.fixedIndices, { axisId: this.spectralAxis, index }],
+            })
+            for await (const tile of readScalarStrips(this.#source, plane)) {
+              accumulateScalarStrip(tile, missing, sums, (tile.y - y) * width)
             }
           }
         }
-      }
+      })
       throwIfAborted(signal)
       const data = new Uint8Array(width * height * 8)
       const view = new DataView(data.buffer)

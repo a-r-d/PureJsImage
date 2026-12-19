@@ -13,18 +13,14 @@ import {
   type ScientificSeriesReadRequest,
 } from '../dataset.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
+import { spectralStorage } from '../spectra-source.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
 import { checkExtent, microscopyLimits, uint64, viewOf } from './microscopy-shared.ts'
 import { singleDatasetDocument } from './shared.ts'
 
-export const wdfReaderDescriptor = Object.freeze({
-  id: 'purejsimage/wdf',
-  version: '1.0.0',
-  format: 'Renishaw WiRE WDF',
-  extensions: Object.freeze(['wdf']),
-  mediaTypes: Object.freeze(['application/x-renishaw-wdf']),
-  capabilities: Object.freeze({ resources: 'single', datasets: 'single', axes: 'ranked' }),
-})
+import { wdfReaderDescriptor } from './wdf-descriptor.ts'
+
+export { wdfReaderDescriptor }
 
 const signature = (bytes: Uint8Array) =>
   bytes.length >= 4 && bytes[0] === 87 && bytes[1] === 68 && bytes[2] === 70 && bytes[3] === 49
@@ -156,6 +152,18 @@ const shifts = async (
   const { source, id: resourceId } = context.primary
   const list = viewOf(await readExactly(source, block.offset, block.size, context))
   const unit = list.getUint32(4, true)
+  // A map with an explicitly unitless X list still has a known channel order.
+  // Do not reinterpret those coordinates as Raman shifts or wavelengths.
+  if (!native && list.getUint32(0, true) === 1 && unit === 0) {
+    const axis: ScientificAxisDescriptor = {
+      id: 'shift',
+      name: 'Channel index',
+      kind: 'spectral',
+      length: bands,
+      coordinates: { type: 'index' },
+    }
+    return { axis, wavelengths: [] }
+  }
   if (list.getUint32(0, true) !== 1 || (unit !== 1 && unit !== 3))
     throw unsupportedOperation('WDF requires Raman shifts or wavelengths in nanometers')
   if (!native && unit === 3 && (!Number.isFinite(laser) || laser <= 0))
@@ -345,7 +353,7 @@ const mapDataset = (
   })
   const position = (x: number, y: number, shift: number) =>
     offset + ((yFast ? x * height + y : y * width + x) * bands + shift) * 4
-  return Object.freeze({
+  const dataset = Object.freeze({
     descriptor,
     async *readPlane(request: Readonly<ScientificPlaneReadRequest>): AsyncIterable<RasterBlock> {
       const plane = normalizeScientificPlaneReadRequest(descriptor, request)
@@ -386,6 +394,16 @@ const mapDataset = (
       yield { start, length, format, data }
     },
   })
+  spectralStorage.set(dataset, {
+    axisId: 'shift',
+    resource: source,
+    fastAxis: yFast ? 'y' : 'x',
+    bands,
+    littleEndian: true,
+    read: (x, y, k, bytes, signal) =>
+      readExactly(source, position(x, y, k), bytes, signal ? { signal } : {}),
+  })
+  return dataset
 }
 
 export const wdfReader: ScientificReader = Object.freeze({

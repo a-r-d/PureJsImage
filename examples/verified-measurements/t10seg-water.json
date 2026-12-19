@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "operation": "ndvi",
+  "datasetId": "B04",
+  "roi": {
+    "x": 725,
+    "y": 4217,
+    "width": 9,
+    "height": 5
+  },
+  "maskClouds": true
+}

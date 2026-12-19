@@ -816,6 +816,15 @@ class DatasetNumericTileSource implements NumericTileSource {
     // Leave caller allocation, evidence accounting and zero-copy views alone.
     let reusable: NumericArray | undefined
     for await (const block of this.#dataset.readPlane(planeRequest)) {
+      // Conversion must not mask a reader changing precision or components.
+      if (
+        block.format.sampleType !== this.descriptor.sampleType ||
+        block.format.channels !== this.descriptor.components.length
+      ) {
+        block.release?.()
+        throwIfAborted(request.signal)
+        throw invalidInput('Scientific plane format does not match the dataset descriptor')
+      }
       let released = false
       let allocator = this.#allocator
       if (
@@ -966,6 +975,16 @@ const directNumericTileSource = (dataset: ScientificDataset): NumericTileSource 
         }),
     readNumericTiles: (request) => readNumericTiles.call(candidate, request),
   }
+}
+
+/** @internal Keep a planned operation bound to the same plane and direct methods. */
+export function bindNumericPlaneReader(dataset: ScientificDataset): ScientificDataset {
+  const bound = {
+    descriptor: dataset.descriptor,
+    readPlane: dataset.readPlane.bind(dataset),
+    numericTileSource: directNumericTileSource(dataset),
+  }
+  return bound
 }
 
 /** @internal Exact direct-source selection shared by planning, validation, and execution. */

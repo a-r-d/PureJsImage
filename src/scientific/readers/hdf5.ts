@@ -6,15 +6,17 @@ export {
   hdf5IntegerAttributeValue,
   hdf5StringAttributeValue,
 } from '../formats/hdf5-attributes.ts'
-export type { Hdf5DatasetMetadata, Hdf5Dataspace, Hdf5Datatype } from '../formats/hdf5-dataset.ts'
 export {
-  type Hdf5Block,
-  type Hdf5DatasetObject,
-  type Hdf5File,
-  type Hdf5Object,
-  type Hdf5OpenOptions,
-  type Hdf5Selection,
-  openHdf5File,
+  type Hdf5CachedOpenOptions as Hdf5OpenOptions,
+  openHdf5FileWithCache as openHdf5File,
+} from '../formats/hdf5-chunk-cache.ts'
+export type { Hdf5DatasetMetadata, Hdf5Dataspace, Hdf5Datatype } from '../formats/hdf5-dataset.ts'
+export type {
+  Hdf5Block,
+  Hdf5DatasetObject,
+  Hdf5File,
+  Hdf5Object,
+  Hdf5Selection,
 } from '../formats/hdf5-file.ts'
 export type { Hdf5Link } from '../formats/hdf5-object.ts'
 

@@ -2,12 +2,6 @@ import { throwIfAborted } from '../abort.ts'
 import { invalidInput, unsupportedOperation } from '../errors.ts'
 import type { RasterBlock } from '../raster.ts'
 import type {
-  MultidimensionalRasterDataset,
-  PhysicalPixelSize,
-  RasterChannelInfo,
-  RasterPlaneRequest,
-} from './legacy-dataset.ts'
-import type {
   NormalizedScientificDatasetDescriptor,
   ScientificAxisDescriptor,
   ScientificAxisEntryDescriptor,
@@ -23,6 +17,13 @@ import {
   normalizeScientificDatasetDescriptor,
   normalizeScientificPlaneReadRequest,
 } from './dataset.ts'
+import type {
+  MultidimensionalRasterDataset,
+  PhysicalPixelSize,
+  RasterChannelInfo,
+  RasterPlaneRequest,
+} from './legacy-dataset.ts'
+import { inheritSpectralStorage } from './spectra-source.ts'
 
 const xAxisId = 'x'
 const yAxisId = 'y'
@@ -38,9 +39,9 @@ export interface MultidimensionalRasterAdapterOptions {
   readonly regionReads?: boolean
   /** Singleton legacy dimensions that still carry format-level meaning. */
   readonly semanticSingletonAxes?: readonly ('z' | 'channel' | 'time')[]
-  /** Format-specific provenance for calibrated spatial and time axes. */
+  /** Format-specific provenance for calibrated axes. */
   readonly calibrationEvidence?: Readonly<
-    Partial<Record<'x' | 'y' | 'z' | 'time', ScientificCalibrationEvidence>>
+    Partial<Record<'x' | 'y' | 'z' | 'time' | 'channel', ScientificCalibrationEvidence>>
   >
 }
 
@@ -138,6 +139,7 @@ const calibratedAxis = (
 const channelAxis = (
   dataset: MultidimensionalRasterDataset,
   logicalChannels: number,
+  calibration?: ScientificCalibrationEvidence,
 ): ScientificAxisDescriptor => {
   const entries = Object.freeze(dataset.channels.map(channelEntry))
   const spectral = entries.every((entry) => entry.spectral !== undefined)
@@ -163,6 +165,7 @@ const channelAxis = (
     kind: spectral ? 'spectral' : 'channel',
     length: logicalChannels,
     coordinates,
+    ...(comparableSpectralCoordinates && calibration ? { calibration } : {}),
     entries,
     ...(unit === undefined ? {} : { unit }),
   })
@@ -308,7 +311,7 @@ class FixedAxisScientificDataset implements ScientificDataset {
       )
     }
     if (model.logicalChannels > 1 || semanticSingletonAxes.has(channelAxisId)) {
-      axes.push(channelAxis(source, model.logicalChannels))
+      axes.push(channelAxis(source, model.logicalChannels, options.calibrationEvidence?.channel))
     }
     if (sizeT > 1 || semanticSingletonAxes.has(timeAxisId) || source.timeAxis !== undefined) {
       const calibration = options.calibrationEvidence?.time ?? source.timeAxis?.calibration
@@ -355,6 +358,8 @@ class FixedAxisScientificDataset implements ScientificDataset {
         planeReads: { kind: 'ordered-axis-pairs', pairs: [[xAxisId, yAxisId]] },
       },
     })
+    if (model.samplesPerPixel === 1 && model.logicalChannels === source.sizeC)
+      inheritSpectralStorage(source, this)
   }
 
   async *readPlane(request: Readonly<ScientificPlaneReadRequest>): AsyncIterable<RasterBlock> {

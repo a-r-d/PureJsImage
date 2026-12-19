@@ -1,6 +1,6 @@
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput, limitExceeded } from '../errors.ts'
-import { rasterSampleBytes } from '../raster.ts'
+import { type RasterSampleType, rasterSampleBytes } from '../raster.ts'
 import {
   normalizeScientificPlaneReadRequest,
   resolveScientificAxisAtResolutionLevel,
@@ -77,6 +77,18 @@ const describe = (
   return text
 }
 
+/** Internal NumPy v1 encoder for row-major planes and measurement stacks.
+ * Pass zero payload bytes to obtain just the exact header for validation. */
+export function allocateNpy(sampleType: RasterSampleType, shape: readonly number[], bytes: number) {
+  const header = `{'descr': '${numpyDtypes[sampleType]}', 'fortran_order': False, 'shape': (${shape.join(', ')}), }`
+  const offset = Math.ceil((10 + header.length + 1) / 64) * 64
+  const npy = new Uint8Array(offset + bytes)
+  npy.set([147, 78, 85, 77, 80, 89, 1, 0])
+  new DataView(npy.buffer).setUint16(8, offset - 10, true)
+  npy.set(new TextEncoder().encode(`${header.padEnd(offset - 11, ' ')}\n`), 10)
+  return { npy, offset }
+}
+
 /**
  * Export a native numeric crop. The shape is [height, width] with a trailing
  * component dimension for multi-component datasets. The payload limit is 64 MiB.
@@ -98,12 +110,7 @@ export const exportScientificNpy = async (
   }
   const shape = channels === 1 ? [height, width] : [height, width, channels]
   const sidecar = describe(dataset, selection, shape)
-  const header = `{'descr': '${numpyDtypes[descriptor.sampleType]}', 'fortran_order': False, 'shape': (${shape.join(', ')}), }`
-  const offset = Math.ceil((10 + header.length + 1) / 64) * 64
-  const npy = new Uint8Array(offset + bytes)
-  npy.set([147, 78, 85, 77, 80, 89, 1, 0])
-  new DataView(npy.buffer).setUint16(8, offset - 10, true)
-  npy.set(new TextEncoder().encode(`${header.padEnd(offset - 11, ' ')}\n`), 10)
+  const { npy, offset } = allocateNpy(descriptor.sampleType, shape, bytes)
   await copyNativePlane(dataset, selection, npy.subarray(offset), width)
   return { npy, sidecar }
 }

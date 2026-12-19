@@ -120,6 +120,10 @@ part of derived identity and provenance.
 
 ## Measure an ROI through a graph
 
+For a worked example on a calibrated Raman map, follow
+[Run and verify a measurement job](measurement-jobs.md). It uses a saved
+pixel rectangle and checks the result from a second process.
+
 Built-in operations are installed as one explicit bundle calibrated to the selected descriptor:
 
 ```ts

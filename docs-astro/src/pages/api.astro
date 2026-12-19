@@ -436,7 +436,19 @@ try {
         <section id="application-entrypoints" data-search-item>
           <h2>Scientific datasets and analysis</h2>
           <p>To read measurements, use <a href="#entry-scientific">scientific readers</a>. To calculate statistics or label regions, see the <a href="/scientific/platform/#example">TypeScript analysis example</a>. These separate imports are alpha APIs. Providers and extensions are experimental.</p>
+          <p>To save the calculation and its source identity, see the <a href="#entry-measurements">unreleased measurement APIs</a>.</p>
           <div class="callout warning"><strong>Release resources when finished.</strong> Release each <code>NumericTile</code> and execution result, dispose of prepared plans and tile runtimes, then close the document. To cancel work, pass an <code>AbortSignal</code> through reads, planning and execution.</div>
+        </section>
+
+        <section id="entry-measurements" data-search-item>
+          <h2>Measurement jobs and stack exports <span class="pill">Unreleased</span></h2>
+          <p>Use the <a href="/cli/">local tarball and CLI</a> for these examples. The APIs below are unavailable in npm 0.27.0.</p>
+          <ul>
+            <li>Import <code>openMeasurement</code> and <code>verifyMeasurement</code> from <code>purejsimage/analysis/measurements</code>. <a href="/scientific/measurements/">Inspect an input and plan a job</a>, then <a href="/scientific/reproducibility/">verify the saved bundle</a>. For Node file paths use <code>openMeasurementFile</code> from <code>purejsimage/analysis/measurements/node</code>.</li>
+            <li>Calculate a <a href="/scientific/raman/">WDF Raman ratio</a>, compare a <a href="/scientific/eds/">Bruker BCF map with its EDS spectrum</a> or check <a href="/scientific/measurements/#ndvi">Sentinel-2 NDVI</a> with its mask.</li>
+            <li>Use <a href="/scientific/spectral-windows/"><code>prepareSpectralWindows()</code></a> from <code>purejsimage/scientific</code> for calibrated windows on an open dataset, including ENVI. For repeated HDF5 reads, set a <a href="/scientific/hdf5/">decoded chunk cache limit</a>.</li>
+            <li>Import <code>preflightOmeZarrStack</code> and <code>writeOmeZarrStack</code> from <code>purejsimage/scientific/writers/ome-zarr</code>. <a href="/scientific/ome-zarr-writing/">Check a Leica LIF stack</a> before exporting one regular calibrated CZYX image as uncompressed NGFF 0.4 on Zarr v2.</li>
+          </ul>
         </section>
 
         <section id="entry-scientific" data-search-item>
@@ -543,6 +555,7 @@ try {
           <p>Aperio exposes a calibrated <code>pyramid</code> dataset and separate associated images. ICC data loads separately. Use <code>createAperioSvsReader(&#123; limits &#125;)</code> to limit the source, dimensions, directories, regions, decoded bytes and associated images.</p>
           <p><code>purejsimage/scientific/readers/tiff</code> preserves native signed, floating-point, planar and multichannel samples. ImageJ hyperstacks with matching page counts expose channel, depth and time axes. Other compatible pages share a page axis. Incompatible series stay separate. SubIFDs become levels. The reader does not infer depth, time or RGB from arbitrary bands.</p>
           <p><code>purejsimage/scientific/readers/ome-zarr</code> reads OME-Zarr 0.4 and 0.5 from Zarr v2 and v3 directories or ZIP files. The root must contain <code>zarr.json</code>, <code>.zgroup</code> or <code>.zattrs</code>. Image scales, labels and plate wells map to datasets. OME-Zarr 0.6 reads Zarr v3 images, labels, scenes and named transforms. Images keep their native pixels. Scene metadata describes their placement. The reader fetches only intersecting regular or sharded chunks, including Blosc 1 LZ4 payloads.</p>
+          <p>The <a href="/ome-zarr/">OME-Zarr viewer</a> is read-only. The separate <a href="/scientific/ome-zarr-writing/">development writer</a> excludes pyramids, labels, plates and Zarr v3.</p>
           <h3>Photos as datasets</h3>
           <p>For 8-bit samples, use <code>purejsimage/scientific/readers/png</code>, <code>purejsimage/scientific/readers/jpeg</code>, <code>purejsimage/scientific/readers/webp</code>, <code>purejsimage/scientific/readers/bmp</code> or <code>purejsimage/scientific/readers/jp2</code>. PNG also preserves 16-bit grayscale, RGB and RGBA samples without display color conversion. More specific scientific readers take priority.</p>
           <p>To supply a codec yourself, use <code>createImageCodecScientificReader(&#123; descriptor, codec, limits &#125;)</code> from <code>purejsimage/scientific</code>. Each selectable frame becomes a dataset with its own declared resolution levels. Frame counts from metadata alone and scaled decoding do not create axes.</p>

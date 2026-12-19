@@ -1,7 +1,9 @@
 import type { AbortOptions } from '../../abort.ts'
 import { throwIfAborted } from '../../abort.ts'
 import { invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
+import type { EvidenceContext } from '../../evidence.ts'
 import type { ImageSourceReadOptions } from '../../source.ts'
+import { type Hdf5FileLayer, hdf5MetadataChecksum } from './hdf5.ts'
 import type { Hdf5DatasetMetadata, Hdf5SimpleDataspace } from './hdf5-dataset.ts'
 import type {
   Hdf5BtreeV2ChunkIndex,
@@ -9,7 +11,6 @@ import type {
   Hdf5ExtensibleArrayChunkIndex,
   Hdf5FixedArrayChunkIndex,
 } from './hdf5-layout.ts'
-import { hdf5MetadataChecksum, type Hdf5FileLayer } from './hdf5.ts'
 
 export interface Hdf5HyperslabSelection {
   readonly start: readonly number[]
@@ -30,6 +31,7 @@ export interface Hdf5ChunkReadLimits {
 
 export interface Hdf5ChunkReadOptions extends AbortOptions, Hdf5ChunkReadLimits {
   readonly objectPath?: string
+  readonly evidence?: EvidenceContext
 }
 
 export interface Hdf5PlannedChunk {
@@ -1196,26 +1198,34 @@ export const locateHdf5Chunk = async (
   return locateBtreeV1(state, scaledCoordinates)
 }
 
+export const readHdf5EncodedChunk = async (
+  file: Hdf5FileLayer,
+  metadata: Hdf5DatasetMetadata,
+  plan: Hdf5PlannedChunk,
+  options: Readonly<Hdf5ChunkReadOptions>,
+): Promise<Hdf5EncodedChunkBlock> => {
+  throwIfAborted(options.signal)
+  const chunk = await locateHdf5Chunk(file, metadata, plan.scaledCoordinates, options)
+  throwIfAborted(options.signal)
+  const encoded =
+    chunk.address === undefined
+      ? undefined
+      : await file.readRaw(
+          chunk.address,
+          chunk.encodedBytes,
+          options.signal === undefined ? {} : { signal: options.signal },
+        )
+  throwIfAborted(options.signal)
+  return Object.freeze({ ...plan, ...chunk, encoded })
+}
+
 export const readHdf5EncodedChunkBlocks = async function* (
   file: Hdf5FileLayer,
   metadata: Hdf5DatasetMetadata,
   selection: Readonly<Hdf5HyperslabSelection>,
   options: Readonly<Hdf5ChunkReadOptions> = {},
 ): AsyncIterable<Hdf5EncodedChunkBlock> {
-  const plans = planHdf5ChunkHyperslab(metadata, selection, options)
-  for (const plan of plans) {
-    throwIfAborted(options.signal)
-    const chunk = await locateHdf5Chunk(file, metadata, plan.scaledCoordinates, options)
-    throwIfAborted(options.signal)
-    const encoded =
-      chunk.address === undefined
-        ? undefined
-        : await file.readRaw(
-            chunk.address,
-            chunk.encodedBytes,
-            options.signal === undefined ? {} : { signal: options.signal },
-          )
-    throwIfAborted(options.signal)
-    yield Object.freeze({ ...plan, ...chunk, encoded })
+  for (const plan of planHdf5ChunkHyperslab(metadata, selection, options)) {
+    yield await readHdf5EncodedChunk(file, metadata, plan, options)
   }
 }

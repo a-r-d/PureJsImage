@@ -48,9 +48,16 @@ for (const { path, data } of pages) {
         const img = document.querySelector('img')
         if (!img) throw new Error('Missing preview')
         await img.decode()
-        const ctx = document.createElement('canvas').getContext('2d')
+        // Take a decoded snapshot before reading pixels. WebKit can defer the
+        // first paint of an image element even after its size is available.
+        const canvas = document.createElement('canvas')
+        canvas.width = img.naturalWidth
+        canvas.height = img.naturalHeight
+        const ctx = canvas.getContext('2d')
         if (!ctx) throw new Error('Canvas unavailable')
-        ctx.drawImage(img, 0, 0)
+        const snapshot = await createImageBitmap(img)
+        ctx.drawImage(snapshot, 0, 0)
+        snapshot.close()
         return [img.naturalWidth, img.naturalHeight, ...ctx.getImageData(0, 0, 1, 1).data]
       })
       if (data.id === 'from-canvas') expect(result).toEqual([160, 80, 82, 58, 158, 255])

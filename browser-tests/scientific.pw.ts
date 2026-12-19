@@ -239,6 +239,10 @@ test('opens a local file through the generated generic reader catalog', async ({
   await expect(page.locator('#scientific-generic-axis-y')).toHaveValue('ky')
   await expect(page.locator('#scientific-generic-fixed-axes')).toContainText('Scan X index')
   await expect(page.locator('#scientific-generic-fixed-axes')).toContainText('Scan Y index')
+  await expect(page.locator('#scientific-status')).toHaveText(
+    'Rendered locally from native numeric samples.',
+  )
+  await expect(page.locator('#scientific-download-png')).toBeEnabled()
   expect(mutatingRequests).toEqual([])
 })
 

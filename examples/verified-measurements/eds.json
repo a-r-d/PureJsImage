@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "operation": "peak-ratio",
+  "datasetId": "map/0",
+  "roi": {
+    "x": 0,
+    "y": 0,
+    "width": 3,
+    "height": 2
+  },
+  "spectralAxis": "energy",
+  "unit": "keV",
+  "peakA": {
+    "from": 0.25,
+    "to": 0.25
+  },
+  "backgroundA": {
+    "from": 0.375,
+    "to": 0.375
+  },
+  "peakB": {
+    "from": 0.5,
+    "to": 0.5
+  },
+  "backgroundB": {
+    "from": 0.625,
+    "to": 0.625
+  }
+}

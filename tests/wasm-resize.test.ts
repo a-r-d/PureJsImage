@@ -56,6 +56,78 @@ const run = async (
 
 describe.each(['scalar', 'simd'] as const)('WASM resize %s', (variant) => {
   const wasm = createWasmResizeAccelerator({ variant })
+  it('reuses separate small box and filter memories across changing thumbnail sizes', async () => {
+    const resize = createWasmResizeAccelerator({ variant })
+    const boxes = new Set<ArrayBufferLike>()
+    const filters = new Set<ArrayBufferLike>()
+    const tracked: ImageResizeAccelerator = {
+      ...resize,
+      async createBox(...args) {
+        const box = await resize.createBox?.(...args)
+        if (box) boxes.add(box.sums.buffer)
+        return box
+      },
+      async createFilter(request) {
+        const filter = await resize.createFilter(request)
+        const row = filter?.rows[0]
+        if (row) filters.add(row.buffer)
+        return filter
+      },
+    }
+    for (const width of [1, 3, 11, 2, 1, 11]) {
+      const options = { width }
+      const actual = await run('rgba8', 4, 3, options, false, tracked)
+      expect(actual).toEqual(await run('rgba8', 4, 3, options, false))
+    }
+    expect(boxes.size).toBe(1)
+    expect(filters.size).toBe(1)
+    expect(new Set([...boxes, ...filters]).size).toBe(2)
+  })
+
+  it('frees large sums before reconfiguring a box and isolates concurrent leases', async () => {
+    const resize = createWasmResizeAccelerator({ variant })
+    const large = await resize.createBox?.(92_500, 'rgba8', 2)
+    if (!large) throw new Error('Missing large box')
+    const memory = large.sums.buffer
+    large.release?.()
+    const first = await resize.createBox?.(90_000, 'rgba8', 2)
+    const second = await resize.createBox?.(8, 'rgba8', 4)
+    if (!first || !second) throw new Error('Missing concurrent boxes')
+    expect(first.sums.buffer).toBe(memory)
+    expect(first.sums.length).toBe(180_000)
+    expect(first.sums.buffer).not.toBe(second.sums.buffer)
+    first.release?.()
+    second.release?.()
+  })
+
+  it('evicts a released box when the two idle heaps would exceed four MiB', async () => {
+    const resize = createWasmResizeAccelerator({ variant })
+    const box = await resize.createBox?.(92_500, 'rgba8', 2)
+    if (!box) throw new Error('Missing box')
+    const memory = box.sums.buffer
+    box.release?.()
+    const filter = await resize.createFilter({
+      sourceWidth: 65_536,
+      format: 'rgb8',
+      outputChannels: 3,
+      opaque: false,
+      capacity: 1,
+      horizontal: {
+        offsets: Uint32Array.of(0, 1),
+        indices: Uint32Array.of(0),
+        weights: Float64Array.of(1),
+      },
+    })
+    const row = filter?.rows[0]
+    if (!filter || !row) throw new Error('Missing filter')
+    expect(row.buffer.byteLength + memory.byteLength).toBeGreaterThan(4 * 1024 * 1024)
+    filter.release?.()
+    const next = await resize.createBox?.(4, 'rgba8', 2)
+    if (!next) throw new Error('Missing small box')
+    expect(next.sums.buffer.byteLength).toBeLessThan(memory.byteLength)
+    next.release?.()
+  })
+
   it('matches every fit with odd sizes, downscales, upscales and alpha', async () => {
     for (const format of ['rgb8', 'rgba8'] as const) {
       for (const opaque of format === 'rgba8' ? [true, false] : [false]) {

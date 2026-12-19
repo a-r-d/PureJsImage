@@ -8,6 +8,25 @@ declare const geometry: typeof import('../src/geometry.ts')
 declare const jp2: typeof import('../src/codec-entries/jpeg2000.ts')
 declare const jxl: typeof import('../src/codec-entries/jpegxl.ts')
 
+test('decodes the last grayscale pixels when the JPEG 2000 packet header ends in FF', async ({
+  page,
+}) => {
+  await loadBundles(page, {
+    browserImages: 'src/browser.ts',
+    jp2: 'src/codec-entries/jpeg2000.ts',
+  })
+  const pixels = await page.evaluate(
+    async (data) => {
+      const images = browserImages.createImageLibrary([jp2.jpeg2000Codec])
+      const image = await images.open(Uint8Array.from(data))
+      const crop = await image.crop({ x: 13, y: 13, width: 4, height: 3 }).toRaw()
+      return Array.from(crop.data)
+    },
+    [...(await readFile('tests/fixtures/jpeg2000/terminal-ff.jp2'))],
+  )
+  expect(pixels).toEqual([169, 188, 75, 172, 132, 77, 174, 124, 158, 182, 105, 77])
+})
+
 test('keeps the original crop colors in JPEG 2000 and JPEG-derived JPEG XL thumbnails', async ({
   page,
 }) => {

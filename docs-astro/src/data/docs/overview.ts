@@ -101,6 +101,24 @@ export const science: Chapter = {
         { href: '/scientific/platform/', label: 'Measure a region of interest' },
       ],
     },
+    {
+      id: 'repeat',
+      title: 'Save and repeat a measurement (unreleased)',
+      text: 'Move the peak boundaries on a Raman map and check how the ratio changes. Save the selected channels, result and validity mask. These examples use the development build. For a local project, install the tarball from this source checkout.',
+      links: [
+        { href: '/scientific/measurements/', label: 'Plan a measurement and check its cost' },
+        { href: '/scientific/raman/', label: 'Explore a WDF map and spectrum' },
+        { href: '/scientific/eds/', label: 'Compare BCF map counts and the stored EDS spectrum' },
+        { href: '/scientific/spectral-windows/', label: 'Calculate several spectral windows' },
+        { href: '/scientific/hdf5/', label: 'Set a cache limit for decoded HDF5 chunks' },
+        {
+          href: '/scientific/ome-zarr-writing/',
+          label: 'Write a calibrated Leica stack to OME-Zarr',
+        },
+        { href: '/scientific/reproducibility/', label: 'Verify the saved bundle' },
+        { href: '/cli/', label: 'Install and use the local CLI' },
+      ],
+    },
   ],
   related: ['metadata', 'window', 'convert-pixel-format'],
 }

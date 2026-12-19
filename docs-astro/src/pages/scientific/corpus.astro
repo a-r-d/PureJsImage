@@ -1,0 +1,176 @@
+---
+import RecipeCode from '../../components/RecipeCode.astro'
+import {
+  checkSmoke,
+  corpusCounts,
+  corpusUrl,
+  libraryUrl,
+  measurementCases,
+  previousUrl,
+  referenceUrl,
+  unsupportedUrl,
+} from '../../data/measurement-cases.ts'
+import snapshot from '../../data/measurement-corpus.json'
+import SiteLayout from '../../layouts/SiteLayout.astro'
+
+const families = [...new Set(measurementCases.map((row) => row.familyName))].sort()
+const checks = [...new Set(measurementCases.flatMap((row) => row.verification))].sort()
+const operations = [...new Set(measurementCases.flatMap((row) => row.operations))].sort()
+---
+<SiteLayout
+  title="Scientific measurement test corpus | PureJsImage"
+  description="Check which acquisitions, pixel selections and independent references passed in the recorded corpus run. Filter cases by family, operation or input source."
+  canonical="https://purejsimage.com/scientific/corpus/"
+  current="scientific/"
+  markdownPath="/scientific/corpus/index.md"
+  analytics={false}
+  noReferrer
+>
+  <main id="main">
+    <header class="page-hero">
+      <div class="container">
+        <p class="eyebrow">Scientific measurements · Unreleased build · {snapshot.date}</p>
+        <h1>Scientific measurement test corpus</h1>
+        <p class="page-lede">Find the input, expected values and independent calculation behind a measurement. Each case covers specific selections and tolerances in a particular file.</p>
+        <nav aria-label="Corpus sections">
+          <a href="#cases">Browse cases</a>
+          <a href="#counts">Count the additions</a>
+          <a href="#repeat">Repeat the checks</a>
+          <a href="/scientific/corpus.json">JSON</a>
+          <a href="./index.md">Markdown</a>
+        </nav>
+      </div>
+    </header>
+    <article class="container content">
+      <section class="quick-answer" aria-labelledby="quick-answer-title">
+        <h2 id="quick-answer-title">Quick Answer</h2>
+        <p>The <a href={libraryUrl}>unreleased library {snapshot.library.slice(0,8)}</a> passed <strong>{snapshot.catalog.passed} of {snapshot.catalog.total} cases</strong> on <a href={`${corpusUrl}/generated/coverage.json`}>corpus {snapshot.corpus.slice(0,7)}</a>. The <a href={unsupportedUrl}>GSC grid</a> had no matching reader. All <strong>{measurementCases.length} measurement cases</strong> below passed and replayed with <a href={referenceUrl}>independent Python recipes</a>.</p>
+      </section>
+
+      <section id="cases">
+        <h2>Measurement cases</h2>
+        <p>Open an acquisition for its data source, file hashes and numerical checks. The links under Python open the independent reference code. The table includes {corpusCounts.unknownRights} cases with unknown redistribution rights. Keep their files external.</p>
+        <form id="case-filters" role="search" aria-label="Filter measurement cases" hidden>
+          <label>Search cases<input type="search" name="query" placeholder="Wood, NDVI, HSpy…" /></label>
+          <label>Family<select name="family"><option value="">All families</option>{families.map(family=><option>{family}</option>)}</select></label>
+          <label>Operation<select name="operation"><option value="">All operations</option>{operations.map(operation=><option>{operation}</option>)}</select></label>
+          <label>Verification<select name="verification"><option value="">All checks</option>{checks.map(check=><option>{check}</option>)}</select></label>
+          <label>Acquisition<select name="source"><option value="">All sources</option><option>Generated</option><option>External</option></select></label>
+          <label>Change<select name="change"><option value="">All cases</option><option>New</option><option>Revised</option><option>Control</option></select></label>
+          <button type="reset">Reset</button>
+        </form>
+        <p id="case-count" role="status">{measurementCases.length} of {measurementCases.length} cases</p>
+        <div class="table-wrap">
+          <table aria-label="Measurement cases and independent checks">
+            <thead><tr><th scope="col">Family</th><th scope="col">Acquisition and case</th><th scope="col">Operations</th><th scope="col">Python</th><th scope="col">Rights</th></tr></thead>
+            <tbody>
+              {measurementCases.map(row=>(
+                <tr id={row.key} data-family={row.familyName} data-operation={row.operations.join('|')} data-verification={row.verification.join('|')} data-source={row.source} data-change={row.change}>
+                  <th scope="row"><a href={`#${row.key}`} aria-label={`Link to ${row.title}`}>{row.familyName} #</a></th>
+                  <td><a href={row.url}>{row.title}</a><small>{row.source} · {row.change}</small></td>
+                  <td>{row.operations.join(' · ')}</td>
+                  <td>{row.checks.map(check=><a class="recipe" href={check.url}>{check.file}</a>)}<small>{row.verification.join(' · ')}</small></td>
+                  <td><a href={row.rightsUrl}>{row.rights}</a></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="counts">
+        <h2>Count the additions</h2>
+        <p>Compared with the <a href={previousUrl}>701-case catalog</a>, the measurement collection contains {corpusCounts.new} new cases, {corpusCounts.revised} revised cases and {corpusCounts.controls} unchanged controls. The {corpusCounts.rawRegions} added region records repeat five ENVI selections and one HSpy selection across layouts. Counting each once gives <strong>{snapshot.distinctAddedRegions} distinct additional regions</strong> and <strong>{corpusCounts.windows} optical windows</strong> across {snapshot.datasets} logical datasets. Of those datasets, {snapshot.newDatasets} are new.</p>
+        <p>Several tests depend on declining an operation. The <a href="#scientific-bcf-bruker-test-tem-bcf">partial Bruker map</a> has a stored spectrum but lacks 13 positions. The <a href="#scientific-envi-apple-skin-flesh">apple image</a> has no wavelength unit. Raw indices still work there. A calibrated window would require the missing unit.</p>
+      </section>
+
+      <section id="repeat">
+        <h2>Repeat eight cases offline</h2>
+        <p>Use Node 26 and sibling checkouts of <a href={libraryUrl}>PureJsImage</a> and <a href={`${corpusUrl}/catalog/collections/verified-measurements-smoke.json`}>PureJsImage-corpus</a> at the linked commits. Run <code>npm ci</code> in both. Run <code>npm run build</code> in the library, then run this in the corpus directory.</p>
+        <RecipeCode id="check-smoke" label="Offline comparison · Shell" code={checkSmoke} />
+        <p>Expect {corpusCounts.offline} passes on generated data. For the {measurementCases.length} cases above, review the <a href={referenceUrl}>acquisition instructions and Python environment</a> before syncing the external files. A missing file means the check could not run.</p>
+        <p>The full comparison ran on Linux x64 with Node 26.15.0. It covered all families in the repository, including ordinary image formats. No case failed, crashed, timed out or lacked an input.</p>
+        <nav aria-label="Related scientific guides"><a href="/scientific/measurements/">Run a measurement</a><a href="/scientific/reproducibility/">Verify a result</a><a href="/scientific/benchmarks/">Compare costs</a></nav>
+      </section>
+    </article>
+  </main>
+</SiteLayout>
+
+<script>
+  const filters = document.querySelector<HTMLFormElement>('#case-filters')
+  const count = document.querySelector('#case-count')
+  const rows = [...document.querySelectorAll<HTMLTableRowElement>('#cases tbody tr')]
+  if (filters && count) {
+    const update = (fields: FormData) => {
+      const terms = String(fields.get('query') ?? '').toLowerCase().trim().split(/\s+/)
+      let visible = 0
+      for (const row of rows) {
+        const text = `${row.id} ${row.textContent}`.toLowerCase()
+        const matches = ['family', 'operation', 'verification', 'source', 'change'].every(name => {
+          const value = fields.get(name)
+          return !value || (typeof value === 'string' && row.dataset[name]?.split('|').includes(value))
+        })
+        row.hidden = !matches || !terms.every(term => text.includes(term))
+        if (!row.hidden) visible++
+      }
+      count.textContent = visible ? `${visible} of ${rows.length} cases` : 'No matches. Reset the filters or try another term.'
+    }
+    filters.hidden = false
+    filters.addEventListener('input', () => update(new FormData(filters)))
+    filters.addEventListener('submit', event=>event.preventDefault())
+    // The reset event fires before the controls return to their empty defaults.
+    filters.addEventListener('reset', () => update(new FormData()))
+    const reveal = () => {
+      const target = rows.find(row=>row.id===location.hash.slice(1))
+      if (target?.hidden) {
+        filters.reset()
+        requestAnimationFrame(()=>target.scrollIntoView())
+      }
+    }
+    window.addEventListener('hashchange',reveal)
+    update(new FormData(filters))
+    reveal()
+  }
+</script>
+
+<style>
+  .page-hero { padding-block: 38px 26px }
+  nav { display:flex; flex-wrap:wrap; gap:10px 22px; margin-top:20px; font-size:14px; font-weight:650 }
+  .content { padding-block: 30px 72px }
+  .content p { max-width: 92ch }
+  .content > section { padding-bottom: 20px }
+  .content section + section { margin-top: 16px }
+  form:not([hidden]) { display:grid; grid-template-columns: 1.6fr 1fr 1.4fr 1.25fr 1fr 1fr auto; align-items:end; gap: 12px; margin-block:20px 10px }
+  label { display:grid; gap:6px; font-weight:650; font-size:13px; min-width:0 }
+  input, select, button { width:100%; height:44px; min-width:0; background:var(--surface); border:1px solid var(--line-strong); border-radius:var(--radius-sm); padding-inline:10px; color:var(--text); font:400 14px var(--font-sans) }
+  button { cursor:pointer; color:var(--brand-strong); font-weight:650; padding-inline:16px }
+  button:hover { background:var(--brand-soft) }
+  #case-count { font-weight:650; font-size:14px; margin-bottom:10px }
+  .table-wrap { margin-top:0 }
+  table { table-layout:fixed; font-size:14px }
+  thead th:first-child { width:14% }
+  thead th:nth-child(2) { width:29% }
+  thead th:nth-child(3) { width:22% }
+  thead th:nth-child(4) { width:21% }
+  th,td { overflow-wrap:anywhere }
+  tbody th { background:transparent; text-transform:none; letter-spacing:normal; font-size:14px }
+  tr:target { background:var(--brand-soft) }
+  small, .recipe { display:block }
+  small { font-size:12px; margin-top:4px }
+  @media(max-width:1100px) {
+    form:not([hidden]) { grid-template-columns:repeat(3,1fr) }
+    label:first-child { grid-column:span 2 }
+    th,td { padding-inline:9px }
+  }
+  @media(max-width:740px) {
+    form:not([hidden]) { grid-template-columns:repeat(2,minmax(0,1fr)) }
+    input, select { font-size:16px }
+    table,tbody { display:block }
+    thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+    tbody tr:not([hidden]) { display:grid; padding:16px; gap:8px; border-bottom:1px solid var(--line) }
+    tbody th, tbody td { padding:0; border:none }
+    .recipe { display:inline-block; margin-right:12px }
+    td:last-child::before {content:"Rights · "}
+    td:nth-child(4)::before {content:"Python · "}
+  }
+</style>

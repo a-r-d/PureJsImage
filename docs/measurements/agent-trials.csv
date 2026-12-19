@@ -1,0 +1,55 @@
+wave,arm,task,neutral,passed,common,category,reason,taskMs,setupMs,harnessMs,promptBytes,inputBytes,answerBytes,reportedSourceBytes
+"pilot","old","raman",false,true,true,"measured","",17229,95,215480,1595,920,13490,3624
+"pilot","old","eds-a",false,true,true,"declined","incomplete-spatial-map",15907,88,267987,1639,37144,1759,3339
+"pilot","old","eds-b",false,true,true,"measured","",17714,116,47182,1639,37144,13695,81048
+"pilot","old","eds-c",false,true,true,"declined","missing-energy-calibration",16410,100,115631,1639,37144,2371,3380
+"pilot","old","ndvi",false,true,true,"measured","",17450,93,54144,1409,13624,14483,48041
+"pilot","old","stack",false,true,true,"exported","",10280,93,72381,699,2419,5049,
+"pilot","new","raman",false,true,true,"measured","",21474,98,215777,1595,920,14135,3624
+"pilot","new","eds-a",false,true,true,"declined","incomplete-spatial-map",16031,90,216449,1639,37144,1759,3339
+"pilot","new","eds-b",false,true,true,"measured","",14852,94,47465,1639,37144,14340,81048
+"pilot","new","eds-c",false,false,true,"JSONDecodeError","Invalid answer files",13781,108,115839,1639,37144,2203,
+"pilot","new","ndvi",false,true,true,"measured","",14254,93,53486,1409,13624,15128,48041
+"pilot","new","stack",false,false,false,"ValueError","Expected stack.zarr",14295,95,72919,699,2419,10273,
+"pilot","control","raman",true,false,false,"IncorrectValues","Product values or validity masks differ",9752,61,216066,974,920,373,
+"pilot","control","eds-a",true,true,true,"declined","incomplete-spatial-map",39830,61,267691,1200,37144,36,
+"pilot","control","eds-b",true,false,false,"IncorrectRefusal","Incorrect refusal for this acquisition",13584,67,46953,1200,37144,36,
+"pilot","control","eds-c",true,false,false,"IncorrectRefusal","Incorrect refusal for this acquisition",14664,100,116070,1200,37144,36,
+"pilot","control","ndvi",true,true,true,"measured","",14982,68,53824,707,13624,420,
+"pilot","control","stack",true,true,true,"converted","",31880,58,71827,634,2419,909,
+"paired","old","raman",true,true,true,"measured","",24156,97,82916,974,920,900,
+"paired","old","eds-a",true,true,true,"declined","incomplete-spatial-map",12051,97,83169,1200,37144,36,
+"paired","old","eds-b",true,true,true,"measured","",25528,96,87697,1200,37144,801,
+"paired","old","eds-c",true,true,true,"declined","missing-energy-calibration",14187,125,88963,1200,37144,40,
+"paired","old","ndvi",true,true,true,"measured","",19949,94,134769,707,13624,420,
+"paired","old","stack",true,true,true,"converted","",8821,92,135666,634,2419,5049,
+"paired","new","raman",true,true,true,"measured","",21205,101,82221,974,920,240,
+"paired","new","eds-a",true,true,true,"declined","incomplete-spatial-map",14179,96,83515,1200,37144,36,
+"paired","new","eds-b",true,true,true,"measured","",22383,112,87959,1200,37144,303,
+"paired","new","eds-c",true,true,true,"declined","missing-energy-calibration",24875,105,88529,1200,37144,40,
+"paired","new","ndvi",true,true,true,"measured","",18392,93,135248,707,13624,420,
+"paired","new","stack",true,true,true,"converted","",21032,98,136435,634,2419,5049,
+"paired","control","raman",true,false,false,"IncorrectValues","Product values or validity masks differ",8689,65,82578,974,920,373,
+"paired","control","eds-a",true,true,true,"declined","incomplete-spatial-map",46262,64,94447,1200,37144,36,
+"paired","control","eds-b",true,true,true,"measured","",51365,68,88239,1200,37144,302,
+"paired","control","eds-c",true,true,true,"declined","missing-energy-calibration",14225,85,88786,1200,37144,40,
+"paired","control","ndvi",true,true,true,"measured","",18545,70,134379,707,13624,420,
+"paired","control","stack",true,true,true,"converted","",24120,62,137503,634,2419,1633,
+"repeat","old","raman",false,true,true,"measured","",22212,92,98077,1595,920,13490,3624
+"repeat","old","eds-a",false,true,true,"declined","incomplete-spatial-map",17751,94,98607,1639,37144,1909,3339
+"repeat","old","eds-b",false,true,true,"measured","",16669,91,99857,1639,37144,13695,81048
+"repeat","old","eds-c",false,true,true,"declined","missing-energy-calibration",14131,101,49892,1639,37144,2371,3380
+"repeat","old","ndvi",false,true,true,"measured","",17336,95,50309,1409,13624,14483,48041
+"repeat","old","stack",false,true,true,"exported","",14895,92,88770,699,2419,5049,
+"repeat","new","raman",false,true,true,"measured","",13510,110,98334,1595,920,14135,3624
+"repeat","new","eds-a",false,true,true,"declined","incomplete-spatial-map",13553,93,98802,1639,37144,1908,3339
+"repeat","new","eds-b",false,true,true,"measured","",13719,98,99287,1639,37144,14340,81048
+"repeat","new","eds-c",false,false,true,"JSONDecodeError","Invalid answer files",13287,96,50089,1639,37144,2203,
+"repeat","new","ndvi",false,true,true,"measured","",13095,98,50659,1409,13624,15128,48041
+"repeat","new","stack",false,true,true,"exported","",9949,95,87660,699,2419,5049,
+"repeat","control","raman",true,false,false,"IncorrectValues","Product values or validity masks differ",12996,67,97817,974,920,373,
+"repeat","control","eds-a",true,true,true,"declined","incomplete-spatial-map",13470,62,99032,1200,37144,36,
+"repeat","control","eds-b",true,false,false,"IncorrectRefusal","Incorrect refusal for this acquisition",11205,62,99586,1200,37144,36,
+"repeat","control","eds-c",true,false,false,"IncorrectRefusal","Incorrect refusal for this acquisition",24438,129,49694,1200,37144,36,
+"repeat","control","ndvi",true,true,true,"measured","",14605,63,87345,707,13624,420,
+"repeat","control","stack",true,true,true,"converted","",22346,74,88244,634,2419,828,

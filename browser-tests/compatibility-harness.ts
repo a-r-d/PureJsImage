@@ -1630,7 +1630,7 @@ const wasmPng = async (): Promise<BrowserWorkflowResult> => {
 }
 
 const wasmResize = async (): Promise<BrowserWorkflowResult> => {
-  const inputs = await Promise.all([
+  const [jpeg, alphaPng, opaquePng] = await Promise.all([
     fetchBytes('/fixtures/resize-input.jpg'),
     fetchBytes('/fixtures/alpha.png'),
     fetchBytes('/fixtures/resize-input.png'),
@@ -1673,7 +1673,9 @@ const wasmResize = async (): Promise<BrowserWorkflowResult> => {
   ] as const
   let checks = 0
   let outputBytes = 0
-  for (const input of inputs) {
+  // Repeat the tiny transparent PNG both immediately and after a larger opaque
+  // image. Cycling these sizes used to stall WebKit during repeated resizes.
+  for (const input of [jpeg, alphaPng, alphaPng, opaquePng, alphaPng]) {
     const { width } = await (await images.open(input)).metadata()
     // A fifth uses the box pre-shrink when the width is even; the others run Lanczos 3 only.
     for (const target of [

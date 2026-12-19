@@ -67,7 +67,6 @@ const implementedSupport = [
   'Documented codec stack',
 ] as const
 const outsideSupport = [
-  'Writer',
   '0.6 plates, wells and deformation fields',
   'Storage transformers',
   'Unsupported codecs and data types listed by the capability manifest',
@@ -190,6 +189,7 @@ const highlightedHttpAdapterCode = highlightTypeScript(httpAdapterCode)
             <span><a href="../wsi/">View an Aperio SVS file</a></span>
             <span><a href="#ome-zarr-support-title">Check supported versions</a></span>
             <span><a href="#ome-zarr-code-title">Read a region in TypeScript</a></span>
+            <span><a href="/scientific/ome-zarr-writing/">Convert a Leica stack</a></span>
           </nav>
         </div>
         <aside class="wsi-claim-card">
@@ -401,10 +401,11 @@ const highlightedHttpAdapterCode = highlightTypeScript(httpAdapterCode)
             <ul>{implementedSupport.map((item) => <li>{item}</li>)}</ul>
           </section>
           <section aria-labelledby="ome-zarr-outside-title">
-            <h3 id="ome-zarr-outside-title">Not supported yet</h3>
+            <h3 id="ome-zarr-outside-title">Unsupported in this viewer</h3>
             <ul>{outsideSupport.map((item) => <li>{item}</li>)}</ul>
           </section>
         </div>
+        <p>This viewer is read-only. The separate <a href="/scientific/ome-zarr-writing/">OME-Zarr writer in the development build</a> exports one regular, calibrated multichannel stack in CZYX order. It writes uncompressed NGFF 0.4 on Zarr v2 and excludes pyramids, labels and plates.</p>
         <p class="ome-zarr-support-source">See the <a href={`${assetBase}capabilities.json`}>generated capability manifest</a> and <a href="https://github.com/PureJsImage/PureJsImage/blob/main/docs/scientific-ome-zarr.md">OME-Zarr support documentation</a> for the full list.</p>
       </div>
     </section>

@@ -79,6 +79,8 @@ test('guides a spiral arm cutout from RGB to blue and exports the same FITS samp
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
   await page.getByRole('button', { name: 'Full galaxy' }).click()
   await expect(values).toHaveText(['R 287', 'G 115', 'B 68'])
+  await page.getByRole('button', { name: 'Explore a spiral arm' }).click()
+  await expect(values).toHaveText(['R 1608', 'G 1014', 'B 938'])
 })
 
 test('opens gzip-wrapped Rice tiles, exports a selected plane and distinguishes display PNG from FITS', async ({

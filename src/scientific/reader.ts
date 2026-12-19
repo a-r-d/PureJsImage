@@ -1,6 +1,8 @@
 import type { AbortOptions } from '../abort.ts'
 import { combineAbortSignals, throwIfAborted } from '../abort.ts'
 import { ImageError, invalidInput, limitExceeded, unsupportedFormat } from '../errors.ts'
+import type { EvidenceContext, EvidenceManagedLease } from '../evidence.ts'
+import type { RasterBlock } from '../raster.ts'
 import {
   bindImageSourceSignal,
   drainSourceEvidenceDependencies,
@@ -12,6 +14,8 @@ import {
   sourceSessionStart,
   withSourceSession,
 } from '../source.ts'
+import type { SourceIdentity } from '../source-identity.ts'
+import { getImageSourceIdentity, normalizeSourceIdentity } from '../source-identity.ts'
 import type {
   NormalizedScientificDatasetDescriptor,
   ScientificDataset,
@@ -21,10 +25,7 @@ import type {
   ScientificSeriesReadRequest,
 } from './dataset.ts'
 import { normalizeScientificMetadataObject } from './dataset.ts'
-import type { SourceIdentity } from '../source-identity.ts'
-import { getImageSourceIdentity, normalizeSourceIdentity } from '../source-identity.ts'
-import type { EvidenceContext, EvidenceManagedLease } from '../evidence.ts'
-import type { RasterBlock } from '../raster.ts'
+import { packedSpectra, spectralStorage } from './spectra-source.ts'
 
 /** One named input resource used by a scientific reader. */
 export interface ScientificResource {
@@ -84,6 +85,9 @@ export interface ScientificOpenContext extends AbortOptions {
   /** Disambiguate explicitly registered versions of one reader ID. */
   readonly readerVersion?: string
   readonly probeLimits?: ScientificProbeLimitOptions
+  /** Decoded chunk bytes to retain for participating HDF5 readers. EIGER
+   * shares this limit across all selected companions. Disabled by default. */
+  readonly hdf5ChunkCacheBytes?: number
   /** Optional caller-owned execution evidence. No collector is created by default. */
   readonly evidence?: EvidenceContext
 }
@@ -585,6 +589,9 @@ const normalizeContext = (
     ...(readerId === undefined ? {} : { readerId }),
     ...(readerVersion === undefined ? {} : { readerVersion }),
     probeLimits,
+    ...(context.hdf5ChunkCacheBytes === undefined
+      ? {}
+      : { hdf5ChunkCacheBytes: context.hdf5ChunkCacheBytes }),
     ...(context.signal === undefined ? {} : { signal: context.signal }),
     ...(context.evidence === undefined ? {} : { evidence: context.evidence }),
   })
@@ -730,6 +737,60 @@ const evidenceDataset = (
             }
           },
         }),
+  }
+  const layout = spectralStorage.get(dataset)
+  if (layout) {
+    const runs = scope.child('scientific-spectra')
+    let block = 0
+    spectralStorage.set(wrapped, {
+      ...layout,
+      evidence: runs,
+      async read(x, y, k, bytes, signal, nearby) {
+        const operationId = 'scientific-spectrum-run'
+        runs.operation({ operationId, phase: 'start' })
+        try {
+          const input = await layout.read(x, y, k, bytes, signal, nearby)
+          throwIfAborted(signal)
+          const inputIds = layout.resource?.[drainSourceEvidenceDependencies]?.() ?? []
+          runs.dependency({
+            outputId: `scientific-spectrum-run:${block++}`,
+            inputIds,
+            granularity: 'block',
+          })
+          runs.operation({ operationId, phase: 'complete' })
+          return input
+        } catch (error) {
+          layout.resource?.[drainSourceEvidenceDependencies]?.()
+          if (signal?.aborted) {
+            runs.cancellation(operationId)
+            runs.operation({ operationId, phase: 'cancelled' })
+          } else {
+            runs.operation({
+              operationId,
+              phase: 'failed',
+              failureCode: evidenceFailureCode(error),
+            })
+          }
+          throw error
+        }
+      },
+    })
+  }
+  const packed = packedSpectra.get(dataset)
+  if (packed) {
+    const runs = scope.child('scientific-spectra')
+    let block = 0
+    packedSpectra.set(wrapped, {
+      ...packed,
+      recordBlock() {
+        runs.operation({ operationId: 'scientific-packed-spectra', phase: 'complete' })
+        runs.dependency({
+          outputId: `scientific-packed-spectra:${block++}`,
+          inputIds: source[drainSourceEvidenceDependencies]?.() ?? [],
+          granularity: 'block',
+        })
+      },
+    })
   }
   const identity = getScientificDatasetIdentity(dataset)
   return identity === undefined

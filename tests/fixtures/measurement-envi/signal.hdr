@@ -1,0 +1,12 @@
+ENVI
+samples = 7
+lines = 5
+bands = 11
+header offset = 3
+file type = ENVI Standard
+data type = 2
+interleave = bip
+byte order = 0
+data ignore value = -32768
+wavelength = {400,410.25,414,419,427.5,470,488,490.25,505,540,575}
+wavelength units = nm

@@ -2,7 +2,6 @@ import { createImageLibrary, ImageError } from '../../../src/browser.ts'
 import { jpegCodec } from '../../../src/codec-entries/jpeg.ts'
 import { pngCodec } from '../../../src/codec-entries/png.ts'
 import { webpCodec } from '../../../src/codec-entries/webp.ts'
-import { isDedicatedWorkerMessage } from './worker-message.ts'
 
 const images = createImageLibrary([pngCodec, webpCodec, jpegCodec])
 const limits = {
@@ -14,10 +13,10 @@ const limits = {
   maxFrames: 1,
 }
 
-self.addEventListener('message', async (event: MessageEvent<unknown>) => {
-  if (!isDedicatedWorkerMessage(event) || !(event.data instanceof File)) return
+export async function receive(value: unknown) {
+  if (!(value instanceof File)) return
   try {
-    const image = await images.open(event.data, { limits, tolerantDecoding: false })
+    const image = await images.open(value, { limits, tolerantDecoding: false })
     const { width, height, data } = await image.toRaw({ format: 'rgba8' })
     self.postMessage({ width, height, data }, { transfer: [data.buffer] })
   } catch (error) {
@@ -27,4 +26,4 @@ self.addEventListener('message', async (event: MessageEvent<unknown>) => {
         : 'Could not decode this file. Choose a valid still PNG, WebP or JPEG.',
     )
   }
-})
+}

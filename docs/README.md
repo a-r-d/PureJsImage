@@ -15,6 +15,7 @@ deploy it on a server without installing native libraries. For a phone photo,
 | Check a file format | [Read and write support](https://purejsimage.com/codecs/) · [Detailed checklists](codecs/) |
 | Switch libraries | [From ImageScript](migrate-from-imagescript.md) · [From Jimp](https://purejsimage.com/guides/migrate-from-jimp/) · [From Sharp](https://purejsimage.com/guides/migrate-from-sharp/) |
 | Read scientific images and maps | [Scientific formats](https://purejsimage.com/scientific-formats/) · [Geographic rasters](geo-architecture.md) · [OME-Zarr](scientific-ome-zarr.md) |
+| Measure a region and verify a result (unreleased) | [Interactive examples](https://purejsimage.com/scientific/measurements/) · [CLI from a local tarball](https://purejsimage.com/cli/) · [Offline measurement jobs](measurement-jobs.md) · [Write a calibrated OME-Zarr stack](ome-zarr-stack.md) |
 
 Browse [all guides](https://purejsimage.com/guides/) for framework integrations and
 [the examples directory](../examples/) for projects you can run.
@@ -22,8 +23,9 @@ Browse [all guides](https://purejsimage.com/guides/) for framework integrations 
 ## Use the docs in an editor or agent
 
 The [documentation index](https://purejsimage.com/docs/index.json) links each page to its Markdown file.
-For a project using npm 0.21.0, use the [published method signatures](https://purejsimage.com/docs/v/0.21.0/index.json)
-or [download the full 0.21.0 method reference](https://purejsimage.com/docs/v/0.21.0/api.md).
+The `measurementGuides` entries use the unreleased development build.
+For a project using npm 0.27.0, use the [published method signatures](https://purejsimage.com/docs/v/0.27.0/index.json)
+or [download the full 0.27.0 method reference](https://purejsimage.com/docs/v/0.27.0/api.md).
 
 ### Get one example as Markdown
 

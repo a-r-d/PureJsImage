@@ -282,7 +282,7 @@ export function startAlphaDebugger() {
       return
     }
     error.textContent = ''
-    const decoding = new Worker(new URL('./alpha-debugger-worker.ts', import.meta.url), {
+    const decoding = new Worker(new URL('./alpha-debugger-worker-entry.ts', import.meta.url), {
       type: 'module',
     })
     worker = decoding

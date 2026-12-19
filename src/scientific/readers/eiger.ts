@@ -8,6 +8,7 @@ import {
   readEigerSegment,
 } from '../formats/eiger.ts'
 import { probeHdf5Signature } from '../formats/hdf5.ts'
+import { Hdf5ChunkCache } from '../formats/hdf5-chunk-cache.ts'
 import { type Hdf5File, openHdf5File } from '../formats/hdf5-file.ts'
 import { Hdf5ScientificDataset } from '../formats/hdf5-raster.ts'
 import {
@@ -59,6 +60,14 @@ const frameStorage = (segments: readonly Segment[]): Pick<Hdf5File, 'readDataset
 const openRun = async (context: Readonly<ScientificOpenContext>, segment: number | undefined) => {
   const { primary, companions } = context
   const options: AbortOptions = context.signal ? { signal: context.signal } : {}
+  throwIfAborted(options.signal)
+  // All selected data files close together. Do not multiply the retention
+  // budget by the number of segments or spend it on the master metadata.
+  const evidence = context.evidence?.child('hdf5-chunks')
+  const cache =
+    context.hdf5ChunkCacheBytes === undefined
+      ? undefined
+      : new Hdf5ChunkCache(context.hdf5ChunkCacheBytes, evidence)
   const master = await openHdf5File(primary.source, { ...options, allowExternalLinkMetadata: true })
   const files = [master]
   const close = () => {
@@ -81,11 +90,16 @@ const openRun = async (context: Readonly<ScientificOpenContext>, segment: number
         throw invalidInput(`Missing or repeated EIGER companion ${name}`)
       ids.add(resource.id)
       resources.push(resource)
-      const file = await openHdf5File(resource.source, {
-        ...options,
-        metadataCache: { maxBytes: 32768 },
-        graph: { maxMetadataBytes: 131072 },
-      })
+      const file = await openHdf5File(
+        resource.source,
+        {
+          ...options,
+          metadataCache: { maxBytes: 32768 },
+          graph: { maxMetadataBytes: 131072 },
+        },
+        cache,
+        evidence,
+      )
       files.push(file)
       const part = await readEigerSegment(file, path, options)
       const prev = parts.at(-1)

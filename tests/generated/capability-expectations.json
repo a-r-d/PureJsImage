@@ -761,7 +761,12 @@
       "resourceModel": "companion-pair",
       "datasetKinds": ["image", "volume", "spectrum-image"],
       "directRangeReads": true,
-      "evidence": ["tests/envi.test.ts", "tests/scientific-interchange-formats.test.ts"],
+      "evidence": [
+        "tests/envi.test.ts",
+        "tests/measurement-envi.test.ts",
+        "tests/scientific-interchange-formats.test.ts",
+        "browser-tests/scientific-spectral-windows.pw.ts"
+      ],
       "fixtures": ["tests/envi.test.ts"]
     },
     {
@@ -1029,6 +1034,9 @@
         "tests/lz4-block.test.ts",
         "tests/ome-zarr-http.test.ts",
         "tests/ome-zarr-compatibility.test.ts",
+        "tests/ome-zarr-preflight.test.ts",
+        "tests/ome-zarr-write.test.ts",
+        "browser-tests/ome-zarr-writer.pw.ts",
         "browser-tests/ome-zarr.pw.ts"
       ],
       "fixtures": [
@@ -1283,7 +1291,8 @@
       "evidence": [
         "tests/scientific-containers.test.ts",
         "browser-tests/scientific.pw.ts",
-        "tests/hdf5-filters.test.ts"
+        "tests/hdf5-filters.test.ts",
+        "tests/hdf5-chunk-cache.test.ts"
       ],
       "fixtures": [
         "tests/fixtures/scientific-containers/packed.hspy",
@@ -1479,7 +1488,12 @@
       "resourceModel": "single",
       "datasetKinds": ["image", "spectrum", "spectrum-image"],
       "directRangeReads": true,
-      "evidence": ["tests/scientific-delmic.test.ts", "browser-tests/scientific.pw.ts"],
+      "evidence": [
+        "tests/scientific-delmic.test.ts",
+        "tests/hdf5-chunk-cache.test.ts",
+        "browser-tests/scientific.pw.ts",
+        "browser-tests/scientific-spectral-windows.pw.ts"
+      ],
       "fixtures": ["tests/fixtures/scientific-containers/odemis.h5"]
     },
     {
@@ -2336,7 +2350,13 @@
       "resourceModel": "single",
       "datasetKinds": ["spectrum-image", "spectrum"],
       "directRangeReads": true,
-      "evidence": ["tests/scientific-wdf.test.ts", "browser-tests/scientific.pw.ts"],
+      "evidence": [
+        "tests/scientific-wdf.test.ts",
+        "tests/scientific-wdf-reduction.test.ts",
+        "tests/scientific-spectral-windows.test.ts",
+        "browser-tests/scientific.pw.ts",
+        "browser-tests/scientific-spectral-windows.pw.ts"
+      ],
       "fixtures": ["tests/fixtures/scientific-containers/raman.wdf"]
     },
     {
@@ -2381,6 +2401,7 @@
       "evidence": [
         "tests/scientific-bcf.test.ts",
         "tests/scientific-bcf-map.test.ts",
+        "browser-tests/scientific-spectral-windows.pw.ts",
         "browser-tests/scientific.pw.ts"
       ],
       "fixtures": [

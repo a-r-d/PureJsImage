@@ -683,6 +683,182 @@
         "name": "validateGraph"
       }
     ],
+    "purejsimage/analysis/measurements": [
+      {
+        "kind": "value",
+        "name": "createMeasurementBundle"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementAccess"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementArrays"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementAxis"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementBundle"
+      },
+      {
+        "kind": "value",
+        "name": "measurementCosts"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementDataset"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementDefinition"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementDifference"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementFiles"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementInput"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementInspection"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementLimits"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementPlan"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementPointSpectrum"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementPreview"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementPreviewSession"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementProductSummary"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementReads"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementRequest"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementResult"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementRoi"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementRunOptions"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementSession"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementSummary"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementVerification"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementVerificationOptions"
+      },
+      {
+        "kind": "type",
+        "name": "MeasurementWindow"
+      },
+      {
+        "kind": "type",
+        "name": "NdviRequest"
+      },
+      {
+        "kind": "type",
+        "name": "NdviSelection"
+      },
+      {
+        "kind": "value",
+        "name": "openMeasurement"
+      },
+      {
+        "kind": "type",
+        "name": "OpenMeasurementOptions"
+      },
+      {
+        "kind": "value",
+        "name": "openMeasurementPreview"
+      },
+      {
+        "kind": "value",
+        "name": "parseMeasurementRequest"
+      },
+      {
+        "kind": "type",
+        "name": "PeakRatioRequest"
+      },
+      {
+        "kind": "type",
+        "name": "SentinelBand"
+      },
+      {
+        "kind": "type",
+        "name": "SentinelGrid"
+      },
+      {
+        "kind": "type",
+        "name": "SpectralMeasurementSelection"
+      },
+      {
+        "kind": "value",
+        "name": "verifyMeasurement"
+      }
+    ],
+    "purejsimage/analysis/measurements/node": [
+      {
+        "kind": "value",
+        "name": "openMeasurementFile"
+      },
+      {
+        "kind": "value",
+        "name": "readMeasurementDirectory"
+      },
+      {
+        "kind": "value",
+        "name": "writeMeasurementDirectory"
+      },
+      {
+        "kind": "type",
+        "name": "WriteMeasurementOptions"
+      }
+    ],
     "purejsimage/analysis/project": [
       {
         "kind": "type",

@@ -153,6 +153,20 @@ export type {
   SpectralCompositeRenderResult,
 } from './spectral.ts'
 export { reduceSpectralRange } from './spectral.ts'
+export type {
+  SpectralBackgroundCorrection,
+  SpectralRatio,
+  SpectralWindow,
+  SpectralWindowLimits,
+  SpectralWindowOutput,
+  SpectralWindowRequest,
+} from './spectral-window-plan.ts'
+export {
+  type PreparedSpectralWindows,
+  prepareSpectralWindows,
+  type SpectralWindowPlan,
+  type SpectralWindowTile,
+} from './spectral-windows.ts'
 export { reduceVirtualDetector, type VirtualDetectorOptions } from './virtual-detector.ts'
 export { exportScientificNpy, type ScientificNpyExport } from './npy-export.ts'
 export {

@@ -1,3 +1,4 @@
+import { measurementGuides } from '../measurement-guides.ts'
 import {
   chapters,
   chapterUrl,
@@ -108,13 +109,11 @@ export function pageMarkdown(page: DocPage, pinned = false): string {
 export function reference(pinned = false) {
   return {
     version: docsVersion,
-    scope:
-      !pinned && methods.some((method) => method.unreleased)
-        ? 'published and unreleased'
-        : 'published',
+    scope: pinned ? 'published' : 'published and unreleased',
     optionNotes,
     ...(!pinned && {
       unreleasedOptions: {},
+      measurementGuides,
       versions: [
         {
           version: docsVersion,

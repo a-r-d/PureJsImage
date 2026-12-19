@@ -8,6 +8,7 @@ import {
   type ScientificDataset,
 } from './dataset.ts'
 import { copyNativePlane, numpyDtypes } from './native-plane.ts'
+import { ngffLengthUnit } from './ngff-units.ts'
 
 export interface VirtualOmeZarrOptions {
   /** Fix every non-singleton axis other than x, y and an optionally exposed z. */
@@ -24,16 +25,6 @@ export interface VirtualOmeZarrStore {
   get(key: string, options?: Readonly<AbortOptions>): Promise<Uint8Array<ArrayBuffer> | undefined>
 }
 
-const units = new Map([
-  ['nm', 'nanometer'],
-  ['µm', 'micrometer'],
-  ['μm', 'micrometer'],
-  ['um', 'micrometer'],
-  ['mm', 'millimeter'],
-  ['cm', 'centimeter'],
-  ['m', 'meter'],
-  ['Å', 'angstrom'],
-])
 const json = (value: unknown) => new TextEncoder().encode(JSON.stringify(value))
 
 /**
@@ -70,7 +61,7 @@ export const createVirtualOmeZarrStore = (
         (coordinates.step === 0 || (coordinates.step < 0 && name !== 'z')))
     )
       throw unsupportedOperation('Virtual Zarr requires increasing regular spatial axes')
-    const unit = axis.unit && units.get(axis.unit)
+    const unit = axis.unit && ngffLengthUnit(axis.unit)
     if (axis.unit && (!unit || coordinates.type === 'index'))
       throw unsupportedOperation(`Virtual Zarr cannot express the spatial calibration in ${name}`)
     shape.push(axis.length)

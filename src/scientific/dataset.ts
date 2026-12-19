@@ -303,7 +303,7 @@ const isUnknownArray = (value: unknown): value is readonly unknown[] => Array.is
 const isUnknownRecord = (value: unknown): value is UnknownRecord =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
 
-const recordValue = (value: unknown, label: string): UnknownRecord => {
+export const recordValue = (value: unknown, label: string): UnknownRecord => {
   if (!isUnknownRecord(value)) throw invalidInput(`${label} must be an object`)
   const prototype = Object.getPrototypeOf(value)
   if (prototype !== Object.prototype && prototype !== null) {
@@ -315,18 +315,18 @@ const recordValue = (value: unknown, label: string): UnknownRecord => {
   return value
 }
 
-const arrayValue = (value: unknown, label: string): readonly unknown[] => {
+export const arrayValue = (value: unknown, label: string): readonly unknown[] => {
   if (!isUnknownArray(value)) throw invalidInput(`${label} must be an array`)
   return value
 }
 
-const onlyKeys = (value: UnknownRecord, allowed: readonly string[], label: string): void => {
+export const onlyKeys = (value: UnknownRecord, allowed: readonly string[], label: string): void => {
   for (const key of Object.keys(value)) {
     if (!allowed.includes(key)) throw invalidInput(`${label} contains unknown property ${key}`)
   }
 }
 
-const requiredString = (value: unknown, label: string): string => {
+export const requiredString = (value: unknown, label: string): string => {
   if (typeof value !== 'string' || value.trim().length === 0) {
     throw invalidInput(`${label} must be a non-empty string`)
   }
@@ -338,7 +338,7 @@ const optionalString = (value: unknown, label: string): string | undefined => {
   return requiredString(value, label)
 }
 
-const positiveInteger = (value: unknown, label: string): number => {
+export const positiveInteger = (value: unknown, label: string): number => {
   if (!Number.isSafeInteger(value) || typeof value !== 'number' || value < 1) {
     throw invalidInput(`${label} must be a positive safe integer`)
   }
@@ -352,7 +352,7 @@ const nonNegativeInteger = (value: unknown, label: string): number => {
   return value
 }
 
-const finiteNumber = (value: unknown, label: string): number => {
+export const finiteNumber = (value: unknown, label: string): number => {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
     throw invalidInput(`${label} must be finite`)
   }

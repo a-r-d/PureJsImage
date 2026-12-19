@@ -7,6 +7,10 @@ repeat a dead end without new evidence.
 
 ## Current state
 
+- December 19, [WDF window reads](#wdf-window-reads-december-19-2026).
+  Keep bounded interleaved reads for WDF maps and ENVI BIP. The 64-channel
+  StreamLine sum took 45 logical reads and matched the independent reference.
+
 - December 18, [strided NCEM EMD planes](#strided-ncem-emd-planes-december-18-2026).
   Reuse a file handle during a strided HDF5 selection. Keep the exact
   requested byte ranges, read order and emitted blocks.
@@ -19272,3 +19276,883 @@ passed. A separate h5py comparison reproduced all 30,576 float32 values
 with the channel axis horizontal and the default output hash in block
 order. The Node adapter and shared reader add 148 minified bytes to core,
 67 to the execution chunk and 622 to each of the NCEM and Velox readers.
+
+## WDF window reads, December 19, 2026
+
+**WDF-001, 06:26 UTC.** Base `0f238025`, Node 26.15.0, Linux x64. The
+[new 64-channel benchmark](../docs/verified-scientific-measurements.md#wdf-baseline)
+reproduced 2,032.016 and 2,016.031 MiB of logical reads on 32 MiB X-fast
+and Y-fast maps. Forwarding planes alone gave identical requests and hashes.
+On the StreamLine acquisition the base requested 217,877,760 bytes in 2,880
+calls. With 256 KiB HTTP blocks and a 1 MiB cache, compute transferred
+234,618,880 bytes in 895 requests. All three cold and warm trials matched
+the independent output. Logs are in `.tmp/verified-measurements/` as
+`wdf-base.jsonl`, `wdf-generic.jsonl` and `streamline-before.jsonl`.
+This is a control. First avoid rereading adjacent channels in
+`scientific/spectral.ts` and `scientific/readers/wdf.ts`, then examine
+request count and intermediate sample conversion. The existing
+`container-wdf` smoke case measures plane reads only.
+
+**WDF-002, 06:38 UTC.** Material, retained. On top of `68b9ba2e` with
+library base `0f238025`, `scientific/spectra-source.ts` and
+`scientific/spectrum-runs.ts` let `spectral.ts` read the shared WDF and
+ENVI BIP layout directly. The single-pass sums prevent the repeated
+source reads measured in WDF-001. The generic plane control produced
+the same requested lengths as the base. All eight deterministic sums
+and all real-map hashes matched. Every reader compute trial was faster.
+
+| Map | Transport | State | Plane ms ± MAD | Reader ms ± MAD | Median paired time change |
+| --- | --- | --- | ---: | ---: | ---: |
+| StreamLine | File | Cold | 127.04 ± 0.53 | 7.65 ± 0.17 | −93.97% |
+| StreamLine | File | Warm | 143.66 ± 1.58 | 6.10 ± 0.35 | −95.80% |
+| StreamLine | HTTP | Cold | 707.25 ± 22.52 | 26.37 ± 1.28 | −96.22% |
+| StreamLine | HTTP | Warm | 666.22 ± 13.36 | 15.57 ± 0.46 | −97.73% |
+| Wood | File | Cold | 1,469.83 ± 52.10 | 56.80 ± 0.27 | −96.28% |
+| Wood | File | Warm | 1,371.76 ± 139.41 | 49.10 ± 1.26 | −96.39% |
+| Wood | HTTP | Cold | 13,838.22 ± 574.57 | 307.88 ± 7.50 | −97.69% |
+| Wood | HTTP | Warm | 12,314.29 ± 205.05 | 312.52 ± 15.80 | −97.54% |
+
+Peak RSS medians decreased for every comparison. Request count decreased
+and each byte was read at most once per compute. The
+[instrument results](../docs/verified-scientific-measurements.md#instrument-maps)
+give input identities, the open phase, byte counts, throughput and RSS.
+Local logs under `.tmp/verified-measurements/` are `wdf-reader.jsonl`,
+`streamline-paired.jsonl` (seven pairs) and `wood-paired.jsonl` (five pairs).
+
+**WDF-002a, 06:38 UTC.** The adjacent plane control was inconclusive
+for timing. `bench:hillclimb` accepts only the scaling profile for scientific
+trials. `container-wdf` is a smoke case so the first base trial produced no
+artifact (`hill-wdf.log`). Both builds passed. The rebuilt candidate
+passed `npm run bench:scientific:smoke -- --workload container-wdf`.
+
+## Named spectral windows, December 19, 2026
+
+**WDF-003, 07:04 UTC.** On top of `d6f3f490` (library base `0f238025`),
+the first `scientific/spectral-windows.ts` run matched all 25
+[layout and selection controls](../docs/verified-scientific-measurements.md#layout-comparison).
+Separate and fused checks used one logical cube and identical output values
+and masks. Every dense WDF run stayed below 32 MiB. Disabling read-ahead in
+`scientific/formats/envi.ts` made uncompressed BSQ single-plane requests
+selective but left 4,096 requests for a 64-channel full-width crop. The
+first control is `m2-first.jsonl` under `.tmp/verified-measurements/`.
+
+**WDF-003a, 07:05 UTC.** Retain grouping of contiguous full BSQ rows
+within one selected band and output block, up to 1 MiB per group. A
+partial row still requests only selected columns. The 64-channel query now
+takes 256 requests for the same 2 MiB. Median fused overlap time fell from
+24.35 ± 0.35 to 21.67 ± 0.42 ms. For a single sum the median changed from
+21.88 ± 2.23 to 23.61 ± 0.61 ms. These separate runs have seven and nine
+measured pairs respectively, after one warmup pair. The timing difference
+for a single sum is inconclusive. The reduction in calls is exact.
+The baseline command uses `run-spectral-windows.ts bsq 8`.
+See `m2-bsq-before.jsonl` and `m2-all.jsonl` in the same directory.
+
+**WDF-003b, 07:05 UTC.** Retain fused window execution. The table shows
+the four overlapping windows, two corrections and ratio. Node 26.15.0
+on Linux x64, memory sources, nine measured pairs per layout, medians
+and median absolute deviations. Each process ran both strategies, so
+the RSS column is a shared high-water mark for this workload. It cannot
+attribute a memory difference to one strategy. JS heap, external memory
+and ArrayBuffer counts before and after each trial are in the JSONL.
+
+| Input | Separate ms | Fused ms | Paired time change | Fused megapixels/s | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| WDF X-fast | 24.41 ± 0.31 | 11.26 ± 0.46 | −55.3% | 0.73 | 123.3 |
+| WDF Y-fast | 24.44 ± 0.72 | 11.56 ± 0.56 | −50.4% | 0.71 | 123.9 |
+| ENVI BIP | 42.39 ± 0.48 | 12.89 ± 0.53 | −69.7% | 0.64 | 125.9 |
+| ENVI BSQ | 50.33 ± 3.05 | 21.67 ± 0.42 | −57.3% | 0.38 | 128.7 |
+| ENVI BIL | 54.05 ± 3.05 | 25.28 ± 0.59 | −52.8% | 0.32 | 129.1 |
+
+The one-window API used as the control still works. The new path has
+the same logical reads on each single-window case. A small WDF point
+job pays extra plan and tile overhead, up to 0.10 ms in these trials.
+The new path has a strict limit on active tiles and reports its planned
+execution buffers separately from process RSS. A subsequent conservative
+increase in the reservation for partial scalar tile assembly leaves the
+benchmark tile sizes unchanged.
+
+### Compressed HDF5 chunks, December 19, 2026
+
+**HDF5-001, 07:35 UTC.** On top of `c7fbd3b4`, measure an opt-in decoded
+chunk cache on three fixed inputs from PureJsImage-corpus `e6fa3ff`.
+Use [these commands](../docs/verified-scientific-measurements.md#hdf5-reuse-measurements).
+Inputs, exact expected output digests and window definitions live in
+[the runner](scientific/run-hdf5-windows.ts). The h5py control has 11
+allocated chunks of 96 bytes and one unallocated chunk. With room for
+two chunks, the first version scanned each plane before moving to the
+next. A seven-trial screen gave 40 inflations and zero hits. The local
+first and repeat medians were 36.72 and 19.49 ms (MAD 0.34 and 0.25).
+HTTP took 33.40 and 18.95 ms (MAD 0.56 and 0.50). Do not rely on
+eviction order alone when the spatial selection exceeds the cache.
+
+**HDF5-002, 07:40 UTC.** Keep the cache opt-in. For a large footprint,
+group channels by spatial chunk boundaries. Repeat the same scan at 192
+bytes. Both local runs now need 11 inflations and 29 hits. Nine trials
+gave 26.22 and 10.24 ms (MAD 0.42 and 0.28). HTTP took 23.87 and 9.92 ms
+(MAD 0.20 and 0.12). Nine cold evictions and eleven on repeat. At 1,056
+bytes all eleven chunks fit. Each repeat has 40 hits. Four lookups
+of unallocated data need no inflation.
+
+Nine trials per budget and transport rotate the three budgets. Each trial
+starts a fresh Node 26.15.0 process on Linux x64, Intel Core i7-10700.
+The first and repeat operations share one document. Collect garbage before
+opening and before the repeat. The process peak is absolute and includes
+open and prior execution. Input hashing and serving happen in the parent.
+Tracing, result collection and validation of sample counts are timed.
+Digest comparison and process accounting are outside compute time.
+The following cells show first and repeat in that order. Rates count
+distinct input samples per selected pixel, including storage fill. Patches
+count output sample requests, including their overlap.
+
+| Input | Budget B | File ms MAD | File samples/s | HTTP ms MAD | HTTP samples/s | Median peak MiB file / HTTP |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Delmic | 0 | 0.27 / 0.36 | 7,845 / 16,801 | 0.24 / 0.52 | 8,446 / 14,021 | 104.2 / 104.2 |
+| Delmic | 16,384 | 0.12 / 0.04 | 11,448 / 51,412 | 0.14 / 0.04 | 12,326 / 51,162 | 103.6 / 105.3 |
+| HSpy | 0 | 0.14 / 0.23 | 3,924 / 7,867 | 0.13 / 0.31 | 4,308 / 7,903 | 103.8 / 105.1 |
+| HSpy | 1,056 | 0.24 / 0.04 | 5,319 / 29,526 | 0.11 / 0.12 | 5,769 / 29,252 | 103.7 / 104.2 |
+| Patches | 0 | 0.28 / 0.17 | 1,374 / 3,267 | 0.34 / 0.18 | 1,274 / 3,477 | 104.8 / 104.5 |
+| Patches | 32 | 0.38 / 0.03 | 1,322 / 26,632 | 0.41 / 0.01 | 1,239 / 26,769 | 104.0 / 104.0 |
+
+The highest client peak was 108.29 MiB. The cache sizes are too small to
+infer an RSS improvement. The trace proves bounded retention and release.
+The first patch pair saves two inflations but takes slightly longer.
+For Delmic, grouping cuts 22 inflations to two even at 8,192 bytes.
+The first HTTP measurement still needs three requests and 12,288 bytes.
+A repeat at 16,384 decoded bytes avoids all three. The page cache alone
+holds only two 4 KiB pages. Loopback latency is specific to this test.
+
+## OME-Zarr access and conversion
+
+December 19, 2026.
+
+**CZYX-001** compares held and reopened groups at the default 256-pixel
+XY edge on Project007. **CZYX-002** changes both paths to 512, the source
+width, with identical queries. Keep 512 as an explicit choice for this
+layout. A full row lets the contiguous reader combine rows. The larger
+tile also increases bytes requested by crops. Keep the existing default.
+
+Run from a built library checkout with the companion corpus collection
+materialized and a new output directory per test. The harness leaves
+private converted data in those directories for inspection.
+
+```sh
+run=benchmark/scientific/run-ome-zarr-stack.ts
+samples=../PureJsImage-corpus/.cache/materialized/scientific
+leica="$samples/lif/project007-lif/Project007.lif"
+control="$samples/ome-zarr/calibrated-czyx/.zgroup"
+scan=tests/fixtures/scientific-containers/channels.lif
+out=$(mktemp -d)
+node "$run" project "$leica" "$out/default" 3 100 > "$out/default.jsonl"
+node "$run" project-wide "$leica" "$out/wide" 3 100 > "$out/wide.jsonl"
+node "$run" control "$control" "$out/control" 3 100 > "$out/control.jsonl"
+node "$run" small "$scan" "$out/scan" 3 100 > "$out/scan.jsonl"
+```
+
+### Protocol and correctness
+
+- Linux x64, Node 26.15.0, Intel Core i7-10700, local files. Three
+  sequential trials per case. Access order reverses on alternating trials.
+  Each engine and reopening policy runs in its own child process. Conversion
+  runs in a separate child. Both access passes use the trial's cold
+  output. The parent verifies the pinned input outside
+  timing. For a directory the pin covers sorted relative names, lengths
+  and SHA-256 digests separated by newlines.
+- Cold starts with unopened documents in a fresh process. Warm repeats
+  after closing all documents and three garbage collections with event-loop
+  turns. ArrayBuffer memory before timing was at most 146,455 bytes. Code
+  loading, process startup, digest assertions on queries, disk accounting
+  and independent verification are outside the timers. The OS page cache
+  was not cleared.
+- Timed conversion includes opening the source, hashing the selected stack,
+  writing, syncing and rereading the objects and publishing the group.
+  The logical input reads include metadata. They exclude destination
+  readback. Disk bytes sum file lengths or, separately, allocated 512-byte
+  blocks including directories. Both exclude the original input.
+- Each set reads six squares using the same NGFF reader and native
+  crop copier on both paths. Use 32 × 32 for Project007 and 2 × 2 for
+  the two smaller inputs. The [harness](scientific/run-ome-zarr-stack.ts)
+  pins the six channel, depth, left and top tuples and expected digests.
+  On Project007 the regions cover the first corner, an interior, both
+  256-pixel seams individually and together, and the opposite corner
+  of the final channel and plane. Keep coordinates fixed for the wider tile.
+- A virtual group selects one channel. Split the same 16 MiB object
+  cache and 4,096 open-source limits across these groups. A persisted
+  group exposes all channels together. With a held group, reuse its
+  source objects for 100 sets. With reopening, close and reopen all
+  documents within the same process for each set. Each row is cumulative
+  through the named set number. A held group closes after the last set.
+  Timed access includes opens, queries, copying and closes as they occur.
+- The reference calculation in corpus `47b0ec7` derives six-square digests
+  from Leica XML and NumPy or the generated formula. Every set passed,
+  covering 57,600 rectangle reads. The independent native and physical
+  chunk checks, Zarr Python and pinned image schema passed for all 24
+  converted groups. The same Leica queries have SHA-256
+  `a5f28872a3c979365e890af3feb04af198989831243b94e1f94717772c0f4456`
+  with both tile sizes. The source hash is
+  `a4bc49b2fb9f1adf3a66872d01e1450db1d898fc7f4d2386aefa28836c2ec419`.
+
+### Conversion and storage
+
+Numbers separated by a slash are cold and warm. Time is the median
+unless a range is given. RSS is the largest absolute process high-water
+mark across trials. Warm RSS includes the earlier cold observation.
+The file calls and returned bytes were identical for both states.
+The number after the source name is the XY tile edge.
+
+| Source | Total ms | Cold range ms | Input calls | Input bytes | Objects | File bytes | Allocated bytes | Peak MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Leica 256 | 3308.06 / 3327.84 | 3253.31–3369.13 | 57,360 | 15,400,269 | 117 | 7,345,442 | 7,364,608 | 112.7 / 117.1 |
+| Leica 512 | 385.09 / 384.35 | 378.48–405.02 | 912 | 15,400,269 | 33 | 7,345,441 | 7,364,608 | 105.7 / 118.5 |
+| Control 4 | 240.95 / 213.97 | 232.60–241.99 | 149 | 7,825 | 59 | 7,084 | 245,760 | 97.9 / 101.3 |
+| Scan 2 | 83.10 / 62.54 | 78.69–85.31 | 52 | 2,783 | 17 | 5,050 | 69,632 | 97.0 / 97.1 |
+
+The next table separates opening and writing. The throughput includes
+both. ArrayBuffer and external memory are maximum end-of-conversion
+snapshots across trials. External includes ArrayBuffer memory.
+
+| Source | Open ms | Convert ms | Samples/s | ArrayBuffer bytes | External bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Leica 256 | 26.65 / 19.77 | 3281.41 / 3308.07 | 2,218,833 / 2,205,645 | 3,388,666 / 3,443,530 | 9,053,901 / 9,108,765 |
+| Leica 512 | 27.23 / 22.05 | 357.86 / 361.86 | 19,060,562 / 19,097,260 | 1,207,017 / 1,159,753 | 8,454,428 / 6,824,988 |
+| Control 4 | 10.01 / 1.96 | 230.94 / 211.79 | 2,876 / 3,239 | 159,830 / 237,398 | 5,825,065 / 5,902,633 |
+| Scan 2 | 5.65 / 1.49 | 76.72 / 61.05 | 433 / 576 | 174,229 / 172,755 | 5,839,464 / 5,837,990 |
+
+### Repeated sets
+
+Times in milliseconds. The last column includes the one-time cost
+of conversion. Pair conversion and access within each trial before
+taking the median. Columns therefore need not add exactly.
+
+| Source | Session | Sets | Virtual | Persisted access | Persisted including conversion |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Leica 256 | held | 1 | 192.21 / 182.59 | 17.07 / 4.87 | 3325.78 / 3333.00 |
+| Leica 256 | held | 10 | 200.23 / 191.12 | 34.76 / 21.41 | 3343.86 / 3349.44 |
+| Leica 256 | held | 100 | 263.24 / 259.34 | 173.40 / 168.37 | 3482.50 / 3499.61 |
+| Leica 256 | reopen | 1 | 187.99 / 157.76 | 16.80 / 3.88 | 3324.87 / 3331.74 |
+| Leica 256 | reopen | 10 | 1617.95 / 1492.79 | 54.32 / 33.17 | 3361.30 / 3362.20 |
+| Leica 256 | reopen | 100 | 14999.81 / 14753.81 | 328.93 / 336.02 | 3637.84 / 3669.76 |
+| Leica 512 | held | 1 | 48.90 / 34.21 | 15.67 / 4.40 | 400.76 / 389.16 |
+| Leica 512 | held | 10 | 56.60 / 41.60 | 31.39 / 18.04 | 416.27 / 403.70 |
+| Leica 512 | held | 100 | 115.34 / 105.27 | 151.67 / 137.02 | 533.15 / 525.50 |
+| Leica 512 | reopen | 1 | 48.87 / 23.90 | 16.41 / 3.45 | 402.33 / 388.01 |
+| Leica 512 | reopen | 10 | 280.80 / 222.40 | 47.50 / 28.16 | 437.12 / 413.03 |
+| Leica 512 | reopen | 100 | 2223.01 / 2017.54 | 286.74 / 268.54 | 675.14 / 657.01 |
+| Control 4 | held | 1 | 19.69 / 6.52 | 15.82 / 4.12 | 256.36 / 218.20 |
+| Control 4 | held | 10 | 22.46 / 8.69 | 26.51 / 13.52 | 267.31 / 228.33 |
+| Control 4 | held | 100 | 37.51 / 31.57 | 109.96 / 111.30 | 347.30 / 321.53 |
+| Control 4 | reopen | 1 | 19.32 / 4.84 | 16.50 / 3.34 | 257.45 / 217.28 |
+| Control 4 | reopen | 10 | 64.37 / 41.86 | 46.36 / 27.41 | 287.30 / 242.12 |
+| Control 4 | reopen | 100 | 370.29 / 405.68 | 268.69 / 261.70 | 510.68 / 479.95 |
+| Scan 2 | held | 1 | 17.95 / 5.19 | 15.02 / 3.65 | 98.77 / 66.26 |
+| Scan 2 | held | 10 | 20.60 / 7.18 | 24.20 / 11.49 | 107.74 / 74.18 |
+| Scan 2 | held | 100 | 36.23 / 26.17 | 92.63 / 89.03 | 175.90 / 151.57 |
+| Scan 2 | reopen | 1 | 17.87 / 3.28 | 14.93 / 3.19 | 98.03 / 65.73 |
+| Scan 2 | reopen | 10 | 48.02 / 27.24 | 43.03 / 23.80 | 125.86 / 86.67 |
+| Scan 2 | reopen | 100 | 258.39 / 262.21 | 240.72 / 235.36 | 320.25 / 301.01 |
+
+### Work at 100 sets
+
+File calls are logical reads of file sources, including metadata. Virtual
+tiles returned as memory sources can be retained by the reader. Cached
+file sources in a persisted group still need file reads. These counts
+do not measure physical disk transfers. Throughput includes opening
+and closing groups, excluding conversion.
+
+| Source | Session | Engine | Calls | Bytes | Open ms | Query ms | Sets/s | Peak MiB |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Leica 256 | held | Virtual | 2,832 | 1,441,101 | 34.94 / 23.46 | 227.59 / 235.86 | 379.88 / 385.59 | 106.2 / 116.9 |
+| Leica 256 | held | Persisted | 1,105 | 72,090,657 | 10.08 / 2.07 | 163.30 / 166.31 | 576.70 / 593.93 | 101.1 / 101.3 |
+| Leica 256 | reopen | Virtual | 283,200 | 144,110,100 | 1502.78 / 1437.97 | 13499.32 / 13298.95 | 6.67 / 6.78 | 173.9 / 175.8 |
+| Leica 256 | reopen | Persisted | 1,600 | 72,195,300 | 100.94 / 91.45 | 227.65 / 244.38 | 304.01 / 297.60 | 101.0 / 101.1 |
+| Leica 512 | held | Virtual | 96 | 2,030,925 | 34.81 / 23.38 | 80.46 / 81.88 | 867.00 / 949.95 | 105.9 / 117.1 |
+| Leica 512 | held | Persisted | 605 | 157,287,457 | 9.85 / 2.17 | 142.06 / 134.84 | 659.33 / 729.83 | 105.9 / 106.0 |
+| Leica 512 | reopen | Virtual | 9,600 | 203,092,500 | 1566.68 / 1419.66 | 648.60 / 603.07 | 44.98 / 49.57 | 193.9 / 194.7 |
+| Leica 512 | reopen | Persisted | 1,100 | 157,392,100 | 107.66 / 92.33 | 179.17 / 176.02 | 348.74 / 372.39 | 104.4 / 104.5 |
+| Control 4 | held | Virtual | 19 | 1,585 | 12.56 / 3.44 | 24.90 / 28.13 | 2665.83 / 3167.21 | 97.1 / 101.0 |
+| Control 4 | held | Persisted | 1,105 | 36,109 | 10.02 / 2.12 | 99.21 / 109.16 | 909.41 / 898.45 | 97.6 / 100.2 |
+| Control 4 | reopen | Virtual | 1,900 | 158,500 | 158.21 / 152.27 | 214.21 / 253.18 | 270.06 / 246.50 | 102.4 / 108.6 |
+| Control 4 | reopen | Persisted | 1,600 | 126,100 | 99.44 / 87.61 | 169.01 / 173.90 | 372.17 / 382.12 | 100.5 / 100.8 |
+| Scan 2 | held | Virtual | 20 | 2,431 | 12.55 / 3.08 | 23.52 / 23.08 | 2760.24 / 3820.51 | 98.0 / 100.1 |
+| Scan 2 | held | Persisted | 905 | 15,224 | 9.86 / 2.00 | 82.44 / 87.00 | 1079.52 / 1123.27 | 96.9 / 99.6 |
+| Scan 2 | reopen | Virtual | 2,000 | 243,100 | 123.69 / 110.71 | 134.40 / 151.27 | 387.02 / 381.38 | 103.0 / 108.9 |
+| Scan 2 | reopen | Persisted | 1,400 | 96,800 | 100.19 / 89.86 | 139.57 / 145.31 | 415.43 / 424.88 | 100.0 / 100.2 |
+
+With a held group the virtual path wins on total time at all measured
+counts. At 100 reopens on Project007 it costs less to convert once.
+The 512-pixel variant cuts cold conversion time by 8.59× on this source.
+It reads the same logical input bytes during conversion, with 912 calls
+instead of 57,360. At 100 reopens virtual file traffic rises from
+144,110,100 to 203,092,500 bytes. Peak RSS also increases, particularly
+across repeated opens. This is a measured time and memory tradeoff on one
+source layout. The smaller stacks did not amortize conversion within
+100 sets. No precise crossover is inferred between the measured counts.
+
+### Reusing a detector frame
+
+**HDF5-003, December 19, 2026.** Measure EIGER on top of `4af51d43`
+with the [five-crop workload](../docs/verified-scientific-measurements.md#eiger-frame-reuse).
+One companion supplies two distinct native chunks. NumPy, h5py and
+hdf5plugin in corpus `54f2a7c` supplied the reference. Check 87 raw
+uint16 values per pass. Include gap codes and do no detector correction.
+Each cold pass follows an open in a fresh process. Repeat on the same
+document after three collections outside the timer. Keep encoded pages
+and the selected decoded cache. Rotate budgets on each trial. Leave the
+OS page cache alone. Use file input or a separate loopback server for
+each HTTP object. No injected delay.
+
+Nine trials per transport and budget on Linux x64, Core i7-10700, Node
+26.15.0. Show the first pass and repeat as a pair. Parentheses give
+median absolute deviations. Rates count output detector samples per
+second. RSS gives the median process high-water mark in MiB through
+each pass, including startup and any earlier phases.
+
+| Input | Retained frames | Open ms | Query ms | Samples/s | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| File | 0 | 37.84 (0.62) | 410.68 (3.00) / 386.63 (4.51) | 212 / 225 | 203.32 / 214.28 |
+| File | 1 | 37.62 (0.43) | 257.58 (3.40) / 162.20 (2.24) | 338 / 536 | 193.67 / 193.67 |
+| File | 2 | 37.45 (0.13) | 172.71 (0.76) / 1.01 (0.03) | 504 / 85,899 | 177.02 / 177.14 |
+| HTTP | 0 | 80.14 (1.27) | 511.54 (3.94) / 473.53 (2.65) | 170 / 184 | 161.44 / 182.50 |
+| HTTP | 1 | 79.81 (0.35) | 327.77 (3.16) / 195.76 (2.38) | 265 / 444 | 175.84 / 177.34 |
+| HTTP | 2 | 80.15 (0.75) | 222.67 (4.80) / 0.93 (0.02) | 391 / 93,500 | 174.93 / 174.93 |
+
+Keep the cache opt-in. One retained frame costs 20,333,180 bytes,
+in addition to decoder scratch. Across both transports the requested
+bytes were 11,103,475 / 11,099,379 without a cache, 6,662,780 /
+4,440,695 with one frame and 4,444,791 / 0 with two. The warm
+ArrayBuffer baseline above startup equaled the retained budget plus
+196,292 bytes for files or 765,496 to 799,420 bytes for HTTP. Managed
+chunk bytes returned to zero after close. The remaining ArrayBuffer
+delta was 608 bytes for files and 569,812 to 603,736 bytes for HTTP.
+Clearing the HTTP pages reduced that to 120,350 bytes. The largest
+observed process peak was 250.50 MiB without retention on file input.
+The HTTP first-pass peak increased under retention. Do not treat fewer
+decodes as a general memory reduction. The default path retains no
+decoded frames.
+
+### Remote spectral windows under cache pressure
+
+**WDF-004, December 19, 2026.** On the window kernels at `63fc9914`,
+compare four reductions to one fused traversal. The [commands and I/O
+totals](../docs/verified-scientific-measurements.md#repeated-remote-measurements)
+pin the two inputs and the eight independent digests in corpus `3b67512`.
+Each client process holds the document open through six queries. Each
+query creates a new plan. Both paths write the same seven output planes
+and masks into caller buffers allocated before timing. Check digests,
+snapshot counters and compare the client transfer totals to the server
+outside timed sections. Include the first-byte probe and metadata in
+the open cost. Count HTTP response bodies only.
+
+Use Node 26.15.0, Linux x64, Core i7-10700. One worker at a time.
+Five paired trials per configuration. Alternate execution order by
+trial and rotate the cache settings. Each HTTP response waits 25 ms.
+Range pages are fixed unless the table gives an interval. Adaptive
+pages start at 64 KiB with a 256 KiB cap. Times are medians with
+median absolute deviations in parentheses. Show separate and fused
+side by side. Throughput uses 1,521 requested pixels per session,
+including repeats. Peak RSS includes client startup, open and earlier
+queries. The separate server process is excluded.
+
+| Input | Page KiB | Cache MiB | Open ms | Six queries ms | Pixels/s | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| StreamLine | 256 | 1 | 132.1 (3.6) / 130.5 (0.4) | 3239.8 (45.8) / 761.6 (25.1) | 469.5 (6.7) / 1997.0 (63.7) | 111.8 (2.3) / 114.9 (2.3) |
+| StreamLine | 256 | 4 | 130.0 (1.5) / 129.3 (0.4) | 389.3 (20.2) / 348.3 (17.4) | 3907.2 (204.6) / 4366.5 (230.0) | 111.2 (0.7) / 109.6 (0.9) |
+| StreamLine | 256 | 16 | 129.0 (0.3) / 128.8 (0.3) | 376.7 (22.9) / 402.1 (9.4) | 4037.3 (261.0) / 3782.6 (86.3) | 110.8 (2.5) / 108.9 (1.2) |
+| StreamLine | 64 | 1 | 196.8 (1.7) / 185.9 (1.2) | 10547.2 (53.0) / 2527.7 (11.9) | 144.2 (0.7) / 601.7 (2.8) | 115.6 (1.4) / 114.1 (1.1) |
+| StreamLine | 64–256 | 1 | 246.6 (3.3) / 249.6 (13.6) | 3279.9 (37.7) / 816.7 (4.3) | 463.7 (5.3) / 1862.3 (9.7) | 112.1 (1.0) / 111.2 (0.3) |
+| Wood | 256 | 1 | 246.9 (6.3) / 242.1 (3.6) | 13567.6 (170.4) / 3441.9 (90.4) | 112.1 (1.4) / 441.9 (11.3) | 122.4 (3.2) / 118.4 (2.7) |
+| Wood | 256 | 4 | 234.2 (6.9) / 229.1 (10.6) | 13566.6 (36.7) / 3249.7 (13.3) | 112.1 (0.3) / 468.0 (1.9) | 121.7 (0.9) / 118.0 (1.9) |
+| Wood | 256 | 16 | 236.4 (10.1) / 235.9 (5.8) | 1776.0 (15.5) / 1760.7 (25.0) | 856.4 (7.4) / 863.9 (12.1) | 127.4 (0.4) / 125.4 (1.1) |
+| Wood | 64 | 1 | 470.6 (9.2) / 466.3 (8.9) | 20439.7 (47.6) / 5295.1 (11.5) | 74.4 (0.2) / 287.2 (0.6) | 120.9 (4.0) / 115.3 (0.1) |
+| Wood | 64–256 | 1 | 446.4 (8.2) / 425.0 (20.9) | 13767.7 (242.3) / 3552.6 (76.8) | 110.5 (2.0) / 428.1 (9.1) | 128.1 (1.0) / 114.6 (0.7) |
+
+Keep the default source settings. With fixed 256 KiB pages and a
+1 MiB cache the fused session made 29 requests on StreamLine and 130
+on wood. The four separate reductions made 116 and 493 respectively.
+On wood there were only four page hits in either query sequence.
+At 16 MiB the separate wood client served 430 page hits and the fused
+client 67. Each made 66 HTTP requests including open. Throughput then
+converged within the variation across trials. At 16 MiB the median
+fused query sequence on StreamLine took 25.4 ms longer despite
+fewer logical reads. These are simulated response delays. Actual
+network performance depends on latency and bandwidth.
+
+## Packed Bruker spectra
+
+**BCF-001, December 19, 2026.** Base `aeb8a574`, Node 26.15.0 on Linux
+x64, Intel Core i7-10700. The scientific scaling profile has no packed
+EDS workload. Use these [paired window commands](../docs/verified-scientific-measurements.md#packed-spectra-on-bruker-maps)
+and [the measurement session](scientific/run-measurement-session.ts)
+for the numeric kernel and full job respectively. File caches may
+already be warm. Source identity verification before timing reads the
+whole small fixture once. Time a fresh document open, prepare a plan
+once, then run it twice. Force collection until ArrayBuffer usage
+stabilizes before each measurement. Include the seven collected
+products and masks in execution. Check results and retained samples
+outside the timer. Peak RSS includes process startup and prior checks.
+
+Each initial row below is one process for the full-map ratio.
+The generic implementation unpacks each selected position once per
+selected channel. It makes zero further file reads after open.
+A separate Node CPU profile of both 50 × 50 executions recorded
+1,264 of 2,612 samples in one `unpack` frame alone, including startup
+and open in the denominator. Test one decode per pixel. Keep the
+one-channel case selective and keep the packed member out of the
+session after planning.
+
+| Map | Open calls | Requested bytes | Open ms | First / repeat ms | Pixels/s | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 16 × 16 | 22 | 68,721 | 10.03 | 16.44 / 9.98 | 15,573 / 25,654 | 92.57 / 95.06 |
+| 30 × 30 | 223 | 888,161 | 51.69 | 112.29 / 109.89 | 8,015 / 8,190 | 101.02 / 103.59 |
+| 50 × 50 | 31 | 1,725,153 | 73.08 | 180.01 / 166.47 | 13,888 / 15,017 | 110.94 / 111.36 |
+
+**BCF-002.** Run the benchmark added at `95713035`. A prototype using
+the public energy-by-X plane produced the right samples but still
+serialized and converted every spectrum. One repeat on the 50 × 50
+map took 36.82 ms for the ratio and 62.89 ms for channels 100 and
+2,047. The two isolated planes took 5.17 ms. Discard the prototype.
+
+Directly unpacking the selected interval into one reusable uint32
+buffer avoided these copies. An initial version expanded long gaps too.
+On each map, compare two end windows starting at channel 100 and ending
+at 100 + span − 1. Split 2, 3, 4, 8, 16 or 32 selected channels between
+them, with the extra channel on the right. Use spans 8, 32, 64, 96,
+128, 256, 512, 768, 1,024, 1,536 and 1,948. Skip spans shorter than
+the selection. Compare all 192 pairs after two warmups, five repeats
+each. Product values and masks matched. At two selected channels on
+the 30 × 30 map, ratios of median plane time to packed time were 1.29,
+0.97 and 0.42 for spans 256, 512 and 1,948. On the 16 × 16 map the
+last ratio was 1.33. Use the more conservative cutoff of 128 bins
+per selected channel. Retain planes above it and if the unpacked
+interval exceeds the working or read limit. This can forgo a speedup
+on a sparse event list. It keeps highly separated peaks selective.
+
+Nine paired trials of the final selector used 378 fresh Node processes.
+Alternate launch order by trial. Each cell gives the generic plane
+method followed by the reader choice. Report medians and median
+absolute deviations in parentheses. Managed bytes are the high water
+mark of tracked kernel allocations, separate from reader state, input
+storage and collected arrays. The RSS column includes those costs.
+All 756 executions matched the independent values and masks. All 108
+embedded subsets matched the independent sample digests.
+
+| Map | Output | State | Time ms | Pixels/s | Peak RSS MiB | Kernel bytes |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| 16 × 16 | Ratio | First | 16.31 (0.12) / 2.70 (0.05) | 15691 (118) / 94850 (1930) | 95.6 (0.2) / 95.3 (0.3) | 17480 / 17088 |
+| 16 × 16 | Ratio | Repeat | 10.07 (0.06) / 1.23 (0.03) | 25424 (161) / 207397 (4939) | 97.9 (0.2) / 97.6 (0.3) | 17480 / 17088 |
+| 16 × 16 | With samples | First | 16.99 (0.18) / 3.33 (0.07) | 15067 (161) / 76762 (1726) | 95.9 (0.3) / 95.3 (0.7) | 101448 / 101056 |
+| 16 × 16 | With samples | Repeat | 11.03 (0.27) / 1.83 (0.03) | 23206 (582) / 139691 (2018) | 98.1 (0.3) / 97.6 (0.8) | 101448 / 101056 |
+| 30 × 30 | Ratio | First | 108.10 (0.46) / 7.86 (0.08) | 8325 (35) / 114549 (1155) | 101.6 (0.4) / 100.8 (0.5) | 60628 / 57660 |
+| 30 × 30 | Ratio | Repeat | 102.99 (0.62) / 4.25 (0.08) | 8739 (52) / 211693 (3832) | 104.3 (0.4) / 103.0 (0.4) | 60628 / 57660 |
+| 30 × 30 | With samples | First | 110.23 (0.74) / 8.79 (0.08) | 8165 (55) / 102422 (908) | 101.6 (0.5) / 101.9 (0.6) | 355828 / 352860 |
+| 30 × 30 | With samples | Repeat | 106.52 (1.33) / 5.20 (0.03) | 8449 (104) / 173146 (1010) | 104.7 (0.4) / 104.4 (0.8) | 355828 / 352860 |
+| 50 × 50 | Ratio | First | 177.89 (1.02) / 10.41 (0.21) | 14054 (80) / 240153 (5046) | 112.2 (0.4) / 113.3 (0.5) | 164228 / 158460 |
+| 50 × 50 | Ratio | Repeat | 166.25 (0.63) / 7.07 (0.15) | 15038 (57) / 353517 (7512) | 112.9 (0.8) / 113.3 (0.5) | 164228 / 158460 |
+| 50 × 50 | With samples | First | 180.89 (1.27) / 12.49 (0.10) | 13821 (98) / 200083 (1557) | 113.0 (0.3) / 112.5 (0.9) | 984228 / 978460 |
+| 50 × 50 | With samples | Repeat | 170.43 (1.86) / 9.19 (0.16) | 14668 (162) / 272048 (4663) | 113.2 (0.4) / 113.3 (0.6) | 984228 / 978460 |
+
+Repeat times in milliseconds for smaller selections use the same
+method. Both variants take the plane path for the distant pair.
+
+| Selection | 16 × 16 | 30 × 30 | 50 × 50 |
+| --- | ---: | ---: | ---: |
+| `single` | 0.70 (0.01) / 0.56 (0.01) | 1.61 (0.01) / 1.49 (0.01) | 2.75 (0.02) / 2.70 (0.04) |
+| `pair` | 1.13 (0.01) / 0.60 (0.03) | 2.96 (0.02) / 1.52 (0.01) | 5.31 (0.02) / 2.81 (0.02) |
+| `distant` | 1.08 (0.00) / 1.09 (0.01) | 2.98 (0.01) / 2.98 (0.02) | 5.12 (0.10) / 5.12 (0.09) |
+| `point` | 3.02 (0.07) / 0.16 (0.00) | 3.05 (0.08) / 0.19 (0.01) | 2.84 (0.04) / 0.17 (0.00) |
+| `crop` | 3.45 (0.06) / 0.24 (0.01) | 3.40 (0.05) / 0.23 (0.01) | 4.06 (0.09) / 0.29 (0.00) |
+
+Opening still reads the members and validates the complete pixel
+index. No extra logical reads were observed during execution on either
+path. A 3 × 2 selection with retained samples used 3,306 tracked bytes,
+up from 2,698 bytes. Its 632-byte scratch buffer has 158 bins even
+though only 82 are selected. The buffer replaces repeated plane
+assembly on larger maps. RSS differences were small in either direction.
+
+**BCF-003.** Compare a fresh build against the source at `95713035`.
+Use the same session benchmark on both trees. Include the 3 × 2
+[request](../examples/verified-measurements/bruker.json) and a copy with
+`roi.x` and `roi.y` set to zero and width and height equal to the full
+map. Use `cold` for a fresh invocation. For `warm` perform a complete
+warmup, close the session and collect until the live ArrayBuffer
+count stabilizes. The benchmark checks the invocation hash and
+output digest on both warmup and measured jobs. It verifies the
+embedded subset after timing.
+
+Seven paired trials per input, request and state. Use a separate
+process per variant. Reverse the order between trials. Time the
+run after the initial open and plan. Include the second open,
+both content checks, graph execution, collected samples and masks.
+Compare the numeric digests across trees. Throughput covers the
+requested pixels in the timed run. Peak RSS includes startup,
+initial open and any warmup. Keep the same environment, column
+order and median absolute deviations as BCF-002.
+
+| Map | Region | State | Run ms | Pixels/s | Peak RSS MiB |
+| --- | --- | --- | ---: | ---: | ---: |
+| 16 × 16 | 3 × 2 | cold | 30.41 (0.19) / 24.76 (0.21) | 197 (1) / 242 (2) | 106.3 (0.9) / 107.0 (0.3) |
+| 16 × 16 | 3 × 2 | warm | 33.06 (0.42) / 27.89 (0.53) | 181 (2) / 215 (4) | 116.2 (0.3) / 109.0 (0.6) |
+| 16 × 16 | Full | cold | 40.45 (0.24) / 28.06 (1.44) | 6329 (38) / 9124 (445) | 107.1 (0.5) / 105.9 (0.4) |
+| 16 × 16 | Full | warm | 42.21 (1.09) / 31.35 (0.93) | 6064 (161) / 8165 (249) | 116.9 (1.0) / 109.8 (1.1) |
+| 30 × 30 | 3 × 2 | cold | 68.79 (1.95) / 61.89 (1.33) | 87 (3) / 97 (2) | 120.2 (1.0) / 116.8 (0.2) |
+| 30 × 30 | 3 × 2 | warm | 63.15 (1.77) / 60.14 (1.46) | 95 (3) / 100 (2) | 126.5 (0.1) / 125.1 (0.6) |
+| 30 × 30 | Full | cold | 170.64 (1.69) / 69.12 (1.04) | 5274 (53) / 13021 (198) | 123.5 (0.4) / 118.6 (0.9) |
+| 30 × 30 | Full | warm | 166.73 (1.54) / 64.05 (0.47) | 5398 (50) / 14052 (104) | 131.3 (0.5) / 126.1 (0.2) |
+| 50 × 50 | 3 × 2 | cold | 112.47 (0.81) / 106.66 (1.56) | 53 (0) / 56 (1) | 138.7 (1.0) / 138.3 (0.3) |
+| 50 × 50 | 3 × 2 | warm | 108.32 (0.97) / 105.38 (1.40) | 55 (1) / 57 (1) | 140.1 (1.0) / 139.0 (0.8) |
+| 50 × 50 | Full | cold | 284.52 (2.29) / 117.95 (1.58) | 8787 (71) / 21196 (287) | 138.7 (0.3) / 139.5 (0.3) |
+| 50 × 50 | Full | warm | 281.84 (2.81) / 115.61 (1.95) | 8870 (87) / 21625 (371) | 142.3 (0.6) / 141.0 (0.9) |
+
+The 168 measured jobs agreed on numeric digests for each file and
+selection. Both variants had the same median change in live ArrayBuffer
+bytes after planning. It was 512 bytes on the 16 × 16 cold session,
+2,528 on both other cold sessions and zero in warm sessions. The packed
+member was not retained between opens. The 50 × 50 cold full-map run
+needed 0.8 MiB more peak RSS with the new strategy. There is no
+consistent process-memory benefit. Keep the bounded reader for its
+measured reduction in repeated event decoding.
+
+## Single spectral window on planar ENVI data
+
+**WDF-005, December 19, 2026.** Revision `ea10e6fe`, Node 26.15.0
+on Linux x64, Core i7-10700. Keep the type check, reader binding and
+signed-zero fix from [the review](../docs/verified-scientific-measurements.md#preserving-spectral-precision).
+The first version left both accumulation loops inside asynchronous
+readers. Across five layouts, five workloads, two strategies and
+seven pairs of seven repetitions, all 4,900 observations matched the
+expected values, masks, input and output hashes and logical I/O.
+But the BIL single-window median rose from 24.12 to 28.46 ms.
+
+Run these commands for each revision. Alternate which revision runs
+first across nine pairs of fresh processes per layout. The harness
+alternates which strategy runs first inside each pair of queries.
+
+```sh
+for layout in bil bsq
+do
+  taskset --cpu-list 4,5 node --expose-gc benchmark/scientific/run-spectral-windows.ts "$layout" 18 single
+done
+```
+
+Keep the first query pair separate. In the first version the median
+of the nine paired changes in warm time for the window API was +8.85%
+on BIL and +14.47% on BSQ. Running it immediately after the separate
+reducer was particularly expensive. With `--trace-opt --trace-deopt`
+on 24 BSQ pairs, V8 repeatedly left optimized code in `readPlanes`
+and `#reduce` on both revisions. CPU samples also showed substantial
+time in those loops, scalar validity checks and endian conversion.
+
+**WDF-005a.** Retain one shared synchronous strip accumulator. It
+adds in the same channel order without intermediate planes. Five
+initial pairs and the nine-pair repeat below used the same base.
+The values are pooled warm medians in ms per 128 × 64 map, paired
+median changes in time across processes, pooled warm million pixels
+per second and maximum process RSS in MiB. The first timed pair
+includes setup in an already open reader. The two strategies share
+each process, including its memory high-water mark.
+
+| Storage and strategy | First pair ms | Warm ms | Paired | MP/s | Max RSS MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| BIL, separate | 43.73 → 34.58 | 26.55 → 24.45 | −6.52% | 0.309 → 0.335 | 127.73 → 126.63 |
+| BIL, window API | 32.57 → 27.40 | 22.06 → 20.44 | −7.58% | 0.371 → 0.401 | 127.73 → 126.63 |
+| BSQ, separate | 32.92 → 29.63 | 22.82 → 20.74 | −8.49% | 0.359 → 0.395 | 127.09 → 127.56 |
+| BSQ, window API | 35.63 → 34.15 | 21.06 → 16.52 | −25.14% | 0.389 → 0.496 | 127.09 → 127.56 |
+
+All 1,296 results in the repeat matched. Each strategy used 2 MiB
+of input, 4,096 calls for BIL or 256 for BSQ. For the window API,
+maximum live ArrayBuffer bytes after a query went from 33.04 to
+33.36 MiB on BIL and from 35.08 to 34.17 MiB on BSQ. There is no
+clear memory change. Excluding the first two pairs to balance both
+orders, the median paired changes were −6.0% and −7.6% for BIL
+and −8.8% and −33.2% for BSQ when the window API ran first and
+second respectively. A fresh 24-pair BSQ trace had no deoptimizations
+in either reader loop or in `accumulateScalarStrip`. Apply these
+timings only to this workload.
+
+### Disjoint channels at one point
+
+**WDF-006, December 19, 2026.** Starting at `74540dea`, a single
+physical window covering the first and last channels on a permuted
+axis read every intervening byte. Retain the shared interval planner.
+On a crop one point wide along the fast scan axis, both APIs now
+read each selected interval separately. Keep one accumulator per
+pixel across the intervals so the arithmetic order stays the same.
+
+To reproduce, use `wdfMap(2, 3, 65536, fast)` from
+[`wdf-map.ts`](scientific/wdf-map.ts) for both scan orders. Set the
+last XLST center at `shiftOffset + 65535 * 4` to 500.25 as a
+little-endian float32. Reduce 500 through 500.25 cm⁻¹ with
+`reduceSpectralRange` and sum the two samples at X = 1, Y = 2.
+All 36,072 point queries returned 66,561. Requests after open changed
+from one 262,144-byte read to two 4-byte reads. A narrow crop of three
+points changed from 786,432 to 24 bytes in X-fast order.
+
+Node 26.15.0 on Linux x64, nine alternating pairs of fresh processes
+per source and order. Keep the same source session. Read one point,
+collect garbage, reopen the map and repeat that point 500 times with
+one prepared reduction. Times exclude opening and planning. Rates are
+warm points per second. RSS is the process high-water mark in MiB.
+
+| Source | First query ms | Warm µs | Warm points/s | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: |
+| File X | 1.047 → 1.441 | 82.5 → 52.9 | 12,120 → 18,913 | 137.10 → 96.87 |
+| File Y | 1.073 → 1.453 | 83.4 → 52.0 | 11,989 → 19,236 | 155.91 → 97.00 |
+| Memory X | 0.951 → 1.046 | 13.0 → 15.0 | 77,169 → 66,718 | 97.92 → 98.52 |
+| Memory Y | 0.957 → 1.045 | 12.5 → 15.6 | 79,963 → 64,234 | 96.08 → 96.98 |
+
+Two calls have a cost even when the input is already in memory.
+On files the maximum live ArrayBuffer total after the repeated reads
+fell from 14.14 to 0.14 MiB. This case isolates a large gap.
+
+For the dense control, repeat the single-window benchmark above with
+`x`, `y` and `bip`, seven pairs and 14 trials. All 1,176 observations
+matched the prior hash and source counts. Median paired changes were
+−4.73%, −1.82% and −0.78% in the separate reducer and −0.15%, −0.08%
+and +1.19% in the window API. Neither path exceeded 126.11 MiB RSS.
+The eight default generated WDF cases also matched both references.
+
+### Contiguous ENVI bands
+
+**WDF-007, December 19, 2026.** Starting at `3c3ffa20`, an ENVI BIL
+sum made one request per band per line. BSQ grouped 16 rows at a
+time but never joined planes. Check every pixel before comparing times.
+Use Node 26.15.0 on Linux x64. Alternate revisions in seven pairs of
+fresh processes. Run the five layouts in forward and reverse order.
+Each process measures five scenarios with the same generated bytes.
+Keep the first pair separate from the six warm pairs.
+
+```sh
+for layout in x y bip bil bsq
+do
+  taskset --cpu-list 4,5 node --expose-gc benchmark/scientific/run-spectral-windows.ts "$layout" 7
+done
+```
+
+All 4,900 observations matched across revisions on input hash, output
+hash, requested bytes and unique bytes. This includes the separate
+queries, fused queries, single bands, points and disjoint ranges.
+Warm medians include planning. Rate is megapixels per second. RSS is
+the maximum process high-water mark at the end of the case in MiB.
+
+| 64-channel sum | Calls | ms | MP/s | Peak RSS |
+| --- | ---: | ---: | ---: | ---: |
+| BIL separate | 4,096 → 64 | 24.37 → 12.84 | 0.34 → 0.64 | 126.00 → 126.24 |
+| BIL fused | 4,096 → 64 | 19.87 → 9.48 | 0.41 → 0.86 | 126.00 → 126.24 |
+| BSQ separate | 256 → 2 | 19.91 → 10.08 | 0.41 → 0.81 | 126.10 → 126.31 |
+| BSQ fused | 256 → 2 | 16.30 → 5.63 | 0.50 → 1.46 | 126.10 → 126.31 |
+| WDF X separate | 64 → 64 | 11.06 → 8.37 | 0.74 → 0.98 | 124.93 → 124.71 |
+| WDF Y separate | 128 → 128 | 10.89 → 8.35 | 0.75 → 0.98 | 125.30 → 125.20 |
+| BIP separate | 64 → 64 | 15.55 → 13.40 | 0.53 → 0.61 | 126.37 → 126.29 |
+
+The four overlapping windows took 256 separate BIL calls or 64 fused
+calls (25.00 or 12.49 ms). On BSQ they took four or two (22.29 or
+8.37 ms). The separate paths requested 3,080,192 bytes and the fused
+paths 2,097,152 bytes on both layouts. With disjoint windows, both
+paths made 256 BIL or four BSQ calls and requested 2,097,152 bytes.
+
+The first grouping experiment slowed separate WDF sums by 6–8%.
+Profiles showed repeated exits from optimized code in the inner sum.
+Compare keeping the loop inline, moving it to a synchronous function,
+skipping the index lookup on consecutive channels, and duplicating the
+whole loop for dense inputs. The lookup change won the five-way screen
+including the original control. Keep one loop. Preserve index order
+and the existing accumulator for disjoint intervals. The fused
+single-window times still moved slightly on X-fast (7.17 → 7.27 ms),
+Y-fast (7.16 → 7.38 ms) and BIP (8.71 → 8.99 ms). The WDF four-window
+runs stayed within 1% by pooled warm median with unchanged I/O.
+
+**WDF-007a.** Check the actual file path with no outer file session.
+Write the same ENVI bytes as the memory benchmark. For BSQ read
+`x=37, y=3, width=72, height=60`, channels 100–163. Compare each
+big-endian float64 output hash against a sum of individual Rasterio
+bands in NumPy. Compare to `0f238025` with seven alternating pairs.
+Open and plan once. Collect garbage before a first read and again
+before a timed group of ten repetitions. The OS file cache stays warm.
+
+| File selection | First ms | Warm ms | Peak RSS MiB | ArrayBuffers MiB |
+| --- | ---: | ---: | ---: | ---: |
+| BSQ crop | 29.37 → 19.13 | 14.93 → 12.79 | 114.6 → 96.9 | 24.79 → 2.03 |
+| BSQ band 100 | 5.59 → 3.35 | 0.97 → 0.82 | 96.4 → 97.3 | 1.77 → 1.89 |
+| BIL full 64-band sum | 549.87 → 11.69 | 540.14 → 6.67 | 159.9 → 97.4 | 64.34 → 1.80 |
+| BIL last point, 64 bands | 5.97 → 4.01 | 1.59 → 1.59 | 95.8 → 96.2 | 0.39 → 0.14 |
+| Headwall full sum | 63.11 → 14.70 | 43.13 → 10.64 | 125.8 → 97.7 | 32.17 → 3.22 |
+
+Trace `openat`, `close` and `pread64` in a separate run. Two BSQ crops
+opened and closed the same file 18 times at the base, 7,680 times at
+`3c3ffa20` and twice after grouping and scoping the source session.
+One crop selected 1,105,920 bytes. The base read nine 256 KiB pages.
+The new path read 128 pages of 16 KiB, all inside one session. Two
+BIL sums previously fetched 2 GiB through automatic buffering and now
+read 4 MiB. These counts describe file reads, not storage device traffic.
+
+A session alone fixed the repeated file opens but still took 18.48 ms
+for the warm BSQ crop in the eight-round comparison. Larger adapter
+pages or returning the cached backing memory would affect other readers.
+Keep the file adapter unchanged. On stable, session-managed input use a
+fresh `BufferedSource` for nearby lines within the tile. This keeps at
+most four 16 KiB source pages plus a fill in progress. The next tile
+opens and validates its own file session. An existing caller session
+can keep its handle. A custom reader can apply the nearby hint itself.
+Single bands, points and small read budgets bypass this read-ahead.
+
+**WDF-007b.** See [the Headwall commands](../docs/verified-scientific-measurements.md#contiguous-envi-bands).
+Test the same revision with the raw plane fallback and with grouping.
+The header is local and checked before timing. Alternate methods across
+seven child process pairs per transport and selection. Keep the session
+open, then reopen the reader once. Report cold and warm medians. Compute
+includes planning. Rate is millions of selected samples per second.
+RSS and ArrayBuffers are maxima in MiB. ArrayBuffers are sampled at
+completion and can include garbage.
+
+| Headwall | Open ms | Compute ms | MS/s | RSS | ArrayBuffers |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 64, file cold | 20.34 → 20.73 | 14.03 → 6.18 | 7.30 → 16.57 | 101.6 → 102.3 | 0.72 → 0.39 |
+| 64, file warm | 12.68 → 12.77 | 9.68 → 3.97 | 10.58 → 25.78 | 101.8 → 102.3 | 0.44 → 0.41 |
+| 64, HTTP cold | 35.30 → 35.71 | 19.95 → 13.66 | 5.13 → 7.50 | 106.0 → 105.9 | 1.66 → 2.00 |
+| 64, HTTP warm | 13.32 → 13.55 | 6.99 → 4.01 | 14.65 → 25.51 | 106.9 → 108.3 | 1.19 → 1.09 |
+| 978, file cold | 20.70 → 20.56 | 76.68 → 16.14 | 20.41 → 96.94 | 104.4 → 101.9 | 0.55 → 3.17 |
+| 978, file warm | 12.51 → 12.82 | 67.90 → 14.27 | 23.05 → 109.65 | 105.4 → 103.6 | 0.93 → 3.20 |
+| 978, HTTP cold | 35.24 → 35.29 | 80.37 → 41.08 | 19.47 → 38.09 | 114.6 → 113.6 | 6.64 → 10.70 |
+| 978, HTTP warm | 12.34 → 12.90 | 63.12 → 27.20 | 24.79 → 57.53 | 114.7 → 113.6 | 6.53 → 7.96 |
+
+Grouping changed logical calls from 64 to one for 204,800 bytes
+and 978 to three for 3,129,600 bytes. A 1 MiB HTTP cache with 256 KiB
+pages needed two ranges for the narrow sum and none on its repeat.
+Both full sums fetched 12 ranges. All outputs matched the independent
+digests. One StreamLine control pair per transport also passed.
+
+A separate comparison against `0f238025` used 25 ms added delay per
+range and timed reads after planning. Run seven alternating client
+pairs for each of the two sums, the last point, the 64-column crop
+starting at column 1,440, and one band. Both client totals agreed
+with the server over 70 sessions, 504 requests and 113,318,982 bytes
+including probes. The full sum still needed 12 ranges per read.
+Its cold median fell from 436.65 to 386.49 ms and the repeat from
+461.35 to 372.58 ms. The point requested 128 sample bytes, yet the
+two cold HTTP pages transferred 524,288 bytes. No ranges were
+needed for its repeat.
+
+### HDF5 file replacement
+
+**HDF5-004, December 19, 2026.** A decoded hit on a replaced path
+could return stale bytes at `7424a174`. Keep a metadata check on
+each block. A caller can remove the file while paused at the first
+yield. Checking once per selection would miss this.
+
+Use [the three HDF5 commands](../docs/verified-scientific-measurements.md#hdf5-reuse-measurements)
+and [EIGER](../docs/verified-scientific-measurements.md#eiger-frame-reuse).
+Nine paired runs alternated versions and budget order. Each file
+worker used a new process, two logical CPUs and the usual open,
+first and repeat phases. Leave the OS page cache warm. Each pair
+below shows the previous and current median for a cache large enough
+for all allocated chunks. Peak RSS is the maximum through the repeat.
+
+| Input | Bytes retained | First ms | Repeat ms | Repeat samples/s | Peak RSS MiB | Repeat with cache off, current ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Delmic | 16,384 | 17.98 / 19.25 | 3.05 / 4.89 | 64,983 / 40,493 | 108.84 / 109.57 | 10.68 |
+| HSpy | 1,056 | 25.39 / 27.39 | 3.89 / 6.09 | 33,945 / 21,693 | 109.78 / 109.41 | 17.60 |
+| Patches | 32 | 22.02 / 22.79 | 0.96 / 2.31 | 31,322 / 12,978 | 109.25 / 109.06 | 9.25 |
+| EIGER | 40,666,360 | 190.67 / 198.17 | 0.97 / 2.21 | 89,805 / 39,461 | 186.26 / 174.64 | 391.58 |
+
+All 324 pairs of phase records matched for result digests, logical
+reads and bytes, cache use, inflations and LZ4 decodes. This includes
+the disabled and pressure budgets. With space for all chunks there
+were 22, 40, 18 and five repeat hits respectively. The current
+version also passed three trials per budget on both file and HTTP.
+The corresponding median HTTP repeats with a full cache took 3.24,
+3.89, 1.05 and 0.91 ms with zero new transfers. The Node stat check
+never runs on the HTTP sources.
+
+### HDF5 spatial chunk boundaries
+
+**HDF5-005, December 19, 2026.** Use the
+[tiled HSpy workload](../docs/verified-scientific-measurements.md#fitting-spatial-chunks-into-a-result-tile).
+The same control and four windows as HDF5-002 now cover the full
+7 × 5 area. Compute the expected digest with `measurements.digest`
+on `peak_ratio` from corpus `7716d17`, using the full compressed
+dataset, its energy scale and the bounds in `hdf5_windows.control`.
+The decoded cache is separate from the 24-byte plane limit.
+
+Compare against `5c2c2d2c` using the same workload and the previous
+pressure count of 28. Use nine fresh file workers per budget and
+version, alternating order, two logical CPUs and an unchanged OS
+page cache. Entries show previous / current medians after open.
+Peak RSS is the maximum through the repeat. All digests matched.
+
+| Cache bytes | First ms | Repeat ms | Repeat samples/s | Peak RSS MiB | Repeat inflations | Repeat requested bytes |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Off | 62.81 / 64.25 | 42.75 / 43.47 | 9,007 / 8,857 | 110.89 / 110.29 | 102 / 102 | 7,156 / 7,156 |
+| 192 | 44.19 / 29.83 | 26.75 / 13.88 | 14,392 / 27,748 | 110.05 / 110.47 | 28 / 11 | 1,974 / 759 |
+| 1,056 | 36.82 / 29.23 | 15.50 / 9.56 | 24,838 / 40,260 | 109.25 / 109.46 | 0 / 0 | 0 / 0 |
+
+With all chunks resident, the repeat needed 40 hits instead of 102.
+Keep the aligned groups when the cache is enabled. Check the original
+crop and the full area on both file and HTTP for seven further runs
+per budget. Both needed a single 105-byte transfer for the first
+measurement and none for the repeat. The metadata reads had already
+brought the other bytes into the HTTP page cache. For the full area,
+the median HTTP times were 56.08 and 36.04 ms with caching off, 25.80
+and 10.29 ms at 192 decoded bytes and 25.39 and 5.80 ms at 1,056.
+
+A separate development check used seven seeded, gzip-compressed
+HSpy controls with signed 16-bit samples, storage fill, partial edge
+chunks and spatial dimensions up to 131 × 81. Check all 700
+selections with one channel per spectral chunk against h5py. Over
+seven alternating pairs of processes reading from memory, median
+compute and comparison time per 700 dropped from 5,645 to 4,255 ms.
+The 2,253,158 samples and masks matched. The planner emitted 1,888
+tiles instead of 1,370 and inflated 12,709 chunks instead of 17,737.
+Maximum process RSS grew from 216.53 to 220.86 MiB. These runs
+opened a fresh document for each crop and included the checking
+arrays. Cache leases returned to zero on every close.
+
+### WDF execution budgets
+
+**WDF-008, December 19, 2026.** Retain the default read groups and
+fit narrower ones when the WDF job would otherwise exceed its execution
+byte limit. At `6e8a50a3` the real StreamLine map required 3,449,160
+logical bytes after open for 19 selected channels over all 45 × 49
+pixels. All four smaller limits failed during planning. A first attempt
+that read one span per pixel fit 2,205,000 bytes but failed a 90-call
+limit. Counting the gaps skipped by each group also fits intermediate
+limits. Count the final partial tile separately. On a 65-point Y-fast
+line, reading 32, 32 and one point meets a three-call limit.
+
+Follow the [StreamLine instructions](../docs/measurement-jobs.md#repeat-on-streamline-with-an-independent-reader)
+to set `input` and `demo`. Save the
+[whole-map request and limits](../docs/verified-scientific-measurements.md#fitting-wdf-reads-to-a-byte-limit)
+as `whole.json` and `limits.json` in that directory. Run each cell in a
+fresh process. Omit the last file for the default and the earlier version.
+
+```sh
+node --expose-gc benchmark/scientific/run-measurement-session.ts wdf \
+  "$input" "$demo/whole.json" cold "$demo/limits.json"
+node --expose-gc benchmark/scientific/run-measurement-session.ts wdf \
+  "$input" "$demo/whole.json" warm "$demo/limits.json"
+```
+
+Node 26.15.0 on Linux x64. Eleven alternating trials per cell, 132
+fresh processes. The two numbers in each cell give cold and warm medians.
+Each warm process ran the same job once and collected garbage until
+ArrayBuffer bytes stabilized. The OS file cache stayed warm. Peak RSS
+includes startup and any warmup through numeric execution. The timed run
+includes both 3,689,873-byte identity passes and the second metadata open.
+Making the bundle and replaying the subset follow that timer.
+
+| Reads | Open ms | Plan ms | Run ms | Pixels/s | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 45, prior | 6.01 / 2.35 | 19.88 / 2.29 | 78.08 / 86.10 | 28,239 / 25,611 | 109.63 / 117.47 |
+| 45, default | 6.06 / 2.25 | 19.46 / 2.20 | 78.24 / 84.52 | 28,183 / 26,089 | 109.84 / 112.27 |
+| 90 | 6.07 / 2.19 | 19.44 / 2.19 | 78.77 / 85.81 | 27,994 / 25,696 | 109.86 / 111.97 |
+| 315 | 5.99 / 2.28 | 19.58 / 2.19 | 84.12 / 90.50 | 26,214 / 24,365 | 110.01 / 112.41 |
+| 2,205 | 5.94 / 2.08 | 19.48 / 2.12 | 124.16 / 138.61 | 17,760 / 15,908 | 108.19 / 116.18 |
+| 8,820 | 5.95 / 2.00 | 19.41 / 2.12 | 258.66 / 291.69 | 8,525 / 7,559 | 108.82 / 116.56 |
+
+The 90-call plan reduced the longest read from 76,648 to 38,824
+bytes with similar time. The tightest budget cost 3.31 times as much
+cold time as the default. Keep it for situations where the byte limit
+matters more than request cost. All cases returned to baseline ArrayBuffer
+bytes after collection. Median retained external memory was 5,574,506
+bytes, including 155,553 bytes of ArrayBuffers. NumPy checked the values
+and masks separately. Every run matched the SHA-256 of the verified
+`values.npy` followed by `mask.npy`,
+`cc4f1d4314e67d701bf4ed08a86b4f68f8c59b77829d33e06794e56e92aaeca0`.

@@ -1,21 +1,16 @@
 import { ImageError, invalidInput, limitExceeded, unsupportedOperation } from '../../errors.ts'
 import { MemorySource } from '../../source.ts'
 import { type XmlElement, xmlChild } from '../../xml.ts'
+import type { ScientificAxisDescriptor } from '../dataset.ts'
 import { isBcfContainer, readBcfDatabase } from '../formats/bcf.ts'
 import { bcfMapDataset } from '../formats/bcf-map.ts'
 import type { ScientificOpenContext, ScientificReader } from '../reader.ts'
+import { bcfReaderDescriptor } from './bcf-descriptor.ts'
 import { createContiguousArrayDataset } from './interchange-shared.ts'
 import { indexAxis, microscopyLimits } from './microscopy-shared.ts'
 import { arrayDocument, resourceHasHint } from './shared.ts'
 
-export const bcfReaderDescriptor = Object.freeze({
-  id: 'purejsimage/bcf',
-  version: '1.0.0',
-  format: 'Bruker BCF',
-  extensions: Object.freeze(['bcf']),
-  mediaTypes: Object.freeze(['application/x-bruker-bcf']),
-  capabilities: Object.freeze({ resources: 'single', datasets: 'multiple', axes: 'ranked' }),
-})
+export { bcfReaderDescriptor }
 
 const required = (node: XmlElement, key: string) => {
   const value = xmlChild(node, key)?.text.trim()
@@ -87,16 +82,41 @@ const images = (image: XmlElement) => {
 const instance = (node: XmlElement, type: string) =>
   node.children.find((c) => c.name === 'ClassInstance' && c.attributes.Type === type)
 
+function energyAxis(
+  header: XmlElement,
+  name: string,
+  length: number,
+  resourceId: string,
+): ScientificAxisDescriptor {
+  // A missing pair leaves channel numbers usable. Incomplete or invalid
+  // calibration is an input error, including a present but empty element.
+  if (!xmlChild(header, 'CalibAbs') && !xmlChild(header, 'CalibLin'))
+    return { id: 'energy', kind: 'spectral', length, coordinates: { type: 'index' } }
+  const origin = Number(required(header, 'CalibAbs').replace(',', '.'))
+  const step = Number(required(header, 'CalibLin').replace(',', '.'))
+  if (!Number.isFinite(origin) || !Number.isFinite(step) || step <= 0)
+    throw invalidInput('Invalid BCF energy calibration')
+  return {
+    id: 'energy',
+    kind: 'spectral',
+    unit: 'keV',
+    length,
+    coordinates: { type: 'linear', origin, step },
+    calibration: {
+      kind: 'embedded',
+      resourceId,
+      locator: `${name}/TRTSpectrumHeader/CalibAbs,CalibLin`,
+    },
+  }
+}
+
 const summedSpectrum = (node: XmlElement, resourceId: string) => {
   const spectrum = instance(node, 'TRTSpectrum')
   const header = spectrum && instance(spectrum, 'TRTSpectrumHeader')
   if (!spectrum || !header) throw unsupportedOperation('BCF requires an embedded spectrum header')
   const length = integer(header, 'ChannelCount')
   if (length > 65536) throw limitExceeded('BCF spectrum exceeds 65536 channels')
-  const origin = Number(required(header, 'CalibAbs').replace(',', '.'))
-  const step = Number(required(header, 'CalibLin').replace(',', '.'))
-  if (!Number.isFinite(origin) || !Number.isFinite(step) || step <= 0)
-    throw invalidInput('Invalid BCF energy calibration')
+  const energy = energyAxis(header, node.name, length, resourceId)
   const counts = required(spectrum, 'Channels').split(',', length + 1)
   if (counts.length !== length) throw invalidInput('Inconsistent BCF spectrum channel count')
   const bytes = new Uint8Array(length * 4)
@@ -115,20 +135,7 @@ const summedSpectrum = (node: XmlElement, resourceId: string) => {
     dataOffset: 0,
     sourceSampleType: 'uint32',
     sourceLittleEndian: false,
-    axes: [
-      {
-        id: 'energy',
-        kind: 'spectral',
-        unit: 'keV',
-        length,
-        coordinates: { type: 'linear', origin, step },
-        calibration: {
-          kind: 'embedded',
-          resourceId,
-          locator: `${node.name}/TRTSpectrumHeader/CalibAbs,CalibLin`,
-        },
-      },
-    ],
+    axes: [energy],
     components: [{ id: 'counts', kind: 'intensity', unit: 'counts' }],
     limits: microscopyLimits,
   })
@@ -173,7 +180,7 @@ export const bcfReader: ScientificReader = Object.freeze({
       try {
         const energy = aggregate?.dataset.descriptor.axes[0]
         if (!aggregate || !energy || xmlChild(db, 'DetectorCount')?.text.trim() !== '1')
-          throw unsupportedOperation('BCF maps require a single calibrated detector')
+          throw unsupportedOperation('BCF maps require a single detector and its spectrum')
         const dataset = bcfMapDataset(
           await readMap(),
           db,
