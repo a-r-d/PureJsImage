@@ -48,9 +48,9 @@ For a browser folder selection, use `createScientificFileContext` from
 
 ## Analyze a satellite window
 
-Use `analyzeSatelliteRegion` from `purejsimage/geo` on this branch. These
-functions are not in the published 0.26.0 package. The following Node example
-uses the small test product from the checkout. Run it after `npm run build`.
+Use `analyzeSatelliteRegion` from `purejsimage/geo` in PureJsImage 0.27.0
+or later. This Node example uses the small test product from the checkout.
+Run it after `npm run build`.
 
 ```ts
 import { analyzeSatelliteRegion, renderSatelliteLayer } from 'purejsimage/geo'

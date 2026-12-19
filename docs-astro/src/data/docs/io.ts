@@ -229,7 +229,7 @@ console.log(tags.exif?.byteLength ?? 0)`,
     pitfall:
       'EXIF can include GPS coordinates. Omit this method on public copies if you need to remove location data. Applying `autoOrient()` resets a retained orientation tag to 1.',
     memory:
-      'In 0.26.0, preserving JPEG metadata can read the entire compressed input. Budget for that read as well as the output bytes.',
+      'In 0.27.0, preserving JPEG metadata can read the entire compressed input. Budget for that read as well as the output bytes.',
     related: ['auto-orient', 'keep-icc', 'jpeg'],
     source: 'src/image-core.ts',
     runtime: 'Node.js',
@@ -258,7 +258,7 @@ console.log(tags.icc?.byteLength ?? 0)`,
     pitfall:
       'The profile must match the output channels. An RGB profile cannot describe grayscale pixels. Use `keepExif()` separately for camera tags.',
     memory:
-      'The encoder needs the profile bytes. In 0.26.0, reading JPEG metadata for preservation can also load the whole compressed input.',
+      'The encoder needs the profile bytes. In 0.27.0, reading JPEG metadata for preservation can also load the whole compressed input.',
     related: ['keep-exif', 'jpeg', 'png'],
     source: 'src/image-core.ts',
     runtime: 'Node.js',
@@ -317,7 +317,7 @@ const thumbnail = await photo.autoOrient()
   .jpeg({ quality: 80 })
   .toBuffer()
 console.log(Buffer.isBuffer(thumbnail), thumbnail.byteLength)`,
-    expected: 'Prints `true 20537` with 0.26.0.',
+    expected: 'Prints `true 20537` with 0.27.0.',
     pitfall:
       'Choose an encoder such as `jpeg()` first. To work with individual pixels, call `toRaw()` before encoding.',
     memory:
@@ -341,7 +341,7 @@ const bytes = await photo.autoOrient().resize({ width: 350 })
 const preview = new Response(bytes, { headers: { 'Content-Type': 'image/jpeg' } })
 console.log(preview.headers.get('Content-Type'), bytes.byteLength)`,
     expected:
-      'Prints `image/jpeg 20537` with 0.26.0. The second value is the preview size in bytes.',
+      'Prints `image/jpeg 20537` with 0.27.0. The second value is the preview size in bytes.',
     pitfall:
       'Set the response Content-Type to match the chosen encoder. The byte array alone has no MIME type.',
     memory:
@@ -365,7 +365,7 @@ const form = new FormData()
 form.append('photo', preview, 'preview.jpg')
 console.log(preview.type, preview.size, form.has('photo'))`,
     expected:
-      'Prints `image/jpeg 20537 true` with 0.26.0. The form contains the preview and is ready to upload.',
+      'Prints `image/jpeg 20537 true` with 0.27.0. The form contains the preview and is ready to upload.',
     pitfall:
       'Choose an encoder before calling `toBlob()`. Changing the filename in FormData does not change the file format.',
     memory:

@@ -574,7 +574,7 @@ const upload = await encodeToSize(photo.jpeg({ quality: 90 }), {
 await writeFile('upload.jpg', upload.data)
 console.log(upload.width, upload.height, upload.quality, upload.bytes)`,
     expected:
-      'With the sample in 0.26.0, the first size exceeds the limit. The console prints `640 395 90 87677`. That means `upload.jpg` is 640 × 395 at quality 90 and uses 87,677 bytes.',
+      'With the sample in 0.27.0, the first size exceeds the limit. The console prints `640 395 90 87677`. That means `upload.jpg` is 640 × 395 at quality 90 and uses 87,677 bytes.',
     pitfall:
       'File size can rise or fall between adjacent quality settings. A limited search can miss a better fit. Allow enough attempts for the smaller width, or lower the minimum quality.',
     memory:
