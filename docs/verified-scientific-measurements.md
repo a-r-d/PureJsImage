@@ -440,7 +440,7 @@ Use M2, the [application guide](application-platform.md) and the existing
 [geo analysis](geo-optical.md). Complete one WDF job through M5 before
 expanding the command line to BCF and Sentinel-2.
 
-- [ ] **M4.01** Provide portable TypeScript and an opt-in Node command for
+- [x] **M4.01** Provide portable TypeScript and an opt-in Node command for
   inspect and plan. Document a local invocation without global installation.
 - [ ] **M4.02** For WDF, BCF and a pinned Sentinel-2 scene report accessible
   and skipped datasets, axes, units, calibration, missing companions, operations
@@ -452,10 +452,19 @@ expanding the command line to BCF and Sentinel-2.
 - [ ] **M4.04** Demonstrate an image and summed spectrum in a partial BCF,
   refusal of spatial EDS and access to uncalibrated raw channels. For Sentinel-2,
   check offsets exactly once, nodata, mask and overlap. Disclose required scans.
-- [ ] **M4.05** Run the public example in a clean consumer and browser. Test
+- [x] **M4.05** Run the public example in a clean consumer and browser. Test
   invalid schema, stable diagnostics, exit codes, cancellation and limits.
 
 ### WDF acquisition and dry runs
+
+Follow the [offline example and StreamLine commands](measurement-jobs.md).
+The [portable example](../examples/verified-measurements/index.ts) imports
+only public exports. `npm run package:types` installed the local tarball in
+a clean consumer, compiled the example, bundled it for browsers and ran it
+on the included map. The four ratios were 3. The [CLI tests](../tests/measurement-cli.test.ts)
+check deterministic JSON, separate diagnostics, nonzero exits, damaged input
+and replay with a custom budget. The ordinary image import stayed unchanged.
+The shared NumPy writer added 78 minified bytes to the scientific entry.
 
 The [measurement session](../src/analysis/measurements/session.ts) opens the
 reader before planning. WDF opening checks the stage coordinates of all
@@ -486,24 +495,24 @@ for recipes and ROIs.
 
 - [ ] **M5.01** Run and verify a WDF ratio, spatial BCF measurement and
   small Sentinel-2 NDVI region. Rebind sources explicitly and revalidate.
-- [ ] **M5.02** Store large payloads outside the project in a separately
+- [x] **M5.02** Store large payloads outside the project in a separately
   versioned artifact. Keep source identity strength, graph and invocation
   hashes, implementation versions, selections, masks, units, tolerances and I/O.
-- [ ] **M5.03** Save a compact summary, native numbers and preview. Reference
+- [x] **M5.03** Save a compact summary, native numbers and preview. Reference
   original inputs by default. Make the minimal numeric subset opt-in. Exclude
   credentials, query strings, local paths and unrelated metadata. Check sizes,
   identities and completeness before replay.
-- [ ] **M5.04** Distinguish original-source replay, subset replay and integrity
+- [x] **M5.04** Distinguish original-source replay, subset replay and integrity
   checks. Show the first differing coordinate and values. Test changed sources,
   shifted origins, missing masks, edited recipes, corrupt output, interruptions
   and incompatible versions.
-- [ ] **M5.05** Recompute the ratio and valid mask in a fresh process without
+- [x] **M5.05** Recompute the ratio and valid mask in a fresh process without
   PureJsImage. Export a browser selection as a job and match values and
   provenance on a headless rerun. Keep the example in this library.
 
 ### WDF execution
 
-Partially verified. The [reference provider](../src/analysis/measurements/graph.ts)
+The [reference provider](../src/analysis/measurements/graph.ts)
 binds a source dataset and a pixel ROI on the output grid. The graph records
 the physical windows and the hash of the resolved calibration and channels.
 The job checks the ROI hash separately because the rectangle is a graph input.
@@ -512,7 +521,26 @@ reopens the metadata between those passes and checks the graph, binding and
 invocation hashes against Analysis Project v1. Each identity pass read all
 3,689,873 bytes of StreamLine. The second metadata pass read 37,788 bytes.
 These checks assume a stable source. They cannot detect a temporary change
-that is reversed between hashes. Artifact replay is still pending.
+that is reversed between hashes.
+
+The StreamLine directory used 10,414 bytes with the subset. The saved
+NumPy input file used 584 bytes, including 456 bytes of native samples.
+Each [verification mode](measurement-jobs.md#understand-a-result-directory)
+passed in a fresh Node process. The [bundle tests](../tests/measurement-bundle.test.ts)
+cover a changed source, shifted ROI, invalid version, missing mask, payload
+damage, edited recipe, interrupted writes, foreign files and first-difference
+coordinates. The [browser handoff](../browser-tests/verified-measurements.pw.ts)
+matched the project, values, mask, samples and preview byte for byte on
+the small fixture and StreamLine in Chromium, Firefox and WebKit. To repeat
+all six checks, set `PUREJSIMAGE_STREAMLINE_WDF` to the materialized WDF and
+run `npx playwright test browser-tests/verified-measurements.pw.ts` after building.
+
+Corpus revision `6a53e7e` adds `oracles/verify_measurement.py`. NumPy 2.5.5
+matched all 42 values and masks using only the saved subset, then verified
+the complete selection and all 114 samples against the source. A second
+3 × 2 control with a NaN and a zero denominator gave four valid ratios
+and two invalid ones in both programs. The BCF and Sentinel-2 jobs remain
+open under M5.01.
 
 ## M6. Write calibrated OME-Zarr
 

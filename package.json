@@ -1154,6 +1154,16 @@
       "import": "./dist/analysis/four-d-stem.js",
       "default": "./dist/analysis/four-d-stem.js"
     },
+    "./analysis/measurements": {
+      "types": "./dist/analysis/measurements/index.d.ts",
+      "import": "./dist/analysis/measurements/index.js",
+      "default": "./dist/analysis/measurements/index.js"
+    },
+    "./analysis/measurements/node": {
+      "types": "./dist/analysis/measurements/node.d.ts",
+      "import": "./dist/analysis/measurements/node.js",
+      "default": "./dist/analysis/measurements/node.js"
+    },
     "./analysis/results": {
       "types": "./dist/analysis/results.d.ts",
       "import": "./dist/analysis/results.js",
@@ -1366,6 +1376,7 @@
     "scientific:reader-catalog:check": "node scripts/render-scientific-browser-reader-catalog.ts --check",
     "comparison:generate": "node scripts/render-library-comparison.ts",
     "comparison:check": "node scripts/render-library-comparison.ts --check",
+    "measure": "node src/analysis/measurements/cli.ts",
     "analysis:api:generate": "node scripts/check-analysis-api-manifest.ts --write",
     "analysis:api:check": "node scripts/check-analysis-api-manifest.ts",
     "package-metrics:generate": "node scripts/render-package-metrics.ts && biome format --write benchmark/generated/package-metrics.json docs-astro/src/data/package-metrics.json",

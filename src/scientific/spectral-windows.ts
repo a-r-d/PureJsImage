@@ -181,7 +181,7 @@ function positionOf(sorted: ArrayLike<number>, index: number): number {
   return -1
 }
 
-function kernels(plan: SpectralWindowPlan) {
+function kernels(plan: Resolved & Pick<SpectralWindowPlan, 'access'>) {
   const raw: Kernel[] = []
   for (const output of plan.outputs) {
     if (output.kind !== 'window') break
@@ -253,7 +253,7 @@ function reduceRun(
   }
 }
 
-function finish(plan: SpectralWindowPlan, data: Float64Array, valid: Uint8Array, pixels: number) {
+function finish(plan: Resolved, data: Float64Array, valid: Uint8Array, pixels: number) {
   const offset = (name: string) => plan.outputs.findIndex((item) => item.name === name) * pixels
   let start = 0
   for (const product of plan.outputs) {
@@ -276,6 +276,27 @@ function finish(plan: SpectralWindowPlan, data: Float64Array, valid: Uint8Array,
     }
     start += pixels
   }
+}
+
+/** Internal replay of a bounded, validated measurement subset. The same kernels
+ * consume pixel-major samples in selectedIndices order without a reader. */
+export function reduceSelectedSpectra(
+  plan: Resolved,
+  samples: Float32Array | Uint32Array,
+  missing: ScalarNoData,
+  signal?: AbortSignal,
+) {
+  throwIfAborted(signal)
+  const pixels = plan.selection.width * plan.selection.height
+  const bands = plan.selectedIndices.length
+  if (samples.length !== pixels * bands) throw invalidInput('Incomplete measurement samples')
+  const raw = kernels({ ...plan, access: 'selected-intervals' })
+  const values = new Float64Array(pixels * plan.outputs.length)
+  const mask = new Uint8Array(values.length)
+  reduceRun(raw, missing, values, pixels, samples, pixels, bands, 0, 0, 1)
+  finish(plan, values, mask, pixels)
+  throwIfAborted(signal)
+  return { values, mask }
 }
 
 // Disjoint point measurements and tiny read budgets must not pull a whole spectrum.

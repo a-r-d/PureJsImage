@@ -139,6 +139,7 @@ const applicationPlatformResult = await build({
       export * from './src/geo/readers/netcdf.ts'
       export * from './src/operations/index.ts'
       export * from './src/analysis/index.ts'
+      export * from './src/analysis/measurements/index.ts'
       export * from './src/analysis/project-entry.ts'
       export * from './src/analysis/results.ts'
       export * from './src/analysis/roi-entry.ts'

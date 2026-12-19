@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "operation": "peak-ratio",
+  "datasetId": "image",
+  "roi": {
+    "x": 1,
+    "y": 0,
+    "width": 2,
+    "height": 2
+  },
+  "spectralAxis": "shift",
+  "unit": "cm⁻¹",
+  "peakA": {
+    "from": 525,
+    "to": 575
+  },
+  "backgroundA": {
+    "from": 500,
+    "to": 500
+  },
+  "peakB": {
+    "from": 610,
+    "to": 610
+  },
+  "backgroundB": {
+    "from": 575,
+    "to": 575
+  }
+}

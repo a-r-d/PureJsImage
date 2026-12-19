@@ -1,0 +1,140 @@
+import { invalidInput } from '../../errors.ts'
+import { arrayValue, onlyKeys, positiveInteger, recordValue } from '../../scientific/dataset.ts'
+import type { ScientificDatasetIdentity } from '../../scientific/reader.ts'
+import type { MeasurementDefinition } from './model.ts'
+import { maxChannels, maxPixels, maxSubsetBytes } from './request.ts'
+import { savedLimits } from './source.ts'
+
+function count(n: unknown, max = Number.MAX_SAFE_INTEGER) {
+  if (typeof n !== 'number' || !Number.isSafeInteger(n) || n < 0 || n > max)
+    throw invalidInput('Invalid or out-of-budget measurement cost')
+  return n
+}
+
+function checkReads(value: unknown, maxReads: number, maxBytes: number) {
+  const input = recordValue(value, 'Measured reads')
+  onlyKeys(input, ['reads', 'bytes', 'largestRead'], 'Measured reads')
+  const reads = count(input.reads, maxReads)
+  const bytes = count(input.bytes, maxBytes)
+  const largest = count(input.largestRead, bytes)
+  if (largest * reads < bytes) throw invalidInput('Inconsistent measurement read totals')
+  return bytes
+}
+
+/** Validate the recorded limits and measurements. Only a fresh original
+ * replay can observe the reader again. Never treat a forecast as a limit. */
+export function checkRecordedCost(
+  raw: unknown,
+  observed: unknown,
+  definition: MeasurementDefinition,
+  identity: ScientificDatasetIdentity,
+  embedded: boolean,
+) {
+  const job = recordValue(raw, 'Measurement job')
+  const limits = savedLimits(job)
+  const bounds = recordValue(job.limits, 'Measurement limits')
+  onlyKeys(
+    bounds,
+    [...Object.keys(limits), 'maxPixels', 'maxSelectedChannels', 'maxSubsetBytes'],
+    'Measurement limits',
+  )
+  if (
+    bounds.maxPixels !== maxPixels ||
+    bounds.maxSelectedChannels !== maxChannels ||
+    bounds.maxSubsetBytes !== maxSubsetBytes ||
+    Object.keys(bounds).length !== Object.keys(limits).length + 3
+  )
+    throw invalidInput('Measurement limits differ from the profile')
+  const { width, height } = definition.request.roi
+  const selected = width * height * definition.selection.selectedIndices.length * 4
+  const output = width * height * definition.selection.outputs.length * 9
+  const source = identity.resources.reduce((n, r) => n + r.identity.size, 0)
+  const costs = recordValue(job.costs, 'Measurement costs')
+  onlyKeys(
+    costs,
+    [
+      'identityPasses',
+      'identityBytesPerPass',
+      'selectedSampleBytes',
+      'outputBytesWithMask',
+      'estimatedMilliseconds',
+      'readerWorkingBytes',
+      'estimatedExecutionReads',
+      'estimatedExecutionBytes',
+    ],
+    'Measurement costs',
+  )
+  if (
+    costs.identityPasses !== 2 ||
+    costs.identityBytesPerPass !== source ||
+    source > limits.maxIdentityBytes ||
+    costs.selectedSampleBytes !== selected ||
+    costs.outputBytesWithMask !== output ||
+    costs.estimatedMilliseconds !== null ||
+    costs.readerWorkingBytes !== null
+  )
+    throw invalidInput('Recorded costs differ from measurement dimensions')
+  if (embedded && (job.withSubset === null || selected > maxSubsetBytes))
+    throw invalidInput('Embedded samples exceed the recorded limits')
+  function prediction(estimate: Record<string, unknown>) {
+    if (estimate.estimatedExecutionBytes !== null) count(estimate.estimatedExecutionBytes)
+    if (estimate.estimatedExecutionReads !== null) count(estimate.estimatedExecutionReads)
+  }
+  prediction(costs)
+  for (const key of ['access', 'withSubset']) {
+    if (key === 'withSubset' && job[key] === null) continue
+    const access = recordValue(job[key], 'Measurement access')
+    const optional =
+      key === 'withSubset' ? ['estimatedExecutionBytes', 'estimatedExecutionReads'] : []
+    onlyKeys(
+      access,
+      [
+        'strategy',
+        'maxTileWidth',
+        'maxTileHeight',
+        'maxReadBytes',
+        'maxKernelBytes',
+        'maxInFlight',
+        ...optional,
+      ],
+      'Measurement access',
+    )
+    if (key === 'withSubset') prediction(access)
+    if (
+      access.maxInFlight !== 1 ||
+      typeof access.strategy !== 'string' ||
+      ![
+        'interleaved-spectra',
+        'selected-intervals',
+        'selected-planes',
+        'chunk-aligned-planes',
+      ].includes(access.strategy) ||
+      positiveInteger(access.maxTileWidth, 'Tile width') > width ||
+      positiveInteger(access.maxTileHeight, 'Tile height') > height ||
+      positiveInteger(access.maxKernelBytes, 'Kernel bytes') > limits.maxWorkingBytes ||
+      positiveInteger(access.maxReadBytes, 'Read bytes') > 1024 * 1024
+    )
+      throw invalidInput('Recorded access exceeds measurement limits')
+  }
+  const warnings = arrayValue(job.warnings, 'Measurement warnings')
+  if (warnings.length > 32 || warnings.some((w) => typeof w !== 'string' || w.length > 1024))
+    throw invalidInput('Invalid measurement warnings')
+  const phases = recordValue(observed, 'Observed costs')
+  onlyKeys(
+    phases,
+    ['metadata', 'revalidation', 'identityBefore', 'identityAfter', 'execution', 'kernel'],
+    'Observed costs',
+  )
+  for (const step of [phases.metadata, phases.revalidation])
+    checkReads(step, limits.maxMetadataReads, limits.maxMetadataBytes)
+  checkReads(phases.execution, limits.maxExecutionReads, limits.maxExecutionBytes)
+  for (const step of [phases.identityBefore, phases.identityAfter]) {
+    if (checkReads(step, Number.MAX_SAFE_INTEGER, limits.maxIdentityBytes) !== source)
+      throw invalidInput('Recorded identity pass differs from source size')
+  }
+  const kernel = recordValue(phases.kernel, 'Kernel evidence')
+  onlyKeys(kernel, ['peakManagedBytes', 'liveLeases', 'droppedAllocations'], 'Kernel evidence')
+  count(kernel.peakManagedBytes, limits.maxWorkingBytes)
+  count(kernel.liveLeases, 0)
+  count(kernel.droppedAllocations)
+}

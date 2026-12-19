@@ -57,6 +57,7 @@
     "src/operations/index.ts",
     "src/analysis/index.ts",
     "src/analysis/project-entry.ts",
+    "src/analysis/measurements/index.ts",
     "src/analysis/results.ts",
     "src/analysis/roi-entry.ts",
     "src/analysis/runtime.ts",

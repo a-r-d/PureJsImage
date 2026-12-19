@@ -43,6 +43,12 @@ const policy = Object.freeze({
   providerId: 'purejsimage.measurements.reference',
   providerVersion: 1,
 })
+export const measurementImplementation = Object.freeze({
+  ...measurementBuild,
+  providerId: policy.providerId,
+  providerVersion: policy.providerVersion,
+  implementationVersion: '1.0.0',
+})
 const sourceType = { id: scientificDatasetValueTypeId, version: 1 }
 const roiType = { id: roiValueTypeId, version: 1 }
 const resultType = { id: 'purejsimage.measurements.planes', version: 1 }
@@ -234,7 +240,7 @@ function controllerFor(prepared: PreparedMeasurement, recipe: Recipe, embedSubse
         descriptor: {
           operationId: ratio.descriptor.id,
           operationVersion: 1,
-          implementationVersion: '1.0.0',
+          implementationVersion: measurementImplementation.implementationVersion,
           bitExactConformance: true,
         },
         supportsPlan({ parameters, inputCharacteristics }) {

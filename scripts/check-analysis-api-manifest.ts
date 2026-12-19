@@ -6,6 +6,8 @@ const repositoryRoot = dirname(dirname(fileURLToPath(import.meta.url)))
 const manifestPath = join(repositoryRoot, 'api/analysis-exports.json')
 const entries = Object.freeze({
   'purejsimage/analysis': 'src/analysis/index.ts',
+  'purejsimage/analysis/measurements': 'src/analysis/measurements/index.ts',
+  'purejsimage/analysis/measurements/node': 'src/analysis/measurements/node.ts',
   'purejsimage/analysis/project': 'src/analysis/project-entry.ts',
   'purejsimage/analysis/results': 'src/analysis/results.ts',
   'purejsimage/analysis/roi': 'src/analysis/roi-entry.ts',

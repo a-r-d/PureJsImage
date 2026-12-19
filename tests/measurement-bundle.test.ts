@@ -1,0 +1,349 @@
+import { createHash } from 'node:crypto'
+import {
+  mkdtemp,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  symlink,
+  unlink,
+  writeFile,
+} from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { canonicalJson } from '../src/analysis/canonical-json.ts'
+import {
+  createMeasurementBundle,
+  type MeasurementFiles,
+  type MeasurementResult,
+  openMeasurement,
+  parseMeasurementRequest,
+  verifyMeasurement,
+} from '../src/analysis/measurements/index.ts'
+import {
+  readMeasurementDirectory,
+  writeMeasurementDirectory,
+} from '../src/analysis/measurements/node.ts'
+import { recordValue } from '../src/scientific/dataset.ts'
+import { MemorySource } from '../src/source.ts'
+
+const path = 'tests/fixtures/scientific-containers/raman.wdf'
+const selection: unknown = JSON.parse(
+  await readFile('examples/verified-measurements/raman.json', 'utf8'),
+)
+const request = parseMeasurementRequest(selection)
+async function measure(embedSubset = true) {
+  const input = Uint8Array.from(await readFile(path))
+  const session = await openMeasurement({
+    kind: 'wdf',
+    source: new MemorySource(input, {
+      identity: {
+        kind: 'remote',
+        stability: 'best-effort',
+        strength: 'weak',
+        size: input.length,
+        url: 'https://example.org/secret-staff/input?signature=do-not-persist',
+      },
+    }),
+  })
+  try {
+    const job = await session.plan(request)
+    return await session.run(job, { embedSubset })
+  } finally {
+    await session.close()
+  }
+}
+function file(files: MeasurementFiles, name: string) {
+  const data = files.get(name)
+  if (!data) throw new Error('Missing test payload')
+  return data
+}
+
+function json(value: unknown) {
+  return new TextEncoder().encode(canonicalJson(value))
+}
+function decode(data: Uint8Array) {
+  const raw: unknown = JSON.parse(new TextDecoder().decode(data))
+  return recordValue(raw, 'Test JSON')
+}
+function digest(data: Uint8Array) {
+  return { bytes: data.length, sha256: createHash('sha256').update(data).digest('hex') }
+}
+
+// Deliberately update the outer checksums to exercise semantic verification.
+function repack(
+  files: MeasurementFiles,
+  edit: (manifest: Record<string, unknown>, files: Map<string, Uint8Array>) => void,
+) {
+  const result = new Map(files)
+  const manifest = { ...decode(file(files, 'measurement.json')) }
+  edit(manifest, result)
+  const index = recordValue(manifest.files, 'File index')
+  manifest.files = Object.fromEntries(
+    Object.keys(index).map((name) => [name, digest(file(result, name))]),
+  )
+  const data = json(manifest)
+  result.set('measurement.json', data)
+  result.set('complete.json', json({ schemaVersion: 1, manifest: digest(data) }))
+  return result
+}
+
+describe('measurement artifact verification', () => {
+  it('keeps a reference by default and never claims integrity establishes arithmetic', async () => {
+    const result = await measure(false)
+    const { files, summary } = await createMeasurementBundle(result)
+    expect(files.has('samples.npy')).toBe(false)
+    expect(summary.embeddedSampleBytes).toBe(0)
+    expect(summary.products.at(-1)).toEqual({
+      name: 'ratio',
+      unit: '1',
+      minimum: 3,
+      maximum: 3,
+      valid: 4,
+      invalid: 0,
+    })
+    for (const [name, data] of files)
+      if (name.endsWith('.json'))
+        expect(new TextDecoder().decode(data)).not.toMatch(
+          /secret-staff|signature|do-not-persist|https:|nameOrPath|file:\/\//u,
+        )
+    await expect(verifyMeasurement(files, { mode: 'integrity' })).resolves.toMatchObject({
+      verified: true,
+      checks: {
+        integrity: true,
+        subsetRecomputed: false,
+        originalContentMatched: false,
+        numericValuesAndMaskMatched: null,
+        embeddedSamplesMatched: null,
+      },
+    })
+    await expect(verifyMeasurement(files, { mode: 'subset' })).rejects.toThrow('No numeric subset')
+    const source = await openMeasurement({
+      kind: 'wdf',
+      source: new MemorySource(await readFile(path)),
+    })
+    try {
+      await expect(verifyMeasurement(files, { mode: 'original', source })).resolves.toMatchObject({
+        verified: true,
+        checks: {
+          originalContentMatched: true,
+          numericValuesAndMaskMatched: true,
+          embeddedSamplesMatched: null,
+        },
+      })
+    } finally {
+      await source.close()
+    }
+  })
+
+  it('writes deterministic big-endian planes and independently replayable samples', async () => {
+    const result = await measure()
+    const { files } = await createMeasurementBundle(result)
+    expect(files).toEqual((await createMeasurementBundle(await measure())).files)
+    const values = file(files, 'values.npy')
+    const samples = file(files, 'samples.npy')
+    expect(new TextDecoder().decode(values.subarray(10, 128))).toContain("'shape': (7, 2, 2)")
+    expect(new TextDecoder().decode(samples.subarray(10, 128))).toContain("'shape': (2, 2, 4)")
+    expect(new DataView(values.buffer, values.byteOffset).getFloat64(128)).toBe(34)
+    expect(new DataView(samples.buffer, samples.byteOffset).getFloat32(128)).toBe(2)
+    expect(Array.from(file(files, 'preview.bmp').slice(54, 57))).toEqual([128, 128, 128])
+    expect(file(files, 'mask.npy').slice(128)).toEqual(new Uint8Array(28).fill(1))
+    await expect(verifyMeasurement(files, { mode: 'subset' })).resolves.toMatchObject({
+      verified: true,
+      checks: {
+        originalContentMatched: false,
+        subsetRecomputed: true,
+        numericValuesAndMaskMatched: true,
+      },
+    })
+    await expect(
+      verifyMeasurement(files, { mode: 'subset', signal: AbortSignal.abort() }),
+    ).rejects.toMatchObject({ name: 'AbortError' })
+  })
+
+  it('reports the first numeric and validity difference in original coordinates', async () => {
+    const result = await measure()
+    const values = result.values.slice()
+    values[27] = 4
+    values[25] = 2.99
+    const changed: MeasurementResult = { ...result, values }
+    const { files } = await createMeasurementBundle(changed)
+    await expect(verifyMeasurement(files, { mode: 'subset' })).resolves.toMatchObject({
+      verified: false,
+      firstDifference: { field: 'value', product: 'ratio', x: 2, y: 0, saved: 2.99, recomputed: 3 },
+    })
+    const mask = result.mask.slice()
+    mask[24] = 0
+    values[24] = Number.NaN
+    const invalid = await createMeasurementBundle({ ...changed, mask })
+    expect(Array.from(file(invalid.files, 'preview.bmp').slice(54, 57))).toEqual([255, 0, 255])
+    const source = await openMeasurement({
+      kind: 'wdf',
+      source: new MemorySource(await readFile(path)),
+    })
+    try {
+      await expect(
+        verifyMeasurement(invalid.files, { mode: 'original', source }),
+      ).resolves.toMatchObject({
+        verified: false,
+        firstDifference: { field: 'mask', product: 'ratio', x: 1, y: 0, saved: 0, recomputed: 1 },
+      })
+    } finally {
+      await source.close()
+    }
+  })
+
+  it('rejects altered inputs, incomplete files and byte damage before numerical replay', async () => {
+    const { files } = await createMeasurementBundle(await measure())
+    const changed = Uint8Array.from(await readFile(path))
+    changed[changed.length - 1] = 99
+    const source = await openMeasurement({ kind: 'wdf', source: new MemorySource(changed) })
+    try {
+      await expect(verifyMeasurement(files, { mode: 'original', source })).rejects.toThrow(
+        'identity mismatch',
+      )
+      for (const name of files.keys()) {
+        const incomplete = new Map(files)
+        incomplete.delete(name)
+        await expect(verifyMeasurement(incomplete, { mode: 'original', source })).rejects.toThrow(
+          /Incomplete|differ/,
+        )
+      }
+      for (const name of ['values.npy', 'preview.bmp', 'samples.npy', 'project.json']) {
+        const broken = new Map(files)
+        const data = Uint8Array.from(file(files, name))
+        data[data.length - 1] = (data.at(-1) ?? 0) ^ 1
+        broken.set(name, data)
+        await expect(verifyMeasurement(broken, { mode: 'original', source })).rejects.toThrow(
+          'digest mismatch',
+        )
+      }
+    } finally {
+      await source.close()
+    }
+  })
+
+  it('cross-checks the version, rectangle, channel membership, recipe and array shapes after hashing', async () => {
+    const { files } = await createMeasurementBundle(await measure())
+    const incompatible = repack(files, (m) => {
+      m.schemaVersion = 2
+    })
+    await expect(verifyMeasurement(incompatible, { mode: 'integrity' })).rejects.toThrow('version')
+    const edits = [
+      (job: Record<string, unknown>) => ({
+        ...job,
+        request: { ...request, roi: { ...request.roi, x: 0 } },
+      }),
+      (job: Record<string, unknown>) => ({
+        ...job,
+        request: { ...request, peakA: { from: 525, to: 525 } },
+      }),
+      (job: Record<string, unknown>) => ({
+        ...job,
+        selection: { ...recordValue(job.selection, 'selection'), selectedIndices: [0, 1, 1, 3] },
+      }),
+      (job: Record<string, unknown>) => ({
+        ...job,
+        output: { ...recordValue(job.output, 'output'), absoluteTolerance: 1 },
+      }),
+    ]
+    for (const edit of edits) {
+      const broken = repack(files, (m) => {
+        m.job = edit({ ...recordValue(m.job, 'job') })
+      })
+      await expect(verifyMeasurement(broken, { mode: 'subset' })).rejects.toMatchObject({
+        code: 'INVALID_INPUT',
+      })
+    }
+    const wrongShape = repack(files, (_, map) => {
+      const data = Uint8Array.from(file(map, 'samples.npy'))
+      data[10] = 88
+      map.set('samples.npy', data)
+    })
+    await expect(verifyMeasurement(wrongShape, { mode: 'integrity' })).rejects.toThrow('NPY')
+    const wrongProject = repack(files, (_, map) => {
+      const project = decode(file(map, 'project.json'))
+      map.set('project.json', json({ ...project, schemaVersion: 99 }))
+    })
+    await expect(verifyMeasurement(wrongProject, { mode: 'integrity' })).rejects.toThrow()
+    const incorrectReadLedger = repack(files, (m) => {
+      const observed = recordValue(m.observed, 'observed')
+      m.observed = { ...observed, identityAfter: { reads: 1, bytes: 1, largestRead: 1 } }
+    })
+    await expect(verifyMeasurement(incorrectReadLedger, { mode: 'integrity' })).rejects.toThrow(
+      'source size',
+    )
+  })
+})
+
+describe('exclusive measurement directories', () => {
+  it('commits once, never overwrites an existing directory and rejects symlinks', async () => {
+    const { files } = await createMeasurementBundle(await measure())
+    const root = await mkdtemp(join(tmpdir(), 'pji-write-'))
+    const destination = join(root, 'measurement')
+    try {
+      await writeMeasurementDirectory(destination, files)
+      const saved = await readMeasurementDirectory(destination)
+      expect(saved).toEqual(files)
+      await expect(writeMeasurementDirectory(destination, files)).rejects.toThrow('already exists')
+      await expect(verifyMeasurement(saved, { mode: 'subset' })).resolves.toMatchObject({
+        verified: true,
+      })
+      await unlink(join(destination, 'mask.npy'))
+      await symlink(join(destination, 'samples.npy'), join(destination, 'mask.npy'))
+      await expect(readMeasurementDirectory(destination)).rejects.toThrow('entry')
+      await unlink(join(destination, 'mask.npy'))
+      await expect(readMeasurementDirectory(destination)).rejects.toThrow('Missing mask')
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  it('cleans only its own files after interruption, replacement or failed readback', async () => {
+    const { files } = await createMeasurementBundle(await measure())
+    const root = await mkdtemp(join(tmpdir(), 'pji-interrupt-'))
+    const destination = join(root, 'measurement')
+    try {
+      const controller = new AbortController()
+      await expect(
+        writeMeasurementDirectory(destination, files, {
+          signal: controller.signal,
+          async onFile(name) {
+            if (name === 'mask.npy') {
+              await expect(readMeasurementDirectory(destination)).rejects.toThrow(
+                'Missing complete',
+              )
+              controller.abort()
+            }
+          },
+        }),
+      ).rejects.toMatchObject({ name: 'AbortError' })
+      expect(await readdir(root)).toEqual([])
+      await expect(
+        writeMeasurementDirectory(destination, files, {
+          async onFile(name) {
+            if (name === 'measurement.json')
+              await writeFile(join(destination, 'values.npy'), 'changed')
+          },
+        }),
+      ).rejects.toThrow('readback')
+      expect(await readdir(root)).toEqual([])
+      await expect(
+        writeMeasurementDirectory(destination, files, {
+          async onFile(name) {
+            if (name === 'values.npy') {
+              await rename(join(destination, name), join(root, 'original'))
+              await writeFile(join(destination, name), 'someone else')
+              throw new Error('interrupted')
+            }
+          },
+        }),
+      ).rejects.toThrow('interrupted')
+      expect(await readdir(destination)).toEqual(['values.npy'])
+      expect(await readFile(join(destination, 'values.npy'), 'utf8')).toBe('someone else')
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+})

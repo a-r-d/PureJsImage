@@ -395,6 +395,9 @@ try {
     'dist/operations/index.js',
     'dist/analysis/index.js',
     'dist/analysis/four-d-stem.js',
+    'dist/analysis/measurements/index.js',
+    'dist/analysis/measurements/node.js',
+    'dist/analysis/measurements/cli.js',
     'dist/analysis/project-entry.js',
     'dist/analysis/results.js',
     'dist/analysis/roi-entry.js',
@@ -496,6 +499,7 @@ try {
         include: [
           'index.ts',
           'runtime.ts',
+          'measurement/index.ts',
           'browser.ts',
           'hdr.ts',
           'text.ts',
@@ -746,6 +750,9 @@ import { analysisGaussianBlurOperationId, createAnalysisController, createBuiltI
 import type { AnalysisGraph, AnalysisProjectV1, NumericRasterGrid, RasterCoordinateTransformDescriptor, Roi } from 'purejsimage/analysis'
 export { createFourDStemAnalysisBundle, fourDStemOperationParameters, scanDiffractionReductionOperationId, virtualDetectorMapOperationId } from 'purejsimage/analysis/4d-stem'
 export type { DetectorRoi, FourDStemAxisRoles, NavigationRoi } from 'purejsimage/analysis/4d-stem'
+export { createMeasurementBundle, openMeasurement, parseMeasurementRequest, verifyMeasurement } from 'purejsimage/analysis/measurements'
+export type { MeasurementPlan, MeasurementRequest, MeasurementSession } from 'purejsimage/analysis/measurements'
+export { openMeasurementFile, readMeasurementDirectory, writeMeasurementDirectory } from 'purejsimage/analysis/measurements/node'
 import { canonicalTileKey, createTileRuntime } from 'purejsimage/analysis/runtime'
 import type { TileRequest, TileSource } from 'purejsimage/analysis/runtime'
 import { createAnalysisResultValueTypeRegistry, validateScalarResult } from 'purejsimage/analysis/results'
@@ -1254,6 +1261,14 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
     `import { runGeoConsumerProof } from './geo-showcase.js'\nconsole.log(JSON.stringify(await runGeoConsumerProof((step) => console.error(step))))\n`,
   )
 
+  const demo = join(repositoryRoot, 'examples/verified-measurements')
+  await mkdir(join(consumerDirectory, 'measurement'))
+  for (const file of ['index.ts', 'check.ts', 'raman.json'])
+    await copyFile(join(demo, file), join(consumerDirectory, 'measurement', file))
+  await copyFile(
+    join(repositoryRoot, 'tests/fixtures/scientific-containers/raman.wdf'),
+    join(consumerDirectory, 'raman.wdf'),
+  )
   run(
     'npm',
     ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--no-package-lock', tarball],
@@ -1329,6 +1344,9 @@ export const reconstructJpeg = (input: Uint8Array): Promise<Uint8Array> =>
     /not exported|could not resolve/iu,
   )
   await expectBuildFailure('browser-node-import.ts', consumerDirectory, /node:|built into node/iu)
+
+  await assertPortableBundle('measurement/index.ts', consumerDirectory)
+  run(process.execPath, ['measurement/check.ts', 'raman.wdf'], consumerDirectory, environment)
 
   const runtimeBundle = join(consumerDirectory, 'runtime.mjs')
   await build({

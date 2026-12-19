@@ -61,6 +61,13 @@ export function resolveMeasurementLimits(value: unknown): Required<MeasurementLi
   })
 }
 
+export function savedLimits(job: unknown) {
+  const saved = recordValue(recordValue(job, 'Measurement job').limits, 'Measurement job limits')
+  return resolveMeasurementLimits(
+    Object.fromEntries(Object.keys(defaults).map((key) => [key, saved[key]])),
+  )
+}
+
 export interface MeasurementResource {
   readonly id: string
   readonly source: ImageSource

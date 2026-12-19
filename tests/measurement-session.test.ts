@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { wdfMap } from '../benchmark/scientific/wdf-map.ts'
 import { AnalysisController } from '../src/analysis/controller.ts'
 import { measurementBuild } from '../src/analysis/measurements/graph.ts'
+import { createMeasurementBundle, verifyMeasurement } from '../src/analysis/measurements/index.ts'
 import {
   type PeakRatioRequest,
   parseMeasurementRequest,
@@ -111,6 +112,11 @@ describe('measured WDF jobs', () => {
         expect(Array.from(result.values.slice(-6))).toEqual([1, 1, Number.NaN, 1, Number.NaN, 1])
         expect(Array.from(result.mask.slice(-6))).toEqual([1, 1, 0, 1, 0, 1])
         expect(result.samples).toBeInstanceOf(Float32Array)
+        const bundle = await createMeasurementBundle(result)
+        expect(bundle.summary.products.at(-1)).toMatchObject({ valid: 4, invalid: 2 })
+        await expect(verifyMeasurement(bundle.files, { mode: 'subset' })).resolves.toMatchObject({
+          verified: true,
+        })
         expect(result.samples?.slice(0, 5)).toEqual(new Float32Array([258, 259, 260, 262, 265]))
         expect(result.project.schemaVersion).toBe(1)
         expect(result.project.hashes.graph).toBe(job.graphHash)
