@@ -1,0 +1,47 @@
+src/scientific/ome-zarr/write.ts
+  s_54f3aec499a630::t_9adc19b5f132df 6-13,26,41-42,97-101,112-115,123-125,127,152-153
+  s_54f3aec499a630::t_5a2c9b885edc75 34,38-39,96,147-151
+  s_54f3aec499a630::t_259e99bb229dab 126,128-129,154-157,176-177
+src/scientific/ome-zarr/layout.ts
+  s_54f3aec499a630::t_1938c42e3bff82 11-12
+docs/architecture/application-platform.md
+  s_54f3aec499a630::t_501c467748fb3d 2651-2655
+docs/ome-zarr-stack.md
+  s_54f3aec499a630::t_06a1abe6487738 143-153,173-174
+tests/ome-zarr-write.test.ts
+  s_54f3aec499a630::t_42d839894bd958 517-521,524,526-533,539-542,544-545,549-552,563,565-567
+  s_54f3aec499a630::t_1d79d2cbb18d48 522-523,525,534-538,543,546-548,553-562,564
+  s_54f3aec499a630::t_20871b3e1490f6 568-597,599-600
+  s_54f3aec499a630::t_b27c8ceb3bceaa 598,601
+src/scientific/ome-zarr/node.ts
+  s_54f3aec499a630::t_aa07986c44ddee 17,43-73,102,123,127,129,132,142,164,173-177,185,188,203-204,213,254,261,264,267,288,292,319-320
+  s_54f3aec499a630::t_9adc19b5f132df 2-12,95-100,217,262-263
+docs/verified-scientific-measurements.md
+  s_54f3aec499a630::t_501c467748fb3d 1460-1492
+benchmark/generated/package-metrics.json
+  s_54f3aec499a630::t_c14a03b798bd88 179,1608,1611,1614
+browser-tests/ome-zarr-writer.pw.ts
+  s_54f3aec499a630::t_6e169bbb10ef6d 72-104
+docs-astro/src/data/documentation-data.json
+  s_54f3aec499a630::t_dbaa7af783a599 245
+docs-astro/src/data/package-metrics.json
+  s_54f3aec499a630::t_54cf2a56d4b529 179,1608,1611,1614
+src/scientific/ome-zarr/verify.ts
+  s_54f3aec499a630::t_b36b0c64bae8e3 5,64,68-72,74,76-78,80,92-93
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ea10e6feacfc410e6c7571d020f9683f1c1e7718",
+  "prompts": {},
+  "sessions": {
+    "s_54f3aec499a630": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28cf2-b981-7850-ad6b-45e7a404712c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
