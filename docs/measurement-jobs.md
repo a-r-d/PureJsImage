@@ -253,7 +253,12 @@ The observed counts separate both metadata passes, both identity passes and
 numeric reads. Counts describe the ImageSource boundary. Network traffic,
 OS caches, reader allocations and total process memory can differ. Result
 arrays, serialized files, readback and verification copies are additional
-to the kernel budget. Keep the source stable. Temporary changes reversed
+to the kernel budget. The kernel peak includes scratch space for sample
+alignment. A borrowed source view counts toward the planned maximum but
+does not allocate a new kernel buffer. Each identity pass reads at most
+1 MiB at a time and starts a fresh chunk at each resource boundary.
+
+Keep the source stable. Temporary changes reversed
 between hash passes can escape detection.
 
 To measure a session, use one Node process per sample. Substitute the

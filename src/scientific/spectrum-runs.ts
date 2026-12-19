@@ -1,12 +1,26 @@
 import { throwIfAborted } from '../abort.ts'
 import { invalidInput, limitExceeded } from '../errors.ts'
-import type { EvidenceManagedLease } from '../evidence.ts'
+import type { EvidenceContext, EvidenceManagedLease } from '../evidence.ts'
 import { rasterSampleBytes } from '../raster.ts'
 import type { NormalizedScientificPlaneReadRequest, ScientificDataset } from './dataset.ts'
 import { type NumericArray, nativeLittleEndian, nativeView } from './numeric-tile.ts'
 import { interleavedSpectra } from './spectra-source.ts'
 
 export const maximumSpectrumReadBytes = 1_048_576
+
+/** A read can include only whole adjacent samples, even with an odd byte limit. */
+export function spectrumIntervalLength(
+  indices: readonly number[],
+  start: number,
+  sampleBytes: number,
+  maxReadBytes: number,
+) {
+  const first = indices[start] ?? 0
+  const limit = Math.floor(maxReadBytes / sampleBytes)
+  let span = 1
+  while (span < limit && indices[start + span] === first + span) span++
+  return span
+}
 
 /** All indices are in storage order. An unsupported layout uses ordinary scalar plane reads. */
 export function planSpectrumRuns(
@@ -64,6 +78,7 @@ interface SpectrumRun {
 export async function* readSpectrumRuns(
   plan: Plan,
   request: NormalizedScientificPlaneReadRequest,
+  evidence: EvidenceContext | undefined = plan.layout.evidence,
 ): AsyncGenerator<SpectrumRun> {
   const { layout, sampleType, first, span, bytes, batch } = plan
   const { x, y, width, height, signal } = request
@@ -89,7 +104,7 @@ export async function* readSpectrumRuns(
         if (swap || input.byteOffset % bytes !== 0) {
           if (!scratch) {
             scratch = new Uint8Array(maximum)
-            lease = layout.evidence?.allocate('scientific-spectrum-alignment', maximum)
+            lease = evidence?.allocate('scientific-spectrum-alignment', maximum)
           }
           if (swap) {
             for (let i = 0; i < size; i += bytes) {

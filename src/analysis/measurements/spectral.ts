@@ -8,7 +8,7 @@ import {
   prepareSpectralWindows,
   type SpectralWindowPlan,
 } from '../../scientific/spectral-windows.ts'
-import { planSpectrumRuns } from '../../scientific/spectrum-runs.ts'
+import { planSpectrumRuns, spectrumIntervalLength } from '../../scientific/spectrum-runs.ts'
 import { describeAxis } from './inspect.ts'
 import type {
   MeasurementAccess,
@@ -51,26 +51,17 @@ function estimate(dataset: ScientificDataset, plan: SpectralWindowPlan) {
     return { estimatedExecutionBytes: 0, estimatedExecutionReads: 0 }
   const { spectralAxis, selectedIndices: indices, selection, tileWidth, tileHeight } = plan
   const { width, height } = selection
-  const runs = planSpectrumRuns(dataset, spectralAxis, selection, indices, plan.maximumReadBytes)
   if (plan.access === 'selected-intervals') {
     let intervals = 0
-    let span = 0
-    for (let i = 0; i < indices.length; i++) {
-      if (
-        span * 4 >= plan.maximumReadBytes ||
-        i === 0 ||
-        indices[i] !== (indices[i - 1] ?? 0) + 1
-      ) {
-        intervals++
-        span = 0
-      }
-      span++
+    for (let start = 0; start < indices.length; intervals++) {
+      start += spectrumIntervalLength(indices, start, 4, plan.maximumReadBytes)
     }
     return {
       estimatedExecutionBytes: width * height * indices.length * 4,
       estimatedExecutionReads: width * height * intervals,
     }
   }
+  const runs = planSpectrumRuns(dataset, spectralAxis, selection, indices, plan.maximumReadBytes)
   if (plan.access !== 'interleaved-spectra' || !runs)
     return { estimatedExecutionBytes: null, estimatedExecutionReads: null }
   const fastY = runs.layout.fastAxis === 'y'

@@ -284,6 +284,64 @@ describe('measured WDF jobs', () => {
     },
   )
 
+  it('reports alignment scratch when an unaligned WDF view needs its own float32 copy', async () => {
+    const { bytes } = map()
+    const partial = new Uint8Array(bytes.length + 1).subarray(1)
+    partial.set(bytes)
+    const session = await openMeasurement({ kind: 'wdf', source: new MemorySource(partial) })
+    try {
+      for (const width of [1, 3]) {
+        const job = await session.plan({ ...request, roi: { ...request.roi, width } })
+        const result = await session.run(job, { embedSubset: true })
+        const tile = width * request.roi.height
+        const offsets = 5 * 4
+        const products = tile * (7 * 9 + 5 * 4)
+        expect(result.observed.kernel).toMatchObject({
+          peakManagedBytes: offsets + products + result.observed.execution.largestRead,
+          liveLeases: 0,
+        })
+      }
+    } finally {
+      await session.close()
+    }
+  })
+
+  it('rounds the WDF interval budget down to complete float32 samples before predicting reads', async () => {
+    const { bytes } = wdfMap(6, 5, 24, 'x')
+    const input = { kind: 'wdf' as const, source: new MemorySource(bytes) }
+    const recipe = {
+      ...request,
+      roi: { x: 1, y: 2, width: 2, height: 2 },
+      peakA: { from: 500, to: 523 },
+    }
+    // After the window offsets, 480 bytes allow reads of at most 93 bytes.
+    // Each pixel needs two reads (23 channels then one), never a 96-byte read.
+    const tight = await openMeasurement(input, {
+      limits: { maxWorkingBytes: 480, maxExecutionReads: 4 },
+    })
+    const exact = await openMeasurement(input, {
+      limits: { maxWorkingBytes: 480, maxExecutionReads: 8 },
+    })
+    try {
+      await expect(tight.plan(recipe)).rejects.toThrow('execution budget')
+      const job = await exact.plan(recipe)
+      const costs = { estimatedExecutionReads: 8, estimatedExecutionBytes: 384 }
+      expect(job.costs).toMatchObject(costs)
+      expect(job.withSubset).toMatchObject({ ...costs, strategy: 'selected-intervals' })
+      for (const embedSubset of [false, true]) {
+        const result = await exact.run(job, { embedSubset })
+        expect(result.observed.execution).toEqual({ reads: 8, bytes: 384, largestRead: 92 })
+        const { files } = await createMeasurementBundle(result)
+        await expect(
+          verifyMeasurement(files, { mode: embedSubset ? 'subset' : 'integrity' }),
+        ).resolves.toMatchObject({ verified: true })
+      }
+    } finally {
+      await tight.close()
+      await exact.close()
+    }
+  })
+
   it('cancels mid-range and permits another execution after cleanup', async () => {
     const { source, dataOffset } = map()
     const cancellation = new AbortController()

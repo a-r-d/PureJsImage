@@ -425,6 +425,29 @@ describe('measurement artifact verification', () => {
     }
   })
 
+  it('rejects impossible WDF read and allocation receipts even with fresh digests', async () => {
+    const result = await measure()
+    const { files } = await createMeasurementBundle(result)
+    const { observed, job } = result
+    const access = job.withSubset
+    if (!access) throw new Error('Expected an embedded access plan')
+    const bytes = 2 * access.maxReadBytes
+    for (const patch of [
+      { identityBefore: { ...observed.identityBefore, reads: 2 } },
+      { execution: { bytes: 0, reads: 0, largestRead: 0 } },
+      { execution: { bytes, reads: 1, largestRead: bytes } },
+      { execution: { bytes: 63, reads: 3, largestRead: 21 } },
+      { kernel: { ...observed.kernel, peakManagedBytes: access.maxKernelBytes + 1 } },
+    ]) {
+      const changed = repack(files, (manifest) => {
+        manifest.observed = { ...observed, ...patch }
+      })
+      await expect(verifyMeasurement(changed, { mode: 'subset' })).rejects.toMatchObject({
+        code: 'INVALID_INPUT',
+      })
+    }
+  })
+
   it('cross-checks the version, rectangle, channel membership, recipe and array shapes after hashing', async () => {
     const { files } = await createMeasurementBundle(await measure())
     const incompatible = repack(files, (m) => {

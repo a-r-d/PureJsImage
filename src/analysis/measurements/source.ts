@@ -26,6 +26,7 @@ export interface MeasurementReads {
 }
 
 const mib = 1024 * 1024
+export const identityChunkBytes = mib
 const defaults: Required<MeasurementLimits> = {
   maxMetadataBytes: 16 * mib,
   maxMetadataReads: 8192,
@@ -171,7 +172,7 @@ export async function identifyResources(
     let previous = 0
     const identity = await hashImageSource(source, {
       ...options,
-      chunkBytes: mib,
+      chunkBytes: identityChunkBytes,
       maxBytes: limits.maxIdentityBytes - observed,
       onProgress({ bytesRead }) {
         const amount = bytesRead - previous

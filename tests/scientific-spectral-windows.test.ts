@@ -270,8 +270,11 @@ describe('named spectral windows', () => {
       size: source.size,
       async read(offset, length) {
         if (state === 'fail') throw failure
-        if (state === 'cancel') controller.abort()
-        return source.read(offset, length)
+        if (state !== 'cancel') return source.read(offset, length)
+        if (reads.length === 1) controller.abort()
+        const unaligned = new Uint8Array(length + 1).subarray(1)
+        unaligned.set(await source.read(offset, length))
+        return unaligned
       },
     })
     const prepared = prepareSpectralWindows(map, request)
@@ -305,6 +308,12 @@ describe('named spectral windows', () => {
     expect(evidence.finalize().managedMemory).toMatchObject({
       stillLiveLeases: 0,
       currentLiveBytes: 0,
+      categories: {
+        'scientific-spectrum-alignment': {
+          currentBytes: 0,
+          peakBytes: prepared.plan.maximumReadBytes,
+        },
+      },
     })
   })
 })

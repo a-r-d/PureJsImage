@@ -176,7 +176,7 @@
   "package": {
     "name": "purejsimage",
     "version": "0.27.0",
-    "unpackedPackageBytes": 14637658,
+    "unpackedPackageBytes": 14639573,
     "productionPackageCount": 1
   },
   "schemaVersion": 3,
@@ -1590,13 +1590,13 @@
         "packageExports": ["purejsimage/scientific"],
         "sourceEntries": ["./src/index.ts", "./src/scientific/index.ts"]
       },
-      "gzipBytes": 87864,
+      "gzipBytes": 87924,
       "id": "scientific",
       "implementation": "package-core",
-      "minifiedJsBytes": 268657,
+      "minifiedJsBytes": 268734,
       "name": "Core + scientific platform",
       "recordedBaselineMinifiedBytes": 143546,
-      "brotliBytes": 74881
+      "brotliBytes": 74774
     },
     {
       "category": "purejsimage-entry",
@@ -1680,13 +1680,13 @@
         "packageExports": ["purejsimage/analysis/measurements"],
         "sourceEntries": ["./src/analysis/measurements/index.ts"]
       },
-      "gzipBytes": 128775,
+      "gzipBytes": 128944,
       "id": "analysis-measurements",
       "implementation": "package-core",
-      "minifiedJsBytes": 435755,
+      "minifiedJsBytes": 436294,
       "name": "Verified scientific measurements",
       "recordedBaselineMinifiedBytes": 433580,
-      "brotliBytes": 107593
+      "brotliBytes": 107831
     },
     {
       "category": "purejsimage-entry",
@@ -2460,13 +2460,13 @@
         "packageExports": ["purejsimage/scientific/readers/imzml"],
         "sourceEntries": ["./src/scientific/readers/imzml.ts"]
       },
-      "gzipBytes": 23999,
+      "gzipBytes": 24030,
       "id": "scientific-reader-imzml",
       "implementation": "package-core",
-      "minifiedJsBytes": 74225,
+      "minifiedJsBytes": 74237,
       "name": "Scientific reader: imzML + IBD",
       "recordedBaselineMinifiedBytes": null,
-      "brotliBytes": 20818
+      "brotliBytes": 20824
     },
     {
       "category": "purejsimage-entry",
@@ -3795,13 +3795,13 @@
         "packageExports": ["purejsimage/scientific/readers/all"],
         "sourceEntries": ["./src/scientific/readers/all.ts"]
       },
-      "gzipBytes": 601177,
+      "gzipBytes": 601184,
       "id": "scientific-readers-all",
       "implementation": "package-core",
-      "minifiedJsBytes": 1905957,
+      "minifiedJsBytes": 1905968,
       "name": "Scientific readers: all",
       "recordedBaselineMinifiedBytes": 844813,
-      "brotliBytes": 473494
+      "brotliBytes": 473517
     },
     {
       "category": "purejsimage-entry",

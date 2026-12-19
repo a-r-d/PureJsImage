@@ -2621,3 +2621,7 @@ independent of this work. New APIs are provisional.
       refusal and covered caller buffer reuse and incomplete original
       replay. All 18 browser runs matched every file. QA.03 remains open
       for the rest of the cumulative review.
+      [Job budget review](../verified-scientific-measurements.md#job-budgets-and-receipts)
+      corrected fractional-sample estimates and alignment accounting.
+      All 1,892 executions matched the estimated WDF reads. The verifier
+      also rejects impossible cost receipts (QA.03).

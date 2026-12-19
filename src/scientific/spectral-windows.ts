@@ -12,7 +12,7 @@ import { type ScalarNoData, scalarNoData, usableScalar } from './scalar-no-data.
 import { readScalarStrips } from './scalar-strips.ts'
 import { packedSpectra, spectralChunkGrids } from './spectra-source.ts'
 import { resolveSpectralWindows, type SpectralWindowRequest } from './spectral-window-plan.ts'
-import { planSpectrumRuns, readSpectrumRuns } from './spectrum-runs.ts'
+import { planSpectrumRuns, readSpectrumRuns, spectrumIntervalLength } from './spectrum-runs.ts'
 
 type Samples = Exclude<NumericArray, BigInt64Array | BigUint64Array>
 type Resolved = ReturnType<typeof resolveSpectralWindows>
@@ -354,14 +354,17 @@ async function readIntervals(
   plan: SpectralWindowPlan,
   region: NormalizedScientificPlaneReadRequest,
   samples: Samples,
+  evidence?: EvidenceContext,
 ) {
   const { selectedIndices: indices } = plan
-  const limit = Math.floor(plan.maximumReadBytes / native.bytes)
   for (let start = 0; start < indices.length; ) {
     const first = indices[start] ?? 0
-    let span = 1
-    while (span < limit && indices[start + span] === first + span) span++
-    for await (const run of readSpectrumRuns({ ...native, first, span, batch: 1 }, region)) {
+    const span = spectrumIntervalLength(indices, start, native.bytes, plan.maximumReadBytes)
+    for await (const run of readSpectrumRuns(
+      { ...native, first, span, batch: 1 },
+      region,
+      evidence,
+    )) {
       samples.set(run.data, run.target * indices.length + start)
     }
     start += span
@@ -460,7 +463,7 @@ async function measure(
     return
   }
   if (plan.access === 'interleaved-spectra' && runs) {
-    for await (const run of readSpectrumRuns(runs, region)) {
+    for await (const run of readSpectrumRuns(runs, region, evidence)) {
       reduceRun(
         raw,
         missing,
@@ -484,7 +487,7 @@ async function measure(
     }
     return
   }
-  if (native && samples) await readIntervals(native, plan, region, samples)
+  if (native && samples) await readIntervals(native, plan, region, samples, evidence)
   else await readPlanes(dataset, region, plan, raw, missing, data, samples, evidence)
   if (samples)
     reduceRun(raw, missing, data, pixels, samples, pixels, selectedIndices.length, 0, 0, 1)

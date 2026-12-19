@@ -1268,6 +1268,37 @@ saved 768 KiB of array storage but its second call rose from 6.79 to
 calls each after 12 warmups. All 280 outputs matched. The wide median
 was 6.50 and 6.47 ms. These timings cover only the BMP step.
 
+### Job budgets and receipts
+
+The [session tests](../tests/measurement-session.test.ts) cover a
+480-byte working budget that leaves 93 bytes per WDF read. A request for
+24 adjacent float32 channels needs two reads per pixel. The old estimate
+rounded up to 24 channels and admitted a four-read budget for four pixels.
+Planning and execution now both fit 23 whole channels in the first read.
+Request a new plan if an earlier estimate split a sample at the byte limit.
+
+An additional sweep used unaligned WDF views of 6 × 5 pixels with 17, 20,
+24, 31, 63, 127, 255 and 512 channels. Both fast axes, three selections
+and 22 working budgets gave 1,056 plans. Of these, 110 refused insufficient
+memory. The rest ran with and without embedded samples. All 1,892 results
+matched the default-budget values, masks and predicted reads. There were
+11,902 numeric reads for 4,228,304 bytes and 278 successful subset replays.
+Alignment scratch now counts toward measured kernel memory. Cancellation
+after the first unaligned read released the allocation. An aligned borrowed
+span contributes to the planned bound and the read counters only.
+
+The [verifier](../src/analysis/measurements/recorded-cost.ts) now checks
+the two identity passes against each resource's size and 1 MiB chunking.
+It checks the active subset or reference limits and WDF sample coverage.
+These checks can reject internally impossible receipts. Only an original
+replay observes new source reads.
+
+The [five-layout comparison](#layout-comparison) against
+`d49342dd` matched 500 pairs of input hashes, output hashes, plans and
+read counters. The X-fast and Y-fast overlap medians changed from 11.11
+to 11.20 ms and 11.46 to 11.64 ms respectively. Peak RSS changed from
+123.34 to 123.59 MiB and 123.59 to 122.16 MiB. The fix corrects accounting.
+
 ## Additional checks
 
 Keep the same original baselines and record new evidence separately.

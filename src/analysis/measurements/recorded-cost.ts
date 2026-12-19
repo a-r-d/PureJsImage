@@ -5,7 +5,7 @@ import { bcfReaderDescriptor } from '../../scientific/readers/bcf.ts'
 import type { MeasurementDefinition } from './model.ts'
 import { ndviSpecification } from './ndvi.ts'
 import { maxChannels, maxPixels, maxSubsetBytes, measurementJson } from './request.ts'
-import { savedLimits } from './source.ts'
+import { identityChunkBytes, savedLimits } from './source.ts'
 
 function count(n: unknown, max = Number.MAX_SAFE_INTEGER) {
   if (typeof n !== 'number' || !Number.isSafeInteger(n) || n < 0 || n > max)
@@ -21,7 +21,7 @@ function checkReads(value: unknown, maxReads: number, maxBytes: number) {
   const largest = count(input.largestRead, bytes)
   if (largest * reads < bytes || (reads === 0) !== (bytes === 0))
     throw invalidInput('Inconsistent measurement read totals')
-  return bytes
+  return { reads, bytes, largestRead: largest }
 }
 
 /** Validate the recorded limits and measurements. Only a fresh original
@@ -50,7 +50,15 @@ export function checkRecordedCost(
     throw invalidInput('Measurement limits differ from the profile')
   const { width, height } = definition.request.roi
   const { selection, request } = definition
-  const source = identity.resources.reduce((n, r) => n + r.identity.size, 0)
+  let source = 0
+  let identityReads = 0
+  let largestIdentityRead = 0
+  for (const resource of identity.resources) {
+    const size = positiveInteger(resource.identity.size, 'Identity resource size')
+    source += size
+    identityReads += Math.ceil(size / identityChunkBytes)
+    largestIdentityRead = Math.max(largestIdentityRead, Math.min(size, identityChunkBytes))
+  }
   const region =
     selection.kind === 'ndvi' && request.operation === 'ndvi'
       ? ndviSpecification({ ...definition, request, selection }, source, limits)
@@ -88,7 +96,7 @@ export function checkRecordedCost(
     costs.readerWorkingBytes !== null
   )
     throw invalidInput('Recorded costs differ from measurement dimensions')
-  if (embedded && (job.withSubset === null || selected > maxSubsetBytes))
+  if (job.withSubset === null ? embedded : selected > maxSubsetBytes)
     throw invalidInput('Embedded samples exceed the recorded limits')
   const bcf = definition.reader.id === bcfReaderDescriptor.id
   function prediction(estimate: Record<string, unknown>) {
@@ -146,25 +154,40 @@ export function checkRecordedCost(
   )
   for (const step of [phases.metadata, phases.revalidation])
     checkReads(step, limits.maxMetadataReads, limits.maxMetadataBytes)
-  const executionBytes = checkReads(
-    phases.execution,
-    limits.maxExecutionReads,
-    limits.maxExecutionBytes,
-  )
-  if (
-    selection.kind === 'ndvi' &&
-    (executionBytes < selection.minimumExecutionBytes ||
-      count(recordValue(phases.execution, 'Execution').reads) < selection.minimumExecutionReads)
-  )
-    throw invalidInput('Recorded reads are below the JP2 scan lower bound')
-  if (bcf && executionBytes !== 0) throw invalidInput('Unexpected BCF reads after the member scan')
+  const access = recordValue(embedded ? job.withSubset : job.access, 'Active measurement access')
+  const execution = checkReads(phases.execution, limits.maxExecutionReads, limits.maxExecutionBytes)
+  if (selection.kind === 'ndvi') {
+    if (
+      execution.bytes < selection.minimumExecutionBytes ||
+      execution.reads < selection.minimumExecutionReads
+    )
+      throw invalidInput('Recorded reads are below the JP2 scan lower bound')
+  } else if (bcf) {
+    if (execution.bytes !== 0) throw invalidInput('Unexpected BCF reads after the member scan')
+  } else if (
+    execution.bytes < selected ||
+    execution.bytes % 4 !== 0 ||
+    execution.largestRead % 4 !== 0 ||
+    execution.reads > selected / 4
+  ) {
+    // Every WDF read supplies at least one new float32 channel. It can
+    // also span gaps, so the selected samples give only a lower bound.
+    throw invalidInput('Recorded WDF reads disagree with the selected samples')
+  }
+  if (execution.largestRead > positiveInteger(access.maxReadBytes, 'Read bytes'))
+    throw invalidInput('Recorded read exceeds the active measurement plan')
   for (const step of [phases.identityBefore, phases.identityAfter]) {
-    if (checkReads(step, Number.MAX_SAFE_INTEGER, limits.maxIdentityBytes) !== source)
-      throw invalidInput('Recorded identity pass differs from source size')
+    const pass = checkReads(step, Number.MAX_SAFE_INTEGER, limits.maxIdentityBytes)
+    if (
+      pass.bytes !== source ||
+      pass.reads !== identityReads ||
+      pass.largestRead !== largestIdentityRead
+    )
+      throw invalidInput('Recorded identity pass differs from source size or chunking')
   }
   const kernel = recordValue(phases.kernel, 'Kernel evidence')
   onlyKeys(kernel, ['peakManagedBytes', 'liveLeases', 'droppedAllocations'], 'Kernel evidence')
-  count(kernel.peakManagedBytes, limits.maxWorkingBytes)
+  count(kernel.peakManagedBytes, positiveInteger(access.maxKernelBytes, 'Kernel bytes'))
   count(kernel.liveLeases, 0)
   count(kernel.droppedAllocations)
 }
