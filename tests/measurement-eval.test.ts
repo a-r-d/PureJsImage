@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -173,6 +174,82 @@ if (corpus) {
       await writeFile(path, bytes)
     }
   }
+
+  it('rejects a conflicting receipt, ROI or I/O count even when the arrays and file digests agree', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'measurement-claims-'))
+    const flags = ['--run', dir, '--task', 'raman']
+    async function readObject(path: string) {
+      const value: unknown = JSON.parse(await readFile(path, 'utf8'))
+      assert(value && typeof value === 'object' && !Array.isArray(value))
+      return value
+    }
+    try {
+      const cases = [
+        { field: 'receipt', reason: 'Original check' },
+        { field: 'roi', reason: 'ROI hash' },
+        { field: 'bytes', reason: 'Identity I/O' },
+      ]
+      for (const [attempt, { field, reason }] of cases.entries()) {
+        command(0, cli, 'start', ...flags, '--practice')
+        const work = join(dir, 'raman', String(attempt + 1), 'work')
+        const output = join(work, 'answer')
+        if (attempt === 0) {
+          await answer('raman', work)
+          await cp(output, join(dir, 'good'), { recursive: true })
+        } else await cp(join(dir, 'good'), output, { recursive: true })
+        if (field === 'receipt') {
+          const proof = join(output, 'verify.json')
+          await writeFile(proof, JSON.stringify({ ...(await readObject(proof)), schemaVersion: 2 }))
+        } else {
+          const bundle = join(output, 'result')
+          const path = join(bundle, 'measurement.json')
+          const record = await readObject(path)
+          if (field === 'roi') {
+            assert(
+              'job' in record &&
+                record.job &&
+                typeof record.job === 'object' &&
+                'roiHash' in record.job,
+            )
+            record.job.roiHash = '0'.repeat(64)
+            await writeFile(join(output, 'job.json'), JSON.stringify(record.job))
+          } else {
+            assert(
+              'observed' in record &&
+                record.observed &&
+                typeof record.observed === 'object' &&
+                'identityAfter' in record.observed,
+            )
+            record.observed.identityAfter = { bytes: 0, reads: 0, largestRead: 0 }
+          }
+          const bytes = new TextEncoder().encode(JSON.stringify(record))
+          await writeFile(path, bytes)
+          const manifest = {
+            bytes: bytes.length,
+            sha256: createHash('sha256').update(bytes).digest('hex'),
+          }
+          await writeFile(
+            join(bundle, 'complete.json'),
+            JSON.stringify({ schemaVersion: 1, manifest }),
+          )
+        }
+        const result = command(
+          1,
+          cli,
+          'finish',
+          ...flags,
+          '--corpus',
+          corpus,
+          '--interventions',
+          '0',
+        )
+        expect(result).toContain(reason)
+      }
+      expect(report(dir)).toMatchObject({ submitted: 1, eventuallyCorrect: 0 })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  }, 90000)
 
   it('scores six practice tasks independently and preserves all incorrect first attempts', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'measurement-eval-'))

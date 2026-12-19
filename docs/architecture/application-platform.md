@@ -2679,3 +2679,8 @@ independent of this work. New APIs are provisional.
       File and HTTP runs matched 245 values and validity flags.
       Tests cover disjoint channels and transposed selections
       (QA.03).
+      [Evaluation receipts](../verified-scientific-measurements.md#checking-evaluation-receipts)
+      now require agreement on arithmetic, project hashes and costs.
+      Corpus `e5e7dd7` rejected 39 inconsistent submissions and
+      accepted the valid numeric jobs with two sets of limits
+      (QA.03, EX.05).

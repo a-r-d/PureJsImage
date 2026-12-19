@@ -1856,7 +1856,7 @@ See [time, throughput and memory](../benchmark/optimization-log.md#remote-spectr
 The [operator command](../benchmark/scientific/agent-eval.ts)
 stages [six small tasks](../benchmark/scientific/agent-tasks.ts)
 from checked-in fixtures. It never starts an agent or sends data.
-Use a local build and the sibling corpus at `856c53b` or later with
+Use a local build and the sibling corpus at `e5e7dd7` or later with
 the pinned Python environment in its `docs/ORACLES.md`.
 No corpus downloads are needed for these exercises.
 
@@ -1920,6 +1920,24 @@ damaged answers and accepted all six retries. First-attempt accuracy
 stayed at 0/6. A mixed trial scored 2/3 with one unassisted success.
 The stack with an empty field report failed. These are harness checks.
 No fresh-agent accuracy or token usage was measured.
+
+### Checking evaluation receipts
+
+An answer can contain the right arrays and a contradictory plan.
+During QA.03 the scorer accepted 32 of 39 altered submissions from
+the three numeric tasks. For example, it accepted a peak labeled
+as a mean and a final identity pass reporting zero bytes.
+The file checksums matched the edited files in these trials.
+
+Use corpus `e5e7dd7` or later with the practice test above. Its
+Python scorer independently checks the window arithmetic, the
+rectangle, the graph and source bindings, the original verification
+record and the read and memory totals. The checked-in test includes
+a wrong report version, an unrelated rectangle hash and a missing
+identity read. All 39 altered submissions failed on replay. The three
+unchanged numeric jobs and three jobs with tighter budgets passed.
+The latter included a Raman plan that made six reads instead of
+three for the same 96 sample bytes.
 
 ### Packed spectra on Bruker maps
 
