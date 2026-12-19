@@ -1,0 +1,28 @@
+docs/verified-scientific-measurements.md
+  s_54f3aec499a630::t_8e5098a829a392 1924-1927,1930-1941
+  s_54f3aec499a630::t_efe2672cd66df8 1859,1928-1929
+docs/architecture/application-platform.md
+  s_54f3aec499a630::t_8e5098a829a392 2682-2686
+tests/measurement-eval.test.ts
+  s_54f3aec499a630::t_2973385f38eb4c 187,191,196,214-215,223,225
+  s_54f3aec499a630::t_8961004adc0557 198-199,202,226-234,236-245,248,250
+  s_54f3aec499a630::t_3cd33a6ee115b0 3,178-186,193-195,197,200-201,203-207,216,224,235,246-247,249,251-252
+  s_54f3aec499a630::t_36bb64f8a9a85d 188-190,192,208-213,217-222
+  s_54f3aec499a630::t_02f03051a492ae 253
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0fee6b6b5f0a2e75a46d4636e472649dff24423a",
+  "prompts": {},
+  "sessions": {
+    "s_54f3aec499a630": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28cf2-b981-7850-ad6b-45e7a404712c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
