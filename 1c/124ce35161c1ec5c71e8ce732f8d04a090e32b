@@ -1,0 +1,80 @@
+docs/measurement-cli.md
+  s_54f3aec499a630::t_1345fbc25d9f53 33
+  s_54f3aec499a630::t_91df17c4da5b2f 1-32,34-165
+scripts/prepare-cli.ts
+  s_54f3aec499a630::t_bdd6f1342bcf5c 1-5
+scripts/check-package-types.ts
+  s_54f3aec499a630::t_dd74f91b018407 1427-1429
+  s_54f3aec499a630::t_0c5ff2174318c3 10,91,1299
+  s_54f3aec499a630::t_2e48446e2aacc0 9,133-136,423-424,481
+  s_54f3aec499a630::t_7e3ece9dc15b4f 1277-1278,1287,1433
+  s_54f3aec499a630::t_de4ea433df326e 1430-1432
+scripts/check-packed-browser.ts
+  s_54f3aec499a630::t_d2d83e69d69948 1-43,54-61
+  s_54f3aec499a630::t_2663b130f3b064 44-53
+vitest.config.ts
+  s_54f3aec499a630::t_d560c2fc444abb 5-11
+tests/measurement-cli.test.ts
+  s_54f3aec499a630::t_d7ee1151c25a09 2-3,182-188,190-196,198-211
+  s_54f3aec499a630::t_cffc58d9880fb3 291-296
+  s_54f3aec499a630::t_f3a3b8ee4173e1 51
+  s_54f3aec499a630::t_13cd85bc0f699a 7,189,197
+  s_54f3aec499a630::t_548cfd126ff36a 39-50,52-60,236-240,259-270
+  s_54f3aec499a630::t_415e98d74bc975 212
+docs/scientific-measurement-site.md
+  s_54f3aec499a630::t_0549a5dc0c665d 53-55,60,92-93
+browser-tests/site/playwright.config.ts
+  s_54f3aec499a630::t_d560c2fc444abb 20
+  s_54f3aec499a630::t_adcf3e91dd94f9 1-19,21-32
+examples/verified-measurements/spectral-windows.ts
+  s_54f3aec499a630::t_ca01dc7c340e5e 1-56
+src/analysis/measurements/cli.ts
+  s_54f3aec499a630::t_9eb7875c566209 3,138
+  s_54f3aec499a630::t_873706da892a3c 9
+  s_54f3aec499a630::t_b3272ad47fc6e9 1,18-19,21-32,34-45,48-57,62,65-66,71,99,106-109,144-145,181-182
+  s_54f3aec499a630::t_548cfd126ff36a 165-169
+  s_54f3aec499a630::t_3c85ada595fd06 33,46-47,58-61,63-64
+browser-tests/packed-browser.pw.ts
+  s_54f3aec499a630::t_2663b130f3b064 26-33,40-42,63-65,70-73,75-77
+  s_54f3aec499a630::t_cd98d25d5034e8 1-25,34-39,43-62,66-69,74,78-99
+package.json
+  s_54f3aec499a630::t_1345fbc25d9f53 1361
+  s_54f3aec499a630::t_266b5ad62fd75c 1368,1395-1397
+  s_54f3aec499a630::t_b3272ad47fc6e9 89-91
+scripts/check-measurement-cli.ts
+  s_54f3aec499a630::t_3c85ada595fd06 21-24,28-31,71-79
+  s_54f3aec499a630::t_5c61518df76d83 7,11,87-92
+  s_54f3aec499a630::t_2282562459f2d2 3,52-63,65,68-69,80,95
+  s_54f3aec499a630::t_9eb7875c566209 14
+  s_54f3aec499a630::t_6ef1dc2e4d0e22 26
+  s_54f3aec499a630::t_2e48446e2aacc0 1-2,4-6,8-10,12-13,15-20,25,27,32-51,64,66-67,70,81-86,93-94,96-110
+examples/verified-measurements/hdf5-cache.ts
+  s_54f3aec499a630::t_7e3ece9dc15b4f 15-21,45-46
+  s_54f3aec499a630::t_ca01dc7c340e5e 1-14,22-44,47-60
+package-lock.json
+  s_11ab83f895dee2::t_a89937c7adae4a 14-16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1c124ce35161c1ec5c71e8ce732f8d04a090e32b",
+  "prompts": {},
+  "sessions": {
+    "s_11ab83f895dee2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28f4b-5b37-75e1-8de1-4ce74eef4811",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_54f3aec499a630": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28cf2-b981-7850-ad6b-45e7a404712c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
