@@ -1,0 +1,239 @@
+<section class="stack-lab" id="conversion-lab" aria-labelledby="stack-title">
+  <header class="stack-toolbar">
+    <div class="source-id">
+      <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <g stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+          <path d="m3 10 13-7 13 7-13 7Z" fill="var(--brand-soft)" />
+          <path d="m3 16 13 7 13-7M3 22l13 7 13-7" />
+        </g>
+      </svg>
+      <div>
+        <h2 id="stack-title">Leica LIF conversion lab</h2>
+        <p id="stack-source">Opening the synthetic example…</p>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="quiet" id="stack-example" type="button" disabled>Use example</button>
+      <button id="stack-open" type="button" disabled>Open local LIF</button>
+      <input hidden type="file" id="stack-file" accept=".lif" aria-label="Local Leica file" />
+    </div>
+  </header>
+  <noscript>This lab needs JavaScript. You can still download the example and use the Node.js writer.</noscript>
+  <div class="stack-grid">
+    <div class="stack-inspection">
+      <div class="section-label">Source plane</div>
+      <p id="stack-shape"></p>
+      <fieldset id="stack-source-controls" disabled>
+        <legend class="sr">Preview settings</legend>
+        <div class="inputs">
+          <label>Dataset<select id="stack-dataset"></select></label>
+          <label>Channel<select id="stack-channel"></select></label>
+          <label>Z plane<select id="stack-depth"></select></label>
+        </div>
+      </fieldset>
+      <figure class="plane" id="stack-figure" hidden>
+        <canvas id="stack-preview" role="img" aria-label="Loading XY plane"></canvas>
+        <figcaption>
+          <div class="ramp"><span id="stack-min"></span><span class="scale"></span><span id="stack-max"></span></div>
+          <div id="stack-values"></div>
+        </figcaption>
+      </figure>
+      <p id="stack-grid-note" class="note"></p>
+      <div id="stack-z" class="z-map" hidden>
+        <div><span>Source Z</span><strong id="stack-z-before"></strong></div>
+        <svg viewBox="0 0 25 16" width="25" height="16" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M1 8h21m-7-6 7 6-7 6" /></svg>
+        <div><span>Output Z</span><strong id="stack-z-after"></strong></div>
+      </div>
+      <p id="stack-calibration" class="note"></p>
+    </div>
+
+    <div class="stack-output">
+      <div class="section-label">OME-Zarr output · CZYX</div>
+      <p id="stack-layout"></p>
+      <fieldset id="stack-settings" disabled>
+        <legend class="sr">Conversion settings</legend>
+        <div class="mode" role="radiogroup" aria-label="Metadata fidelity">
+          <label><input type="radio" name="stack-fidelity" value="strict" id="stack-strict" checked />Strict</label>
+          <label><input type="radio" name="stack-fidelity" value="report" id="stack-report" />Report mode</label>
+        </div>
+        <div id="stack-decision" aria-live="polite"></div>
+        <div class="inputs tile">
+          <label>Tile height (Y)<input id="stack-height" type="number" required min="1" max="1024" step="1" /></label>
+          <label>Tile width (X)<input id="stack-width" type="number" required min="1" max="1024" step="1" /></label>
+        </div>
+        <dl class="stack-cost">
+          <div><dt>Chunks</dt><dd id="stack-chunks">—</dd></div>
+          <div><dt>Payload</dt><dd id="stack-payload">—</dd></div>
+          <div><dt>Edge padding</dt><dd id="stack-padding">—</dd></div>
+          <div><dt>Source tile reads</dt><dd id="stack-reads">—</dd></div>
+        </dl>
+        <label class="folder" id="stack-folder-option" hidden>
+          <input type="checkbox" id="stack-folder" /> Write to an empty folder
+        </label>
+        <p class="note" id="stack-budget"></p>
+      </fieldset>
+      <div class="actions run-actions">
+        <button id="stack-run" class="primary" type="button" disabled>Convert and verify</button>
+        <button id="stack-pause" type="button" disabled>Pause after one chunk</button>
+        <button type="button" id="stack-cancel" hidden>Cancel</button>
+      </div>
+      <div id="stack-checkpoint" hidden>
+        <div class="actions">
+          <button class="primary" id="stack-resume" type="button">Resume conversion</button>
+          <button id="stack-rebind" type="button">Resume with another LIF</button>
+          <button class="quiet" id="stack-discard" type="button">Discard checkpoint</button>
+          <input type="file" id="stack-candidate" accept=".lif" aria-label="Replacement Leica file" hidden />
+        </div>
+        <p class="note">Only this tab can resume. The writer checks the saved tile size, axes and all selected samples again. Discarding a checkpoint leaves any files in your folder.</p>
+      </div>
+      <div class="progress-grid" id="stack-progress" aria-label="Chunk progress">
+        {['identify', 'write', 'verify'].map((phase) => (
+          <div>
+            <label for={`stack-${phase}`}>{phase}<span id={`stack-${phase}-count`}></span></label>
+            <progress id={`stack-${phase}`} value="0" max="1" />
+          </div>
+        ))}
+      </div>
+      <p id="stack-status" role="status" aria-live="polite"></p>
+      <a class="primary" id="stack-download" download="scan.zarr.zip" hidden>Download ZIP</a>
+    </div>
+  </div>
+
+  <details id="stack-report-details">
+    <summary>Metadata decisions <span id="stack-total"></span></summary>
+    <p class="note">The sidecar is <code>purejsimage.json</code>. Review it before sharing. Dataset identifiers and calibration details may be sensitive.</p>
+    <dl id="stack-fields"></dl>
+  </details>
+  <details>
+    <summary>Memory and read costs</summary>
+    <p id="stack-costs"></p>
+    <p id="stack-costs-observed"></p>
+    <p class="note">The writer holds a tile, digest table, metadata and readback buffers. Allow additional memory for the reader, preview, ZIP and browser. These figures count logical reads and stored objects. Physical transfers, disk allocation and process memory are unknown.</p>
+  </details>
+  <footer>
+    <span>Your LIF stays in this browser. Reloading clears the checkpoint.</span>
+    <a href="/measurements/v1/channels.lif" download>Download sample LIF</a>
+  </footer>
+</section>
+
+<script>
+  import { startStackConversion } from '../scripts/measurements/conversion.ts'
+  startStackConversion()
+</script>
+
+<style>
+  .stack-lab {
+    --accent: var(--brand-strong);
+    margin-block: 20px 32px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    font-size: 14px;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+    container-type: inline-size;
+  }
+  .stack-lab [hidden] { display: none !important; }
+  .stack-lab p, .stack-lab dl, .stack-lab figure, .stack-lab dd, .stack-lab h2 { margin: 0; }
+  .stack-lab p, .stack-lab dd { font-size: inherit; line-height: inherit; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .stack-toolbar, .actions, .source-id, footer, .z-map { display: flex; align-items: center; gap: 10px; }
+  .stack-toolbar, .actions, footer { flex-wrap: wrap; }
+  .stack-toolbar, footer { justify-content: space-between; padding: 16px 22px; }
+  .stack-toolbar { border-bottom: 1px solid var(--line); }
+  .source-id svg { color: var(--accent); flex: none; }
+  .stack-lab h2 { color: var(--text); font-size: 1.08rem; line-height: 1.35; letter-spacing: -.025em; }
+  #stack-source, .stack-lab .note, footer { font-size: 13px; color: var(--text-soft); }
+  .stack-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+  .stack-inspection, .stack-output { min-width: 0; padding: clamp(16px, 2.1cqw, 26px); display: grid; align-content: start; gap: 12px; }
+  .stack-inspection { border-right: 1px solid var(--line); }
+  .section-label { color: var(--accent); font-size: 12px; font-weight: 750; letter-spacing: .085em; text-transform: uppercase; }
+  #stack-shape, #stack-layout { margin-top: -7px; font-size: 13px; font-family: var(--font-mono); color: var(--text-soft); }
+  fieldset { display: grid; min-width: 0; gap: 12px; padding: 0; margin: 0; border: 0; }
+  .inputs { display: grid; grid-template-columns: 1.2fr .92fr 1.1fr; align-items: end; gap: 10px; }
+  .inputs.tile, .mode { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  label { display: grid; min-width: 0; font-size: 13px; font-weight: 650; gap: 4px; }
+  input, button, a.primary, select { accent-color: var(--accent); font: inherit; }
+  input[type="number"], select, button, a.primary {
+    min-width: 0;
+    min-height: 42px;
+    padding: 8px 11px;
+    border-radius: 9px;
+    border: 1px solid var(--line-strong);
+    color: var(--text);
+    background: var(--surface);
+  }
+  input[type="number"], select { width: 100%; font-size: 15px; font-weight: 500; }
+  input:invalid { border-color: var(--danger); }
+  .mode { padding: 4px; gap: 4px; border: 1px solid var(--line); background: var(--surface-soft); border-radius: 11px; }
+  .mode label, .folder { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+  .mode label { justify-content: center; padding: 7px; min-height: 38px; border-radius: 7px; color: var(--text-soft); }
+  .mode label:has(input:checked) { background: var(--surface); color: var(--accent); box-shadow: var(--shadow-sm); }
+  input[type="radio"], input[type="checkbox"] { width: 16px; height: 16px; margin: 0; }
+  .mode label:focus-within { outline: 2px solid var(--accent); }
+  .folder { min-height: 34px; }
+  #stack-report-details { scroll-margin-top: 5rem; }
+  .stack-lab :focus-visible { scroll-margin-top: 5rem; }
+  button, a.primary { display: inline-flex; align-items: center; justify-content: center; font-weight: 650; cursor: pointer; text-decoration: none; }
+  .quiet { color: var(--accent); border-color: transparent; }
+  button:not(:disabled):hover, .primary:hover { border-color: var(--accent); text-decoration: underline; }
+  .stack-lab .primary { background: #5942d9; color: white; border-color: transparent; }
+  button:disabled, .stack-lab button.primary:disabled { cursor: not-allowed; background: var(--surface-soft); color: var(--text-faint); border-color: var(--line); }
+  .plane { padding: 16px; border-radius: 12px; background: #101629; color: #f0f4ff; }
+  .plane canvas { width: 100%; height: auto; display: block; aspect-ratio: 1.85; }
+  .plane figcaption { display: grid; gap: 6px; font-family: var(--font-mono); font-size: 12px; color: #d2dcee; text-align: center; margin-top: 10px; }
+  .ramp { display: flex; align-items: center; gap: 10px; color: #f8fbff; }
+  .scale { flex: 1; height: 7px; border-radius: 4px; background: linear-gradient(90deg, #433293, #3263b6, #079896, #8bd670, #ffe580); }
+  .z-map { justify-content: space-between; gap: 12px; border-block: 1px solid var(--line); padding-block: 10px; }
+  .z-map div { display: grid; gap: 3px; }
+  .z-map span { color: var(--text-soft); font-size: 12px; }
+  .z-map strong { font-weight: 650; font-size: 15px; }
+  .z-map svg { color: var(--accent); flex: none; }
+  #stack-decision { border-left: 3px solid var(--orange); padding-left: 10px; }
+  #stack-decision[data-ready] { border-color: var(--mint); }
+  .stack-cost { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 16px; }
+  .stack-cost div { display: flex; justify-content: space-between; gap: 4px; flex-wrap: wrap; }
+  dt { color: var(--text-soft); font-size: 13px; }
+  dd { font-weight: 650; }
+  .run-actions { align-items: stretch; }
+  #stack-run { flex: 1 1 auto; }
+  #stack-checkpoint .note { margin-top: 10px; }
+  .progress-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .progress-grid div { display: grid; gap: 5px; }
+  .progress-grid label { display: flex; justify-content: space-between; flex-wrap: wrap; font-size: 12px; color: var(--text-soft); text-transform: capitalize; }
+  progress { accent-color: var(--mint); width: 100%; max-width: 100%; height: 8px; }
+  #stack-status { font-weight: 550; }
+  #stack-status:empty { display: none; }
+  #stack-status[data-state="error"] { color: var(--danger); }
+  #stack-status[data-state="complete"] { color: var(--mint); }
+  details { border-top: 1px solid var(--line); padding: 14px 22px; }
+  summary { font-weight: 650; cursor: pointer; }
+  #stack-total { margin-left: 6px; font-size: 13px; color: var(--text-soft); font-weight: 500; }
+  .stack-lab details p { margin-top: 9px; }
+  #stack-fields :global(div) { display: grid; grid-template-columns: minmax(160px, 25%) 1fr; gap: 3px 14px; border-top: 1px solid var(--line); padding-block: 10px; }
+  #stack-fields :global(dt) { font-weight: 650; color: var(--text); }
+  #stack-fields :global(dd) { margin: 0; color: var(--text-soft); }
+  #stack-fields :global(strong) { text-transform: capitalize; color: var(--accent); }
+  .stack-lab #stack-fields { margin-top: 12px; }
+  footer { background: var(--bg); border-top: 1px solid var(--line); border-radius: 0 0 var(--radius) var(--radius); }
+  @container (max-width: 850px) {
+    .stack-grid { grid-template-columns: minmax(0, 1fr); }
+    .stack-inspection { border-right: none; border-bottom: 1px solid var(--line); }
+    .plane canvas { max-width: 540px; margin: auto; }
+    .stack-toolbar, footer, details { padding-inline: 16px; }
+  }
+  @container (max-width: 440px) {
+    .inputs:not(.tile) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .inputs:not(.tile) label:first-child { grid-column: 1 / -1; }
+    .mode label { font-size: 13px; gap: 4px; padding: 4px; }
+    .stack-cost, #stack-fields :global(div) { grid-template-columns: 1fr; }
+    .actions button { flex: 1 1 auto; }
+    .progress-grid { gap: 7px; }
+    .plane { padding: 12px; }
+    .z-map strong { font-size: 13px; }
+    .z-map { gap: 7px; }
+    input[type="number"], select { font-size: 16px; }
+  }
+</style>

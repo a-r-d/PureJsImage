@@ -30,11 +30,11 @@ The examples use W1 and W6. Saved results also depend on P1–P4. Cross-runtime 
 - [x] **A4** Coalesce input, cancel stale work and measure bounded previews separately from verified runs.
 - [x] **A5** Recover from invalid inputs, keep raw access, download the request, plan, arrays, PNG and bundle and open it in the verifier.
 - [x] **A6** Exercise both scan orders, borders, edits, missing calibration, nonfinite data and overlapping windows. Check the tiny 30 / 10 control and independent map positions.
-- [ ] **B1** Show the real Leica Scan dataset and accept compatible local stacks with selectable channels and depth.
-- [ ] **B2** Display preflight field decisions, strict refusal, explicit report consent, chunks, padding and budgets.
-- [ ] **B3** Track identify, write and verify. Pause after a real chunk, resume, cancel and cap memory.
-- [ ] **B4** Export all files by archive or supported folder. Reopen and compare with the library and Python.
-- [ ] **B5** Check six chunks, reversed physical Z, three channels, edges and conflicts with changed inputs or plans.
+- [x] **B1** Show the real Leica Scan dataset and accept compatible local stacks with selectable channels and depth.
+- [x] **B2** Display preflight field decisions, strict refusal, explicit report consent, chunks, padding and budgets.
+- [x] **B3** Track identify, write and verify. Pause after a real chunk, resume, cancel and cap memory.
+- [x] **B4** Export all files by archive or supported folder. Reopen and compare with the library and Python.
+- [x] **B5** Check six chunks, reversed physical Z, three channels, edges and conflicts with changed inputs or plans.
 - [x] **D1** Open a direct result, a ZIP or a CLI directory and offer embedded, reference and changed examples.
 - [x] **D2** Explain arrays, ROI, units, costs, versions and manifest. Track integrity, subset and original status independently.
 - [x] **D3** Show discrepancy details and run a NumPy-only check. Cover lost masks and changed source or calibration.
@@ -101,3 +101,5 @@ reported two file access findings and one unmatched configuration. Both
 **D1–D3.** The [verifier](measurement-replay.md) checks a stored ZIP or a selected directory. It checks integrity, samples and the original separately. `npm run test:measurement-site -- measurement-verifier` passed 21 cases in three engines. Cases include wrong data with consistent hashes, unknown schemas, changed source or units and a missing mask. The independent WDF recipe ran with only NumPy in Python 3.12 and agreed on the wood sample and all 28 control values and masks.
 
 **A1–A6 and D4.** `npm run test:measurement-site -- measurement-raman measurement-roundtrip` passed 18 tests. Controls include X-fast and Y-fast scans, raw indices, partial BCF, nonfinite values, non-square crops, all seven products, editing and cancelling. The [Raman](measurement-raman.md) control reads 2, 12, 22 and 32 and returns 30 / 10 = 3. Independent wood positions matched. All 18 browser-to-browser exchanges and six packed CLI round trips matched the same plans, NumPy data, masks, project, identity and receipts. Both Python checks passed on the three downloaded embedded results.
+
+**B1–B5.** `npm run test:measurement-site -- measurement-conversion` passed 12 cases. Each browser wrote six default chunks after explicit report mode, with independent Zarr and NumPy agreement on 36 samples including reversed Z. A 111,643,445-byte local LIF resumed and verified 112 chunks. The larger example compared 38,400 preview values. The Chromium conflict test used a real OPFS directory with the native picker substituted. Resume is scoped to the current tab. See [conversion limits](measurement-conversion.md).
