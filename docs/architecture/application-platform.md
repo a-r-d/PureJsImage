@@ -2658,3 +2658,7 @@ independent of this work. New APIs are provisional.
       the declared plane format before conversion. Prepared operations
       keep their original reader methods. All 1,024 layout seeds and
       15 browser cases passed (QA.03).
+      [Disjoint selections](../verified-scientific-measurements.md#disjoint-channels-in-one-window)
+      now read just the chosen intervals at a point. A two-channel
+      window on a permuted axis went from 262,144 to 8 bytes. The
+      eight dense WDF checks retained their original results (QA.03).

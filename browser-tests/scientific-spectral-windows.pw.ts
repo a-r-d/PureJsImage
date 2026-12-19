@@ -289,7 +289,8 @@ test('buffers neighboring rows of a single-band ENVI Blob', async ({ page }) => 
 test('measures native WDF and ENVI spectra with bounded reads from browser Blobs', async ({
   page,
 }) => {
-  const { bytes, dataOffset } = wdfMap(4, 3, 8, 'y')
+  const { bytes, dataOffset, shiftOffset } = wdfMap(4, 3, 8, 'y')
+  new DataView(bytes.buffer).setFloat32(shiftOffset + 7 * 4, 500.25, true)
   new DataView(bytes.buffer).setFloat32(dataOffset, -0, true)
   const result = await page.evaluate(
     async ({ url, map }) => {
@@ -438,6 +439,23 @@ test('measures native WDF and ENVI spectra with bounded reads from browser Blobs
               }
               if (count !== 1) throw Error('Expected one sample')
             }
+            lengths.length = 0
+            const split = reduceSpectralRange(dataset, {
+              spectralAxis,
+              from: 500,
+              to: 500.25,
+              reduction: 'sum',
+            })
+            for await (const block of split.readPlane(point.selection)) {
+              try {
+                const value = new DataView(block.data.buffer, block.data.byteOffset).getFloat64(0)
+                if (value !== 7) throw Error('Incorrect disjoint sum')
+              } finally {
+                block.release?.()
+              }
+            }
+            if (lengths.length !== 2 || lengths.some((n) => n !== 4))
+              throw Error('Read unselected channels at a point')
           }
         } finally {
           await doc.close?.()

@@ -1516,6 +1516,24 @@ against `ea10e6fe`, the window API used 7.58% less time for a
 64-channel BIL sum and 25.14% less time for BSQ by median paired
 change. All 1,296 measurements matched on values, masks and I/O.
 
+### Disjoint channels in one window
+
+An axis can put neighboring physical wavelengths far apart in the
+file. Both spectral APIs now split those reads when a crop is one
+point wide along the fast scan axis. Each contiguous interval keeps
+adding to the same float64 accumulator in storage order. Wider scans
+can still group adjacent spectra. The [WDF tests](../tests/scientific-wdf-reduction.test.ts)
+check sums with large opposing values, missing samples and placement
+in both scan orders. The [ENVI tests](../tests/envi.test.ts) cover
+the three layouts and all seven sample types in both byte orders.
+
+In the [65,536-channel example](../benchmark/optimization-log.md#disjoint-channels-at-one-point),
+two 4-byte reads replaced one 262,144-byte read. Two calls took longer
+for an in-memory view. On a warm file the median fell from about 83
+to 52 µs. The eight dense WDF comparisons retained the byte counts
+above and exact output. The scientific entry grew by 272 minified
+bytes from `74540dea`. No ceiling changed.
+
 ## Additional checks
 
 Keep the same original baselines and record new evidence separately.

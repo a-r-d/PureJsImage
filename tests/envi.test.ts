@@ -364,6 +364,82 @@ describe('ENVI Standard scientific rasters', () => {
       expect(values).toEqual([100])
     },
   )
+  it.each([
+    [1, 251],
+    [2, -32760],
+    [3, -2_147_483_600],
+    [4, 0.125],
+    [5, 16_777_217.25],
+    [12, 65_531],
+    [13, 4_294_967_289],
+  ] as const)('keeps disjoint point reads exact for data type %i', async (dataType, value) => {
+    const size = rasterSampleBytes(sampleTypeForDataType(dataType))
+    for (const interleave of ['bip', 'bil', 'bsq'] as const) {
+      for (const byteOrder of [0, 1] as const) {
+        const { header, data } = fixture({
+          samples: 4,
+          lines: 3,
+          bands: 6,
+          headerOffset: 3,
+          dataType,
+          interleave,
+          byteOrder,
+          extraHeader: 'wavelength = {401.5,402,700,701,400,403}\nwavelength units = nm',
+          value: (x, y, k) => (x === 3 && y === 2 ? ([value, 5, 71, 72, 3, 73][k] ?? 0) : 1),
+        })
+        const reads: number[] = []
+        const dataset = await openScientificEnvi(header, {
+          size: data.length,
+          async read(at, length) {
+            reads.push(length)
+            return data.subarray(at, at + length)
+          },
+        })
+        const spectralAxis = 'channel'
+        const selection = {
+          displayAxes: ['x', 'y'],
+          fixedIndices: [],
+          x: 3,
+          y: 2,
+          width: 1,
+          height: 1,
+        } as const
+        const range = { from: 400, to: 402, reduction: 'sum' } as const
+        const sum = reduceSpectralRange(dataset, { ...range, spectralAxis })
+        const fused = prepareSpectralWindows(dataset, {
+          selection,
+          spectralAxis,
+          unit: 'nm',
+          windows: [{ ...range, name: 'a' }],
+          retainSamples: true,
+        })
+        expect(sum.sourceIndices).toEqual([0, 1, 4])
+        const expected = interleave === 'bip' ? [size * 2, size] : [size, size, size]
+        reads.length = 0
+        for await (const block of sum.readPlane(selection)) {
+          try {
+            expect(new DataView(block.data.buffer, block.data.byteOffset).getFloat64(0)).toBe(
+              value + 8,
+            )
+          } finally {
+            block.release?.()
+          }
+        }
+        expect(reads).toEqual(expected)
+        reads.length = 0
+        for await (const tile of fused.read()) {
+          try {
+            expect(tile.data[0]).toBe(value + 8)
+            expect(Array.from(tile.samples ?? [])).toEqual([value, 5, 3])
+          } finally {
+            tile.release()
+          }
+        }
+        expect(reads).toEqual(expected)
+      }
+    }
+  })
+
   it.each([0, 1] as const)(
     'reduces BIP spectra in one bounded row read with byte order %i',
     async (byteOrder) => {

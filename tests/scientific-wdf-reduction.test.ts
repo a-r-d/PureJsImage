@@ -92,6 +92,63 @@ describe('WDF spectral reduction I/O', () => {
     },
   )
 
+  it.each(['x', 'y'] as const)(
+    'skips gaps in a %s-fast point or narrow crop without regrouping the sum',
+    async (fast) => {
+      const bands = 512
+      const { bytes, dataOffset, shiftOffset } = wdfMap(3, 3, bands, fast)
+      const view = new DataView(bytes.buffer)
+      // One physical interval can cover several disjoint detector ranges.
+      const indices = [0, 1, 100, 510, 511]
+      for (const [i, k] of indices.entries()) {
+        view.setFloat32(shiftOffset + 4 * k, 499 + i / 4, true)
+        const v = [3, 1e24, 0, -1e24, 8][i] ?? 0
+        for (let p = 0; p < 9; p++)
+          view.setFloat32(dataOffset + (p * bands + k) * 4, i === 4 ? v + p : v, true)
+      }
+      const reads: number[] = []
+      const map = await open({
+        size: bytes.length,
+        async read(at, length) {
+          reads.push(length)
+          return bytes.subarray(at, at + length)
+        },
+      })
+      const skinny =
+        fast === 'x' ? { x: 2, y: 0, width: 1, height: 3 } : { x: 0, y: 2, width: 3, height: 1 }
+      for (const reduction of ['sum', 'mean'] as const) {
+        const divisor = reduction === 'sum' ? 1 : 5
+        const result = reduceSpectralRange(map, {
+          spectralAxis: 'shift',
+          from: 499,
+          to: 500,
+          reduction,
+        })
+        expect(result.sourceIndices).toEqual(indices)
+        reads.length = 0
+        expect(await values(result, { x: 2, y: 2, width: 1, height: 1 })).toEqual([16 / divisor])
+        expect(reads).toEqual([8, 4, 8])
+        reads.length = 0
+        expect(await values(result, skinny)).toEqual([10 / divisor, 13 / divisor, 16 / divisor])
+        expect(reads).toHaveLength(9)
+        expect(reads.reduce((a, b) => a + b, 0)).toBe(60)
+        reads.length = 0
+        const all = await values(result, { x: 0, y: 0, width: 3, height: 3 })
+        expect(all[8]).toBe(16 / divisor)
+        expect(reads).toEqual([3 * bands * 4, 3 * bands * 4, 3 * bands * 4])
+      }
+      const missing = dataOffset + (8 * bands + 100) * 4
+      view.setFloat32(missing, Number.NaN, true)
+      const result = reduceSpectralRange(map, {
+        spectralAxis: 'shift',
+        from: 499,
+        to: 500,
+        reduction: 'sum',
+      })
+      expect(await values(result, skinny)).toEqual([10, 13, NaN])
+    },
+  )
+
   it('preserves stored order, float64 precision and nonfinite values on a descending uneven axis', async () => {
     const { bytes, dataOffset, shiftOffset } = wdfMap(3, 2, 5, 'y')
     const view = new DataView(bytes.buffer)

@@ -67,6 +67,34 @@ export function planSpectrumRuns(
 
 type Plan = NonNullable<ReturnType<typeof planSpectrumRuns>>
 
+// One physical window can select disjoint detector ranges. If the crop
+// has only one point on the fast axis, no neighboring spectrum needs
+// the bytes in those gaps. A long spectrum may also exceed the read cap.
+export function selectSpectrumRuns(
+  dataset: ScientificDataset,
+  axisId: string,
+  request: NormalizedScientificPlaneReadRequest,
+  indices: readonly number[],
+  maxReadBytes = maximumSpectrumReadBytes,
+) {
+  const runs = planSpectrumRuns(dataset, axisId, request, indices, maxReadBytes)
+  const native = runs ?? planSpectrumRuns(dataset, axisId, request, [indices[0] ?? 0], maxReadBytes)
+  const fastLength = native?.layout.fastAxis === 'y' ? request.height : request.width
+  const intervals = native && (!runs || (fastLength === 1 && runs.span > indices.length))
+  return { native, runs, fastLength, intervals }
+}
+
+export function spectrumInterval(
+  plan: Plan,
+  indices: readonly number[],
+  start: number,
+  maxReadBytes = maximumSpectrumReadBytes,
+): Plan {
+  const first = indices[start] ?? 0
+  const span = spectrumIntervalLength(indices, start, plan.bytes, maxReadBytes)
+  return { ...plan, first, span, batch: 1 }
+}
+
 /** Borrowed until the next run. Targets index a local, row-major output strip. */
 interface SpectrumRun {
   readonly data: Exclude<NumericArray, BigUint64Array | BigInt64Array>

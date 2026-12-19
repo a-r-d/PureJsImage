@@ -37,7 +37,7 @@ import {
 import { type ScalarNoData, scalarNoData, usableScalar } from './scalar-no-data.ts'
 import { accumulateScalarStrip, readScalarStrips, type ScalarStrip } from './scalar-strips.ts'
 import { inheritInterleavedSpectra } from './spectra-source.ts'
-import { planSpectrumRuns, readSpectrumRuns } from './spectrum-runs.ts'
+import { readSpectrumRuns, selectSpectrumRuns, spectrumInterval } from './spectrum-runs.ts'
 
 type NumberNumericArray = Exclude<NumericArray, BigUint64Array | BigInt64Array>
 
@@ -745,27 +745,39 @@ class DerivedScientificSpectralDataset implements SpectralDerivedDataset {
     if (rows < 1) throw limitExceeded('Spectral reduction exceeds 1,048,576 samples per row')
     const sums = new Float64Array(width * rows)
     const missing = scalarNoData(this.#source.descriptor, request.resolutionLevel)
-    const plan = planSpectrumRuns(this.#source, this.spectralAxis, request, this.sourceIndices)
+    const indices = this.sourceIndices
+    const { native, intervals } = selectSpectrumRuns(
+      this.#source,
+      this.spectralAxis,
+      request,
+      indices,
+    )
     for (let y = request.y; y < request.y + request.height; y += rows) {
       const height = Math.min(rows, request.y + request.height - y)
-      if (plan) {
-        const indices = this.sourceIndices
-        for await (const run of readSpectrumRuns(plan, { ...request, y, height })) {
-          let target = run.target
-          for (let point = 0; point < run.count; point++) {
-            const start = point * plan.layout.bands - plan.first
-            let sum = 0
-            for (let i = 0; i < indices.length; i++) {
-              const value = run.data[start + (indices[i] ?? 0)] ?? Number.NaN
-              if (!usableScalar(value, missing)) {
-                sum = Number.NaN
-                break
+      if (native) {
+        const region = { ...request, y, height }
+        for (let left = 0; left < indices.length; ) {
+          const plan = intervals ? spectrumInterval(native, indices, left) : native
+          const end = intervals ? left + plan.span : indices.length
+          for await (const run of readSpectrumRuns(plan, region)) {
+            let target = run.target
+            for (let point = 0; point < run.count; point++) {
+              const start = point * plan.layout.bands - plan.first
+              // Keep adding to the same accumulator, even across a gap.
+              let sum = left === 0 ? 0 : (sums[target] ?? 0)
+              for (let i = left; i < end; i++) {
+                const value = run.data[start + (indices[i] ?? 0)] ?? Number.NaN
+                if (!usableScalar(value, missing)) {
+                  sum = Number.NaN
+                  break
+                }
+                sum += value
               }
-              sum += value
+              sums[target] = sum
+              target += run.targetStride
             }
-            sums[target] = sum
-            target += run.targetStride
           }
+          left = end
         }
       } else {
         sums.fill(0, 0, width * height)

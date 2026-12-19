@@ -217,9 +217,9 @@
       "minifiedBytes": 982835
     },
     "allReaders": {
-      "brotliBytes": 473528,
-      "gzipBytes": 601282,
-      "minifiedBytes": 1906376
+      "brotliBytes": 473700,
+      "gzipBytes": 601586,
+      "minifiedBytes": 1906857
     },
     "allStableCodecs": {
       "brotliBytes": 523100,
@@ -242,14 +242,14 @@
       "minifiedBytes": 155621
     },
     "installedPackage": {
-      "bytes": 14647805,
+      "bytes": 14649958,
       "productionPackageCount": 1
     },
     "packageVersion": "0.27.0",
     "scientificPlatform": {
-      "brotliBytes": 74998,
-      "gzipBytes": 88095,
-      "minifiedBytes": 269190
+      "brotliBytes": 75130,
+      "gzipBytes": 88206,
+      "minifiedBytes": 269462
     }
   },
   "ordinary": {

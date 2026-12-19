@@ -19867,3 +19867,45 @@ and −8.8% and −33.2% for BSQ when the window API ran first and
 second respectively. A fresh 24-pair BSQ trace had no deoptimizations
 in either reader loop or in `accumulateScalarStrip`. Apply these
 timings only to this workload.
+
+### Disjoint channels at one point
+
+**WDF-006, December 19, 2026.** Starting at `74540dea`, a single
+physical window covering the first and last channels on a permuted
+axis read every intervening byte. Retain the shared interval planner.
+On a crop one point wide along the fast scan axis, both APIs now
+read each selected interval separately. Keep one accumulator per
+pixel across the intervals so the arithmetic order stays the same.
+
+To reproduce, use `wdfMap(2, 3, 65536, fast)` from
+[`wdf-map.ts`](scientific/wdf-map.ts) for both scan orders. Set the
+last XLST center at `shiftOffset + 65535 * 4` to 500.25 as a
+little-endian float32. Reduce 500 through 500.25 cm⁻¹ with
+`reduceSpectralRange` and sum the two samples at X = 1, Y = 2.
+All 36,072 point queries returned 66,561. Requests after open changed
+from one 262,144-byte read to two 4-byte reads. A narrow crop of three
+points changed from 786,432 to 24 bytes in X-fast order.
+
+Node 26.15.0 on Linux x64, nine alternating pairs of fresh processes
+per source and order. Keep the same source session. Read one point,
+collect garbage, reopen the map and repeat that point 500 times with
+one prepared reduction. Times exclude opening and planning. Rates are
+warm points per second. RSS is the process high-water mark in MiB.
+
+| Source | First query ms | Warm µs | Warm points/s | Peak RSS MiB |
+| --- | ---: | ---: | ---: | ---: |
+| File X | 1.047 → 1.441 | 82.5 → 52.9 | 12,120 → 18,913 | 137.10 → 96.87 |
+| File Y | 1.073 → 1.453 | 83.4 → 52.0 | 11,989 → 19,236 | 155.91 → 97.00 |
+| Memory X | 0.951 → 1.046 | 13.0 → 15.0 | 77,169 → 66,718 | 97.92 → 98.52 |
+| Memory Y | 0.957 → 1.045 | 12.5 → 15.6 | 79,963 → 64,234 | 96.08 → 96.98 |
+
+Two calls have a cost even when the input is already in memory.
+On files the maximum live ArrayBuffer total after the repeated reads
+fell from 14.14 to 0.14 MiB. This case isolates a large gap.
+
+For the dense control, repeat the single-window benchmark above with
+`x`, `y` and `bip`, seven pairs and 14 trials. All 1,176 observations
+matched the prior hash and source counts. Median paired changes were
+−4.73%, −1.82% and −0.78% in the separate reducer and −0.15%, −0.08%
+and +1.19% in the window API. Neither path exceeded 126.11 MiB RSS.
+The eight default generated WDF cases also matched both references.

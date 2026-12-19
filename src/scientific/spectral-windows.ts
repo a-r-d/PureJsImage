@@ -17,7 +17,12 @@ import { type ScalarNoData, scalarNoData, usableScalar } from './scalar-no-data.
 import { accumulateScalarStrip, readScalarStrips } from './scalar-strips.ts'
 import { packedSpectra, spectralChunkGrids } from './spectra-source.ts'
 import { resolveSpectralWindows, type SpectralWindowRequest } from './spectral-window-plan.ts'
-import { planSpectrumRuns, readSpectrumRuns, spectrumIntervalLength } from './spectrum-runs.ts'
+import {
+  type planSpectrumRuns,
+  readSpectrumRuns,
+  selectSpectrumRuns,
+  spectrumInterval,
+} from './spectrum-runs.ts'
 
 type Samples = Exclude<NumericArray, BigInt64Array | BigUint64Array>
 type Resolved = ReturnType<typeof resolveSpectralWindows>
@@ -136,12 +141,13 @@ function storage(dataset: ScientificDataset, resolved: Resolved) {
   const readLimit = Math.min(limits.maxReadBytes, Math.floor(remaining / 4))
   if (readLimit < size)
     throw limitExceeded('Spectral maxWorkingBytes or maxReadBytes cannot fit one sample')
-  const first = selectedIndices[0] ?? 0
-  const native = planSpectrumRuns(dataset, spectralAxis, selection, [first], readLimit)
-  const runs =
-    native && planSpectrumRuns(dataset, spectralAxis, selection, selectedIndices, readLimit)
-  const fastLength = native?.layout.fastAxis === 'y' ? selection.height : selection.width
-  const intervals = native && (!runs || (fastLength === 1 && runs.span > selectedIndices.length))
+  const { native, runs, fastLength, intervals } = selectSpectrumRuns(
+    dataset,
+    spectralAxis,
+    selection,
+    selectedIndices,
+    readLimit,
+  )
   const packed = native ? undefined : packedInterval(dataset, resolved, readLimit, remaining)
   const group = native || packed ? undefined : planeGroup(dataset, resolved)
   const access = packed
@@ -367,16 +373,11 @@ async function readIntervals(
 ) {
   const { selectedIndices: indices } = plan
   for (let start = 0; start < indices.length; ) {
-    const first = indices[start] ?? 0
-    const span = spectrumIntervalLength(indices, start, native.bytes, plan.maximumReadBytes)
-    for await (const run of readSpectrumRuns(
-      { ...native, first, span, batch: 1 },
-      region,
-      evidence,
-    )) {
+    const interval = spectrumInterval(native, indices, start, plan.maximumReadBytes)
+    for await (const run of readSpectrumRuns(interval, region, evidence)) {
       samples.set(run.data, run.target * indices.length + start)
     }
-    start += span
+    start += interval.span
   }
 }
 
