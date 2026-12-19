@@ -46,8 +46,8 @@ The examples use W1 and W6. Saved results also depend on P1–P4. Cross-runtime 
 
 ## Files, distribution and comparisons
 
-- [ ] **P1** Freeze the original six WDF, BCF and NDVI bundles with source, rights and test evidence before changes.
-- [ ] **P2** Reproduce a package-version-only incompatibility in isolation.
+- [x] **P1** Freeze the original six WDF, BCF and NDVI bundles with source, rights and test evidence before changes.
+- [x] **P2** Reproduce a package-version-only incompatibility in isolation.
 - [ ] **P3** Record truthful reproducible producer and verifier builds independently of artifact and operation versions.
 - [ ] **P4** Check the compatibility matrix, structure, selection, identity and pinned replay in TypeScript and Python.
 - [ ] **T1** Pack the executable with a shebang and executable permissions. Keep checkout commands working.
@@ -79,3 +79,5 @@ The [analysis workflow](https://github.com/PureJsImage/PureJsImage/actions/runs/
 passed. The separate [CodeQL check](https://github.com/PureJsImage/PureJsImage/runs/155865112377)
 reported two file access findings and one unmatched configuration. Both
 [corpus jobs](https://github.com/PureJsImage/PureJsImage-corpus/actions/runs/50513432163) passed.
+
+**P1–P2.** [Six immutable fixtures](../tests/fixtures/measurement-v1/README.md) preserve 46 files (55,485 bytes) from the reviewed build. Changing only the verifier version to 0.28.0 in an isolated build caused integrity to fail with `Unsupported measurement implementation`. The original package passed `npm test -- tests/measurement-golden.test.ts` on all six.
