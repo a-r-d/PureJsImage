@@ -1166,6 +1166,42 @@ An operation may check multiple regions. The reported region count
 excludes duplicate encodings. Keep external acquisitions, detailed
 comparison logs and private instrument metadata out of Git.
 
+### Corpus after the additional checks
+
+Compare `generated/coverage.json` and the case records at `ed9956d` and
+`d175ac8` in the corpus. The distribution by family gained six ENVI
+cases, two Velox EMD cases and one each for Sentinel-2, HSpy, OME-Zarr
+and WDF. All 187 families remain, including 168 with numerical checks.
+
+| Evidence | Base | After the additional checks |
+| --- | ---: | ---: |
+| Cases / numerical cases | 701 / 623 | 713 / 635 |
+| Certification records | 652 | 690 |
+| Regions / optical windows | 874 / 33 | 937 / 38 |
+| Series / linear calibrations | 52 / 113 | 62 / 152 |
+| Transforms / masks | 285 / 243 | 288 / 260 |
+| Reductions / ratios / calibration refusals | 5 / 0 / 0 | 15 / 14 / 2 |
+| Files in Git / bytes | 93 / 2,919,668 | 145 / 2,948,503 |
+| External members / bytes | 896 / 12,504,115,907 | 903 / 12,611,366,670 |
+| External downloads / bytes | 871 / 12,284,980,934 | 878 / 12,360,570,409 |
+
+The [ENVI acquisitions](#envi-acquisitions) add seven regions. The
+[EIGER detector](#eiger-frame-reuse) adds four. Using the same
+[counting rule](#independent-selection-count) gives **57 distinct regions
+and five optical windows across 21 logical datasets**. Nine datasets
+are new, including five external acquisitions and four generated controls.
+Two ENVI regions also check refusal of a physical window without units.
+The sparse BCF case separately checks a missing spatial product.
+
+The 29 focused cases include 12 new, 12 revised and five unchanged
+cases. All prior regions and windows remain. For T10SEG, hashing the
+first five windows of the new replay reproduced both prior digests.
+Hashing all eight reproduced the revised sample and display digests.
+The 105 paths resolve to 104 distinct blobs. All 17 cases with unknown
+redistribution rights remain external. Of 57 certification records in
+the collection, 56 use versions pinned in the current environment. One
+is the original EIGER reference. New EIGER comparisons use h5py.
+
 ## QA. Integration and review
 
 - [ ] **QA.01** Run focused tests, `npm run build`, `npm run check`, browser
@@ -1189,6 +1225,17 @@ stack writer functions out of the root, scientific and analysis exports.
 The first full run after the ENVI fix exposed two missing expectations
 for these additions. The 47 package contract tests now pass, including
 the 465,000 and 52,000 byte ceilings on the separate browser entries.
+
+After the additional checks, all 245 earlier package export mappings
+were unchanged. The four new entries resolved in the packed install.
+The [package metrics](../benchmark/generated/package-metrics.json)
+report 439,416 minified bytes for measurements and 48,592 for the
+writer. The Node core entry grew by 162 bytes, its execution chunk
+by 24 and the image worker by four. The scientific entry grew by
+18,016 to 271,779. No existing ceiling changed. A separate browser
+build of the installed ESM with esbuild targeting ES2022 kept the
+root at 125,248 bytes, JPEG at 117,084 and PNG at 98,670. None of
+these three imports included either opt-in workflow.
 
 ### Packed jobs across runtimes
 

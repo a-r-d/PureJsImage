@@ -2588,12 +2588,11 @@ independent of this work. New APIs are provisional.
       reaches 46 distinct regions and five windows on 18 logical datasets (C.03).
       The [source and evidence audit](../verified-scientific-measurements.md#source-and-evidence-audit)
       checks all 99 materialized paths and 98 unique inputs (C.11).
-- [ ] QA. Verify the packed package, browsers, benchmarks and offline comparisons.
-      The [package checks](../verified-scientific-measurements.md#package-boundaries)
-      cover the explicit imports and both dedicated budgets.
-      The [first full comparison](../verified-scientific-measurements.md#first-full-comparison)
-      preserved all earlier verdicts and added ten passes (QA.02).
-- [ ] [Additional checks](../verified-scientific-measurements.md#additional-checks)
+      [After the additional checks](../verified-scientific-measurements.md#corpus-after-the-additional-checks)
+      corpus `d175ac8` covers 57 distinct new regions and five optical
+      windows over 21 logical datasets. The 29 focused cases use 104
+      different inputs in 105 paths.
+- [x] [Additional checks](../verified-scientific-measurements.md#additional-checks)
       cover real acquisitions, another HDF5 layout, differential tests,
       remote access, independent scoring and a second signal domain.
       Two [ENVI acquisitions](../verified-scientific-measurements.md#envi-acquisitions)
@@ -2616,6 +2615,11 @@ independent of this work. New APIs are provisional.
       matched all 756 executions on three real maps. The packed path
       decodes each selected pixel once. Sparse channels can use the
       earlier plane path. All four saved plane jobs replayed exactly (EX.06).
+- [ ] QA. Verify the packed package, browsers, benchmarks and offline comparisons.
+      The [package checks](../verified-scientific-measurements.md#package-boundaries)
+      cover the explicit imports and both dedicated budgets.
+      The [first full comparison](../verified-scientific-measurements.md#first-full-comparison)
+      preserved all earlier verdicts and added ten passes (QA.02).
       [Storage and bundle review](../verified-scientific-measurements.md#storage-and-bundle-review)
       reconciled CLI reads with a file trace, checked an uncalibrated
       refusal and covered caller buffer reuse and incomplete original
