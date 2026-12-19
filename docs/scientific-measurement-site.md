@@ -35,9 +35,9 @@ The examples use W1 and W6. Saved results also depend on P1–P4. Cross-runtime 
 - [ ] **B3** Track identify, write and verify. Pause after a real chunk, resume, cancel and cap memory.
 - [ ] **B4** Export all files by archive or supported folder. Reopen and compare with the library and Python.
 - [ ] **B5** Check six chunks, reversed physical Z, three channels, edges and conflicts with changed inputs or plans.
-- [ ] **D1** Open a direct result, a ZIP or a CLI directory and offer embedded, reference and changed examples.
-- [ ] **D2** Explain arrays, ROI, units, costs, versions and manifest. Track integrity, subset and original status independently.
-- [ ] **D3** Show discrepancy details and run a NumPy-only check. Cover lost masks and changed source or calibration.
+- [x] **D1** Open a direct result, a ZIP or a CLI directory and offer embedded, reference and changed examples.
+- [x] **D2** Explain arrays, ROI, units, costs, versions and manifest. Track integrity, subset and original status independently.
+- [x] **D3** Show discrepancy details and run a NumPy-only check. Cover lost masks and changed source or calibration.
 - [ ] **D4** Replay browser downloads in the installed CLI and import CLI and other browsers' files, with and without samples.
 - [ ] **V1** Verify legible plots, keyboard and touch controls, focus and error handling on narrow and wide screens.
 - [ ] **V2** Check loading, local file privacy, network isolation, cancellation and cleanup on replacement.
@@ -97,3 +97,5 @@ reported two file access findings and one unmatched configuration. Both
 **W6.** The offline site publishes versioned examples and `/measurements/v1/manifest.json`. [Sultan et al.](https://doi.org/10.5281/zenodo.20675391) licensed the source under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). `node scripts/wood-raman-sample.ts` with the pinned 92,799,313-byte input produced a 2,218,796-byte derivative. An independent NumPy calculation matched all 537,600 binned counts. `npm test -- tests/measurement-archive.test.ts tests/measurement-site-samples.test.ts tests/measurement-evidence.test.ts` passed 11 tests, including the deliberately altered subset.
 
 **W3.** `npm run docs:build` now creates 228 pages. The [workflow](measurement-workflow.md), [window guide](measurement-spectral.md), [HDF5 guide](measurement-hdf5.md) and [CLI](measurement-cli.md) have runnable examples outside the published API reference. Node 22, 24 and 26 produced the same ratio of 3 and trapezoidal integral of 1,025. A 36-byte cache reduced the HDF5 inflations from five to three on the same values. Packed consumer checks exercise both files.
+
+**D1–D3.** The [verifier](measurement-replay.md) checks a stored ZIP or a selected directory. It checks integrity, samples and the original separately. `npm run test:measurement-site -- measurement-verifier` passed 21 cases in three engines. Cases include wrong data with consistent hashes, unknown schemas, changed source or units and a missing mask. The independent WDF recipe ran with only NumPy in Python 3.12 and agreed on the wood sample and all 28 control values and masks.

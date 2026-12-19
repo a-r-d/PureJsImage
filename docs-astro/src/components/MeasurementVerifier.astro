@@ -1,0 +1,267 @@
+---
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+
+interface Props {
+  /** The Raman workbench opens this verifier with its in-memory files. */
+  embedded?: boolean
+}
+
+const { embedded = false } = Astro.props
+// Offer a public original only when its bytes match the recorded source.
+const digest = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex')
+const samples = [
+  ['embedded', 'Embedded samples'],
+  ['reference', 'Reference only'],
+  ['mismatch', 'Changed sample'],
+]
+---
+<section id="measurement-verifier" class="mv" aria-labelledby="mv-title" hidden={embedded} data-embedded={String(embedded)}>
+  <header class="mv-heading">
+    <h2 id="mv-title" tabindex="-1">Check a saved measurement</h2>
+    <span class="mv-local">Local files stay in this browser</span>
+  </header>
+  <div class="mv-bar" id="mv-drop">
+    <div class="mv-buttons">
+      <button id="mv-choose" type="button">Open ZIP or files</button>
+      <input type="file" multiple accept=".zip,.json,.npy,.bmp" id="mv-input" aria-label="Result ZIP or CLI files" hidden />
+      <button id="mv-folder" type="button" hidden>Open CLI folder</button>
+      <input type="file" id="mv-directory" aria-label="CLI result folder" multiple webkitdirectory hidden />
+    </div>
+    <span>Or drop one lab ZIP or all files from a CLI result here. Limit 64 MiB.</span>
+  </div>
+  <div class="mv-presets">
+    <span>Try Raman</span>
+    <div class="mv-buttons">
+      {samples.map(([key, label]) => (
+        <button type="button" data-mv-sample={key} aria-pressed="false">{label}</button>
+      ))}
+    </div>
+  </div>
+  <div class="mv-message">
+    <p id="mv-message" role="status" aria-live="polite">Choose a measurement to check its files.</p>
+    <button type="button" id="mv-cancel" hidden>Cancel</button>
+    <button type="button" id="mv-retry" hidden>Reopen</button>
+  </div>
+  <div class="mv-body">
+    <div class="mv-checks">
+      <section class="mv-check">
+        <h3>1. File integrity <span id="mv-integrity">Unchecked</span></h3>
+        <p>Check file lengths, digests, project, arrays, masks, summary and preview.</p>
+        <button type="button" id="mv-again" disabled>Check integrity</button>
+      </section>
+      <section class="mv-check">
+        <h3>2. Saved samples <span id="mv-subset">Unchecked</span></h3>
+        <p id="mv-subset-hint">Recalculate every value and mask from the embedded subset.</p>
+        <button type="button" id="mv-replay" disabled>Replay subset</button>
+      </section>
+      <section class="mv-check">
+        <h3>3. Original source <span id="mv-original">Unchecked</span></h3>
+        <p id="mv-original-hint">Match the acquisition bytes and repeat the measurement.</p>
+        <div class="mv-buttons">
+          <button type="button" id="mv-original-open" disabled>Choose original</button>
+          <input type="file" id="mv-original-input" aria-label="Original acquisition" hidden />
+          <button type="button" id="mv-original-sample" hidden
+            data-raman={digest('tests/fixtures/scientific-containers/raman.wdf')}
+            data-wood={digest('docs-astro/public/measurements/v1/wood.wdf')}
+            data-eds={digest('tests/fixtures/scientific-containers/bcf-map.bcf')}>
+            Use example WDF
+          </button>
+        </div>
+      </section>
+      <p class="mv-trust">A match shows consistency. It cannot identify the author or prove the source was genuine.</p>
+    </div>
+
+    <div class="mv-result" id="mv-result" hidden>
+      <div class="mv-inline">
+        <h3 id="mv-result-name">Saved result</h3>
+        <span id="mv-roi"></span>
+      </div>
+      <div class="mv-grid">
+        <div>
+          <button type="button" id="mv-map" aria-label="Select a pixel in the result preview" aria-describedby="mv-scale">
+            <img id="mv-image" alt="Saved measurement preview" />
+            <span id="mv-labels" aria-hidden="true"></span>
+            <span id="mv-pin" aria-hidden="true"></span>
+          </button>
+          <p id="mv-scale"></p>
+          <div class="mv-point">
+            <label>X<input id="mv-x" type="number" step="1" inputmode="numeric" required /></label>
+            <label>Y<input id="mv-y" type="number" step="1" inputmode="numeric" required /></label>
+          </div>
+        </div>
+        <div>
+          <table aria-label="Saved products and validity at this pixel">
+            <thead><tr><th>Product</th><th>Value</th><th>Mask</th></tr></thead>
+            <tbody id="mv-products"></tbody>
+          </table>
+          <p id="mv-mask-note">Mask 1 means valid. Mask 0 means invalid.</p>
+        </div>
+      </div>
+      <section class="mv-math">
+        <h4 id="mv-point-label">Calculation at this pixel</h4>
+        <p id="mv-samples"></p>
+        <p id="mv-math"></p>
+      </section>
+    </div>
+  </div>
+
+  <div id="mv-evidence" hidden>
+    <details>
+      <summary>Recipe and selected channels</summary>
+      <div id="mv-recipe"></div>
+      <p id="mv-centers" aria-live="polite"></p>
+      <div id="mv-channels" hidden>
+        <table aria-label="Selected channels at the current pixel">
+          <thead><tr><th>Index</th><th>Center</th><th>Native sample</th></tr></thead>
+          <tbody id="mv-native"></tbody>
+        </table>
+        <div id="mv-navigation" class="mv-buttons" hidden>
+          <button type="button" id="mv-previous">Previous channels</button>
+          <button type="button" id="mv-next">Next channels</button>
+        </div>
+      </div>
+    </details>
+    <details>
+      <summary>Source identity, versions and read costs</summary>
+      <div id="mv-provenance"></div>
+      <table aria-label="Recorded logical source reads">
+        <thead><tr><th>Phase</th><th>Reads</th><th>Bytes</th></tr></thead>
+        <tbody id="mv-reads"></tbody>
+      </table>
+      <p id="mv-cost"></p>
+    </details>
+    <details>
+      <summary id="mv-files-label">File manifest</summary>
+      <div id="mv-manifest"></div>
+    </details>
+  </div>
+  <details>
+    <summary>Download the examples and independent replay</summary>
+    <p>Try the changed sample to see why a file check alone is insufficient. Its digests match. The saved samples give a different answer.</p>
+    <div class="mv-downloads">
+      {samples.map(([key, label]) => (
+        <a href={`/measurements/v1/raman-${key}.zip`} download>{label} ZIP</a>
+      ))}
+      <a href="/measurements/v1/raman.wdf" download>Original WDF</a>
+      <a href="/measurements/v1/verify-raman.py" download>NumPy replay</a>
+    </div>
+    <p>With NumPy installed, run <code>python3 verify-raman.py raman-embedded.zip</code> to recompute all seven products. The original file is only needed for the separate source check.</p>
+  </details>
+</section>
+<script>
+  import { startVerifier } from '../scripts/measurements/verifier.ts'
+  startVerifier()
+</script>
+
+<style is:global>
+  .mv {
+    --mv-gap: clamp(14px, 2vw, 24px);
+    box-sizing: border-box;
+    min-width: 0;
+    padding: var(--mv-gap);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    font-size: 0.92rem;
+    line-height: 1.45;
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+  .mv [hidden], .mv[hidden] { display: none !important; }
+  .mv h2, .mv h3, .mv h4, .mv p, .mv table, .mv dl, .mv dd { margin: 0; }
+  .mv h2 { font-size: clamp(1.12rem, 2.2vw, 1.44rem); letter-spacing: -.03em; }
+  .mv h3 { font-size: 1.02rem; text-wrap: pretty; }
+  .mv h4 { font-size: 0.95rem; }
+  .mv p, .mv-local, .mv-bar > span, .mv-presets > span, #mv-roi { color: var(--text-soft); }
+  .mv-heading, .mv-inline, .mv-presets, .mv-buttons, .mv-message, .mv-bar, .mv-downloads, .mv-point, .mv-check h3 {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .mv-heading, .mv-inline, .mv-check h3 { justify-content: space-between; }
+  .mv-bar { margin: 16px 0 12px; border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); padding: 12px; gap: 14px; }
+  .mv-bar[data-over] { border-color: var(--brand); background: var(--brand-soft); }
+  .mv button, .mv input {
+    min-width: 0;
+    min-height: 40px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+    color: var(--text);
+    line-height: 1.2;
+  }
+  .mv button { cursor: pointer; font-weight: 600; }
+  .mv button:hover:enabled, .mv button[aria-pressed="true"] {
+    color: var(--brand-strong);
+    border-color: var(--brand);
+    background: var(--brand-soft);
+  }
+  .mv button[aria-pressed="true"] { box-shadow: inset 0 -2px var(--brand); }
+  .mv button:disabled { cursor: not-allowed; opacity: .58; }
+  .mv #mv-choose { background: var(--text); color: var(--surface); }
+  .mv #mv-choose:hover { background: var(--brand-strong); }
+  .mv-message { min-height: 3.2rem; padding: 8px 0; gap: 12px; }
+  .mv-message p { flex: 1 1 220px; color: var(--text); font-weight: 600; }
+  .mv [data-state="error"] { color: var(--coral); }
+  .mv [data-state="verified"] { color: var(--mint); }
+  .mv-body { display: flex; flex-wrap: wrap; gap: var(--mv-gap); margin: 4px 0 16px; }
+  .mv-checks { flex: 1 1 290px; min-width: 0; }
+  .mv-check { padding-block: 12px; border-top: 1px solid var(--line); }
+  .mv-check h3 span { font-size: .82rem; font-weight: 700; color: var(--text-soft); }
+  .mv-check p { padding-block: 5px 8px; }
+  .mv-trust, .mv-local, .mv-bar > span, #mv-mask-note, #mv-scale, #mv-roi { font-size: .85rem; }
+  .mv-result { flex: 1.4 1 495px; min-width: 0; padding: 14px; background: var(--surface-soft); border-radius: var(--radius-sm); }
+  .mv-grid { display: grid; grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr); gap: 16px; margin-top: 16px; }
+  .mv #mv-map {
+    display: block;
+    height: auto;
+    min-height: 0;
+    position: relative;
+    width: 100%;
+    overflow: visible;
+    border: 0;
+    padding: 0;
+    border-radius: 4px;
+    cursor: crosshair;
+  }
+  .mv #mv-image { display: block; width: 100%; margin: 0; height: auto; min-height: 44px; max-height: 240px; border-radius: inherit; image-rendering: pixelated; }
+  .mv #mv-labels { position: absolute; inset: 0; display: grid; pointer-events: none; }
+  .mv #mv-labels span { display: grid; place-content: center; gap: 4px; background: #0c13225e; border: 1px solid #ffffff66; text-shadow: 0 1px 3px #111; color: white; font-size: 1.1rem; line-height: 1.25; }
+  .mv #mv-labels small { font-weight: 500; font-size: .78rem; }
+  .mv #mv-labels [data-current] { outline: 3px solid white; outline-offset: -4px; }
+  .mv #mv-pin { position: absolute; width: 15px; height: 15px; border: 2px solid white; box-shadow: 0 0 0 1px #101421, inset 0 0 0 1px #101421; left: 50%; top: 50%; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; }
+  .mv #mv-scale, .mv #mv-mask-note { margin-top: 6px; }
+  .mv-point { flex-wrap: nowrap; gap: 10px; margin-block: 10px; }
+  .mv-point label { min-width: 0; flex: 1; display: flex; align-items: center; font-weight: 600; gap: 6px; }
+  .mv input { width: 100%; font-weight: 500; font-size: 1rem; padding: 6px; }
+  .mv table { width: 100%; line-height: 1.4; border-collapse: collapse; font-size: .86rem; font-variant-numeric: tabular-nums; }
+  .mv th, .mv td { padding: 6px 2px; border-bottom: 1px solid var(--line); color: var(--text); text-align: right; white-space: normal; }
+  .mv th:first-child, .mv td:first-child { text-align: left; }
+  .mv td:nth-child(2) { font-family: var(--font-mono); }
+  .mv td[data-invalid] { color: var(--coral); }
+  .mv-math { border-top: 1px solid var(--line-strong); padding-top: 12px; margin-top: 8px; }
+  .mv-math p { margin-top: 4px; white-space: pre-line; }
+  #mv-math { font-variant-numeric: tabular-nums; color: var(--text); }
+  .mv details { border: 0; border-radius: 0; border-top: 1px solid var(--line); margin: 0; padding: 0; background: none; }
+  .mv summary { cursor: pointer; padding: 12px 0; color: var(--text); font-weight: 650; }
+  .mv details p, .mv details .mv-downloads, .mv details table { margin-bottom: 12px; }
+  .mv #mv-navigation { padding-bottom: 12px; }
+  .mv dl { display: grid; grid-template-columns: minmax(100px, .35fr) minmax(0, 1fr); gap: 8px 16px; margin-bottom: 14px; }
+  .mv dt { font-weight: 600; }
+  .mv dd { color: var(--text-soft); font-family: var(--font-mono); font-size: .86rem; }
+  .mv-downloads { column-gap: 18px; }
+  @media (max-width: 640px) {
+    .mv { padding: 12px; }
+    .mv button { min-height: 44px; }
+    .mv-bar { gap: 8px; }
+    .mv-buttons { row-gap: 6px; }
+    .mv-result { padding: 11px; }
+    .mv #mv-native td { font-size: .82rem; font-family: inherit; }
+    .mv-grid, .mv dl { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .mv dd { margin-bottom: 6px; }
+  }
+</style>
